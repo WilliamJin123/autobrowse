@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<!-- The hub's toast (designs/2026-11-25-live-view.md §Hub): over every app, never key. The app fills the data blob; the script writes text only. -->
+<style>
+:root{color-scheme:light dark;--bg:rgba(250,250,252,.94);--fg:#16161a;--mut:#5b5b66;--line:rgba(0,0,0,.08);--btn:rgba(0,0,0,.06);--pri:#16161a;--onpri:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:rgba(32,32,38,.94);--fg:#f2f2f5;--mut:#a3a3ad;--line:rgba(255,255,255,.1);--btn:rgba(255,255,255,.08);--pri:#f2f2f5;--onpri:#16161a}}
+html,body{margin:0;background:transparent;font:13px/1.35 -apple-system,system-ui,sans-serif;color:var(--fg);-webkit-user-select:none;cursor:default}
+.c{box-sizing:border-box;height:88px;margin:4px;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;gap:12px;align-items:center;-webkit-backdrop-filter:blur(20px);animation:in .18s cubic-bezier(.16,1,.3,1)}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.c{animation:none}}
+.t{flex:1;min-width:0}.h{font-weight:600}.r{color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+button{font:inherit;font-weight:500;border:0;border-radius:8px;padding:6px 12px;background:var(--btn);color:var(--fg)}
+button.p{background:var(--pri);color:var(--onpri)}.b{display:flex;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<script type="application/json" id="d">"__TOAST__"</script>
+<div class="c"><div class="t"><div class="h" id="h"></div><div class="r" id="r"></div></div>
+<div class="b"><button type="button" class="p" id="open">Open</button><button type="button" id="later">Later</button></div></div>
+<script>
+'use strict';
+let d = {};
+try { d = JSON.parse(document.getElementById('d').textContent); } catch {}
+document.getElementById('h').textContent = `${d.site || 'A session'} needs you`;
+document.getElementById('r').textContent = d.why || '';
+const post = (t) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.stringify({ t })); } catch {} };
+document.getElementById('open').addEventListener('click', () => post('open'));
+document.getElementById('later').addEventListener('click', () => post('later'));
+</script>
+</body>
+</html>

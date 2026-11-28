@@ -14,15 +14,15 @@ mod os;
 #[path = "linux.rs"]
 mod os;
 
-/// `overlay-host live`: the live view's window (designs/2026-11-25-live-view.md); macOS only so far
+/// `overlay-host hub <sock> <page>`: the live hub, one per Mac user (designs/2026-11-25-live-view.md §Hub)
 #[cfg(target_os = "macos")]
-mod live_mac;
+mod hub_mac;
 
 #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn main() {
     match std::env::args().nth(1).as_deref() {
         #[cfg(target_os = "macos")]
-        Some("live") => live_mac::run(),
+        Some("hub") => hub_mac::run(),
         None => os::run(),
         // an old binary must never answer `ready` to a mode it lacks
         Some(m) => {

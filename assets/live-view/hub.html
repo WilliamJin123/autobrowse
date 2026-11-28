@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>autobrowse</title>
+<!-- The live hub's page (designs/2026-11-25-live-view.md §Hub), served by `overlay-host hub` at abhub://localhost/.
+     A sidebar of sessions and panes; each pane is an iframe of its session's viewer. Talks only to the app (ipc). -->
+<style>
+:root{color-scheme:light;--bg:#ecebe8;--bar:#e3e2de;--side:#e7e6e2;--fg:#1d1d1b;--mut:#6f6d68;--rowh:rgba(0,0,0,.05);--rowon:rgba(0,0,0,.08);--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--ring:#2f6fed;--brand:#6b4ee6;--brandt:rgba(107,78,230,.11);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:rgba(0,0,0,.06);--btnh:rgba(0,0,0,.1);--seg:rgba(0,0,0,.06);--segon:#fbfbfa;--pane:#dcdbd7;--mkf:#fff;--mkt:#6b4ee6;--drop:rgba(47,111,237,.14)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--bg:#1c1c1b;--bar:#1f1f1e;--side:#212120;--fg:#ecebe6;--mut:#9b998f;--rowh:rgba(255,255,255,.05);--rowon:rgba(255,255,255,.08);--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--ring:#6d9bff;--brand:#b5a6ff;--brandt:rgba(169,150,255,.15);--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:rgba(255,255,255,.07);--btnh:rgba(255,255,255,.12);--seg:rgba(255,255,255,.06);--segon:#3a3a38;--pane:#161615;--mkf:#16161a;--mkt:#a996ff;--drop:rgba(109,155,255,.16)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
+button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#top{position:absolute;inset:0 0 auto 0;height:38px;display:flex;align-items:center;gap:6px;padding:0 10px 0 80px;background:var(--bar)}
+#top .sp{flex:1;align-self:stretch}
+.nb{height:26px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;color:var(--mut);transition:background-color .15s,color .15s}
+.nb:hover{background:var(--btnh);color:var(--fg)}
+.nb.on{color:var(--fg)}
+#seg{display:flex;margin:0;border:0;min-width:0;padding:2px;border-radius:8px;background:var(--seg)}
+#seg button{height:22px;padding:0 9px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
+#seg button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#pauseall{padding:0 10px;font-size:12px;font-weight:500;background:var(--btn);color:var(--fg)}
+#pauseall:disabled{opacity:.4}
+#main{position:absolute;inset:38px 0 0 0;display:flex}
+#side{flex:none;width:248px;display:flex;flex-direction:column;background:var(--side);overflow:hidden;transition:width .2s cubic-bezier(.16,1,.3,1)}
+.noside #side{width:0}
+#list{list-style:none;margin:0;flex:1;overflow-y:auto;padding:4px 6px 8px;width:248px;scrollbar-width:thin}
+.row{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 8px 8px 10px;margin-bottom:2px;border-radius:9px;transition:background-color .2s,opacity .15s,transform .2s cubic-bezier(.16,1,.3,1)}
+.row:hover{background:var(--rowh)}
+.row.on{background:var(--rowon)}
+.row.needs{background:var(--needs);color:var(--needsfg)}
+.row.ended{opacity:.45}
+.row.out{opacity:0}
+.row .site{font-weight:600;min-width:0;overflow-wrap:anywhere;display:flex;align-items:center;gap:6px}
+.row .site .ic{width:13px;height:13px;color:var(--mut)}
+.row .meta{grid-column:1;color:var(--mut);font-size:12px;display:flex;gap:6px;align-items:center;min-width:0}
+.row .meta .w{white-space:nowrap}
+.row.needs .meta{color:inherit;opacity:.8}
+.row .why{grid-column:1/-1;font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.row .why:empty{display:none}
+.row .title{grid-column:1/-1;color:var(--mut);font-size:12px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .title:empty{display:none}
+.row .acts{grid-row:1/3;grid-column:2;display:flex;align-items:center;gap:2px}
+.row .t{font-variant-numeric:tabular-nums}
+.dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.dot.work{animation:breathe 1.8s ease-in-out infinite}
+.dot.held{background:var(--held);border-radius:2px}
+.dot.idle{background:var(--mut);opacity:.6}
+.dot.needs{background:currentColor}
+@keyframes breathe{50%{opacity:.35}}
+.rb{height:24px;padding:0 9px;border-radius:7px;background:var(--btn);font-size:12px;font-weight:500;color:var(--fg);transition:background-color .15s}
+.rb:hover{background:var(--btnh)}
+.rb.ico{padding:0;width:24px;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mut)}
+.rb.ico:hover{background:var(--btnh);color:var(--fg)}
+.rb.ico .ic{width:14px;height:14px}
+.row.needs .rb{background:rgba(0,0,0,.08);color:inherit}
+#stage{position:relative;flex:1;min-width:0;background:var(--pane)}
+.pane{position:absolute;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);opacity:0;transition:left .2s cubic-bezier(.16,1,.3,1),top .2s cubic-bezier(.16,1,.3,1),width .2s cubic-bezier(.16,1,.3,1),height .2s cubic-bezier(.16,1,.3,1),opacity .15s}
+.pane.in{opacity:1}
+.pane.off{visibility:hidden;pointer-events:none}
+.grid .pane{border-radius:8px}
+.pane.cur::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px var(--ring);pointer-events:none}
+.single .pane.cur::after{display:none}
+.pane.drop::before{content:"";position:absolute;inset:0;background:var(--drop);z-index:2;pointer-events:none}
+.ph{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--bar);font-size:12px}
+.single .ph{display:none}
+.ph .nm{font-weight:600;white-space:nowrap}
+.ph .tt{flex:1;min-width:0;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.ph .rb.ico{width:22px;height:22px}
+.pane iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);opacity:0;pointer-events:none;transition:opacity .15s}
+#empty.on{opacity:1}
+#empty svg{width:56px;height:56px;color:var(--fg);opacity:.85}
+#empty .h{font-size:15px;font-weight:600;color:var(--fg)}
+#empty .s{font-size:12px;max-width:280px;text-align:center;line-height:1.45}
+#sideempty{padding:14px 12px;color:var(--mut);font-size:12px;line-height:1.45}
+#keys{position:absolute;right:12px;bottom:12px;z-index:5;padding:12px 14px;border-radius:12px;background:var(--side);box-shadow:0 12px 40px rgba(0,0,0,.35),0 0 0 1px var(--line);font-size:12px;display:grid;grid-template-columns:auto auto;gap:6px 14px;opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .15s,transform .15s}
+#keys.on{opacity:1;transform:none;pointer-events:auto}
+#keys kbd{font:500 11px/18px -apple-system,system-ui,sans-serif;padding:0 6px;border-radius:5px;background:var(--btn);white-space:nowrap;justify-self:start}
+/* biome-ignore lint/complexity/noImportantStyles: reduced motion beats every rule */
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><path d="M27.0 3.2C28.3 3.0 30.0 3.1 31.5 3.0C33.0 2.9 34.5 2.8 36.0 2.7C37.5 2.6 39.0 2.5 40.5 2.4C42.0 2.3 43.5 2.2 45.0 2.2C46.5 2.1 48.0 2.2 49.5 2.2C51.0 2.2 52.5 2.3 54.0 2.4C55.5 2.5 57.0 2.6 58.5 2.7C60.0 2.8 61.5 3.0 63.0 3.1C64.5 3.1 66.0 3.2 67.5 3.3C69.0 3.3 70.5 3.3 72.0 3.3C73.5 3.3 75.0 3.3 76.5 3.2C78.0 3.2 79.7 3.1 81.0 3.2C82.3 3.3 83.3 3.4 84.4 3.9C85.4 4.3 86.4 5.1 87.1 5.9C87.8 6.7 88.4 7.7 88.8 8.8C89.2 9.8 89.2 10.9 89.3 12.1C89.4 13.2 89.3 14.5 89.4 15.7C89.4 16.9 89.5 18.1 89.6 19.3C89.8 20.6 89.9 21.8 90.0 23.0C90.2 24.2 90.3 25.4 90.4 26.7C90.5 27.9 90.6 29.1 90.7 30.3C90.7 31.6 90.7 32.8 90.7 34.0C90.7 35.2 90.6 36.4 90.6 37.7C90.5 38.9 90.4 40.1 90.4 41.3C90.3 42.6 90.4 43.8 90.2 45.0C90.1 46.2 89.9 47.4 89.5 48.5C89.0 49.6 88.3 50.7 87.5 51.5C86.7 52.3 85.6 53.1 84.5 53.5C83.5 54.0 82.4 54.1 81.0 54.2C79.7 54.3 78.0 54.1 76.5 54.0C75.0 53.9 73.5 53.8 72.0 53.7C70.5 53.6 69.0 53.5 67.5 53.4C66.0 53.3 64.5 53.2 63.0 53.2C61.5 53.1 60.0 53.2 58.5 53.2C57.0 53.2 55.5 53.3 54.0 53.4C52.5 53.5 51.0 53.6 49.5 53.7C48.0 53.8 46.5 54.0 45.0 54.1C43.5 54.1 42.0 54.2 40.5 54.3C39.0 54.3 37.5 54.3 36.0 54.3C34.5 54.3 33.0 54.3 31.5 54.2C30.0 54.2 28.3 54.3 27.0 54.2C25.6 54.1 24.6 54.0 23.5 53.5C22.4 53.1 21.3 52.4 20.4 51.6C19.5 50.8 18.7 49.8 18.2 48.7C17.7 47.6 17.5 46.3 17.3 45.1C17.2 43.8 17.3 42.6 17.4 41.3C17.4 40.1 17.5 38.9 17.6 37.7C17.8 36.4 17.9 35.2 18.0 34.0C18.2 32.8 18.3 31.6 18.4 30.3C18.5 29.1 18.6 27.9 18.7 26.7C18.7 25.4 18.7 24.2 18.7 23.0C18.7 21.8 18.6 20.6 18.6 19.3C18.5 18.1 18.4 16.9 18.4 15.7C18.3 14.4 18.1 13.2 18.2 12.0C18.3 10.8 18.4 9.7 18.8 8.6C19.3 7.6 20.0 6.6 20.8 5.8C21.6 5.0 22.6 4.3 23.6 3.9C24.7 3.5 25.7 3.3 27.0 3.2Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="3.62"/><path d="M18.1 12.8C19.4 12.7 20.9 12.8 22.3 12.8C23.8 12.8 25.2 12.7 26.7 12.6C28.1 12.6 29.6 12.5 31.0 12.4C32.4 12.3 33.9 12.3 35.3 12.2C36.8 12.2 38.2 12.2 39.7 12.2C41.1 12.2 42.6 12.2 44.0 12.3C45.4 12.3 46.9 12.3 48.3 12.3C49.8 12.3 51.2 12.3 52.7 12.2C54.1 12.2 55.6 12.1 57.0 12.0C58.4 11.9 59.9 11.7 61.3 11.6C62.8 11.5 64.2 11.3 65.7 11.2C67.1 11.1 68.7 10.9 70.1 11.0C71.5 11.1 72.9 11.3 74.2 11.9C75.4 12.5 76.7 13.4 77.5 14.5C78.4 15.5 79.1 16.8 79.5 18.1C79.9 19.3 79.9 20.6 79.9 22.0C80.0 23.4 79.8 25.0 79.7 26.4C79.7 27.9 79.7 29.4 79.7 30.9C79.7 32.4 79.7 33.9 79.7 35.3C79.8 36.8 79.8 38.3 79.8 39.8C79.8 41.3 79.8 42.7 79.7 44.2C79.7 45.7 79.6 47.2 79.5 48.7C79.5 50.1 79.4 51.6 79.3 53.1C79.3 54.6 79.2 56.1 79.2 57.6C79.2 59.0 79.3 60.6 79.3 61.9C79.2 63.3 79.2 64.5 78.9 65.7C78.5 66.9 77.9 68.1 77.1 69.1C76.3 70.1 75.2 71.1 74.0 71.7C72.8 72.3 71.5 72.6 70.1 72.8C68.7 72.9 67.1 72.8 65.7 72.8C64.2 72.8 62.8 72.7 61.3 72.6C59.9 72.6 58.4 72.5 57.0 72.4C55.6 72.3 54.1 72.3 52.7 72.2C51.2 72.2 49.8 72.2 48.3 72.2C46.9 72.2 45.4 72.2 44.0 72.3C42.6 72.3 41.1 72.3 39.7 72.3C38.2 72.3 36.8 72.3 35.3 72.2C33.9 72.2 32.4 72.1 31.0 72.0C29.6 71.9 28.1 71.7 26.7 71.6C25.2 71.5 23.8 71.3 22.3 71.2C20.9 71.1 19.4 71.2 18.1 71.0C16.8 70.9 15.6 70.8 14.5 70.4C13.4 70.0 12.3 69.4 11.4 68.6C10.5 67.8 9.6 66.8 9.0 65.7C8.4 64.6 8.1 63.4 7.9 62.0C7.7 60.6 7.8 59.0 7.7 57.6C7.7 56.1 7.7 54.6 7.7 53.1C7.7 51.6 7.7 50.1 7.7 48.7C7.8 47.2 7.8 45.7 7.8 44.2C7.8 42.7 7.8 41.3 7.7 39.8C7.7 38.3 7.6 36.8 7.5 35.3C7.5 33.9 7.4 32.4 7.3 30.9C7.3 29.4 7.2 27.9 7.2 26.4C7.2 25.0 7.1 23.3 7.3 21.9C7.5 20.5 7.8 19.2 8.4 18.0C9.0 16.9 10.0 15.8 11.0 15.0C12.0 14.2 13.2 13.6 14.4 13.2C15.5 12.9 16.7 12.8 18.1 12.8Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.7"/><circle cx="18.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="25.5" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="33.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><path d="M40.0 21.2C41.2 21.1 45.0 20.7 47.5 20.8C50.0 20.8 52.5 21.2 55.0 21.2C57.5 21.2 60.0 21.0 62.5 20.9C65.0 20.9 68.8 20.9 70.0 20.9" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M8.0 29.1C9.2 29.0 12.8 28.6 15.2 28.6C17.6 28.6 20.0 29.0 22.4 29.1C24.8 29.2 27.2 29.2 29.6 29.2C32.0 29.2 34.4 29.1 36.8 29.0C39.2 28.9 41.6 28.8 44.0 28.8C46.4 28.8 48.8 28.8 51.2 28.9C53.6 29.0 56.0 29.4 58.4 29.4C60.8 29.4 63.2 29.0 65.6 28.9C68.0 28.7 70.4 28.5 72.8 28.6C75.2 28.7 78.8 29.3 80.0 29.4" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M45 50H37M47.6 43.6L41.6 37.6M54 41V35" style="fill:none;stroke:var(--mkt)" stroke-width="4.5" /><path d="M54.0 50.0Q53.3 70.0 54.0 90.0Q58.4 85.3 63.3 81.3Q66.3 89.0 70.3 96.3Q73.9 94.4 77.7 93.1Q74.7 85.7 70.7 78.7Q76.8 78.4 83.0 79.0Q69.0 64.0 54.0 50.0Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.2"/></g></symbol></svg>
+<div id="top">
+  <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Show or hide sessions (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
+  <div class="sp" id="drag"></div>
+  <fieldset id="seg" aria-label="Layout">
+    <button type="button" data-l="focus" title="Focus (⌃⌘1)" aria-pressed="true">Focus</button>
+    <button type="button" data-l="split" title="Split (⌃⌘2)" aria-pressed="false">Split</button>
+    <button type="button" data-l="grid" title="Grid (⌃⌘3)" aria-pressed="false">Grid</button>
+  </fieldset>
+  <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
+  <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
+</div>
+<div id="main">
+  <nav id="side" aria-label="Sessions"><ul id="list"></ul></nav>
+  <div id="stage" class="single">
+    <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s">A session shows here when it starts. Runs nobody opens cost nothing.</div></div>
+    <div id="keys" role="dialog" aria-label="Keys">
+      <kbd>⌘\</kbd><span>Sessions</span>
+      <kbd>⌃⌘1 2 3</kbd><span>Focus, Split, Grid</span>
+      <kbd>⌘⌥ arrows</kbd><span>Next pane</span>
+      <kbd>⌘⇧↩</kbd><span>Maximize a pane</span>
+      <kbd>⌘⌥1–9</kbd><span>Session by row</span>
+      <kbd>⌘⇧T</kbd><span>Own window, dock back</span>
+      <kbd>⌘⇧P</kbd><span>Pause all</span>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const list = $('list'), stage = $('stage');
+const app = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.stringify(m)); } catch {} };
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const CAP = { focus: 1, split: 2, grid: 9 };
+const ICON = {
+  pause: '<path d="M6 4v8M10 4v8"/>',
+  play: '<path d="M5.5 3.5v9l7-4.5z"/>',
+  win: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6h12"/>',
+  tear: '<path d="M9 2.5h4.5V7M13.5 2.5 8 8M6.5 3.5H4A1.5 1.5 0 0 0 2.5 5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5"/>',
+  max: '<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>',
+  min: '<path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/>',
+  x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+};
+const icon = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
+
+// --- state ------------------------------------------------------------------------
+/** id → row from the app; plus `ended` (ms) once the session left */
+const rows = new Map();
+/** the order rows came in; needs-you rows sort first */
+let order = [];
+let layout = CAP[store.get('hub.layout', 'focus')] ? store.get('hub.layout', 'focus') : 'focus';
+/** placed panes, by key (`id`, or `id#own` for a second view of one session) */
+let cells = [];
+let cur = 0, max = false, hubOn = false, side = store.get('hub.side', '1') === '1';
+/** key → {el, frame, url, title, at} ; a pane out of the layout stays a while, hidden, for a quick return */
+const panes = new Map();
+const KEEP = 4;
+const idOf = (key) => key.split('#')[0];
+
+function sorted() {
+  return order.filter((id) => rows.has(id)).sort((a, b) => (rows.get(b).needs ? 1 : 0) - (rows.get(a).needs ? 1 : 0));
+}
+/** a session that can have a pane now */
+const placeable = (id) => { const r = rows.get(id); return !!r && !!r.url && !r.torn && !r.ended && !r.moved; };
+
+// --- the app's words ----------------------------------------------------------------
+window.hub = {
+  recv(m) {
+    switch (m.t) {
+      case 'all':
+        for (const r of m.rows) put(r);
+        hubOn = !!m.visible;
+        fill(); render();
+        break;
+      case 'row': put(m.row); fill(); render(); break;
+      case 'gone': end(m.id); break;
+      case 'show': show(m.id); break;
+      case 'visible': hubOn = !!m.on; render(); break;
+      case 'clip': {
+        const p = panes.get(cells[cur]);
+        if (p && idOf(cells[cur]) === m.id) p.frame.contentWindow?.postMessage({ hub: { t: 'clip', text: m.text } }, '*');
+        break;
+      }
+    }
+  },
+};
+function put(r) {
+  const was = rows.get(r.id);
+  if (!was) order.push(r.id);
+  rows.set(r.id, r);
+  // a lazy run's live view just came up because a person opened it: show it
+  if (was && !was.url && r.url && opening.has(r.id)) { opening.delete(r.id); show(r.id); }
+  // a session's viewer moved: its panes reload on the new address
+  if (was?.url && r.url && was.url !== r.url) for (const [k, p] of panes) if (idOf(k) === r.id) drop(k);
+  if (!placeable(r.id)) cells = cells.filter((k) => idOf(k) !== r.id);
+}
+function end(id) {
+  const r = rows.get(id);
+  if (!r) return;
+  r.ended = Date.now();
+  render();
+  // the row dims, then goes; its pane shows "The session ended" until then
+  setTimeout(() => {
+    const el = list.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    el?.classList.add('out');
+    setTimeout(() => {
+      if (!rows.get(id)?.ended) return;
+      rows.delete(id); order = order.filter((x) => x !== id);
+      cells = cells.filter((k) => idOf(k) !== id);
+      for (const k of [...panes.keys()]) if (idOf(k) === id) drop(k);
+      fill(); render();
+    }, 150);
+  }, 3000);
+}
+
+// --- layout --------------------------------------------------------------------------
+/** fill free cells with sessions not on screen, in row order */
+function fill() {
+  cells = cells.filter((k) => placeable(idOf(k)));
+  const cap = CAP[layout];
+  if (cells.length > cap) cells = cells.slice(0, cap);
+  for (const id of sorted()) {
+    if (cells.length >= cap) break;
+    if (placeable(id) && !cells.some((k) => idOf(k) === id)) cells.push(id);
+  }
+  cur = Math.min(cur, Math.max(0, cells.length - 1));
+  if (max && !cells[cur]) max = false;
+}
+function setLayout(l) {
+  if (!CAP[l]) return;
+  layout = l; max = false; store.set('hub.layout', l);
+  fill(); render();
+}
+/** bento cells, in fractions of the stage */
+function rects(n) {
+  if (n <= 1) return [[0, 0, 1, 1]];
+  if (n === 2) return [[0, 0, .5, 1], [.5, 0, .5, 1]];
+  if (n === 3) return [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]];
+  if (n === 4) return [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]];
+  const cols = 3, rowsN = Math.ceil(n / cols), out = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), c = i - r * cols;
+    out.push([c / inRow, r / rowsN, 1 / inRow, 1 / rowsN]);
+  }
+  return out;
+}
+/** what a pane's viewer needs: tiles scale frames and never resize the page; one full pane sets the viewport */
+function embedOf(key) {
+  const i = cells.indexOf(key), single = max ? i === cur : cells.length === 1 && layout === 'focus';
+  return { t: 'embed', tile: i < 0 ? true : !single, on: hubOn && i >= 0 && (!max || i === cur) };
+}
+
+// --- panes -------------------------------------------------------------------------
+function pane(key) {
+  let p = panes.get(key);
+  const r = rows.get(idOf(key));
+  if (p) return p;
+  const el = document.createElement('div');
+  el.className = 'pane';
+  el.innerHTML = `<div class="ph" draggable="true"><span class="nm"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div>`;
+  const frame = document.createElement('iframe');
+  // the viewer keeps its own token, Host and Origin checks: the frame's origin is the session's
+  const u = new URL(r.url);
+  u.searchParams.set('embed', '1');
+  if (key.includes('#')) u.searchParams.set('view', 'own');
+  frame.src = u.href;
+  frame.title = r.site;
+  frame.addEventListener('load', () => frame.contentWindow?.postMessage({ hub: embedOf(key) }, '*'));
+  el.append(frame);
+  el.querySelector('.ph').addEventListener('click', (e) => {
+    const a = e.target.closest('button')?.dataset.a;
+    const i = cells.indexOf(key);
+    if (i >= 0) cur = i;
+    if (a === 'max') toggleMax();
+    else if (a === 'tear') app({ t: 'tear', id: idOf(key) });
+    else if (a === 'x') { cells = cells.filter((k) => k !== key); render(); }
+    else render();
+  });
+  dragPane(el, key);
+  stage.append(el);
+  p = { el, frame, url: r.url, title: '', at: Date.now() };
+  panes.set(key, p);
+  requestAnimationFrame(() => el.classList.add('in'));
+  return p;
+}
+function drop(key) {
+  const p = panes.get(key);
+  if (!p) return;
+  panes.delete(key);
+  p.el.classList.remove('in');
+  setTimeout(() => p.el.remove(), 150);
+}
+/** a pane's header onto another pane swaps them; a row onto a pane puts that session there */
+function dragPane(el, key) {
+  const ph = el.querySelector('.ph');
+  ph.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'move'; });
+}
+stage.addEventListener('dragover', (e) => {
+  const t = target(e);
+  for (const p of panes.values()) p.el.classList.toggle('drop', p.el === t?.el);
+  if (t) e.preventDefault();
+});
+stage.addEventListener('dragleave', (e) => { if (!stage.contains(e.relatedTarget)) for (const p of panes.values()) p.el.classList.remove('drop'); });
+stage.addEventListener('drop', (e) => {
+  e.preventDefault();
+  for (const p of panes.values()) p.el.classList.remove('drop');
+  const t = target(e), from = e.dataTransfer.getData('text/plain');
+  if (!t) return;
+  const ti = cells.indexOf(t.key);
+  if (from.startsWith('row:')) {
+    const id = from.slice(4);
+    if (!placeable(id)) return;
+    const at = cells.indexOf(id);
+    if (at >= 0) [cells[at], cells[ti]] = [cells[ti], cells[at]]; else cells[ti] = id;
+    cur = ti;
+  } else {
+    const fi = cells.indexOf(from);
+    if (fi < 0 || fi === ti) return;
+    [cells[fi], cells[ti]] = [cells[ti], cells[fi]];
+    cur = ti;
+  }
+  render();
+});
+function target(e) {
+  const el = e.target.closest?.('.pane');
+  for (const [key, p] of panes) if (p.el === el && cells.includes(key)) return { key, el };
+  return null;
+}
+
+// --- render --------------------------------------------------------------------------
+function render() {
+  document.documentElement.classList.toggle('noside', !side);
+  $('sidebtn').setAttribute('aria-pressed', String(side));
+  for (const b of $('seg').children) b.setAttribute('aria-pressed', String(b.dataset.l === layout));
+  const single = max || (cells.length <= 1 && layout === 'focus');
+  stage.classList.toggle('single', single);
+  stage.classList.toggle('grid', !single);
+  $('pauseall').disabled = ![...rows.values()].some((r) => r.pausable && !r.ended && !r.moved);
+  renderRows();
+  // panes
+  const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : 6;
+  const R = rects(cells.length);
+  cells.forEach((key, i) => {
+    const p = pane(key);
+    const r = rows.get(idOf(key));
+    p.at = Date.now();
+    p.el.querySelector('.nm').textContent = r.site;
+    p.el.querySelector('.tt').textContent = p.title || r.state?.title || '';
+    p.el.classList.toggle('cur', i === cur && cells.length > 1);
+    const hidden = max && i !== cur;
+    p.el.classList.toggle('off', hidden);
+    p.el.querySelector('[data-a=max]').innerHTML = icon(max ? 'min' : 'max');
+    const [x, y, w, h] = max ? [0, 0, 1, 1] : R[i];
+    Object.assign(p.el.style, {
+      left: `${Math.round(x * W + gap)}px`, top: `${Math.round(y * H + gap)}px`,
+      width: `${Math.round(w * W - gap * (x + w >= .999 ? 2 : 1))}px`, height: `${Math.round(h * H - gap * (y + h >= .999 ? 2 : 1))}px`,
+      zIndex: i === cur ? 1 : 0,
+    });
+  });
+  // panes out of the layout: hidden and off screen, the oldest go
+  const out = [...panes.entries()].filter(([k]) => !cells.includes(k)).sort((a, b) => b[1].at - a[1].at);
+  out.forEach(([k, p], i) => { if (i >= KEEP || !placeable(idOf(k))) drop(k); else p.el.classList.add('off'); });
+  for (const [k, p] of panes) p.frame.contentWindow?.postMessage({ hub: embedOf(k) }, '*');
+  $('empty').classList.toggle('on', cells.length === 0);
+  $('empty').querySelector('.h').textContent = rows.size ? 'Pick a session' : 'No sessions';
+  $('empty').querySelector('.s').textContent = rows.size
+    ? 'Open a run from the list, or drag a row here.'
+    : 'A session shows here when it starts. Runs nobody opens cost nothing.';
+}
+
+const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
+function stateOf(r) {
+  if (r.ended) return ['idle', 'Ended'];
+  if (r.moved) return ['idle', 'In Chrome'];
+  if (r.needs) return ['needs', 'Needs you'];
+  if (r.lazy && !r.url) return ['idle', 'Not watched'];
+  if (r.state?.held) return ['held', 'Paused'];
+  if (r.state?.agent) return ['work', 'Working'];
+  return ['idle', r.url ? 'Live' : 'Starting'];
+}
+function renderRows() {
+  const ids = sorted();
+  // FLIP: a row that moves (needs you goes to the top) slides there
+  const before = new Map([...list.children].map((el) => [el.dataset.id, el.getBoundingClientRect().top]));
+  const keep = new Set(ids);
+  for (const el of [...list.children]) if (!keep.has(el.dataset.id)) el.remove();
+  const onIds = new Set(cells.map(idOf));
+  ids.forEach((id, i) => {
+    const r = rows.get(id);
+    let el = list.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!el) {
+      el = document.createElement('li');
+      el.className = 'row'; el.dataset.id = id; el.tabIndex = 0; el.draggable = true;
+      el.innerHTML = '<div class="site"></div><div class="acts"></div><div class="meta"></div><div class="why"></div><div class="title"></div>';
+      el.addEventListener('click', (e) => { const a = e.target.closest('button')?.dataset.a; if (a) act(id, a); else show(id); });
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) show(id); });
+      el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', `row:${id}`); e.dataTransfer.effectAllowed = 'move'; });
+      el.style.opacity = '0';
+      requestAnimationFrame(() => { el.style.opacity = ''; });
+    }
+    if (list.children[i] !== el) list.insertBefore(el, list.children[i] ?? null);
+    const [dot, word] = stateOf(r);
+    el.classList.toggle('needs', !!r.needs && !r.ended);
+    el.classList.toggle('ended', !!r.ended);
+    el.classList.toggle('on', onIds.has(id) && hubOn);
+    el.querySelector('.site').innerHTML = (r.torn ? icon('win') : r.lazy ? icon('eye') : '');
+    el.querySelector('.site').append(document.createTextNode(r.site || 'session'));
+    el.querySelector('.meta').innerHTML = `<span class="dot ${dot}"></span><span class="w"></span><span>·</span><span class="t" data-since="${Number(r.since) || 0}"></span><span>·</span><span class="k"></span>`;
+    el.querySelector('.meta .w').textContent = word;
+    el.querySelector('.why').textContent = r.needs && !r.ended ? r.needs : '';
+    el.querySelector('.meta .t').textContent = ago(r.since);
+    el.querySelector('.meta .k').textContent = r.kind || '';
+    el.querySelector('.title').textContent = r.state?.title || '';
+    const acts = el.querySelector('.acts');
+    let html = '';
+    if (r.ended) html = '';
+    else if (r.moved) html = r.back ? '<button type="button" class="rb" data-a="back">Bring back</button>' : '';
+    else if (r.lazy && !r.url) html = '<button type="button" class="rb" data-a="watch">Open</button>';
+    else if (r.pausable) html = `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
+    if (acts.dataset.h !== html) { acts.innerHTML = html; acts.dataset.h = html; }
+  });
+  if (!ids.length && !$('sideempty')) list.insertAdjacentHTML('beforeend', '<div id="sideempty">No sessions yet.</div>');
+  if (ids.length) $('sideempty')?.remove();
+  for (const el of list.children) {
+    const t0 = before.get(el.dataset.id);
+    if (t0 === undefined) continue;
+    const d = t0 - el.getBoundingClientRect().top;
+    if (!d) continue;
+    el.style.transition = 'none'; el.style.transform = `translateY(${d}px)`;
+    requestAnimationFrame(() => { el.style.transition = ''; el.style.transform = ''; });
+  }
+}
+setInterval(() => { for (const t of list.querySelectorAll('.t[data-since]')) t.textContent = ago(Number(t.dataset.since)); }, 1000);
+
+// --- actions -------------------------------------------------------------------------
+const opening = new Set();
+function act(id, a) {
+  const r = rows.get(id);
+  if (!r) return;
+  if (a === 'watch') { opening.add(id); app({ t: 'watch', id }); }
+  else if (a === 'pause') app({ t: 'pause', id, held: !r.state?.held });
+  else if (a === 'back') app({ t: 'back', id });
+}
+/** put a session in front: its torn window, its pane, or a pane it takes over */
+function show(id) {
+  const r = rows.get(id);
+  if (!r || r.ended) return;
+  if (r.torn) return app({ t: 'tear', id });
+  if (r.lazy && !r.url) return act(id, 'watch');
+  if (!placeable(id)) return;
+  const at = cells.findIndex((k) => idOf(k) === id);
+  if (at >= 0) cur = at;
+  else if (cells.length < CAP[layout]) { cells.push(id); cur = cells.length - 1; }
+  else cells[cur] = id;
+  if (max) max = cells[cur] === id;
+  render();
+  focusPane();
+}
+function focusPane() {
+  const p = panes.get(cells[cur]);
+  if (!p) return;
+  p.frame.focus();
+  p.frame.contentWindow?.postMessage({ hub: { t: 'focus' } }, '*');
+}
+function toggleMax() { if (cells.length > 1 || max) { max = !max; render(); focusPane(); } }
+function move(code) {
+  if (cells.length < 2) return;
+  const R = rects(cells.length), [x, y, w, h] = R[cur], cx = x + w / 2, cy = y + h / 2;
+  let best = -1, bd = Infinity;
+  R.forEach(([x2, y2, w2, h2], i) => {
+    if (i === cur) return;
+    const dx = x2 + w2 / 2 - cx, dy = y2 + h2 / 2 - cy;
+    const ok = code === 'ArrowLeft' ? dx < -.01 : code === 'ArrowRight' ? dx > .01 : code === 'ArrowUp' ? dy < -.01 : dy > .01;
+    const d = Math.hypot(dx, dy);
+    if (ok && d < bd) { bd = d; best = i; }
+  });
+  if (best < 0) return;
+  cur = best;
+  if (max) render();
+  render(); focusPane();
+}
+function key(k) {
+  const { code, shift, alt, ctrl } = k;
+  if (!shift && !alt && !ctrl && code === 'Backslash') { side = !side; store.set('hub.side', side ? '1' : '0'); render(); return true; }
+  if (ctrl && !alt && !shift && /^Digit[1-3]$/.test(code)) { setLayout(['focus', 'split', 'grid'][Number(code.slice(5)) - 1]); return true; }
+  if (alt && !ctrl && !shift && /^Arrow/.test(code)) { move(code); return true; }
+  if (alt && !ctrl && !shift && /^Digit[1-9]$/.test(code)) { const id = sorted()[Number(code.slice(5)) - 1]; if (id) show(id); return true; }
+  if (shift && !alt && !ctrl && code === 'Enter') { toggleMax(); return true; }
+  if (shift && !alt && !ctrl && code === 'KeyT') { const id = cells[cur] && idOf(cells[cur]); if (id) app({ t: 'tear', id }); return true; }
+  if (shift && !alt && !ctrl && code === 'KeyP') { app({ t: 'pause-all' }); return true; }
+  return false;
+}
+addEventListener('keydown', (e) => {
+  if (e.metaKey && key({ code: e.code, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey })) e.preventDefault();
+  else if (e.key === 'Escape') keys(false);
+});
+// a pane's words: only from a frame that is one of our panes
+addEventListener('message', (e) => {
+  const m = e.data && typeof e.data === 'object' ? e.data.ab : null;
+  if (!m || typeof m.t !== 'string') return;
+  const hit = [...panes.entries()].find(([, p]) => p.frame.contentWindow === e.source);
+  if (!hit) return;
+  const [k, p] = hit;
+  if (m.t === 'focus') { const i = cells.indexOf(k); if (i >= 0 && i !== cur) { cur = i; render(); } }
+  else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; }
+  else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
+  else if (m.t === 'key') key(m);
+});
+
+// --- chrome ----------------------------------------------------------------------------
+$('sidebtn').addEventListener('click', () => key({ code: 'Backslash' }));
+for (const b of $('seg').children) b.addEventListener('click', () => setLayout(b.dataset.l));
+$('pauseall').addEventListener('click', () => app({ t: 'pause-all' }));
+function keys(on = !$('keys').classList.contains('on')) { $('keys').classList.toggle('on', on); $('keysbtn').setAttribute('aria-expanded', String(on)); }
+$('keysbtn').addEventListener('click', () => keys());
+// the bar drags the window; a double click zooms it
+for (const el of [$('top'), $('drag')]) {
+  el.addEventListener('mousedown', (e) => { if (e.target === e.currentTarget && e.button === 0 && e.detail === 1) app({ t: 'drag' }); });
+  el.addEventListener('dblclick', (e) => { if (e.target === e.currentTarget) app({ t: 'zoom' }); });
+}
+new ResizeObserver(() => render()).observe(stage);
+render();
+app({ t: 'ready' });
+</script>
+</body>
+</html>

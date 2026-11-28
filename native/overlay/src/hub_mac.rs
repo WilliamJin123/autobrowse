@@ -1,0 +1,1014 @@
+//! The live hub (designs/2026-11-25-live-view.md §Hub): `overlay-host hub <sock> <page>`, one per Mac
+//! user. One window shows every session's viewer (iframes in the hub page); a session can tear off to
+//! its own window and dock back. It never activates itself; it never drives a page.
+//! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved
+//! hub → session: hello {v,pid}, watch, visible {on}, picked, opened, later, pause {held?}, back
+//! hub page ipc: ready, watch, pause, pause-all, tear, dock, back, drag, zoom
+//! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
+//! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
+use block2::RcBlock;
+use dispatch2::DispatchQueue;
+use objc2::rc::{Retained, autoreleasepool};
+use objc2::runtime::AnyObject;
+use objc2::{MainThreadMarker, MainThreadOnly, class, define_class, msg_send, sel};
+use objc2_app_kit::{
+    NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy,
+    NSBackingStoreType, NSColor, NSEventModifierFlags, NSMenu, NSMenuItem, NSPanel, NSPasteboard,
+    NSPasteboardTypeString, NSRequestUserAttentionType, NSRunningApplication, NSScreen, NSWindow,
+    NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+};
+use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
+use raw_window_handle::{
+    AppKitWindowHandle, HandleError, HasWindowHandle, RawWindowHandle, WindowHandle,
+};
+use serde_json::{Map, Value, json};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::ptr::NonNull;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use wry::http::Response;
+use wry::{WebView, WebViewBuilder};
+
+const VERSION: u64 = 1;
+/// A line past this is not a session's: the link drops.
+const LINE_MAX: u64 = 1_000_000;
+/// The hub quits this long after its last session leaves.
+const IDLE: Duration = Duration::from_secs(30);
+
+enum Ev {
+    Join(u64, UnixStream),
+    Line(u64, Map<String, Value>),
+    Leave(u64),
+    /// the hub page's own frame
+    Page(String),
+    /// a pane: (its frame's URL, body)
+    Pane(String, String),
+    /// a torn-off window: (session id, body)
+    Torn(String, String),
+    Toast(String),
+    Picked(u64, Value, Vec<String>),
+    Tick,
+}
+
+struct ViewHandle(NonNull<std::ffi::c_void>);
+
+impl HasWindowHandle for ViewHandle {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        let raw = RawWindowHandle::AppKit(AppKitWindowHandle::new(self.0));
+        Ok(unsafe { WindowHandle::borrow_raw(raw) })
+    }
+}
+
+define_class!(
+    // never key: a click on the toast must not take the person's keyboard
+    #[unsafe(super(NSPanel))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "AutobrowseHubToast"]
+    struct Toast;
+
+    impl Toast {
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(canBecomeMainWindow))]
+        fn can_become_main(&self) -> bool {
+            false
+        }
+    }
+);
+
+define_class!(
+    // every window's delegate and the app's: close hides or docks back, a Dock click shows the hub
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "AutobrowseHubDelegate"]
+    struct Delegate;
+
+    impl Delegate {
+        #[unsafe(method(windowShouldClose:))]
+        fn should_close(&self, sender: &AnyObject) -> bool {
+            let ptr = sender as *const AnyObject as usize;
+            with(|h| {
+                if h.win_ptr() == ptr {
+                    // the sessions live on: the window only hides
+                    h.win.orderOut(None);
+                    h.visibility();
+                } else if let Some(id) = h.torn_of(ptr) {
+                    h.dock(&id);
+                }
+            });
+            false
+        }
+
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn occlusion(&self, _note: &AnyObject) {
+            with(|h| h.visibility());
+        }
+
+        #[unsafe(method(applicationShouldTerminate:))]
+        fn should_terminate(&self, _app: &AnyObject) -> usize {
+            // Quit hides: sessions own their runs; the hub leaves on its own once they go
+            with(|h| {
+                h.win.orderOut(None);
+                h.visibility();
+            });
+            // NSTerminateCancel
+            0
+        }
+
+        #[unsafe(method(applicationDidFinishLaunching:))]
+        fn launched(&self, _note: &AnyObject) {
+            // sessions only now: a window ordered in before launch ends makes AppKit activate the app
+            // (4 in 15 launches, measured); a waiting session sits in the socket's backlog
+            if let Some(l) = LISTENER.with(|l| l.borrow_mut().take()) {
+                serve(l);
+            }
+        }
+
+        #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
+        fn reopen(&self, _app: &AnyObject, _visible: bool) -> bool {
+            // the person clicked the Dock icon: they asked for it
+            with(|h| h.front(None));
+            true
+        }
+    }
+);
+
+struct Torn {
+    win: Retained<NSWindow>,
+    web: WebView,
+    visible: bool,
+}
+
+struct Session {
+    conn: u64,
+    out: UnixStream,
+    /// the `add` fields
+    add: Map<String, Value>,
+    /// the viewer's address: http://127.0.0.1:<port>/…, or none (lazy, ended live view)
+    url: Option<String>,
+    state: Map<String, Value>,
+    needs: String,
+    moved: bool,
+    since: u64,
+    torn: Option<Torn>,
+    /// the last `visible` sent
+    seen: Option<bool>,
+}
+
+struct Hub {
+    mtm: MainThreadMarker,
+    sock: String,
+    win: Retained<NSWindow>,
+    web: WebView,
+    toast: Retained<Toast>,
+    toast_web: WebView,
+    toast_page: String,
+    toast_for: Option<String>,
+    /// conn → session id
+    conns: HashMap<u64, String>,
+    /// pending writers before `add`
+    fresh: HashMap<u64, UnixStream>,
+    sessions: HashMap<String, Session>,
+    order: Vec<String>,
+    ready: bool,
+    shown: bool,
+    hub_visible: bool,
+    attention: isize,
+    empty_since: Option<Instant>,
+    delegate: Retained<Delegate>,
+}
+
+thread_local! {
+    static HUB: RefCell<Option<Hub>> = const { RefCell::new(None) };
+    /// bound in `run`, served once launch ends
+    static LISTENER: RefCell<Option<UnixListener>> = const { RefCell::new(None) };
+}
+
+fn with(f: impl FnOnce(&mut Hub)) {
+    HUB.with(|h| {
+        if let Ok(mut h) = h.try_borrow_mut()
+            && let Some(h) = h.as_mut()
+        {
+            f(h)
+        }
+    })
+}
+
+fn post(ev: Ev) {
+    DispatchQueue::main().exec_async(move || autoreleasepool(|_| with(|h| h.on(ev))));
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// `http://127.0.0.1:<port>/…` → `127.0.0.1:<port>`; anything else is no viewer of ours.
+fn local_origin(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("http://127.0.0.1:")?;
+    let port = rest.split(['/', '?', '#']).next()?;
+    (!port.is_empty() && port.len() <= 5 && port.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| &url[7..7 + 10 + port.len()])
+}
+
+fn pasteboard_read() -> String {
+    let pb = NSPasteboard::generalPasteboard();
+    unsafe { pb.stringForType(NSPasteboardTypeString) }
+        .map(|s| s.to_string())
+        .unwrap_or_default()
+}
+
+fn pasteboard_write(text: &str) {
+    let pb = NSPasteboard::generalPasteboard();
+    pb.clearContents();
+    unsafe { pb.setString_forType(&NSString::from_str(text), NSPasteboardTypeString) };
+}
+
+/// JSON for a `<script>` or an evaluated call: `<` never closes the script.
+fn js(v: &Value) -> String {
+    v.to_string().replace('<', "\\u003c")
+}
+
+fn send(out: &mut UnixStream, v: &Value) {
+    let _ = writeln!(out, "{v}");
+}
+
+impl Hub {
+    fn win_ptr(&self) -> usize {
+        Retained::as_ptr(&self.win) as usize
+    }
+
+    fn torn_of(&self, ptr: usize) -> Option<String> {
+        self.sessions
+            .iter()
+            .find(|(_, s)| {
+                s.torn
+                    .as_ref()
+                    .is_some_and(|t| Retained::as_ptr(&t.win) as usize == ptr)
+            })
+            .map(|(id, _)| id.clone())
+    }
+
+    /// To the hub page; dropped before it says `ready` (it asks for the whole list then).
+    fn page(&self, v: Value) {
+        if self.ready {
+            let _ = self.web.evaluate_script(&format!("window.hub&&hub.recv({})", js(&v)));
+        }
+    }
+
+    fn row(&self, id: &str) -> Option<Value> {
+        let s = self.sessions.get(id)?;
+        let mut r = s.add.clone();
+        r.insert("url".into(), json!(s.url));
+        r.insert("state".into(), Value::Object(s.state.clone()));
+        r.insert("needs".into(), json!(s.needs));
+        r.insert("moved".into(), json!(s.moved));
+        r.insert("since".into(), json!(s.since));
+        r.insert("torn".into(), json!(s.torn.is_some()));
+        Some(Value::Object(r))
+    }
+
+    fn push_row(&self, id: &str) {
+        if let Some(r) = self.row(id) {
+            self.page(json!({"t": "row", "row": r}));
+        }
+    }
+
+    fn tell(&mut self, id: &str, v: Value) {
+        if let Some(s) = self.sessions.get_mut(id) {
+            send(&mut s.out, &v);
+        }
+    }
+
+    /// Only on the person's ask (toast Open, Dock click, a session's `front`): never on a page event.
+    fn front(&mut self, id: Option<&str>) {
+        NSRunningApplication::currentApplication()
+            .activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows);
+        let torn = id.and_then(|id| self.sessions.get(id)).and_then(|s| s.torn.as_ref());
+        if let Some(t) = torn {
+            t.win.makeKeyAndOrderFront(None);
+            // keys reach the page only through a first-responder webview
+            let _ = t.web.focus();
+        } else {
+            self.win.makeKeyAndOrderFront(None);
+            let _ = self.web.focus();
+            self.shown = true;
+            if let Some(id) = id {
+                self.page(json!({"t": "show", "id": id}));
+            }
+        }
+        self.calm();
+        self.visibility();
+    }
+
+    fn calm(&mut self) {
+        if self.attention != 0 {
+            NSApplication::sharedApplication(self.mtm).cancelUserAttentionRequest(self.attention);
+            self.attention = 0;
+        }
+        self.toast.orderOut(None);
+        self.toast_for = None;
+    }
+
+    /// Each session's `visible`: its torn window's, else the hub window's.
+    fn visibility(&mut self) {
+        // NSWindowOcclusionStateVisible = 1 << 1
+        let hub_on = self.shown && self.win.isVisible() && self.win.occlusionState().0 & 2 != 0;
+        if hub_on != self.hub_visible {
+            self.hub_visible = hub_on;
+            self.page(json!({"t": "visible", "on": hub_on}));
+        }
+        for s in self.sessions.values_mut() {
+            let on = match s.torn.as_mut() {
+                Some(t) => {
+                    t.visible = t.win.isVisible() && t.win.occlusionState().0 & 2 != 0;
+                    t.visible
+                }
+                None => hub_on,
+            };
+            if s.seen != Some(on) {
+                s.seen = Some(on);
+                send(&mut s.out, &json!({"t": "visible", "on": on}));
+            }
+        }
+    }
+
+    fn on(&mut self, ev: Ev) {
+        match ev {
+            Ev::Join(conn, out) => {
+                self.fresh.insert(conn, out);
+            }
+            Ev::Line(conn, o) => self.line(conn, o),
+            Ev::Leave(conn) => {
+                self.fresh.remove(&conn);
+                if let Some(id) = self.conns.remove(&conn)
+                    && self.sessions.get(&id).is_some_and(|s| s.conn == conn)
+                {
+                    self.drop_session(&id);
+                }
+            }
+            Ev::Page(s) => self.from_page(s),
+            Ev::Pane(url, s) => self.from_pane(&url, s),
+            Ev::Torn(id, s) => self.from_torn(&id, s),
+            Ev::Toast(s) => self.from_toast(s),
+            Ev::Picked(conn, id, paths) => {
+                if let Some(sid) = self.conns.get(&conn).cloned() {
+                    self.tell(&sid, json!({"t": "picked", "id": id, "paths": paths}));
+                }
+            }
+            Ev::Tick => self.tick(),
+        }
+    }
+
+    fn drop_session(&mut self, id: &str) {
+        if let Some(s) = self.sessions.remove(id)
+            && let Some(t) = s.torn
+        {
+            t.win.orderOut(None);
+        }
+        self.order.retain(|x| x != id);
+        if self.toast_for.as_deref() == Some(id) {
+            self.calm();
+        }
+        self.page(json!({"t": "gone", "id": id}));
+        if self.sessions.is_empty() {
+            self.empty_since = Some(Instant::now());
+        }
+    }
+
+    fn line(&mut self, conn: u64, o: Map<String, Value>) {
+        let s = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        if s("t") == "add" {
+            let Some(out) = self.fresh.remove(&conn) else { return };
+            let id = s("id");
+            if id.is_empty() || id.len() > 200 {
+                return;
+            }
+            // the same session on a new link: the old one is stale
+            if self.sessions.contains_key(&id) {
+                self.drop_session(&id);
+            }
+            let mut add = Map::new();
+            for k in ["id", "site", "kind", "profile", "lazy", "pausable", "back"] {
+                if let Some(v) = o.get(k) {
+                    add.insert(k.into(), v.clone());
+                }
+            }
+            self.conns.insert(conn, id.clone());
+            self.sessions.insert(
+                id.clone(),
+                Session {
+                    conn,
+                    out,
+                    add,
+                    url: None,
+                    state: Map::new(),
+                    needs: String::new(),
+                    moved: false,
+                    since: now_ms(),
+                    torn: None,
+                    seen: None,
+                },
+            );
+            self.order.push(id.clone());
+            self.empty_since = None;
+            if !self.shown {
+                // behind every window: it opens in the background, the Dock icon brings it
+                self.win.orderBack(None);
+                self.shown = true;
+            }
+            self.push_row(&id);
+            self.visibility();
+            return;
+        }
+        let Some(id) = self.conns.get(&conn).cloned() else { return };
+        match s("t").as_str() {
+            "url" => {
+                let url = o
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .filter(|u| local_origin(u).is_some())
+                    .map(str::to_string);
+                if let Some(sess) = self.sessions.get_mut(&id) {
+                    sess.url = url.clone();
+                    match (&sess.torn, &url) {
+                        (Some(t), Some(u)) => {
+                            let _ = t.web.load_url(u);
+                        }
+                        (Some(_), None) => {
+                            if let Some(t) = sess.torn.take() {
+                                t.win.orderOut(None);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                self.push_row(&id);
+            }
+            "state" => {
+                if let Some(sess) = self.sessions.get_mut(&id) {
+                    let mut st = Map::new();
+                    for k in ["title", "url", "held", "agent"] {
+                        if let Some(v) = o.get(k) {
+                            st.insert(k.into(), v.clone());
+                        }
+                    }
+                    sess.state = st;
+                }
+                self.push_row(&id);
+            }
+            "attention" => {
+                let why = s("why");
+                if let Some(sess) = self.sessions.get_mut(&id) {
+                    sess.needs = why.clone();
+                }
+                self.push_row(&id);
+                self.ask(&id, &why);
+            }
+            "calm" => {
+                if let Some(sess) = self.sessions.get_mut(&id) {
+                    sess.needs.clear();
+                }
+                self.push_row(&id);
+                if self.toast_for.as_deref() == Some(id.as_str()) {
+                    self.calm();
+                }
+            }
+            "clip" => pasteboard_write(&s("text")),
+            "pick" => self.pick(
+                conn,
+                o.get("id").cloned().unwrap_or(Value::Null),
+                o.get("multiple").and_then(Value::as_bool).unwrap_or(false),
+            ),
+            "front" => self.front(Some(&id)),
+            "moved" => {
+                if let Some(sess) = self.sessions.get_mut(&id) {
+                    sess.moved = true;
+                    sess.url = None;
+                    if let Some(t) = sess.torn.take() {
+                        t.win.orderOut(None);
+                    }
+                    if let Some(b) = o.get("back") {
+                        sess.add.insert("back".into(), b.clone());
+                    }
+                }
+                self.push_row(&id);
+            }
+            _ => {}
+        }
+    }
+
+    /// The toast and the Dock bounce, named by site; text only.
+    fn ask(&mut self, id: &str, why: &str) {
+        let site = self
+            .sessions
+            .get(id)
+            .and_then(|s| s.add.get("site"))
+            .and_then(Value::as_str)
+            .unwrap_or("A session")
+            .to_string();
+        let data = js(&json!({"site": site, "why": why}));
+        let _ = self
+            .toast_web
+            .load_html(&self.toast_page.replace("\"__TOAST__\"", &data));
+        self.toast_for = Some(id.to_string());
+        self.place_toast();
+        self.toast.orderFrontRegardless();
+        let app = NSApplication::sharedApplication(self.mtm);
+        // a no-op while we are the active app: the person is already here
+        if self.attention == 0 && !app.isActive() {
+            self.attention = app.requestUserAttention(NSRequestUserAttentionType::CriticalRequest);
+        }
+    }
+
+    fn from_toast(&mut self, s: String) {
+        let o: Value = serde_json::from_str(&s).unwrap_or(Value::Null);
+        let Some(id) = self.toast_for.clone() else { return };
+        match o.get("t").and_then(Value::as_str) {
+            Some("open") => {
+                self.front(Some(&id));
+                self.tell(&id, json!({"t": "opened"}));
+            }
+            Some("later") => {
+                // the bounce goes too: Later means not now
+                self.calm();
+                self.tell(&id, json!({"t": "later"}));
+            }
+            _ => {}
+        }
+    }
+
+    fn from_page(&mut self, s: String) {
+        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else { return };
+        let id = o.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        match o.get("t").and_then(Value::as_str).unwrap_or("") {
+            "ready" => {
+                self.ready = true;
+                let rows: Vec<Value> = self.order.iter().filter_map(|id| self.row(id)).collect();
+                self.page(json!({"t": "all", "rows": rows, "visible": self.hub_visible}));
+            }
+            "watch" => self.tell(&id, json!({"t": "watch"})),
+            "pause" => {
+                let mut m = json!({"t": "pause"});
+                if let Some(h) = o.get("held").and_then(Value::as_bool) {
+                    m["held"] = json!(h);
+                }
+                self.tell(&id, m);
+            }
+            "pause-all" => {
+                let ids: Vec<String> = self
+                    .sessions
+                    .iter()
+                    .filter(|(_, s)| s.add.get("pausable").and_then(Value::as_bool) == Some(true))
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                for id in ids {
+                    self.tell(&id, json!({"t": "pause", "held": true}));
+                }
+            }
+            "tear" => self.tear(&id),
+            "dock" => self.dock(&id),
+            "back" => self.tell(&id, json!({"t": "back"})),
+            "drag" => {
+                let app = NSApplication::sharedApplication(self.mtm);
+                if let Some(e) = app.currentEvent() {
+                    self.win.performWindowDragWithEvent(&e);
+                }
+            }
+            "zoom" => self.win.zoom(None),
+            _ => {}
+        }
+    }
+
+    /// A pane's ask: its session is the one whose viewer has the frame's host and port.
+    fn from_pane(&mut self, frame: &str, s: String) {
+        let Some(origin) = local_origin(frame) else { return };
+        let Some(id) = self
+            .sessions
+            .iter()
+            .find(|(_, x)| x.url.as_deref().and_then(local_origin) == Some(origin))
+            .map(|(id, _)| id.clone())
+        else {
+            return;
+        };
+        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else { return };
+        match o.get("t").and_then(Value::as_str).unwrap_or("") {
+            "clip-read" => self.page(json!({"t": "clip", "id": id, "text": pasteboard_read()})),
+            "clip-write" => pasteboard_write(o.get("text").and_then(Value::as_str).unwrap_or("")),
+            _ => {}
+        }
+    }
+
+    fn from_torn(&mut self, id: &str, s: String) {
+        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else { return };
+        let Some(t) = self.sessions.get(id).and_then(|x| x.torn.as_ref()) else { return };
+        match o.get("t").and_then(Value::as_str).unwrap_or("") {
+            "clip-read" => {
+                let text = js(&json!(pasteboard_read()));
+                let _ = t.web.evaluate_script(&format!("window.live&&live.clip({text})"));
+            }
+            "clip-write" => pasteboard_write(o.get("text").and_then(Value::as_str).unwrap_or("")),
+            "title" => t.win.setTitle(&NSString::from_str(
+                o.get("text").and_then(Value::as_str).unwrap_or("autobrowse"),
+            )),
+            "drag" => {
+                let app = NSApplication::sharedApplication(self.mtm);
+                if let Some(e) = app.currentEvent() {
+                    t.win.performWindowDragWithEvent(&e);
+                }
+            }
+            "zoom" => t.win.zoom(None),
+            // ⌘W in a torn window docks it back
+            "hide" => self.dock(id),
+            "key" => {
+                let code = o.get("code").and_then(Value::as_str).unwrap_or("");
+                let shift = o.get("shift").and_then(Value::as_bool).unwrap_or(false);
+                match (code, shift) {
+                    ("KeyT", true) => self.dock(id),
+                    ("KeyP", true) => self.from_page(json!({"t": "pause-all"}).to_string()),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A session's own window: its webview loads the viewer directly.
+    fn tear(&mut self, id: &str) {
+        let Some(sess) = self.sessions.get(id) else { return };
+        if sess.torn.is_some() {
+            return self.front(Some(id));
+        }
+        let Some(url) = sess.url.clone() else { return };
+        let rect = self.win.frame();
+        let r = NSRect::new(
+            NSPoint::new(rect.origin.x + 40.0, rect.origin.y - 40.0),
+            NSSize::new(rect.size.width.max(800.0) - 80.0, rect.size.height.max(600.0) - 40.0),
+        );
+        let win = window(self.mtm, r);
+        unsafe {
+            let _: () = msg_send![&win, setDelegate: &*self.delegate];
+        }
+        let sid = id.to_string();
+        let web = match webview(&win.contentView().expect("content view"), false, move |b, _| {
+            Ev::Torn(sid.clone(), b)
+        }) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("the torn window's webview failed: {e}");
+                return;
+            }
+        };
+        let _ = web.load_url(&url);
+        // the person asked for it: a torn window comes to the front
+        NSRunningApplication::currentApplication()
+            .activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows);
+        win.makeKeyAndOrderFront(None);
+        let _ = web.focus();
+        if let Some(sess) = self.sessions.get_mut(id) {
+            sess.torn = Some(Torn { win, web, visible: true });
+            sess.seen = None;
+        }
+        self.push_row(id);
+        self.visibility();
+    }
+
+    fn dock(&mut self, id: &str) {
+        let Some(t) = self.sessions.get_mut(id).and_then(|s| s.torn.take()) else { return };
+        t.win.orderOut(None);
+        if let Some(s) = self.sessions.get_mut(id) {
+            s.seen = None;
+        }
+        self.push_row(id);
+        self.page(json!({"t": "show", "id": id}));
+        self.visibility();
+    }
+
+    /// The Mac open panel, as a sheet-less async panel: the hub keeps drawing while it is up.
+    fn pick(&mut self, conn: u64, id: Value, multiple: bool) {
+        unsafe {
+            let panel: Retained<AnyObject> = msg_send![class!(NSOpenPanel), openPanel];
+            let _: () = msg_send![&panel, setCanChooseFiles: true];
+            let _: () = msg_send![&panel, setCanChooseDirectories: false];
+            let _: () = msg_send![&panel, setAllowsMultipleSelection: multiple];
+            let held = panel.clone();
+            let done = RcBlock::new(move |r: isize| {
+                // NSModalResponseOK
+                let paths = if r == 1 {
+                    let urls: Retained<AnyObject> = msg_send![&held, URLs];
+                    let n: usize = msg_send![&urls, count];
+                    (0..n)
+                        .filter_map(|i| {
+                            let u: Retained<AnyObject> = msg_send![&urls, objectAtIndex: i];
+                            let p: Option<Retained<NSString>> = msg_send![&u, path];
+                            p.map(|p| p.to_string())
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                post(Ev::Picked(conn, id.clone(), paths));
+            });
+            let _: () = msg_send![&panel, beginWithCompletionHandler: &*done];
+        }
+    }
+
+    fn tick(&mut self) {
+        if let Some(t) = self.empty_since
+            && self.sessions.is_empty()
+            && t.elapsed() >= IDLE
+        {
+            let _ = std::fs::remove_file(&self.sock);
+            std::process::exit(0);
+        }
+    }
+
+    /// Top right of the screen the hub is on, under the menu bar.
+    fn place_toast(&self) {
+        let screen = self.win.screen().or_else(|| NSScreen::mainScreen(self.mtm));
+        let Some(screen) = screen else { return };
+        let v = screen.visibleFrame();
+        let (w, h) = (380.0, 96.0);
+        let r = NSRect::new(
+            NSPoint::new(v.origin.x + v.size.width - w - 12.0, v.origin.y + v.size.height - h - 12.0),
+            NSSize::new(w, h),
+        );
+        self.toast.setFrame_display(r, true);
+    }
+}
+
+fn menu_item(
+    mtm: MainThreadMarker,
+    title: &str,
+    action: objc2::runtime::Sel,
+    key: &str,
+    shift: bool,
+) -> Retained<NSMenuItem> {
+    let it = unsafe {
+        NSMenuItem::initWithTitle_action_keyEquivalent(
+            NSMenuItem::alloc(mtm),
+            &NSString::from_str(title),
+            Some(action),
+            &NSString::from_str(key),
+        )
+    };
+    if shift {
+        it.setKeyEquivalentModifierMask(NSEventModifierFlags::Command | NSEventModifierFlags::Shift);
+    }
+    it
+}
+
+/// App and Edit menus only: without Edit, ⌘C/⌘V/⌘X/⌘A never reach the page; any other key
+/// equivalent would eat the viewer's and the hub's keys.
+fn menus(mtm: MainThreadMarker, app: &NSApplication) {
+    let bar = NSMenu::new(mtm);
+    let sub = |title: &str, items: Vec<Retained<NSMenuItem>>| {
+        let m = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+        for i in items {
+            m.addItem(&i);
+        }
+        let holder = NSMenuItem::new(mtm);
+        holder.setSubmenu(Some(&m));
+        bar.addItem(&holder);
+    };
+    sub(
+        "Autobrowse Live",
+        vec![menu_item(mtm, "Hide Autobrowse Live", sel!(hide:), "h", false)],
+    );
+    sub(
+        "Edit",
+        vec![
+            menu_item(mtm, "Undo", sel!(undo:), "z", false),
+            menu_item(mtm, "Redo", sel!(redo:), "z", true),
+            NSMenuItem::separatorItem(mtm),
+            menu_item(mtm, "Cut", sel!(cut:), "x", false),
+            menu_item(mtm, "Copy", sel!(copy:), "c", false),
+            menu_item(mtm, "Paste", sel!(paste:), "v", false),
+            menu_item(mtm, "Select All", sel!(selectAll:), "a", false),
+        ],
+    );
+    app.setMainMenu(Some(&bar));
+}
+
+fn window(mtm: MainThreadMarker, rect: NSRect) -> Retained<NSWindow> {
+    let style = NSWindowStyleMask::Titled
+        | NSWindowStyleMask::Closable
+        | NSWindowStyleMask::Miniaturizable
+        | NSWindowStyleMask::Resizable
+        | NSWindowStyleMask::FullSizeContentView;
+    let win: Retained<NSWindow> = unsafe {
+        msg_send![NSWindow::alloc(mtm), initWithContentRect: rect, styleMask: style,
+            backing: NSBackingStoreType::Buffered, defer: false]
+    };
+    unsafe { win.setReleasedWhenClosed(false) };
+    win.setTitle(&NSString::from_str("autobrowse"));
+    win.setTitlebarAppearsTransparent(true);
+    win.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+    win.setMinSize(NSSize::new(480.0, 360.0));
+    win.setFrame_display(rect, false);
+    win
+}
+
+/// A webview in `view`; its ipc handler gets the body and the sending frame's URL.
+fn webview(
+    view: &objc2_app_kit::NSView,
+    transparent: bool,
+    ipc: impl Fn(String, String) -> Ev + 'static,
+) -> wry::Result<WebView> {
+    let handle = ViewHandle(NonNull::from(view).cast());
+    WebViewBuilder::new()
+        .with_transparent(transparent)
+        .with_focused(false)
+        .with_accept_first_mouse(true)
+        .with_ipc_handler(move |req| {
+            let uri = req.uri().to_string();
+            post(ipc(req.into_body(), uri))
+        })
+        .build(&handle)
+}
+
+/// The socket: one connection per session; `hello` first, then JSON lines both ways.
+fn serve(listener: UnixListener) {
+    std::thread::spawn(move || {
+        let mut n: u64 = 0;
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            n += 1;
+            let conn = n;
+            let hello = json!({"t": "hello", "v": VERSION, "pid": std::process::id()});
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+            send(&mut stream, &hello);
+            let Ok(out) = stream.try_clone() else { continue };
+            post(Ev::Join(conn, out));
+            std::thread::spawn(move || {
+                let mut r = BufReader::new(stream);
+                let mut line = Vec::with_capacity(4096);
+                loop {
+                    line.clear();
+                    match (&mut r).take(LINE_MAX).read_until(b'\n', &mut line) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) if line.last() != Some(&b'\n') => break,
+                        Ok(_) => {
+                            if let Ok(Value::Object(o)) = serde_json::from_slice(&line) {
+                                post(Ev::Line(conn, o));
+                            }
+                        }
+                    }
+                }
+                post(Ev::Leave(conn));
+            });
+        }
+    });
+}
+
+pub fn run() {
+    let mut args = std::env::args().skip(2);
+    let (Some(sock), Some(page_path)) = (args.next(), args.next()) else {
+        eprintln!("usage: overlay-host hub <sock> <page>");
+        std::process::exit(2)
+    };
+    // one hub per user: the lock lives as long as this process
+    let lock = match std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(format!("{sock}.lock"))
+    {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("the hub lock: {e}");
+            std::process::exit(1)
+        }
+    };
+    if lock.try_lock().is_err() {
+        // another hub serves this socket
+        std::process::exit(0)
+    }
+    // a socket left by a dead hub; only the lock holder may remove it
+    let _ = std::fs::remove_file(&sock);
+    let listener = match UnixListener::bind(&sock) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("the hub socket: {e}");
+            std::process::exit(1)
+        }
+    };
+    let _ = std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600));
+    let hub_page = std::fs::read(&page_path).unwrap_or_else(|e| {
+        eprintln!("the hub page: {e}");
+        std::process::exit(1)
+    });
+    let toast_path = std::path::Path::new(&page_path).with_file_name("toast.html");
+    let toast_page = std::fs::read_to_string(&toast_path).unwrap_or_default();
+
+    let mtm = MainThreadMarker::new().expect("main thread");
+    let app = NSApplication::sharedApplication(mtm);
+    // Regular: a Dock icon (to bounce, to click); nothing here calls activate on launch
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    menus(mtm, &app);
+
+    let rect = NSScreen::mainScreen(mtm)
+        .map(|s| s.visibleFrame())
+        .unwrap_or(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1280.0, 860.0)));
+    let win = window(mtm, rect);
+
+    let toast: Retained<Toast> = unsafe {
+        msg_send![Toast::alloc(mtm),
+            initWithContentRect: NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(380.0, 96.0)),
+            styleMask: NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
+            backing: NSBackingStoreType::Buffered, defer: false]
+    };
+    unsafe { toast.setReleasedWhenClosed(false) };
+    toast.setOpaque(false);
+    toast.setBackgroundColor(Some(&NSColor::clearColor()));
+    toast.setHasShadow(true);
+    toast.setHidesOnDeactivate(false);
+    toast.setFloatingPanel(true);
+    // NSStatusWindowLevel: over every app's windows, under menus
+    toast.setLevel(25);
+    toast.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::FullScreenAuxiliary
+            | NSWindowCollectionBehavior::IgnoresCycle,
+    );
+
+    // the hub page on its own scheme: its panes' origins stay the sessions' own
+    let view = win.contentView().expect("content view");
+    let handle = ViewHandle(NonNull::from(&*view).cast());
+    let web = WebViewBuilder::new()
+        .with_focused(false)
+        .with_accept_first_mouse(true)
+        .with_custom_protocol("abhub".into(), move |_id, _req| {
+            Response::builder()
+                .header("content-type", "text/html; charset=utf-8")
+                .header(
+                    "content-security-policy",
+                    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; \
+                     img-src data:; frame-src http://127.0.0.1:*",
+                )
+                .body(hub_page.clone().into())
+                .unwrap_or_default()
+        })
+        .with_ipc_handler(|req| {
+            let uri = req.uri().to_string();
+            let body = req.into_body();
+            // the hub page, or a pane: WebKit names the sending frame
+            post(if uri.starts_with("abhub://") { Ev::Page(body) } else { Ev::Pane(uri, body) })
+        })
+        .with_url("abhub://localhost/")
+        .build(&handle);
+    let toast_web = webview(&toast.contentView().expect("toast view"), true, |b, _| Ev::Toast(b));
+    let (web, toast_web) = match (web, toast_web) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(e), _) | (_, Err(e)) => {
+            eprintln!("the hub webview failed: {e}");
+            std::process::exit(1)
+        }
+    };
+
+    let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+    unsafe {
+        let _: () = msg_send![&win, setDelegate: &*delegate];
+        let _: () = msg_send![&app, setDelegate: &*delegate];
+    }
+    HUB.with(|h| {
+        *h.borrow_mut() = Some(Hub {
+            mtm,
+            sock: sock.clone(),
+            win,
+            web,
+            toast,
+            toast_web,
+            toast_page,
+            toast_for: None,
+            conns: HashMap::new(),
+            fresh: HashMap::new(),
+            sessions: HashMap::new(),
+            order: Vec::new(),
+            ready: false,
+            shown: false,
+            hub_visible: false,
+            attention: 0,
+            empty_since: Some(Instant::now()),
+            delegate,
+        })
+    });
+    LISTENER.with(|l| *l.borrow_mut() = Some(listener));
+    std::thread::spawn(|| {
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            post(Ev::Tick);
+        }
+    });
+    // the lock is held until exit
+    std::mem::forget(lock);
+    app.run();
+}

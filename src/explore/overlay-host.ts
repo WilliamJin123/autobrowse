@@ -163,26 +163,18 @@ export async function liveBinary(): Promise<string> {
 /** A host that never says `ready` in this time is dead (a missing system library, no display). */
 const READY_MS = 15_000;
 
-/**
- * A host process; null when this machine cannot draw one (the reason in `why`).
- * `mode` "live": the live view's window, from its app bundle (macOS).
- */
-export async function nativeHost(
-  why: (reason: string) => void,
-  mode?: "live",
-): Promise<OverlayHost | null> {
+/** A host process; null when this machine cannot draw one (the reason in `why`). */
+export async function nativeHost(why: (reason: string) => void): Promise<OverlayHost | null> {
   let bin: string;
   try {
-    if (mode === "live" && process.platform !== "darwin")
-      throw new Error(`the live view has no window host for ${process.platform}`);
-    bin = mode === "live" ? await liveBinary() : await hostBinary();
+    bin = await hostBinary();
   } catch (e) {
     why((e as Error).message);
     return null;
   }
   // X11 only on Linux: under Wayland the window cannot be placed or stacked
   const env = process.platform === "linux" ? { ...process.env, GDK_BACKEND: "x11" } : process.env;
-  const child: ChildProcess = spawn(bin, mode ? [mode] : [], {
+  const child: ChildProcess = spawn(bin, [], {
     stdio: ["pipe", "pipe", "pipe"],
     env,
   });

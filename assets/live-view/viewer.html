@@ -64,7 +64,6 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #agent .ic{width:14px;height:14px}
 #ro:not([hidden]){flex:none;height:26px;display:flex;align-items:center;gap:6px;padding:0 10px 0 8px;margin-right:4px;border-radius:999px;background:var(--tabh);color:var(--mut);font-size:12px;font-weight:600;white-space:nowrap}
 #ro .ic{width:14px;height:14px}
-.ro #c{cursor:default}
 /* a hub tile: the page scales to fit; the bar shrinks to the address */
 .embed #strip{padding-left:8px}
 .tile #strip{display:none}
@@ -76,7 +75,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #needs>div{overflow:hidden}
 #needs p{margin:0;padding:8px 12px;display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
-#c{position:absolute;left:0;top:0;outline:none;background:var(--page)}
+#c{position:absolute;left:0;top:0;outline:none;background:var(--cbg,var(--page))}
+.tile{--cbg:transparent}
+.ro #c{cursor:default}
 #ov{position:absolute;left:0;top:0;border:0;background:transparent;pointer-events:none;transform-origin:0 0;color-scheme:normal}
 #ov.off{display:none}
 #sink{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;pointer-events:none}
@@ -255,7 +256,8 @@ window.addEventListener('message', (e) => {
     const wasTile = tile;
     tile = !!m.tile; onScreen = !!m.on;
     document.documentElement.classList.toggle('tile', tile);
-    if (!placed || wasTile !== tile) { placed = true; if (wasTile && !tile) tx({ t: 'cap', off: true }); size(true); }
+    // a tile change mid-animation: wait for the pane to settle, so the run reflows once
+    if (!placed || wasTile !== tile) { const first = !placed; placed = true; if (wasTile && !tile) tx({ t: 'cap', off: true }); size(first); }
     seen();
   } else if (m.t === 'clip') live.clip(m.text);
   else if (m.t === 'focus') focusPage();
@@ -593,14 +595,14 @@ for (const id of embed ? [] : ['strip', 'tabs']) {
 
 // --- hotkeys: the viewer's own; every other key goes to the page --------------------
 // shifted and layout-bound keys match by e.code: ⌘⇧[ reports e.key '{'
-// the hub's keys, in any pane: ⌘\\ ⌃⌘1-3 ⌘⌥arrows ⌘⇧↩ ⌘⌥1-9 ⌘⇧T ⌘⇧P ⌘⇧D
+// the hub's keys, in any pane: ⌘\\ ⌃⌘1-3 ⌘⌥arrows ⌘⇧↩ ⌘⌥1-9 ⌘⇧T ⌘⇧P
 function hubKey(e) {
   if (!e.metaKey) return false;
   const { code } = e, sh = e.shiftKey, alt = e.altKey, ctl = e.ctrlKey;
   if (!sh && !alt && !ctl && code === 'Backslash') return true;
   if (ctl && !alt && !sh && /^Digit[1-3]$/.test(code)) return true;
   if (alt && !ctl && !sh && (/^Arrow/.test(code) || /^Digit[1-9]$/.test(code))) return true;
-  return sh && !alt && !ctl && ['Enter', 'KeyT', 'KeyP', 'KeyD'].includes(code);
+  return sh && !alt && !ctl && ['Enter', 'KeyT', 'KeyP'].includes(code);
 }
 function hotkey(e) {
   if (hubKey(e)) {

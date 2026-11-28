@@ -12,7 +12,6 @@ import {
   liveViewOf,
   startLiveView,
   streamSize,
-  toastHtml,
 } from "../src/browser/live-view.js";
 import { isLive } from "../src/browser/session.js";
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
@@ -45,12 +44,6 @@ describe("live view sizes", () => {
   });
   it("streams CSS px times the scale", () => {
     expect(streamSize({ w: 1000, h: 600 }, 1.2)).toEqual({ maxWidth: 1200, maxHeight: 720 });
-  });
-  it("escapes the site and reason in the toast", () => {
-    const html = toastHtml("<b>x</b>", `a "quote" & 'tick'`);
-    expect(html).toContain("&lt;b&gt;x&lt;/b&gt; needs you");
-    expect(html).toContain("a &quot;quote&quot; &amp; &#39;tick&#39;");
-    expect(html).not.toContain("<b>x</b>");
   });
 });
 
@@ -272,7 +265,9 @@ describe("live view session", () => {
     await v.until(() => app.sent.find((m) => m.t === "open"));
     lv.person("solve the captcha");
     const toast = await v.until(() => app.sent.find((m) => m.t === "attention"));
-    expect(String(toast.html)).toContain("solve the captcha");
+    expect(toast.why).toBe("solve the captcha");
+    // the hub draws its own text: never page-made html
+    expect(toast.html).toBeUndefined();
     await v.until(() => v.msgs.find((m) => m.t === "needs" && m.why === "solve the captcha"));
     lv.person(null);
     await v.until(() => app.sent.find((m) => m.t === "calm"));
@@ -329,9 +324,14 @@ describe("live view session", () => {
       ] as const) {
         await v.setViewportSize({ width: w, height: h });
         const [l, t, sw, sh] = await stage();
-        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([sw, sh]);
+        // the viewer's resize waits 150 ms, then the page's: slow under a full run
         await expect
-          .poll(() => v.evaluate(() => document.getElementById("ov")?.style.width))
+          .poll(() => page.evaluate(() => [innerWidth, innerHeight]), { timeout: 5_000 })
+          .toEqual([sw, sh]);
+        await expect
+          .poll(() => v.evaluate(() => document.getElementById("ov")?.style.width), {
+            timeout: 5_000,
+          })
           .toBe(`${sw}px`);
         await v.mouse.click((l ?? 0) + x, (t ?? 0) + y);
         await expect

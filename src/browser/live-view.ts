@@ -1,7 +1,7 @@
 /**
  * Live view (designs/2026-11-25-live-view.md): a headless session shown in a background Mac app.
- * The session serves the viewer page and its socket on 127.0.0.1; the app (`overlay-host live`)
- * holds only the window, the toast, the Dock and the clipboard. Chromium streams over CDP;
+ * The session serves the viewer page and its socket on 127.0.0.1; the hub (`overlay-host hub`,
+ * browser/live-hub) holds only the windows, the toast, the Dock and the clipboard. Chromium streams over CDP;
  * Firefox and WebKit (`browser/engines`) over `page.screencast`, with no page script: no
  * select menu, cursor or copy out (a binding outside an isolated world is visible to the page).
  */
@@ -9,12 +9,14 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
-import { type HostEvent, nativeHost, type OverlayHost } from "../explore/overlay-host.js";
+import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
 import { addressSuggest, addressTarget } from "./address-suggest.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
+import { type HubAdd, type HubLink, joinHub } from "./live-hub.js";
 import { tabFocusOf } from "./tab-focus.js";
 
 /** The isolated world the viewer's page script runs in: the page's own scripts never see it. */
@@ -55,8 +57,10 @@ export interface LiveViewOptions {
   touch?: boolean | undefined;
   /** The session's first page: ⌘W never closes it. */
   main: Page;
-  /** Default the app (`overlay-host live`); tests pass a fake. */
+  /** Default the hub (`joinHub`); tests pass a fake. */
   host?: (why: (reason: string) => void) => Promise<OverlayHost | null>;
+  /** The hub row: id (default site, pid and port), kind (default explore), pause and Bring back. */
+  hub?: Partial<Pick<HubAdd, "id" | "kind" | "pausable" | "back">> | undefined;
   /** ⌘⇧O: the person asked for a real window; the tabs' URLs. */
   onWindow?: (urls: string[]) => Promise<string | null>;
   /** A watched run (a desk run, a flow): the person sees it, never drives it; the run sees no change. */
@@ -199,28 +203,6 @@ const PAGE_SCRIPT = `(() => {
   }, true);
 })();`;
 
-const esc = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
-  );
-
-/** The toast: over every app, never key; Open brings the viewer, Later hides it and the bounce. */
-export function toastHtml(site: string, why: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-:root{color-scheme:light dark;--bg:rgba(250,250,252,.94);--fg:#16161a;--mut:#5b5b66;--line:rgba(0,0,0,.08);--btn:rgba(0,0,0,.06);--pri:#16161a;--onpri:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:rgba(32,32,38,.94);--fg:#f2f2f5;--mut:#a3a3ad;--line:rgba(255,255,255,.1);--btn:rgba(255,255,255,.08);--pri:#f2f2f5;--onpri:#16161a}}
-html,body{margin:0;background:transparent;font:13px/1.35 -apple-system,system-ui,sans-serif;color:var(--fg);-webkit-user-select:none;cursor:default}
-.c{box-sizing:border-box;height:88px;margin:4px;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;gap:12px;align-items:center;-webkit-backdrop-filter:blur(20px);animation:in .18s cubic-bezier(.16,1,.3,1)}
-@keyframes in{from{opacity:0;transform:translateY(-6px)}}
-.t{flex:1;min-width:0}.h{font-weight:600}.r{color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-button{font:inherit;font-weight:500;border:0;border-radius:8px;padding:6px 12px;background:var(--btn);color:var(--fg)}
-button.p{background:var(--pri);color:var(--onpri)}.b{display:flex;flex-direction:column;gap:6px}
-</style></head><body><div class="c"><div class="t"><div class="h">${esc(site)} needs you</div><div class="r">${esc(why)}</div></div>
-<div class="b"><button class="p" onclick="post('open')">Open</button><button onclick="post('later')">Later</button></div></div>
-<script>function post(t){window.ipc.postMessage(JSON.stringify({t}))}</script></body></html>`;
-}
-
 /** The viewer's size in CSS px, inside the fingerprint's screen. */
 export function fitViewport(
   want: { w: number; h: number },
@@ -302,10 +284,35 @@ export async function startLiveView(
       void stream();
     }
   };
+  /** The hub link: one per live view, made on the first ask (the port is known by then). */
+  let link: HubLink | null | undefined;
+  const hubHost = async (why: (reason: string) => void): Promise<OverlayHost | null> => {
+    link ??= joinHub(
+      {
+        id: opts.hub?.id ?? `${opts.site}:${process.pid}:${port}`,
+        site: opts.site,
+        kind: opts.hub?.kind ?? "explore",
+        ...(opts.profileDir ? { profile: basename(opts.profileDir) } : {}),
+        lazy: false,
+        pausable: opts.hub?.pausable ?? !opts.readOnly,
+        ...(opts.hub?.back ? { back: true } : {}),
+      },
+      { log },
+    );
+    if (!link) {
+      why("the live hub is off on this machine");
+      return null;
+    }
+    if (!(await link.ready(true))) {
+      why("the live hub never answered");
+      return null;
+    }
+    return link.host();
+  };
   const app = (): Promise<OverlayHost | null> => {
     if (host && !hostDead) return Promise.resolve(host);
     if (starting) return starting;
-    starting = (opts.host ?? ((why) => nativeHost(why, "live")))((r) => log(r)).then((h) => {
+    starting = (opts.host ?? hubHost)((r) => log(r)).then((h) => {
       starting = null;
       if (closed) {
         h?.close();
@@ -316,7 +323,7 @@ export async function startLiveView(
       if (h) {
         h.on(onHost);
         h.send({ t: "open", url: `http://127.0.0.1:${port}/?k=${token}` });
-        if (needs) h.send({ t: "attention", why: needs, html: toastHtml(opts.site, needs) });
+        if (needs) h.send({ t: "attention", why: needs });
         rowKey = "";
         hub();
       }
@@ -1081,7 +1088,7 @@ export async function startLiveView(
         return;
       }
       // a viewer the person quit comes back for the next ask; a new one shows the toast itself
-      if (host && !hostDead) host.send({ t: "attention", why, html: toastHtml(opts.site, why) });
+      if (host && !hostDead) host.send({ t: "attention", why });
       else void app();
     },
     overlayHost: () => overlayHost(),
@@ -1105,6 +1112,7 @@ export async function startLiveView(
       wss.close();
       server.close();
       host?.close();
+      link?.close();
       byContext.delete(context);
     },
   };
