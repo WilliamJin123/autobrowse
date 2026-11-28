@@ -121,7 +121,7 @@ const schema = z.object({
   /** What a headed browser is on a Mac: Chrome's own window, or headless Chrome in the live view (designs/2026-11-25-live-view.md). */
   headedView: z.enum(["window", "live"]).default("live"),
   /** The live view's stream scale over CSS px; the page's DPR stays the fingerprint's. */
-  liveViewScale: z.coerce.number().min(0.5).max(3).default(1.2),
+  liveViewScale: z.coerce.number().min(0.5).max(3).default(2),
   /** The live view's look; `system` follows the Mac. */
   liveViewTheme: z.enum(["dark", "light", "system"]).default("dark"),
   /** At most this many browsers kept open at once (~300 MB each). */

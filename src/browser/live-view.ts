@@ -439,6 +439,8 @@ export async function startLiveView(
     ]).catch((e: Error) => log(`tab setup: ${e.message.split("\n")[0]}`));
   };
 
+  /** A tab is set up after an await: `new` waits on this to show it. */
+  const adding = new WeakMap<Page, Promise<void>>();
   const add = async (page: Page) => {
     if (closed || tabs.some((t) => t.page === page)) return;
     // a navigation that starts before the tab is set up: still a spinner
@@ -683,6 +685,7 @@ export async function startLiveView(
         void context
           .newPage()
           .then(async (p) => {
+            await adding.get(p);
             const x = tabs.find((y) => y.page === p);
             if (x) await show(x);
           })
@@ -877,7 +880,7 @@ export async function startLiveView(
   server.unref();
   port = (server.address() as AddressInfo).port;
 
-  context.on("page", (p) => void add(p));
+  context.on("page", (p) => void adding.set(p, add(p)));
   for (const p of context.pages()) await add(p);
   void app();
 

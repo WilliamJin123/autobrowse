@@ -259,6 +259,9 @@ function note(text) {
 
 // --- tabs -----------------------------------------------------------------------
 const X = '<svg class="ic" aria-hidden="true" viewBox="0 0 16 16" style="width:12px;height:12px"><path d="m4 4 8 8M12 4l-8 8"/></svg>';
+// a tab the person opened: show it with the address bar ready, as a browser does
+let typeIn = null;
+function newTab() { typeIn = new Set(tabs.map((t) => t.id)); tx({ t: 'new' }); }
 function drawTabs(list, overlay) {
   tabs = list;
   const box = $('tabs');
@@ -284,7 +287,10 @@ function drawTabs(list, overlay) {
   });
   for (const [id, n] of had) if (!keep.has(id)) n.remove();
   const on = list.find((t) => t.on) || null;
-  if (on && (!shownTab || on.id !== shownTab.id)) { first = true; }
+  if (on && (!shownTab || on.id !== shownTab.id)) {
+    first = true;
+    if (typeIn && !typeIn.has(on.id)) { typeIn = null; showUrl(on.url); urlEl.focus(); }
+  }
   shownTab = on;
   $('field').classList.toggle('loading', !!on?.loading);
   if (on) {
@@ -402,7 +408,7 @@ function stepTab(d) {
 $('back').onclick = () => tx({ t: 'back' });
 $('fwd').onclick = () => tx({ t: 'forward' });
 $('reload').onclick = () => tx({ t: 'reload' });
-$('newtab').onclick = () => tx({ t: 'new' });
+$('newtab').onclick = () => newTab();
 $('win').onclick = () => tx({ t: 'window' });
 urlEl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { tx({ t: 'go', url: urlEl.value }); focusPage(); e.preventDefault(); }
@@ -436,7 +442,7 @@ function hotkey(e) {
   if (key === 'r') { tx({ t: 'reload' }); return true; }
   if (key === '[') { tx({ t: 'back' }); return true; }
   if (key === ']') { tx({ t: 'forward' }); return true; }
-  if (key === 't') { tx({ t: 'new' }); return true; }
+  if (key === 't') { newTab(); return true; }
   if (key === 'w') { if (shownTab && !shownTab.main) tx({ t: 'close', id: shownTab.id }); return true; }
   if (/^[1-9]$/.test(key)) {
     const t = key === '9' ? tabs.at(-1) : tabs[Number(key) - 1];

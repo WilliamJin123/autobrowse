@@ -426,7 +426,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
     local && live
       ? await startLiveView(context, {
           site,
-          scale: opts.liveViewScale ?? 1.2,
+          scale: opts.liveViewScale ?? 2,
           theme: opts.liveViewTheme ?? "dark",
           ...liveScreen(await deviceFor(engine)),
           main: page,

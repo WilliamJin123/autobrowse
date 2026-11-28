@@ -336,6 +336,29 @@ describe("live view session", () => {
     }
   });
 
+  it("opens a new tab on ⌘T, shows it and puts the caret in the address bar", async () => {
+    const lv = await start();
+    const shell = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+    try {
+      const v = await shell.newPage();
+      await v.goto(`http://127.0.0.1:${lv.port}/?k=${lv.token}`);
+      await v.waitForFunction(() => document.querySelectorAll(".tab").length === 1);
+      await v.keyboard.press("Meta+t");
+      await v.waitForFunction(() => document.querySelectorAll(".tab").length === 2);
+      await expect.poll(() => v.evaluate(() => document.activeElement?.id)).toBe("url");
+      expect(
+        await v.evaluate(() => (document.getElementById("url") as HTMLInputElement).value),
+      ).toBe("");
+      expect(
+        await v.evaluate(
+          () => document.querySelector(".tab.on") === document.querySelectorAll(".tab")[1],
+        ),
+      ).toBe(true);
+    } finally {
+      await shell.close();
+    }
+  });
+
   it("draws the overlay in the viewer: html first, scripts after it loads", async () => {
     const lv = await start();
     const v = await viewer(lv);
