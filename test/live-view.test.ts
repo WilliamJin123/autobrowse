@@ -142,7 +142,7 @@ describe("live view session", () => {
 
   async function start(
     onWindow?: (urls: string[]) => Promise<string | null>,
-    o: { touch?: boolean; noCdp?: boolean; profileDir?: string } = {},
+    o: { touch?: boolean; noCdp?: boolean; profileDir?: string; readOnly?: boolean } = {},
   ) {
     context = await browser.newContext(o.touch ? { hasTouch: true } : {});
     page = await context.newPage();
@@ -159,6 +159,7 @@ describe("live view session", () => {
       host: async () => app.host,
       ...(onWindow ? { onWindow } : {}),
       ...(o.profileDir ? { profileDir: o.profileDir } : {}),
+      ...(o.readOnly ? { readOnly: true } : {}),
       // tests never ask Google
       suggest: false,
       log: () => undefined,
@@ -343,6 +344,135 @@ describe("live view session", () => {
     }
   });
 
+  it("clicks in a half-size hub tile: the page keeps its size; select, dialog, overlay scale", async () => {
+    const lv = await start();
+    watchDialogs(context);
+    // a real navigation: the page script runs on new documents
+    const doc = `<body style=margin:0><script>window.hits=[];addEventListener('mousedown',e=>hits.push([e.clientX,e.clientY]))</script>
+      <select id=s style="position:absolute;left:600px;top:400px;width:200px;height:30px"><option>a<option>b<option>c</select>
+      <button id=b style="position:absolute;left:100px;top:600px;width:120px;height:40px" onclick="window.said=confirm('Sure?')">go</button>`;
+    await page.goto(`data:text/html,${encodeURIComponent(doc)}`);
+    const ov = await lv.overlayHost(() => undefined);
+    if (!ov) throw new Error("no overlay host");
+    ov.send({ t: "html", html: "<div id=panel></div>" });
+    // the hub page: a pane half its size, told it is an on-screen tile
+    const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const hub = await shell.newPage();
+      await hub.setContent(
+        `<body style=margin:0><iframe id=p style="position:absolute;left:40px;top:30px;width:640px;height:460px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+      );
+      const pane = await (await hub.$("#p"))?.contentFrame();
+      if (!pane) throw new Error("no pane");
+      await pane.waitForFunction(() => document.getElementById("strip"));
+      await hub.evaluate(() =>
+        window.frames[0]?.postMessage({ hub: { t: "embed", tile: true, on: true } }, "*"),
+      );
+      app.emit({ t: "visible", on: true });
+      await pane.waitForFunction(() =>
+        document.getElementById("cover")?.classList.contains("hide"),
+      );
+      const size = await page.evaluate(() => [innerWidth, innerHeight]);
+      expect(size[1]).toBeGreaterThan(660);
+      // [zoom, left, top] of the page inside the pane, in hub px
+      const place = async () => {
+        const [z, x, y] = (await pane.evaluate("[zs(), ox(), oy()]")) as number[];
+        const b = await pane.evaluate(() => {
+          const r = document.getElementById("c")?.getBoundingClientRect();
+          return r ? [r.left, r.top] : [0, 0];
+        });
+        return { z: z ?? 1, x: 40 + (b[0] ?? 0) + (x ?? 0), y: 30 + (b[1] ?? 0) + (y ?? 0) };
+      };
+      const at = await place();
+      expect(at.z).toBeLessThan(0.6);
+      expect(at.z).toBeGreaterThan(0.3);
+      // a tile never resizes the page
+      expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual(size);
+      // a click lands on the page point under the pointer
+      await hub.mouse.click(at.x + 300 * at.z, at.y + 200 * at.z);
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { hits: number[][] }).hits.at(-1)))
+        .toEqual([300, 200]);
+      // the overlay draws at the page's size, scaled down
+      await expect
+        .poll(() => pane.evaluate(() => document.getElementById("ov")?.style.transform))
+        .toBe(`scale(${at.z})`);
+      // a select opens its menu under the scaled box; a pick sets the page's value
+      await hub.mouse.click(at.x + 700 * at.z, at.y + 415 * at.z);
+      const menu = await pane.waitForSelector("#menu");
+      const mb = await menu.boundingBox();
+      if (!mb) throw new Error("no menu box");
+      expect(Math.abs(mb.x - (at.x + 600 * at.z))).toBeLessThan(3);
+      expect(Math.abs(mb.y - (at.y + 432 * at.z))).toBeLessThan(4);
+      await pane.click("#menu .o:nth-child(3)");
+      await expect
+        .poll(() => page.evaluate(() => (document.getElementById("s") as HTMLSelectElement).value))
+        .toBe("c");
+      // a dialog opens in the pane and takes the answer
+      await hub.mouse.click(at.x + 160 * at.z, at.y + 620 * at.z);
+      await pane.waitForSelector("#dlg .btn.p");
+      await pane.click("#dlg .btn.p");
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { said?: boolean }).said))
+        .toBe(true);
+      expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual(size);
+    } finally {
+      await shell.close();
+    }
+  });
+
+  it("gives a split pane its own tab; the front pane keeps the session's", async () => {
+    const lv = await start();
+    const other = await context.newPage();
+    await other.goto("data:text/html,<title>two</title>");
+    await page.bringToFront();
+    const a = await viewer(lv);
+    const b = await viewer(lv);
+    b.send({ t: "own" });
+    type Tabs = { t: string; tabs: Array<{ title: string; on: boolean; main: boolean }> };
+    const onOf = (v: Awaited<ReturnType<typeof viewer>>) =>
+      (v.msgs.filter((m) => m.t === "tabs").at(-1) as Tabs | undefined)?.tabs.find((x) => x.on);
+    await b.until(() => onOf(b)?.title === "two");
+    await a.until(() => onOf(a)?.main);
+    // each pane steps on its own
+    const idOf = (v: Awaited<ReturnType<typeof viewer>>, main: boolean) =>
+      (
+        v.msgs.filter((m) => m.t === "tabs").at(-1) as unknown as {
+          tabs: Array<{ id: number; main: boolean }>;
+        }
+      ).tabs.find((x) => x.main === main)?.id;
+    b.send({ t: "tab", id: idOf(b, true) });
+    await b.until(() => onOf(b)?.main);
+    a.send({ t: "tab", id: idOf(a, false) });
+    await a.until(() => onOf(a)?.title === "two");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(onOf(b)?.main).toBe(true);
+    a.ws.close();
+    b.ws.close();
+  });
+
+  it("shows a watched run without driving it: no input, no dialogs", async () => {
+    const lv = await start(async () => "http://x", { readOnly: true });
+    watchDialogs(context);
+    await page.goto(
+      `data:text/html,${encodeURIComponent("<body style=margin:0><script>window.hits=0;addEventListener('mousedown',()=>hits++)</script>")}`,
+    );
+    const v = await viewer(lv);
+    const hello = await v.until(() => v.msgs.find((m) => m.t === "hello"));
+    expect(hello).toMatchObject({ readOnly: true, window: false });
+    app.emit({ t: "visible", on: true });
+    for (const t of ["down", "up"]) v.send({ t: "mouse", type: t, x: 10, y: 10, button: "left" });
+    v.send({ t: "key", type: "down", key: "a", code: "KeyA" });
+    v.send({ t: "go", url: "https://example.com" });
+    // a dialog keeps the run's own answer: nobody is asked
+    expect(await page.evaluate(() => confirm("Sure?"))).toBe(false);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(v.msgs.some((m) => m.t === "dialog")).toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0);
+    expect(page.url()).toMatch(/^data:/);
+    v.ws.close();
+  });
+
   it("opens a new tab on ⌘T, shows it and puts the caret in the address bar", async () => {
     const lv = await start();
     const shell = await browser.newContext({ viewport: { width: 1000, height: 700 } });
@@ -460,6 +590,13 @@ describe("live view session", () => {
     ov.send({ t: "tray", held: false, shown: true });
     v.send({ t: "pause" });
     await v.until(() => events.find((e) => e.t === "js" && e.pause === true));
+    // the hub's Pause sets it; one that matches the tray sends nothing
+    ov.send({ t: "tray", held: true, shown: true });
+    const n = events.length;
+    lv.pause(true);
+    expect(events.length).toBe(n);
+    lv.pause(false);
+    expect(events.at(-1)).toMatchObject({ t: "js", pause: false });
     const g = await lv.geometry(page);
     expect(g).toMatchObject({ pid: 4242, bounds: { x: 0, y: 0 } });
     expect(g && "screen" in g).toBe(false);

@@ -62,6 +62,13 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #agent.held{background:var(--heldt);color:var(--held)}
 #agent.held .dot{animation:none;border-radius:2px}
 #agent .ic{width:14px;height:14px}
+#ro:not([hidden]){flex:none;height:26px;display:flex;align-items:center;gap:6px;padding:0 10px 0 8px;margin-right:4px;border-radius:999px;background:var(--tabh);color:var(--mut);font-size:12px;font-weight:600;white-space:nowrap}
+#ro .ic{width:14px;height:14px}
+.ro #c{cursor:default}
+/* a hub tile: the page scales to fit; the bar shrinks to the address */
+.embed #strip{padding-left:8px}
+.tile #strip{display:none}
+.tile #nav .nb:not(#keys){display:none}
 @keyframes breathe{50%{opacity:.35}}
 @keyframes spin{to{transform:rotate(360deg)}}
 #needs{display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s cubic-bezier(.16,1,.3,1);background:var(--needs);color:var(--needsfg)}
@@ -145,6 +152,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
       <button type="button" class="nb" id="fwd" title="Forward (⌘])" aria-label="Forward (⌘])"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
       <button type="button" class="nb" id="reload" title="Reload (⌘R)" aria-label="Reload (⌘R)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></svg></button>
       <div id="field"><span id="lock" aria-hidden="true"></span><input id="url" spellcheck="false" autocomplete="off" aria-label="Address" placeholder="Search or enter an address" role="combobox" aria-autocomplete="both" aria-controls="sug" aria-expanded="false"><span id="disp" aria-hidden="true"></span><span id="prog"></span></div>
+      <span id="ro" hidden title="A run you watch: it keeps its own size and input"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>View only</span>
       <button type="button" id="agent" aria-label="Pause the agent (⌃⌥P)" title="Pause the agent (⌃⌥P)"><span class="dot"></span><span class="lbl">Agent working</span><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></svg></button>
       <button type="button" class="nb" id="win" title="Open in a window (⌘⇧O)" aria-label="Open in a window (⌘⇧O)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></button>
       <button type="button" class="nb" id="keys" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts (⌘/)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
@@ -164,18 +172,27 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 'use strict';
 const $ = (id) => document.getElementById(id);
 const c = $('c'), g = c.getContext('2d'), stage = $('stage'), sink = $('sink'), urlEl = $('url'), ov = $('ov');
-const k = new URLSearchParams(location.search).get('k') || '';
-const host = (m) => { try { window.webkit.messageHandlers.host.postMessage(JSON.stringify(m)); } catch {} };
-let ws = null, view = { w: 0, h: 0 }, fixed = false, tabs = [], shownTab = null, canWindow = false, gone = false;
-// the page sits 1:1 in CSS px, top left; a fixed device viewport is centred
-const ox = () => (fixed ? Math.max(0, Math.round((stage.clientWidth - view.w) / 2)) : 0);
+const q = new URLSearchParams(location.search), k = q.get('k') || '';
+// a hub pane (an iframe of the hub page); a split pane keeps its own tab
+const embed = q.get('embed') === '1' && parent !== window, own = q.get('view') === 'own';
+// the app's ipc: WebKit names the sending frame, so a pane needs no relay
+const host = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.stringify(m)); } catch {} };
+const hub = (m) => { if (embed) parent.postMessage({ ab: m }, '*'); };
+let ws = null, view = { w: 0, h: 0 }, fixed = false, tabs = [], shownTab = null, canWindow = false, gone = false, readOnly = false;
+// a pane waits for the hub's first word: tile or not, on screen or not
+let tile = false, onScreen = !embed, placed = !embed;
+if (embed) document.documentElement.classList.add('embed');
+// the page sits 1:1 in CSS px, top left; a fixed device viewport is centred; a hub tile scales it down to fit
+const zs = () => (tile && view.w && view.h ? Math.min(1, stage.clientWidth / view.w, stage.clientHeight / view.h) : 1);
+const ox = () => (tile || fixed ? Math.max(0, Math.round((stage.clientWidth - view.w * zs()) / 2)) : 0);
+const oy = () => (tile ? Math.max(0, Math.round((stage.clientHeight - view.h * zs()) / 2)) : 0);
 
 // --- socket ---------------------------------------------------------------------
 const tx = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 function connect() {
   ws = new WebSocket(`ws://${location.host}/?k=${encodeURIComponent(k)}`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { size(true); tx({ t: 'visible', on: !document.hidden }); };
+  ws.onopen = () => { if (own) tx({ t: 'own' }); if (placed) { size(true); seen(); } };
   ws.onmessage = (e) => (typeof e.data === 'string' ? msg(JSON.parse(e.data)) : frame(e.data));
   ws.onclose = () => { gone = true; closeSheet(); agentState({ off: true }); $('field').classList.remove('loading'); cover('The session ended', 'ended'); ended(); };
 }
@@ -190,10 +207,10 @@ async function frame(buf) {
       const bmp = await createImageBitmap(new Blob([b], { type: 'image/jpeg' }));
       g.imageSmoothingQuality = 'high';
       // never stretch: the frame is view.w CSS px wide; a frame from a size in flight keeps its aspect
-      const k = c.width / (stage.clientWidth || 1), s = ((view.w || stage.clientWidth) * k) / bmp.width;
-      const dw = bmp.width * s, dh = bmp.height * s, dx = ox() * k;
-      if (dx > 0 || dw < c.width || dh < c.height) g.clearRect(0, 0, c.width, c.height);
-      g.drawImage(bmp, dx, 0, dw, dh);
+      const k = c.width / (stage.clientWidth || 1), s = ((view.w || stage.clientWidth) * zs() * k) / bmp.width;
+      const dw = bmp.width * s, dh = bmp.height * s, dx = ox() * k, dy = oy() * k;
+      if (dx > 0 || dy > 0 || dw < c.width || dh < c.height) g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(bmp, dx, dy, dw, dh);
       bmp.close();
       if (first) { first = false; cover(null); }
     } catch {}
@@ -218,18 +235,40 @@ function layout() {
 }
 function size(now) {
   layout();
+  if (!placed) return;
   clearTimeout(sizeT);
-  const send = () => tx({ t: 'size', w: stage.clientWidth, h: stage.clientHeight });
+  // a tile never resizes the page: it caps the frames at its own device px
+  const dpr = devicePixelRatio || 1;
+  const send = () => tx(tile
+    ? { t: 'cap', w: Math.round(stage.clientWidth * dpr), h: Math.round(stage.clientHeight * dpr) }
+    : { t: 'size', w: stage.clientWidth, h: stage.clientHeight });
   if (now) send(); else sizeT = setTimeout(send, 150);
 }
 new ResizeObserver(() => size(false)).observe(stage);
-document.addEventListener('visibilitychange', () => tx({ t: 'visible', on: !document.hidden }));
+const seen = () => tx({ t: 'visible', on: !document.hidden && onScreen });
+document.addEventListener('visibilitychange', seen);
+// the hub page: tile or not, on screen or not; the app's clipboard answer
+window.addEventListener('message', (e) => {
+  if (!embed || e.source !== parent || !e.data || typeof e.data !== 'object' || !e.data.hub) return;
+  const m = e.data.hub;
+  if (m.t === 'embed') {
+    const wasTile = tile;
+    tile = !!m.tile; onScreen = !!m.on;
+    document.documentElement.classList.toggle('tile', tile);
+    if (!placed || wasTile !== tile) { placed = true; if (wasTile && !tile) tx({ t: 'cap', off: true }); size(true); }
+    seen();
+  } else if (m.t === 'clip') live.clip(m.text);
+  else if (m.t === 'focus') focusPage();
+});
+// the hub marks the pane the person works in
+addEventListener('pointerdown', () => hub({ t: 'focus' }), true);
 
 // --- messages -------------------------------------------------------------------
 function msg(m) {
   switch (m.t) {
     case 'hello':
       view = m.view; fixed = !!m.fixed; canWindow = !!m.window; $('win').hidden = !canWindow;
+      if (m.readOnly) watchOnly();
       fitOverlay();
       needs(m.needs);
       return;
@@ -248,6 +287,14 @@ function msg(m) {
     case 'ov-shown': ovShown = m.on; ovVisible(); return;
     case 'suggest': return suggested(m);
   }
+}
+// a watched run: the person sees it, never drives it
+function watchOnly() {
+  readOnly = true;
+  document.documentElement.classList.add('ro');
+  for (const b of document.querySelectorAll('#nav button:not(#keys), #newtab')) b.disabled = true;
+  urlEl.readOnly = true;
+  $('ro').hidden = false;
 }
 // nothing left to drive: the chrome goes quiet
 function ended() {
@@ -312,7 +359,9 @@ function drawTabs(list, overlay) {
   $('field').classList.toggle('loading', !!on?.loading);
   if (on) {
     if (document.activeElement !== urlEl) showUrl(on.url);
-    host({ t: 'title', text: on.title || bare(on.url) || 'autobrowse' });
+    const title = on.title || bare(on.url) || 'autobrowse';
+    host({ t: 'title', text: title });
+    hub({ t: 'title', text: title });
     box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   ovFollowed = !!overlay; ovVisible();
@@ -536,15 +585,30 @@ function closeSug() {
   sugEl.classList.remove('on');
   urlEl.setAttribute('aria-expanded', 'false'); urlEl.removeAttribute('aria-activedescendant');
 }
-// the bar drags the window; a double click zooms it (a Mac title bar's own jobs)
-for (const id of ['strip', 'tabs']) {
+// the bar drags the window; a double click zooms it (a Mac title bar's own jobs); a hub pane has no window of its own
+for (const id of embed ? [] : ['strip', 'tabs']) {
   $(id).addEventListener('mousedown', (e) => { if (e.target === e.currentTarget && e.button === 0 && e.detail === 1) host({ t: 'drag' }); });
   $(id).addEventListener('dblclick', (e) => { if (e.target === e.currentTarget) host({ t: 'zoom' }); });
 }
 
 // --- hotkeys: the viewer's own; every other key goes to the page --------------------
 // shifted and layout-bound keys match by e.code: ⌘⇧[ reports e.key '{'
+// the hub's keys, in any pane: ⌘\\ ⌃⌘1-3 ⌘⌥arrows ⌘⇧↩ ⌘⌥1-9 ⌘⇧T ⌘⇧P ⌘⇧D
+function hubKey(e) {
+  if (!e.metaKey) return false;
+  const { code } = e, sh = e.shiftKey, alt = e.altKey, ctl = e.ctrlKey;
+  if (!sh && !alt && !ctl && code === 'Backslash') return true;
+  if (ctl && !alt && !sh && /^Digit[1-3]$/.test(code)) return true;
+  if (alt && !ctl && !sh && (/^Arrow/.test(code) || /^Digit[1-9]$/.test(code))) return true;
+  return sh && !alt && !ctl && ['Enter', 'KeyT', 'KeyP', 'KeyD'].includes(code);
+}
 function hotkey(e) {
+  if (hubKey(e)) {
+    const m = { t: 'key', code: e.code, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey };
+    // a torn-off window: the app takes ⌘⇧T (dock back) and ⌘⇧P
+    if (embed) hub(m); else host(m);
+    return true;
+  }
   const cmd = e.metaKey && !e.ctrlKey && !e.altKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.ctrlKey && e.altKey && !e.metaKey && e.code === 'KeyP') { pauseAgent(); return true; }
@@ -555,7 +619,7 @@ function hotkey(e) {
     if (e.code === 'BracketRight') { stepTab(1); return true; }
     if (e.code === 'BracketLeft') { stepTab(-1); return true; }
     if (e.code === 'KeyO') { if (canWindow) tx({ t: 'window' }); return true; }
-    if (e.code === 'KeyW') { host({ t: 'hide' }); return true; }
+    if (e.code === 'KeyW') { if (embed) hub({ t: 'close' }); else host({ t: 'hide' }); return true; }
     return false;
   }
   if (key === 'l') { urlEl.focus(); return true; }
@@ -583,16 +647,17 @@ window.addEventListener('keydown', (e) => {
 }, true);
 
 // --- input to the page ------------------------------------------------------------
-const focusPage = () => { if (!gone) sink.focus({ preventScroll: true }); };
+const focusPage = () => { if (!gone && !readOnly) sink.focus({ preventScroll: true }); };
 const pos = (e) => {
-  const r = c.getBoundingClientRect();
+  const r = c.getBoundingClientRect(), z = zs();
   const vw = view.w || r.width, vh = view.h || r.height;
-  const x = Math.round(e.clientX - r.left - ox()), y = Math.round(e.clientY - r.top);
+  const x = Math.round((e.clientX - r.left - ox()) / z), y = Math.round((e.clientY - r.top - oy()) / z);
   return { x: Math.max(0, Math.min(vw - 1, x)), y: Math.max(0, Math.min(vh - 1, y)) };
 };
 const BTN = ['left', 'middle', 'right'];
 let moveRaf = 0, moveAt = null, down = 0;
 c.addEventListener('mousedown', (e) => {
+  if (readOnly) return;
   closeMenu(-1);
   focusPage();
   down |= 1 << e.button;
@@ -672,8 +737,8 @@ function openMenu(m) {
     items[i] = d;
     el.append(d);
   });
-  const [x, y, w, h] = m.rect;
-  el.style.left = `${Math.max(4, r.left - stage.getBoundingClientRect().left + ox() + x)}px`;
+  const z = zs(), [x, y, w, h] = m.rect.map((n, i) => n * z + (i === 0 ? ox() : i === 1 ? oy() : 0));
+  el.style.left = `${Math.max(4, r.left - stage.getBoundingClientRect().left + x)}px`;
   el.style.minWidth = `${Math.max(120, w)}px`;
   stage.append(el);
   const top = y + h + 2, room = stage.clientHeight - top - 8;
@@ -778,7 +843,8 @@ function ovVisible() { ov.classList.toggle('off', !(ovShown && ovFollowed && ov.
 function fitOverlay() {
   // the page's own size, 1:1: a scale here stretched the panel while a resize was in flight
   ov.style.width = `${view.w || stage.clientWidth}px`; ov.style.height = `${view.h || stage.clientHeight}px`;
-  ov.style.left = `${ox()}px`;
+  ov.style.left = `${ox()}px`; ov.style.top = `${oy()}px`;
+  ov.style.transform = zs() === 1 ? '' : `scale(${zs()})`;
 }
 function ovPointer(x, y) {
   const r = ovRect;

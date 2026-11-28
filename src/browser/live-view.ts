@@ -59,6 +59,8 @@ export interface LiveViewOptions {
   host?: (why: (reason: string) => void) => Promise<OverlayHost | null>;
   /** ⌘⇧O: the person asked for a real window; the tabs' URLs. */
   onWindow?: (urls: string[]) => Promise<string | null>;
+  /** A watched run (a desk run, a flow): the person sees it, never drives it; the run sees no change. */
+  readOnly?: boolean | undefined;
   log?: (line: string) => void;
 }
 
@@ -74,6 +76,8 @@ export interface LiveView {
   overlayHost(why: (reason: string) => void): Promise<OverlayHost | null>;
   /** The overlay's geometry: the viewport is the window. */
   geometry(page: Page): Promise<LiveGeometry | null>;
+  /** The hub's Pause: true holds the agent, false lets it go, none flips it. */
+  pause(held?: boolean): void;
   close(): Promise<void>;
 }
 
@@ -102,6 +106,38 @@ interface Tab {
 
 /** In from the viewer. */
 type ViewerMsg = { t: string; [k: string]: unknown };
+
+/** One viewer socket: a hub pane or a window. */
+interface View {
+  ws: WebSocket;
+  /** A split pane keeps its own tab; else it shows the session's front tab. */
+  own: boolean;
+  tab: Tab | null;
+  /** A hub tile: frames capped to it (device px); the page keeps its size. */
+  tile: { w: number; h: number } | null;
+  /** The viewer says it is on screen. */
+  on: boolean;
+}
+
+/** Input a watched run drops: the person watches, the run drives. */
+const INPUT = new Set([
+  "mouse",
+  "wheel",
+  "key",
+  "text",
+  "copy",
+  "cut",
+  "select",
+  "dialog",
+  "new",
+  "close",
+  "go",
+  "back",
+  "forward",
+  "reload",
+  "window",
+  "pause",
+]);
 
 const byContext = new WeakMap<BrowserContext, LiveView>();
 
@@ -214,11 +250,16 @@ export async function startLiveView(
   const log = opts.log ?? ((l: string) => console.error(`autobrowse live: ${l}`));
   const token = randomBytes(32).toString("hex");
   const tabs: Tab[] = [];
-  const clients = new Set<WebSocket>();
+  const views = new Map<WebSocket, View>();
   let nextId = 1;
+  /** The session's front tab: what a view shows unless it keeps its own. */
   let shown: Tab | null = null;
-  let streaming: Tab | null = null;
+  /** Tab → the stream it runs now (`maxWidth x maxHeight`). */
+  const streaming = new Map<Tab, string>();
+  /** The app may show us (its window is not hidden or covered). */
   let visible = false;
+  const tabOf = (v: View): Tab | null => (v.own && v.tab && tabs.includes(v.tab) ? v.tab : shown);
+  const looking = () => visible && [...views.values()].some((v) => v.on);
   let needs = "";
   let moved = false;
   let closed = false;
@@ -228,7 +269,12 @@ export async function startLiveView(
   let followed: Page | null = null;
   const send = (m: object) => {
     const s = JSON.stringify(m);
-    for (const c of clients) c.send(s);
+    for (const v of views.values()) v.ws.send(s);
+  };
+  /** To the views that show this tab. */
+  const sendTab = (t: Tab, m: object) => {
+    const s = JSON.stringify(m);
+    for (const v of views.values()) if (tabOf(v) === t) v.ws.send(s);
   };
 
   // --- the app -------------------------------------------------------------
@@ -267,7 +313,9 @@ export async function startLiveView(
       if (h) {
         h.on(onHost);
         h.send({ t: "open", url: `http://127.0.0.1:${port}/?k=${token}` });
-        if (needs) h.send({ t: "attention", html: toastHtml(opts.site, needs) });
+        if (needs) h.send({ t: "attention", why: needs, html: toastHtml(opts.site, needs) });
+        rowKey = "";
+        hub();
       }
       return h;
     });
@@ -275,64 +323,124 @@ export async function startLiveView(
   };
 
   // --- tabs and frames -------------------------------------------------------
-  const tabList = () =>
-    send({
-      t: "tabs",
-      tabs: tabs.map((t) => ({
-        id: t.id,
-        title: t.title,
-        url: t.page.url() === "about:blank" && t.loading && t.going ? t.going : t.page.url(),
-        on: t === shown,
-        main: t.page === opts.main,
-        loading: t.loading,
-      })),
-      overlay: !!shown && shown.page === followed,
-    });
-
-  const frame = (t: Tab, data: string | Buffer) => {
-    if (t !== streaming) return;
-    const buf = typeof data === "string" ? Buffer.from(data, "base64") : data;
-    for (const c of clients) if (c.bufferedAmount < BACKLOG) c.send(buf);
+  const tabList = () => {
+    const list = tabs.map((t) => ({
+      id: t.id,
+      title: t.title,
+      url: t.page.url() === "about:blank" && t.loading && t.going ? t.going : t.page.url(),
+      main: t.page === opts.main,
+      loading: t.loading,
+    }));
+    for (const v of views.values()) {
+      const on = tabOf(v);
+      v.ws.send(
+        JSON.stringify({
+          t: "tabs",
+          tabs: list.map((x) => ({ ...x, on: x.id === on?.id })),
+          overlay: !!on && on.page === followed,
+        }),
+      );
+    }
+    hub();
+  };
+  /** The hub's row: the front tab's title and address. */
+  let rowKey = "";
+  const hub = () => {
+    const url = shown?.page.url() ?? "";
+    const row = {
+      t: "state",
+      title: shown?.title ?? "",
+      url,
+      needs,
+      held: ov.held,
+      agent: !!ov.html,
+    };
+    const key = JSON.stringify(row);
+    if (key === rowKey) return;
+    rowKey = key;
+    host?.send(row);
   };
 
-  /** Frames flow only for the shown tab, while the viewer is on screen and connected. */
+  const frame = (t: Tab, data: string | Buffer) => {
+    if (!streaming.has(t)) return;
+    const buf = typeof data === "string" ? Buffer.from(data, "base64") : data;
+    for (const v of views.values())
+      if (v.on && tabOf(v) === t && v.ws.bufferedAmount < BACKLOG) v.ws.send(buf);
+  };
+
+  /** Frames flow for each tab a view shows, while that view is on screen; the size its biggest view needs. */
   let streamQ: Promise<void> = Promise.resolve();
   const stream = (): Promise<void> => {
     streamQ = streamQ.then(async () => {
-      const want = visible && clients.size > 0 && !closed ? shown : null;
-      const size = streamSize(view, opts.scale);
-      const key = want ? `${want.id}:${size.maxWidth}x${size.maxHeight}` : "";
-      if (key === streamKey) return;
-      if (streaming?.cdp) await streaming.cdp.send("Page.stopScreencast").catch(() => undefined);
-      else if (streaming) await streaming.page.screencast.stop().catch(() => undefined);
-      streaming = want;
-      streamKey = key;
-      if (!want) return;
-      if (!want.cdp) return castFrames(want, size);
-      // a static page sends no frame: one screenshot first, after the paint a resize owes
-      await want.cdp
-        .send("Runtime.evaluate", {
-          // a hidden tab runs no frames: 300 ms at most
-          expression:
-            "new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); })",
-          awaitPromise: true,
-        })
-        .catch(() => undefined);
-      const shot = await want.cdp
-        .send("Page.captureScreenshot", {
-          format: "jpeg",
-          quality: QUALITY,
-          clip: { x: 0, y: 0, width: view.w, height: view.h, scale: opts.scale / opts.dpr },
-        })
-        .catch(() => null);
-      if (shot) frame(want, shot.data);
-      await want.cdp
-        .send("Page.startScreencast", { format: "jpeg", quality: QUALITY, ...size })
-        .catch((e: Error) => log(`screencast: ${e.message.split("\n")[0]}`));
+      const full = streamSize(view, opts.scale);
+      const want = new Map<Tab, { maxWidth: number; maxHeight: number }>();
+      if (visible && !closed)
+        for (const v of views.values()) {
+          const t = tabOf(v);
+          if (!t || !v.on) continue;
+          const cap = v.tile
+            ? {
+                maxWidth: Math.min(full.maxWidth, Math.round(v.tile.w)),
+                maxHeight: Math.min(full.maxHeight, Math.round(v.tile.h)),
+              }
+            : full;
+          const had = want.get(t);
+          want.set(t, {
+            maxWidth: Math.max(had?.maxWidth ?? 0, cap.maxWidth),
+            maxHeight: Math.max(had?.maxHeight ?? 0, cap.maxHeight),
+          });
+        }
+      for (const [t, key] of streaming) {
+        const w = want.get(t);
+        if (w && `${w.maxWidth}x${w.maxHeight}` === key) {
+          want.delete(t);
+          continue;
+        }
+        streaming.delete(t);
+        if (t.cdp) await t.cdp.send("Page.stopScreencast").catch(() => undefined);
+        else await t.page.screencast.stop().catch(() => undefined);
+      }
+      for (const [t, size] of want) {
+        if (!tabs.includes(t)) continue;
+        streaming.set(t, `${size.maxWidth}x${size.maxHeight}`);
+        if (!t.cdp) await castFrames(t, size);
+        else await startCast(t, t.cdp, size);
+      }
     });
     return streamQ;
   };
-  let streamKey = "";
+  const startCast = async (
+    t: Tab,
+    cdp: CDPSession,
+    size: { maxWidth: number; maxHeight: number },
+  ) => {
+    // a static page sends no frame: one screenshot first, after the paint a resize owes
+    await cdp
+      .send("Runtime.evaluate", {
+        // a hidden tab runs no frames: 300 ms at most
+        expression:
+          "new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); })",
+        awaitPromise: true,
+      })
+      .catch(() => undefined);
+    const shot = await cdp
+      .send("Page.captureScreenshot", {
+        format: "jpeg",
+        quality: QUALITY,
+        clip: {
+          x: 0,
+          y: 0,
+          width: view.w,
+          height: view.h,
+          scale: Math.min(1, size.maxWidth / (view.w * opts.scale)) * (opts.scale / opts.dpr),
+        },
+      })
+      .catch(() => null);
+    if (shot) frame(t, shot.data);
+    await cdp
+      .send("Page.startScreencast", { format: "jpeg", quality: QUALITY, ...size })
+      .catch((e: Error) => log(`screencast: ${e.message.split("\n")[0]}`));
+  };
 
   /** No CDP: Playwright's screencast, same JPEG frames; a screenshot first for a static page. */
   const castFrames = async (t: Tab, size: { maxWidth: number; maxHeight: number }) => {
@@ -349,13 +457,32 @@ export async function startLiveView(
       .catch((e: Error) => log(`screencast: ${e.message.split("\n")[0]}`));
   };
 
+  /** The tabs a person sees stay visible to their pages, as a second window would (tab-focus). A watched run: no change. */
+  const viewed = new Set<Tab>();
+  const syncViewed = () => {
+    const focus = opts.readOnly ? undefined : tabFocusOf(context);
+    const now = new Set<Tab>(shown ? [shown] : []);
+    for (const v of views.values()) {
+      const t = tabOf(v);
+      if (t) now.add(t);
+    }
+    for (const t of viewed) if (!now.has(t)) void focus?.view(t.page, false);
+    for (const t of now) if (!viewed.has(t)) void focus?.view(t.page, true);
+    viewed.clear();
+    for (const t of now) viewed.add(t);
+  };
   const show = async (t: Tab) => {
     if (shown === t) return;
-    // the person sees it: visible to its page, as a second window would be (tab-focus)
-    const focus = tabFocusOf(context);
-    if (shown) void focus?.view(shown.page, false);
-    void focus?.view(t.page, true);
     shown = t;
+    syncViewed();
+    tabList();
+    await stream();
+  };
+  /** A split pane's own tab. */
+  const showIn = async (v: View, t: Tab) => {
+    if (v.tab === t) return;
+    v.tab = t;
+    syncViewed();
     tabList();
     await stream();
   };
@@ -415,8 +542,7 @@ export async function startLiveView(
       host?.send({ t: "clip", text: m.text });
       return;
     }
-    if (t !== shown) return;
-    if (m.t === "select" || m.t === "cursor") send(m);
+    if (m.t === "select" || m.t === "cursor") sendTab(t, m);
   };
 
   /** Chromium: CDP frames, and the page script in an isolated world (select menu, cursor, copy). */
@@ -477,12 +603,14 @@ export async function startLiveView(
     // listeners before any await: a tab still loading holds `sizeTab` until its load ends
     page.on("close", () => {
       tabs.splice(tabs.indexOf(t), 1);
+      for (const v of views.values()) if (v.tab === t) v.tab = null;
       if (shown === t) {
         shown = null;
         const next = tabs.at(-1);
         if (next) void show(next);
-        else void stream();
       }
+      syncViewed();
+      void stream();
       tabList();
     });
     const retitle = () =>
@@ -533,18 +661,21 @@ export async function startLiveView(
     if (cdp) await attachCdp(t, cdp);
     page.on("filechooser", (fc) => {
       // the agent's own chooser stays the agent's; the person's opens the Mac panel
-      if (Date.now() - personAt > PERSON_MS) return;
+      if (opts.readOnly || Date.now() - personAt > PERSON_MS) return;
       void pick(fc.isMultiple()).then((files) =>
         files.length ? fc.setFiles(files).catch(() => undefined) : undefined,
       );
     });
-    void worldOf(t);
+    // a watched run gets no page script until the person looks (select menus, cursor)
+    if (!opts.readOnly) void worldOf(t);
     page.on("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
     await sizeTab(t);
     // the first tab, and what a page opened (an OAuth popup): shown at once. Our own
     // background tabs (read tabs, the held tab) join the strip without taking the view.
     const opener = await page.opener().catch(() => null);
-    if (!shown || opener) await show(t);
+    // a watched run: the tab the agent acts in comes first
+    const front = opts.readOnly ? (tabFocusOf(context)?.active() ?? opts.main) : null;
+    if (!shown || opener || page === front) await show(t);
     else tabList();
   };
 
@@ -561,25 +692,27 @@ export async function startLiveView(
   // --- dialogs ---------------------------------------------------------------
   const dialogs = new Map<number, (a: DialogAnswer | null) => void>();
   let dialogN = 0;
-  askDialogsWith(context, async (d) => {
-    // nobody looks: the default, as before
-    if (!visible && !needs && Date.now() - personAt > PERSON_MS) return null;
-    const id = ++dialogN;
-    return new Promise<DialogAnswer | null>((resolve) => {
-      const timer = setTimeout(() => {
-        dialogs.delete(id);
-        send({ t: "dialog-gone", id });
-        resolve(null);
-      }, DIALOG_MS);
-      timer.unref();
-      dialogs.set(id, (a) => {
-        clearTimeout(timer);
-        dialogs.delete(id);
-        resolve(a);
+  // a watched run keeps its own dialog answers
+  if (!opts.readOnly)
+    askDialogsWith(context, async (d) => {
+      // nobody looks: the default, as before
+      if (!looking() && !needs && Date.now() - personAt > PERSON_MS) return null;
+      const id = ++dialogN;
+      return new Promise<DialogAnswer | null>((resolve) => {
+        const timer = setTimeout(() => {
+          dialogs.delete(id);
+          send({ t: "dialog-gone", id });
+          resolve(null);
+        }, DIALOG_MS);
+        timer.unref();
+        dialogs.set(id, (a) => {
+          clearTimeout(timer);
+          dialogs.delete(id);
+          resolve(a);
+        });
+        send({ t: "dialog", id, type: d.type, message: d.message, value: d.defaultValue ?? "" });
       });
-      send({ t: "dialog", id, type: d.type, message: d.message, value: d.defaultValue ?? "" });
     });
-  });
 
   // --- input -----------------------------------------------------------------
   /** One input at a time: Playwright's keyboard holds modifier state. */
@@ -597,12 +730,24 @@ export async function startLiveView(
     google: opts.suggest ?? true,
   });
 
-  const onViewer = (m: ViewerMsg, from?: WebSocket) => {
-    const t = shown;
+  const onViewer = (m: ViewerMsg, from: WebSocket) => {
+    const v = views.get(from);
+    if (!v) return;
+    if (opts.readOnly && INPUT.has(m.t)) return;
+    const t = tabOf(v);
     const page = t?.page;
     switch (m.t) {
+      // a split pane: its own tab, the first one the front pane does not show
+      case "own":
+        v.own = true;
+        void showIn(v, tabs.find((x) => x !== shown) ?? shown ?? (tabs[0] as Tab));
+        return;
+      case "cap":
+        v.tile = m.off ? null : { w: num(m.w), h: num(m.h) };
+        void stream();
+        return;
       case "size": {
-        if (opts.fixed) return;
+        if (opts.fixed || v.tile) return;
         const next = fitViewport({ w: num(m.w), h: num(m.h) }, opts.screen);
         if (next.w === view.w && next.h === view.h) return;
         view = next;
@@ -616,7 +761,7 @@ export async function startLiveView(
       }
       case "visible":
         if (typeof m.on === "boolean") {
-          visible = m.on;
+          v.on = m.on;
           void stream();
         }
         return;
@@ -689,7 +834,7 @@ export async function startLiveView(
         return;
       case "tab": {
         const x = tabs.find((y) => y.id === num(m.id));
-        if (x) void show(x);
+        if (x) void (v.own ? showIn(v, x) : show(x));
         return;
       }
       case "new":
@@ -699,7 +844,7 @@ export async function startLiveView(
           .then(async (p) => {
             await adding.get(p);
             const x = tabs.find((y) => y.page === p);
-            if (x) await show(x);
+            if (x) await (v.own ? showIn(v, x) : show(x));
           })
           .catch(() => undefined);
         return;
@@ -720,7 +865,7 @@ export async function startLiveView(
         void suggester
           .suggest(str(m.q).slice(0, 500))
           .then((r) => {
-            if (from?.readyState === 1) from.send(JSON.stringify({ t: "suggest", id, ...r }));
+            if (from.readyState === 1) from.send(JSON.stringify({ t: "suggest", id, ...r }));
           })
           .catch(() => undefined);
         return;
@@ -740,7 +885,7 @@ export async function startLiveView(
       // ⌃⌥P: as the headed host's global key, and the panel's Pause
       case "pause":
         personAt = Date.now();
-        for (const fn of ov.fns) fn({ t: "js", pause: !ov.held });
+        hold();
         return;
       case "overlay-ready":
         ov.loaded = true;
@@ -791,9 +936,10 @@ export async function startLiveView(
             ov.queue = [];
             send({ t: "ov-html", html: ov.html });
             send(ov.html ? { t: "agent", held: ov.held } : { t: "agent", off: true });
+            hub();
             return;
           case "js":
-            if (ov.loaded && clients.size) send({ t: "ov-js", js: String(o.js ?? "") });
+            if (ov.loaded && views.size) send({ t: "ov-js", js: String(o.js ?? "") });
             else if (ov.queue.push(String(o.js ?? "")) > 500) ov.queue.shift();
             return;
           // the stream is the window: found at once
@@ -809,6 +955,7 @@ export async function startLiveView(
           case "tray":
             ov.held = o.held === true;
             send({ t: "agent", held: ov.held });
+            hub();
             return;
           case "hide":
           case "show":
@@ -825,6 +972,7 @@ export async function startLiveView(
         ov.fns = [];
         send({ t: "ov-html", html: "" });
         send({ t: "agent", off: true });
+        hub();
       },
     };
     return adapter;
@@ -865,7 +1013,8 @@ export async function startLiveView(
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.add(ws);
+      const v: View = { ws, own: false, tab: null, tile: null, on: true };
+      views.set(ws, v);
       ws.on("message", (d, binary) => {
         if (binary) return;
         try {
@@ -875,7 +1024,8 @@ export async function startLiveView(
         }
       });
       ws.on("close", () => {
-        clients.delete(ws);
+        views.delete(ws);
+        syncViewed();
         void stream();
       });
       ws.send(
@@ -886,7 +1036,8 @@ export async function startLiveView(
           view,
           fixed: !!opts.fixed,
           needs,
-          window: !!opts.onWindow,
+          window: !!opts.onWindow && !opts.readOnly,
+          readOnly: !!opts.readOnly,
         }),
       );
       if (ov.html) {
@@ -907,6 +1058,11 @@ export async function startLiveView(
   for (const p of context.pages()) await add(p);
   void app();
 
+  /** The tray's pause, flipped or set; the agent's loop reads it from the overlay. */
+  function hold(held = !ov.held) {
+    if (held === ov.held) return;
+    for (const fn of ov.fns) fn({ t: "js", pause: held });
+  }
   const live: LiveView = {
     port,
     token,
@@ -916,15 +1072,17 @@ export async function startLiveView(
     person(why) {
       needs = why ?? "";
       send({ t: "needs", why: needs });
+      hub();
       if (!why) {
         host?.send({ t: "calm" });
         return;
       }
       // a viewer the person quit comes back for the next ask; a new one shows the toast itself
-      if (host && !hostDead) host.send({ t: "attention", html: toastHtml(opts.site, why) });
+      if (host && !hostDead) host.send({ t: "attention", why, html: toastHtml(opts.site, why) });
       else void app();
     },
     overlayHost: () => overlayHost(),
+    pause: (held) => hold(held),
     async geometry(page) {
       followed = page;
       tabList();
@@ -940,7 +1098,7 @@ export async function startLiveView(
       closed = true;
       askDialogsWith(context, null);
       for (const [, done] of dialogs) done(null);
-      for (const c of clients) c.close();
+      for (const v of views.values()) v.ws.close();
       wss.close();
       server.close();
       host?.close();
