@@ -41,7 +41,12 @@ const INPUT = new Set([
   "mouseClick",
   "mouseWheel",
   "touchscreenTap",
+  // they wait on rAF, which a hidden tab never runs
+  "waitForFunction",
+  "waitForElementState",
 ]);
+/** An element's screenshot waits for it to be stable (rAF); a page's does not. */
+const ELEMENT_ONLY = new Set(["screenshot"]);
 
 /** Playwright's server objects: only the fields used here. */
 interface CdpClient {
@@ -129,11 +134,26 @@ export function watchTabFocus(context: BrowserContext, first?: Page): TabFocus |
     return r?.result?.value === "visible";
   };
 
+  /** The active tab closed: Chrome shows a neighbour, which becomes active, as in a real window. */
+  const adoptFront = async () => {
+    for (const q of context.pages()) {
+      if (current || stopped) return;
+      if (q.isClosed() || workers.has(q) || viewed.has(q)) continue;
+      if (!(await inFront(q).catch(() => false)) || current) continue;
+      current = q;
+      await sync(q);
+      return;
+    }
+  };
+  const onClose = (p: Page) => () => {
+    if (current !== p) return;
+    current = null;
+    void adoptFront();
+  };
+
   const track = async (p: Page) => {
     byServer.set(pageOf(p), p);
-    p.once("close", () => {
-      if (current === p) current = null;
-    });
+    p.once("close", onClose(p));
     await sync(p);
     if (p === current || workers.has(p)) return;
     if (!(await inFront(p).catch(() => false)) || workers.has(p) || p.isClosed()) return;
@@ -157,8 +177,9 @@ export function watchTabFocus(context: BrowserContext, first?: Page): TabFocus |
   const listener = {
     async onBeforeCall(progress: { metadata?: { method?: string } }, sdk: unknown) {
       const method = progress?.metadata?.method;
-      if (!method || !INPUT.has(method)) return;
+      if (!method) return;
       const sp = (sdk as { attribution?: { page?: ServerPage } })?.attribution?.page;
+      if (!INPUT.has(method) && !(ELEMENT_ONLY.has(method) && sdk !== sp)) return;
       const p = sp && byServer.get(sp);
       if (p) await activate(p);
     },
@@ -169,9 +190,7 @@ export function watchTabFocus(context: BrowserContext, first?: Page): TabFocus |
   for (const p of context.pages()) if (p !== first) void track(p);
   if (first) {
     byServer.set(pageOf(first), first);
-    first.once("close", () => {
-      if (current === first) current = null;
-    });
+    first.once("close", onClose(first));
     void activate(first);
   }
 

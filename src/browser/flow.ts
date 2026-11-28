@@ -67,6 +67,7 @@ import {
   pageHtml,
   type Session,
 } from "./session.js";
+import { tabFocusOf } from "./tab-focus.js";
 import { scrubSecretsFile } from "./trace-secrets.js";
 import { type Watch, watches, watchSteps } from "./watch.js";
 
@@ -477,6 +478,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             pages: () => session.context.pages(),
             switchTo(page) {
               active = page;
+              // the tab the agent works in is the shown one: its reads see a painted page
+              void tabFocusOf(session.context)?.activate(page);
             },
             async act(op, hints, a) {
               lastGoal = a.goal;

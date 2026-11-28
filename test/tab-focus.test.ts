@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, chromium, type Page } from "playwright";
@@ -126,11 +127,62 @@ describe.runIf(existsSync(CHROME))("tab focus: one visible tab per headless cont
     expect((await state(a))[0]).toBe("visible");
   });
 
-  it("drops the active tab when it closes, and puts Playwright's pin back on stop", async () => {
+  it("makes a tab active for the mouse, the keyboard and a rAF wait", async () => {
+    const { a, z, focus } = await open();
+    const box = await z.locator("button").boundingBox();
+    await z.mouse.click((box?.x ?? 0) + 2, (box?.y ?? 0) + 2);
+    expect(await z.textContent("button")).toBe("hit");
+    expect(focus.active()).toBe(z);
+    await a.keyboard.press("Tab");
+    expect(focus.active()).toBe(a);
+    await z.waitForFunction(() => true, undefined, { timeout: 3000 });
+    expect(focus.active()).toBe(z);
+    await a.locator("button").screenshot({ timeout: 3000 });
+    expect(focus.active()).toBe(a);
+    await z.screenshot(); // a page's screenshot is a read: no switch
+    expect(focus.active()).toBe(a);
+  });
+
+  it("keeps a hidden tab hidden across a cross-site navigation", async () => {
+    const server: Server = createServer((_q, r) => {
+      r.setHeader("content-type", "text/html");
+      r.end("<p>x</p>");
+    });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const { z } = await open();
+      await z.goto(`http://localhost:${port}/`);
+      expect(await state(z)).toEqual(["hidden", false]);
+      await z.goto(`http://127.0.0.1:${port}/`);
+      expect(await state(z)).toEqual(["hidden", false]);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("shows the front tab Chrome picks when the active popup closes", async () => {
+    const { a, z, focus } = await open();
+    const [pop] = await Promise.all([
+      context.waitForEvent("page"),
+      a.evaluate(() => void window.open("about:blank", "_blank")),
+    ]);
+    await pop.click("body");
+    expect(focus.active()).toBe(pop);
+    await pop.close();
+    await settle();
+    const left = focus.active();
+    expect([a, z]).toContain(left);
+    expect((await state(left as Page))[0]).toBe("visible");
+    expect(await rafRuns(left as Page)).toBe(true);
+  });
+
+  it("moves off a closed active tab, and puts Playwright's pin back on stop", async () => {
     const { z, focus } = await open();
     await z.click("button");
     await z.close();
-    expect(focus.active()).toBeNull();
+    await settle();
+    expect(focus.active()).not.toBe(z);
     const y = await context.newPage();
     await y.goto(HTML);
     await settle();
