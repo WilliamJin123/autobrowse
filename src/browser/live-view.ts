@@ -14,6 +14,7 @@ import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
 import { type HostEvent, nativeHost, type OverlayHost } from "../explore/overlay-host.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
+import { tabFocusOf } from "./tab-focus.js";
 
 /** The isolated world the viewer's page script runs in: the page's own scripts never see it. */
 const WORLD = "autobrowse-live";
@@ -345,6 +346,10 @@ export async function startLiveView(
 
   const show = async (t: Tab) => {
     if (shown === t) return;
+    // the person sees it: visible to its page, as a second window would be (tab-focus)
+    const focus = tabFocusOf(context);
+    if (shown) void focus?.view(shown.page, false);
+    void focus?.view(t.page, true);
     shown = t;
     tabList();
     await stream();

@@ -54,6 +54,7 @@ import { jobArgs } from "./owner.js";
 import { DISK_CACHE_BYTES } from "./profile-trim.js";
 import { listProcs, reapOrphans, reapTempDirs } from "./reap.js";
 import { assertNotReserved, isDesk } from "./reserve.js";
+import { watchTabFocus } from "./tab-focus.js";
 import { type PasskeyRecord, type Passkeys, virtualAuthenticator } from "./webauthn.js";
 import { DEFAULT_WINDOW, type WindowPlace, windowPlace } from "./window-bounds.js";
 
@@ -405,6 +406,13 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
           detail: "the browser closed with no close() call",
         });
     });
+  // one visible tab, as in a real window; a headed window's own tab strip decides there
+  if (local && opts.headless !== false && familyOf(engine) === "chromium") {
+    if (!watchTabFocus(context, page))
+      console.error(
+        "autobrowse: tab focus off (Playwright internals moved); every tab stays visible",
+      );
+  }
   boundRequests(context);
   // after the guard: a replay answers first, a fault before both
   if (opts.har?.replay) await replayHar(context, opts.har.replay);

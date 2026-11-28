@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserContext, CDPSession, Page } from "playwright";
+import { tabFocusOf } from "./tab-focus.js";
 
 export interface OwnTab {
   /** The owner process. */
@@ -95,16 +96,19 @@ export async function reapTabs(
  */
 export async function backgroundPage(context: BrowserContext, from: Page): Promise<Page> {
   let cdp: CDPSession | null = null;
+  let page: Page;
   try {
     cdp = await context.newCDPSession(from);
-    return (await backgroundTab(context, cdp, 16_000, { sameWindow: true })).page;
+    page = (await backgroundTab(context, cdp, 16_000, { sameWindow: true })).page;
   } catch {
-    const page = await context.newPage();
+    page = await context.newPage();
     await from.bringToFront().catch(() => undefined);
-    return page;
   } finally {
     await cdp?.detach().catch(() => undefined);
   }
+  // a read tab: visible to its page, and its acts leave the agent's tab in front
+  await tabFocusOf(context)?.worker(page);
+  return page;
 }
 
 /** A blank background tab, as a Playwright page; in a window of its own unless `sameWindow`. */

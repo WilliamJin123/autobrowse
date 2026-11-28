@@ -63,9 +63,8 @@ export function virtualAuthenticator(
     try {
       const cdp = await context.newCDPSession(page);
       await cdp.send("WebAuthn.enable");
-      // WebAuthn refuses a page without focus ("NotAllowedError"); a background
-      // or headless window never has it, so the page is told it does.
-      await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      // WebAuthn refuses a page without focus ("NotAllowedError"). No pin of our own: Playwright's
+      // pins the tab the agent acts in (tab-focus); one here would show every tab.
       const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
         options: OPTIONS,
       });
