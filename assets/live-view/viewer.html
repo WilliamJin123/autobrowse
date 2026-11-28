@@ -118,19 +118,19 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 #sheet .hd .cl:hover kbd{background:var(--tabh)}
 #sug{position:fixed;z-index:7;max-height:60vh;overflow-y:auto;padding:4px;border-radius:10px;background:var(--sheet);box-shadow:var(--shadow);opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s,transform .14s cubic-bezier(.16,1,.3,1)}
 #sug.on{opacity:1;transform:none;pointer-events:auto}
-#sug .r{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px}
-#sug .r:hover{background:var(--tabh)}
-#sug .r.at{background:color-mix(in srgb,var(--ring) 16%,transparent)}
-#sug .r.s{align-items:center}
-#sug .r.h+.r.s{margin-top:6px}
-#sug .r.s .ic{margin-top:0}
-#sug .r.s .b{flex-direction:row;flex-wrap:wrap;column-gap:6px;align-items:baseline}
-#sug .r .ic{flex:none;width:14px;height:14px;margin-top:1px;color:var(--mut)}
-#sug .r.at .ic{color:var(--ring)}
-#sug .b{min-width:0;display:flex;flex-direction:column;gap:1px}
-#sug .t{overflow-wrap:anywhere}
-#sug .u{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
-#sug .u .m{color:var(--fg)}
+#sug .sr{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px}
+#sug .sr:hover{background:var(--tabh)}
+#sug .sr.at{background:color-mix(in srgb,var(--ring) 16%,transparent)}
+#sug .sr>svg{flex:none;width:14px;height:14px;margin-top:1px;color:var(--mut)}
+#sug .sr.at>svg{color:var(--ring)}
+#sug .sb{min-width:0;display:flex;flex-direction:column;gap:1px}
+#sug .st{overflow-wrap:anywhere}
+#sug .su{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+#sug .su .m{color:var(--fg)}
+#sug .sr.s{align-items:center}
+#sug .sr.h+.sr.s{margin-top:6px}
+#sug .sr.s>svg{margin-top:0}
+#sug .sr.s .sb{flex-direction:row;flex-wrap:wrap;column-gap:6px;align-items:baseline}
 @media (prefers-reduced-motion:reduce){#sug{transform:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
 @media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
 </style>
@@ -486,13 +486,13 @@ function drawSug() {
   const q = sug.typed.trim().toLowerCase();
   sug.rows.forEach((r, i) => {
     const row = document.createElement('div');
-    row.className = 'r ' + (r.kind === 'search' ? 's' : 'h') + (i === sug.at ? ' at' : '');
-    row.setAttribute('role', 'option'); row.id = 'sug' + i;
+    row.className = `sr ${r.kind === 'search' ? 's' : 'h'}${i === sug.at ? ' at' : ''}`;
+    row.setAttribute('role', 'option'); row.id = `sug${i}`;
     row.title = r.url;
     const icon = document.createElement('span'); icon.innerHTML = ICON[r.kind === 'search' ? 'find' : r.kind]; row.append(icon.firstChild);
-    const b = document.createElement('span'); b.className = 'b';
-    const t = document.createElement('span'); t.className = 't';
-    const u = document.createElement('span'); u.className = 'u';
+    const b = document.createElement('span'); b.className = 'sb';
+    const t = document.createElement('span'); t.className = 'st';
+    const u = document.createElement('span'); u.className = 'su';
     if (r.kind === 'search') { t.textContent = r.title; u.textContent = 'Google Search'; }
     else {
       const s = shortUrl(r.url);
@@ -508,16 +508,16 @@ function drawSug() {
   const f = $('field').getBoundingClientRect();
   // under the field; a field narrower than 360 gets the whole bar
   const wide = f.width >= 360;
-  sugEl.style.width = (wide ? f.width : innerWidth - 16) + 'px';
-  sugEl.style.left = (wide ? f.left : 8) + 'px';
-  sugEl.style.top = (f.bottom + 6) + 'px';
+  sugEl.style.width = `${wide ? f.width : innerWidth - 16}px`;
+  sugEl.style.left = `${wide ? f.left : 8}px`;
+  sugEl.style.top = `${f.bottom + 6}px`;
   sug.open = true; sugEl.classList.add('on');
   urlEl.setAttribute('aria-expanded', 'true');
   mark();
 }
 function mark() {
-  [...sugEl.children].forEach((el, i) => el.classList.toggle('at', i === sug.at));
-  if (sug.at >= 0) { urlEl.setAttribute('aria-activedescendant', 'sug' + sug.at); sugEl.children[sug.at]?.scrollIntoView({ block: 'nearest' }); }
+  [...sugEl.children].forEach((el, i) => { el.classList.toggle('at', i === sug.at); });
+  if (sug.at >= 0) { urlEl.setAttribute('aria-activedescendant', `sug${sug.at}`); sugEl.children[sug.at]?.scrollIntoView({ block: 'nearest' }); }
   else urlEl.removeAttribute('aria-activedescendant');
 }
 // ↑/↓ walk the rows and back to what was typed; the field shows the row

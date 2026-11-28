@@ -388,7 +388,7 @@ describe("live view session", () => {
       const rows = () =>
         v.evaluate(() =>
           document.getElementById("sug")?.classList.contains("on")
-            ? [...document.querySelectorAll("#sug .t")].map((t) => t.textContent)
+            ? [...document.querySelectorAll("#sug .st")].map((t) => t.textContent)
             : [],
         );
 
@@ -405,7 +405,7 @@ describe("live view session", () => {
       await v.keyboard.type("docs");
       await expect.poll(rows).toEqual(["Local docs", "docs"]);
       const on = () =>
-        v.evaluate(() => document.querySelector("#sug .r.at .t")?.textContent ?? null);
+        v.evaluate(() => document.querySelector("#sug .sr.at .st")?.textContent ?? null);
       await v.keyboard.press("ArrowDown");
       expect([(await field()).value, await on()]).toEqual([`http://${at}/docs`, "Local docs"]);
       await v.keyboard.press("ArrowDown");
