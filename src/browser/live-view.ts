@@ -293,6 +293,9 @@ export async function startLiveView(
     } else if (e.t === "picked" && typeof e.id === "number") {
       picks.get(e.id)?.(Array.isArray(e.paths) ? e.paths.map(String) : []);
       picks.delete(e.id);
+    } else if (e.t === "pause") {
+      // the hub's row Pause, or Pause all
+      hold(typeof e.held === "boolean" ? e.held : undefined);
     } else if (e.t === "exit") {
       hostDead = true;
       visible = false;

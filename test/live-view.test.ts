@@ -597,6 +597,10 @@ describe("live view session", () => {
     expect(events.length).toBe(n);
     lv.pause(false);
     expect(events.at(-1)).toMatchObject({ t: "js", pause: false });
+    // the same from the hub, over the app's host, once the agent let go
+    ov.send({ t: "tray", held: false, shown: true });
+    app.emit({ t: "pause", held: true });
+    expect(events.at(-1)).toMatchObject({ t: "js", pause: true });
     const g = await lv.geometry(page);
     expect(g).toMatchObject({ pid: 4242, bounds: { x: 0, y: 0 } });
     expect(g && "screen" in g).toBe(false);
