@@ -298,6 +298,30 @@ describe("live view session", () => {
     v.ws.close();
   });
 
+  it("keeps the hub row after a move with Bring back, and runs it once", async () => {
+    let backs = 0;
+    const lv = await start(async () => null);
+    lv.onBack(() => {
+      backs++;
+    });
+    await page.goto("data:text/html,<p>x</p>");
+    const v = await viewer(lv);
+    await v.until(() => v.msgs.find((m) => m.t === "tabs"));
+    v.send({ t: "window" });
+    await v.until(() => app.sent.find((m) => m.t === "moved" && m.back === true));
+    expect(lv.moved).toBe(true);
+    expect(lv.movedUrls).toEqual([]);
+    app.emit({ t: "back" });
+    app.emit({ t: "back" });
+    expect(backs).toBe(1);
+    v.ws.close();
+    // first close: the session goes, the row ("In Chrome") stays
+    await lv.close();
+    expect(app.closed()).toBe(false);
+    await lv.close();
+    expect(app.closed()).toBe(true);
+  });
+
   it("keeps one size after a resize: frames, clicks and the overlay at 1:1", async () => {
     const lv = await start();
     await page.setContent(

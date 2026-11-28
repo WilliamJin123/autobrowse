@@ -231,6 +231,11 @@ export interface BrowserOptions {
   headedView?: "window" | "live";
   /** This session runs headless in the live view (`explore --live`). */
   live?: boolean;
+  /**
+   * Bring back: Chrome keeps its last run's session cookies (`--restore-last-session`).
+   * Headless restores no tabs; the caller opens them (`browser/saved-tabs`).
+   */
+  restoreLastSession?: boolean;
   /** The live view's stream scale (`LIVE_VIEW_SCALE`). */
   liveViewScale?: number;
   /** The live view's look (`LIVE_VIEW_THEME`). */
@@ -710,6 +715,7 @@ async function launchLocal(
         ? [`--force-device-scale-factor=${size.deviceScaleFactor}`]
         : []),
       ...(headless ? [] : [...X11_ARGS, ...HEADED_ARGS]),
+      ...(opts.restoreLastSession ? ["--restore-last-session"] : []),
       ...(testing ? TESTING_ARGS : []),
       ...jobArgs(), // the job that owns it, in `ps` (`browser/owner`)
     ],

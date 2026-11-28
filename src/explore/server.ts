@@ -248,6 +248,8 @@ const WHOLE_TEXT = 2_000_000;
 
 /** A `code` command stops after this long: a loop that never ends. */
 const CODE_MS = 30 * 60_000;
+/** In Chrome after ⌘⇧O: the idle close waits this long for Bring back. */
+const MOVED_IDLE_MS = 8 * 3_600_000;
 /** How long a spending click's page gets to say paid or declined before it counts as no charge. */
 const SETTLE_MS = Number(process.env.EXPLORE_CHARGE_SETTLE_MS ?? 60_000);
 /** A frame's visible, editable text inputs, each tagged `data-ab-billing` so a locator finds it again; `billingKind` reads the label. */
@@ -439,6 +441,17 @@ export interface ExploreOptions {
    */
   idleMinutes?: number;
   /**
+   * Bring back (`explore` from the CLI): after ⌘⇧O the server stays, holds the hub's
+   * "In Chrome" row and refuses acts; `start` runs `autobrowse bring-back <port>`, which reruns
+   * `argv` (this command line) live on the same port.
+   */
+  bringBack?: { argv: string[]; start: () => void };
+  /**
+   * Bring back: tabs to open behind the first page, in order. A person's tabs: never closed
+   * as a step's tab.
+   */
+  tabs?: string[];
+  /**
    * Every journaled act is appended here as it lands. A session that dies
    * (a crash, the browser gone, idle) loses nothing: the next one given the
    * same file starts with that journal and knows the page it ended on
@@ -490,6 +503,8 @@ export interface ExploreInfo {
   session?: string;
   /** The code it runs (`codeVersion`): a HEAD sha, or `v<version>` from npm. */
   version?: string;
+  /** ⌘⇧O moved it to Chrome; `autobrowse bring-back <port>` reruns `argv` live. */
+  moved?: { profileDir: string; urls: string[]; argv: string[] };
 }
 
 export interface Explorer {
@@ -2277,9 +2292,13 @@ async function serve(
     return fence.answer(given.cmd, raw, originOf(fp.page.url()));
   };
   const actRaw = async (given: Command, wait: boolean): Promise<unknown> => {
-    // ⌘⇧O closed this browser; the person's Chrome has the profile now
-    if (live?.moved)
-      throw new Error("the session moved to a window: stop it, the person finishes there");
+    // ⌘⇧O closed this browser; the person's Chrome has the profile now. A close still ends it.
+    if (live?.moved && given.cmd !== "close")
+      throw new Error(
+        opts.bringBack
+          ? `the session moved to a Chrome window: \`autobrowse bring-back ${port}\` brings it back, or stop it`
+          : "the session moved to a window: stop it, the person finishes there",
+      );
     page = fp.page;
     // A mark from the last picture, or a ref from the last aria, acts and journals as the control's own hints.
     const h = "hints" in given ? given.hints : undefined;
@@ -3058,7 +3077,7 @@ async function serve(
         }
         if (opts.journalFile && closing) rmSync(opts.journalFile, { force: true });
         if (codeFile && closing) rmSync(codeFile, { force: true });
-        await overlay.remove(page);
+        if (!live?.moved) await overlay.remove(page);
         queueMicrotask(() => finish());
         // A run still open ends with no verdict: `autobrowse stop` says so.
         return { ok: true, ...(history && !history.ended() && !saved ? { verdict: false } : {}) };
@@ -3182,9 +3201,10 @@ async function serve(
     releasePort(port, dirname(opts.tokenFile)); // listening now: the OS holds the port
   }
   const idleMs = (opts.idleMinutes ?? DEFAULT_IDLE_MINUTES) * 60_000;
+  let info: ExploreInfo | null = null;
   if (infoFile) {
     // No secret in it: who serves this port, for `autobrowse browsers`. Never idle-closed = held.
-    const info: ExploreInfo = {
+    info = {
       port,
       pid: process.pid,
       site: opts.site,
@@ -3213,7 +3233,27 @@ async function serve(
         : "nav fence: by route (no CDP); a redirect hop that gets past it is blanked, its answer dropped",
     );
   }
-  page.context().on("close", () => finish());
+  // Bring back: the person's tabs, opened before the step-tab watch, so never closed as one
+  for (const url of opts.tabs ?? [])
+    void page
+      .context()
+      .newPage()
+      .then((p) => p.goto(url))
+      .catch(() => undefined);
+  const back = live && opts.bringBack ? opts.bringBack : null;
+  if (live && back) live.onBack(() => back.start());
+  page.context().on("close", () => {
+    // ⌘⇧O with Bring back: the person's Chrome has the profile; this server waits for Bring back
+    if (live?.moved && back && live.profileDir) {
+      journal({ kind: "note", text: "moved to a Chrome window" });
+      if (infoFile && info) {
+        info.moved = { profileDir: live.profileDir, urls: [...live.movedUrls], argv: back.argv };
+        writeFileSync(infoFile, JSON.stringify(info), { mode: 0o600 });
+      }
+      return;
+    }
+    finish();
+  });
   // A page load is a person (or a popup) still at work.
   page.context().on("page", (p) => {
     p.on("framenavigated", touch);
@@ -3228,7 +3268,11 @@ async function serve(
           () => {
             const paused = steer.paused();
             const gone = !paused && opts.owner?.alive?.() === false;
-            if (busy === 0 && now() - lastTouch >= leaseMs(idleMs, { paused, ownerGone: gone })) {
+            // in Chrome: the person works there, not through commands
+            const lease = live?.moved
+              ? MOVED_IDLE_MS
+              : leaseMs(idleMs, { paused, ownerGone: gone });
+            if (busy === 0 && now() - lastTouch >= lease) {
               endedBy = "idle";
               if (gone) closedWhy = "its Claude session ended";
               finish();
@@ -3247,6 +3291,8 @@ async function serve(
       // A full disk loses the log, never the close.
     }
     server.close();
+    // a row kept for Bring back goes
+    await live?.close().catch(() => undefined);
     if (opts.tokenFile) rmSync(opts.tokenFile, { force: true });
     if (infoFile) rmSync(infoFile, { force: true });
     // A recording saved and then closed is a run that did its job; an idle close or a lost browser resumes.

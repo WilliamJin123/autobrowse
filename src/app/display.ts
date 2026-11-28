@@ -16,6 +16,8 @@ export interface Display {
   live?: boolean;
   /** One session's build (`--engine`); beats `BROWSER_ENGINE`. */
   engine?: Engine;
+  /** Bring back: the session cookies Chrome's last run held stay (`--restore-last-session`). */
+  restoreLastSession?: boolean;
 }
 
 export function displayOf(settings: Pick<Settings, "browserHeadless">): Display {

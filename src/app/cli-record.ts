@@ -83,9 +83,10 @@ export function registerRecordCommands(
     window?: string | true;
     live?: boolean;
     engine?: string;
+    restore?: string;
   }) => {
     const display = o.live
-      ? { headless: true, live: true }
+      ? { headless: true, live: true, ...(o.restore ? { restoreLastSession: true } : {}) }
       : o.window
         ? { headless: false, window: await windowPlace(o.window === true ? "full" : o.window) }
         : o.headed
@@ -152,6 +153,9 @@ export function registerRecordCommands(
       "return once the session takes commands; it keeps running (`autobrowse cmd` talks to it)",
     )
     .option("--force", "open even when memory is critical (a person's call)")
+    .addOption(
+      new Option("--restore <file>", "bring-back's tabs and Chrome's session cookies").hideHelp(),
+    )
     .option(
       "--look-only",
       "read the page and go to URLs only: no click, type, script, store or flow (a page you do not trust)",
@@ -177,6 +181,7 @@ export function registerRecordCommands(
           background?: boolean;
           force?: boolean;
           lookOnly?: boolean;
+          restore?: string;
         },
       ) => {
         const { tokenFileFor, journalFileFor } = await import("../explore/server.js");
@@ -201,6 +206,11 @@ export function registerRecordCommands(
         if (o.background) return background(site, port, tokenFile, picked);
         const journalFile = journalFileFor(recordings, site, `port-${port}`);
         if (o.fresh) rmSync(journalFile, { force: true });
+        // bring-back's file: read once, then gone
+        const restored = o.restore
+          ? (await import("../explore/bring-back.js")).readRestore(o.restore)
+          : null;
+        const front = restored?.tabs[restored.active];
         const ex = await (await opener(o))(site, port, {
           tokenFile,
           journalFile,
@@ -210,6 +220,11 @@ export function registerRecordCommands(
           ...(await withLogins(await exploreSecrets(site, o), o.login, site)),
           ...(o.files ? { fileSets: listOf(o.files) } : {}),
           ...(o.lookOnly ? { lookOnly: true } : {}),
+          ...(restored ? { tabs: restored.tabs.filter((_, i) => i !== restored.active) } : {}),
+          bringBack: {
+            argv: process.argv.slice(2).filter((a) => a !== "--background"),
+            start: () => startBringBack(port, tokenFile),
+          },
         });
         // The token lives in an owner-only file, not in this output: logs get pasted, files do not.
         console.log(
@@ -226,7 +241,7 @@ export function registerRecordCommands(
           console.log(
             `resumed ${back.acts} journaled acts${back.url ? ` (last page ${urlWithoutQuery(back.url)})` : ""}; --fresh starts over`,
           );
-        const start = o.url ?? back?.url;
+        const start = front ?? o.url ?? back?.url;
         if (start)
           await fetch(`http://127.0.0.1:${ex.port}/`, {
             method: "POST",
@@ -238,12 +253,13 @@ export function registerRecordCommands(
       },
     );
 
-  /** The same command, detached; back once its token file says it takes commands. */
+  /** The same command (or `given`), detached; back once its token file says it takes commands. */
   const background = async (
     site: string,
     port: number,
     tokenFile: string,
     picked: boolean,
+    given?: string[],
   ): Promise<void> => {
     // A port asked for by name and open: the caller's own session, said so
     if (!picked && existsSync(tokenFile) && (await postCmd(port, tokenFile, { cmd: "url" })).ok)
@@ -257,7 +273,7 @@ export function registerRecordCommands(
       );
     rmSync(tokenFile, { force: true });
     const log = join(dirname(tokenFile), `explore-${port}.log`);
-    const argv = process.argv.slice(2).filter((a) => a !== "--background");
+    const argv = given ?? process.argv.slice(2).filter((a) => a !== "--background");
     // the child takes the picked port by name; this pid's claim covers it until it listens
     if (picked) argv.push("--port", String(port));
     const fd = openSync(log, "w");
@@ -288,6 +304,33 @@ export function registerRecordCommands(
       `explore ${site} did not start; log ${log}:\n${tail.replace(/[\w-]{30,}/g, "<tok>")}`,
     );
   };
+
+  /** The hub's Bring back: `bring-back <port>`, detached; this server is the one it closes. */
+  const startBringBack = (port: number, tokenFile: string) => {
+    const fd = openSync(join(dirname(tokenFile), `explore-${port}-back.log`), "w");
+    spawn(
+      process.execPath,
+      [...process.execArgv, process.argv[1] as string, "bring-back", String(port)],
+      {
+        detached: true,
+        stdio: ["ignore", fd, fd],
+      },
+    ).unref();
+  };
+
+  program
+    .command("bring-back <port>")
+    .description(
+      "An explore session the person moved to Chrome (⌘⇧O) comes back to the live view on its port: Chrome quits and saves its tabs, the session reopens them with its journal and sign-ins (the hub's Bring back runs this)",
+    )
+    .action(async (p: string) => {
+      const port = Number(p);
+      const { tokenFileFor } = await import("../explore/server.js");
+      const { bringBack } = await import("../explore/bring-back.js");
+      const back = await bringBack(port, { log: (l) => console.log(l) });
+      console.log(`${back.tabs} tab${back.tabs === 1 ? "" : "s"} to reopen`);
+      await background(back.site, port, tokenFileFor(port), false, back.argv);
+    });
 
   program
     .command("cmd <json>")

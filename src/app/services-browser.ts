@@ -116,6 +116,7 @@ export function browserOptions(
     },
     ...(display.window ? { window: display.window } : {}),
     ...(display.live ? { live: true } : {}),
+    ...(display.restoreLastSession ? { restoreLastSession: true } : {}),
     engine: display.engine ?? settings.browserEngine,
     fenceHops: settings.fenceHops,
     chromeBuild: settings.chromeBuild,

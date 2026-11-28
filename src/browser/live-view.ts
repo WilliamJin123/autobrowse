@@ -76,6 +76,15 @@ export interface LiveView {
   readonly token: string;
   /** The person moved the session to a window (⌘⇧O): its browser is closed. */
   readonly moved: boolean;
+  /** The tabs' URLs at the move; empty before it. */
+  readonly movedUrls: readonly string[];
+  /** The profile's user data dir (`LiveViewOptions.profileDir`). */
+  readonly profileDir: string | undefined;
+  /**
+   * Bring back: after ⌘⇧O the hub row stays ("In Chrome") and its Bring back runs `fn` once.
+   * The row goes on the next `close()`.
+   */
+  onBack(fn: () => void): void;
   /** A reason: the toast, the Dock bounce, the banner. null takes them away. */
   person(why: string | null): void;
   /** The overlay's host: the panel draws in the viewer, over the stream. */
@@ -246,6 +255,10 @@ export async function startLiveView(
   const looking = () => visible && [...views.values()].some((v) => v.on);
   let needs = "";
   let moved = false;
+  let movedUrls: string[] = [];
+  /** Bring back is offered (`onBack`); the hub row outlives `close()` once moved. */
+  let backFn: (() => void) | null = null;
+  let rowKept = false;
   let closed = false;
   let personAt = 0;
   let view = opts.fixed ?? fitViewport({ w: 1280, h: 800 }, opts.screen);
@@ -280,6 +293,10 @@ export async function startLiveView(
     } else if (e.t === "pause") {
       // the hub's row Pause, or Pause all
       hold(typeof e.held === "boolean" ? e.held : undefined);
+    } else if (e.t === "back" && moved && backFn) {
+      const fn = backFn;
+      backFn = null;
+      fn();
     } else if (e.t === "exit") {
       hostDead = true;
       visible = false;
@@ -917,13 +934,20 @@ export async function startLiveView(
     if (!opts.onWindow || moved) return;
     send({ t: "moving" });
     const urls = tabs.map((t) => t.page.url()).filter((u) => /^https?:/.test(u));
+    // moved before the browser closes: its context's close finds the session moved
+    moved = true;
+    movedUrls = urls;
+    rowKept = !!backFn;
     const refused = await opts.onWindow(urls).catch((e: Error) => e.message);
     if (refused) {
+      moved = false;
+      movedUrls = [];
+      rowKept = false;
       send({ t: "note", text: refused });
       send({ t: "moving", off: true });
       return;
     }
-    moved = true;
+    if (rowKept) host?.send({ t: "moved", back: true });
   };
 
   // --- the overlay, drawn in the viewer --------------------------------------
@@ -1094,6 +1118,13 @@ export async function startLiveView(
     get moved() {
       return moved;
     },
+    get movedUrls() {
+      return movedUrls;
+    },
+    profileDir: opts.profileDir,
+    onBack(fn) {
+      backFn = fn;
+    },
     person(why) {
       needs = why ?? "";
       send({ t: "needs", why: needs });
@@ -1119,7 +1150,14 @@ export async function startLiveView(
       };
     },
     async close() {
-      if (closed) return;
+      if (closed) {
+        if (!rowKept) return;
+        rowKept = false;
+        backFn = null;
+        host?.close();
+        link?.close();
+        return;
+      }
       closed = true;
       clearTimeout(idleT);
       askDialogsWith(context, null);
@@ -1127,8 +1165,11 @@ export async function startLiveView(
       for (const v of views.values()) v.ws.close();
       wss.close();
       server.close();
-      host?.close();
-      link?.close();
+      // moved with Bring back: the row ("In Chrome") stays until the next close
+      if (!rowKept) {
+        host?.close();
+        link?.close();
+      }
       if (byContext.get(context) === live) byContext.delete(context);
     },
   };
