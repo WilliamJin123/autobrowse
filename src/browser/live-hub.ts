@@ -168,11 +168,14 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
   // what a new hub needs to show this session as it was
   const last = new Map<string, HostEvent>();
   const KEEP = new Set(["url", "state", "attention", "moved"]);
+  // the hub says `visible` on change only: a live view that joins late (a watched run) needs the last one
+  let shown: HostEvent | null = null;
 
   const write = (m: HostEvent) => {
     if (sock?.writable) sock.write(`${JSON.stringify(m)}\n`);
   };
   const emit = (e: HostEvent) => {
+    if (e.t === "visible") shown = e;
     for (const fn of [...always, ...epoch]) fn(e);
   };
   const onEvent = (e: HostEvent) => emit(e);
@@ -183,6 +186,7 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
     s.on("close", () => {
       if (sock !== s) return;
       sock = null;
+      shown = null;
       const gone = epoch;
       epoch = [];
       for (const fn of [...always, ...gone]) fn({ t: "exit", code: null });
@@ -265,6 +269,8 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
         on(fn) {
           mine.push(fn);
           epoch.push(fn);
+          const was = shown;
+          if (was) queueMicrotask(() => epoch.includes(fn) && fn(was));
         },
         // the live view's close ends its pane, never the session's row
         close: () => {

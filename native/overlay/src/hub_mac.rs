@@ -35,7 +35,7 @@ use wry::{WebView, WebViewBuilder};
 const VERSION: u64 = 1;
 /// A line past this is not a session's: the link drops.
 const LINE_MAX: u64 = 1_000_000;
-/// The hub quits this long after its last session leaves.
+/// The hub quits this long after it goes idle (`Hub::idle`).
 const IDLE: Duration = Duration::from_secs(30);
 
 enum Ev {
@@ -180,7 +180,7 @@ struct Hub {
     shown: bool,
     hub_visible: bool,
     attention: isize,
-    empty_since: Option<Instant>,
+    idle_since: Option<Instant>,
     delegate: Retained<Delegate>,
 }
 
@@ -379,9 +379,6 @@ impl Hub {
             self.calm();
         }
         self.page(json!({"t": "gone", "id": id}));
-        if self.sessions.is_empty() {
-            self.empty_since = Some(Instant::now());
-        }
     }
 
     fn line(&mut self, conn: u64, o: Map<String, Value>) {
@@ -419,8 +416,8 @@ impl Hub {
                 },
             );
             self.order.push(id.clone());
-            self.empty_since = None;
-            if !self.shown {
+            let lazy = o.get("lazy").and_then(Value::as_bool) == Some(true);
+            if !self.shown && !lazy {
                 // behind every window: it opens in the background, the Dock icon brings it
                 self.win.orderBack(None);
                 self.shown = true;
@@ -721,11 +718,21 @@ impl Hub {
         }
     }
 
+    /// No session, or only unwatched lazy runs while nobody sees the hub: parked desk
+    /// browsers never keep it up.
+    fn idle(&self) -> bool {
+        let unwatched = self.sessions.values().all(|s| {
+            s.add.get("lazy").and_then(Value::as_bool) == Some(true) && s.url.is_none() && s.torn.is_none()
+        });
+        self.sessions.is_empty() || (unwatched && !self.hub_visible)
+    }
+
     fn tick(&mut self) {
-        if let Some(t) = self.empty_since
-            && self.sessions.is_empty()
-            && t.elapsed() >= IDLE
-        {
+        if !self.idle() {
+            self.idle_since = None;
+            return;
+        }
+        if self.idle_since.get_or_insert_with(Instant::now).elapsed() >= IDLE {
             let _ = std::fs::remove_file(&self.sock);
             std::process::exit(0);
         }
@@ -997,7 +1004,7 @@ pub fn run() {
             shown: false,
             hub_visible: false,
             attention: 0,
-            empty_since: Some(Instant::now()),
+            idle_since: Some(Instant::now()),
             delegate,
         })
     });

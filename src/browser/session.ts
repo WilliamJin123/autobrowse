@@ -45,7 +45,8 @@ import {
   readyOrThrow,
   recordCrash,
 } from "./launch-hygiene.js";
-import { type LiveView, type LiveViewTheme, startLiveView } from "./live-view.js";
+import type { HubKind } from "./live-hub.js";
+import { type LiveView, type LiveViewTheme, startLiveView, watchRun } from "./live-view.js";
 import type { Hints } from "./locate.js";
 import { guardMemory, treeOf } from "./memory-guard.js";
 import { notReachable, type OwnBrowser, ownEndpoint, runsInOwn } from "./own.js";
@@ -236,6 +237,8 @@ export interface BrowserOptions {
   liveViewTheme?: LiveViewTheme;
   /** Google suggestions in the live view's address field (`LIVE_VIEW_SUGGEST`). */
   liveViewSuggest?: boolean;
+  /** A headless run's hub row kind (a flow, a desk run); default `run`. */
+  hubKind?: HubKind;
   /** Record the run's calls to a HAR (`AUTOBROWSE_HAR`, local only), or answer them from one (tests). */
   har?: HarOptions;
   /** Tests: a status, a delay or a dropped call on matching URLs (`browser/har`). */
@@ -270,6 +273,9 @@ export interface Session {
   engine?: Engine;
   close(): Promise<void>;
 }
+
+/** Each run's hub row id: site, pid and this count. */
+let runRows = 0;
 
 /** The live view's session cookies outlive the hand-off to a window by this long. */
 const LIVE_COOKIE_MS = 3_600_000;
@@ -456,6 +462,23 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
             : {}),
         })
       : null;
+  // a headless run: a lazy hub row; nothing runs in its page until a person opens it
+  const watched =
+    local && !live && (opts.headless ?? true) && familyOf(engine) === "chromium"
+      ? watchRun(
+          context,
+          {
+            site,
+            scale: opts.liveViewScale ?? 2,
+            theme: opts.liveViewTheme ?? "dark",
+            profileDir,
+            suggest: false,
+            ...liveScreen(await deviceFor(engine)),
+            main: page,
+          },
+          { id: `${site}:${process.pid}:${++runRows}`, kind: opts.hubKind ?? "run" },
+        )
+      : null;
   session = {
     context,
     page,
@@ -470,6 +493,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       if (closing) return;
       closing = true;
       await view?.close();
+      await watched?.close();
       guard?.stop();
       focus?.release();
       await unmark?.();

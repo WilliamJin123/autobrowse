@@ -166,7 +166,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
         return pool.use(
           key,
           "write",
-          () => openSession(site, opts),
+          () => openSession(site, { hubKind: "flow", ...opts }),
           async ({ session }, leave) => {
             leave({ keepTabs: true });
             park.pin(key);
@@ -235,28 +235,30 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
       // Opening the browser is the first thing the network or the machine can break.
       const opening = Date.now();
       const open = () =>
-        openSession(flow.site, profile ? { ...sessionOpts, profile } : sessionOpts).catch(
-          (err: unknown) => {
-            const transient = isTransientBrowserError(err);
-            // A run that never got a browser is still a run: the row says it broke here.
-            runs?.record(
-              runRow(flow, opening, {
-                outcome: err instanceof NeedsHuman ? "human" : transient ? "interrupted" : "failed",
-                submitted: false,
-                goal: "open the browser",
-                error: redactText(err instanceof Error ? err.message : String(err)),
-                acts: 0,
-                captchaTries: 0,
-                captchaSolved: null,
-                llmCalls: 0,
-                inputTokens: 0,
-                outputTokens: 0,
-              }),
-            );
-            if (transient) throw new FlowInterrupted(`${flow.site}/${flow.name}`, err, {});
-            throw err;
-          },
-        );
+        openSession(flow.site, {
+          hubKind: "flow",
+          ...sessionOpts,
+          ...(profile ? { profile } : {}),
+        }).catch((err: unknown) => {
+          const transient = isTransientBrowserError(err);
+          // A run that never got a browser is still a run: the row says it broke here.
+          runs?.record(
+            runRow(flow, opening, {
+              outcome: err instanceof NeedsHuman ? "human" : transient ? "interrupted" : "failed",
+              submitted: false,
+              goal: "open the browser",
+              error: redactText(err instanceof Error ? err.message : String(err)),
+              acts: 0,
+              captchaTries: 0,
+              captchaSolved: null,
+              llmCalls: 0,
+              inputTokens: 0,
+              outputTokens: 0,
+            }),
+          );
+          if (transient) throw new FlowInterrupted(`${flow.site}/${flow.name}`, err, {});
+          throw err;
+        });
       // the parked browser has no window: a person's run opens its own on the profile
       return pool.use(
         key,

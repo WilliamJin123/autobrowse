@@ -76,7 +76,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #needs p{margin:0;padding:8px 12px;display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
 #c{position:absolute;left:0;top:0;outline:none;background:var(--cbg,var(--page))}
-.tile{--cbg:transparent}
+/* a tile or a fixed device viewport: the stage around the page, never white */
+.tile,.fixed{--cbg:transparent}
 .ro #c{cursor:default}
 #ov{position:absolute;left:0;top:0;border:0;background:transparent;pointer-events:none;transform-origin:0 0;color-scheme:normal}
 #ov.off{display:none}
@@ -269,7 +270,7 @@ addEventListener('pointerdown', () => hub({ t: 'focus' }), true);
 function msg(m) {
   switch (m.t) {
     case 'hello':
-      view = m.view; fixed = !!m.fixed; canWindow = !!m.window; $('win').hidden = !canWindow;
+      view = m.view; fixed = !!m.fixed; document.documentElement.classList.toggle('fixed', fixed); canWindow = !!m.window; $('win').hidden = !canWindow;
       if (m.readOnly) watchOnly();
       fitOverlay();
       needs(m.needs);

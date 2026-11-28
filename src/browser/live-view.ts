@@ -16,7 +16,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
 import { addressSuggest, addressTarget } from "./address-suggest.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
-import { type HubAdd, type HubLink, joinHub } from "./live-hub.js";
+import { type HubAdd, type HubKind, type HubLink, type HubOptions, joinHub } from "./live-hub.js";
 import { tabFocusOf } from "./tab-focus.js";
 
 /** The isolated world the viewer's page script runs in: the page's own scripts never see it. */
@@ -65,6 +65,8 @@ export interface LiveViewOptions {
   onWindow?: (urls: string[]) => Promise<string | null>;
   /** A watched run (a desk run, a flow): the person sees it, never drives it; the run sees no change. */
   readOnly?: boolean | undefined;
+  /** No viewer for `ms` (none came, or the last one left): a watched run goes back to lazy. */
+  onIdle?: { ms: number; fn: () => void } | undefined;
   log?: (line: string) => void;
 }
 
@@ -1015,6 +1017,16 @@ export async function startLiveView(
     );
     res.end(viewerHtml);
   });
+  let idleT: NodeJS.Timeout | undefined;
+  const idleSoon = () => {
+    const idle = opts.onIdle;
+    if (!idle) return;
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (!views.size && !closed) idle.fn();
+    }, idle.ms);
+    idleT.unref();
+  };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4_000_000 });
   server.on("upgrade", (req, socket, head) => {
     // a page in the person's own browser cannot connect: its Origin is not ours
@@ -1025,6 +1037,7 @@ export async function startLiveView(
     wss.handleUpgrade(req, socket, head, (ws) => {
       const v: View = { ws, own: false, tab: null, tile: null, on: true };
       views.set(ws, v);
+      clearTimeout(idleT);
       ws.on("message", (d, binary) => {
         if (binary) return;
         try {
@@ -1037,6 +1050,7 @@ export async function startLiveView(
         views.delete(ws);
         syncViewed();
         void stream();
+        if (!views.size) idleSoon();
       });
       ws.send(
         JSON.stringify({
@@ -1067,6 +1081,7 @@ export async function startLiveView(
   context.on("page", (p) => void adding.set(p, add(p)));
   for (const p of context.pages()) await add(p);
   void app();
+  idleSoon();
 
   /** The tray's pause, flipped or set; the agent's loop reads it from the overlay. */
   function hold(held = !ov.held) {
@@ -1106,6 +1121,7 @@ export async function startLiveView(
     async close() {
       if (closed) return;
       closed = true;
+      clearTimeout(idleT);
       askDialogsWith(context, null);
       for (const [, done] of dialogs) done(null);
       for (const v of views.values()) v.ws.close();
@@ -1113,9 +1129,104 @@ export async function startLiveView(
       server.close();
       host?.close();
       link?.close();
-      byContext.delete(context);
+      if (byContext.get(context) === live) byContext.delete(context);
     },
   };
-  byContext.set(context, live);
+  // a watched run is no session's view: explore never finds it
+  if (!opts.readOnly) byContext.set(context, live);
   return live;
+}
+
+/** A watched run with no viewer goes back to lazy after this long. */
+const RUN_IDLE_MS = 30_000;
+
+export interface RunWatch {
+  close(): Promise<void>;
+}
+
+/**
+ * The scale headless really paints at: device px over CSS px. devicePixelRatio says the emulated
+ * DPR; without --force-device-scale-factor frames come at 1x (measured 11-28).
+ */
+async function paintScale(context: BrowserContext, page: Page, fallback: number): Promise<number> {
+  const s = await context.newCDPSession(page);
+  try {
+    const m = await s.send("Page.getLayoutMetrics");
+    const css = m.cssVisualViewport.clientWidth;
+    return css > 0 ? m.visualViewport.clientWidth / css : fallback;
+  } catch {
+    return fallback;
+  } finally {
+    await s.detach().catch(() => {});
+  }
+}
+
+/**
+ * A headless run's lazy hub row (designs/2026-11-25-live-view.md §Hub, "Headless runs"). Nothing
+ * runs in the page until a person opens the row; then a read-only live view at the run's own
+ * viewport. null: no hub here.
+ */
+export function watchRun(
+  context: BrowserContext,
+  view: Omit<LiveViewOptions, "host" | "hub" | "readOnly" | "onIdle" | "onWindow">,
+  row: { id: string; kind: HubKind; idleMs?: number },
+  hubOpts: HubOptions = {},
+): RunWatch | null {
+  const log = view.log ?? ((l: string) => console.error(`autobrowse live: ${l}`));
+  const link = joinHub(
+    {
+      id: row.id,
+      site: view.site,
+      kind: row.kind,
+      ...(view.profileDir ? { profile: basename(view.profileDir) } : {}),
+      lazy: true,
+      pausable: false,
+    },
+    { log, ...hubOpts },
+  );
+  if (!link) return null;
+  let lv: LiveView | null = null;
+  let opening: Promise<void> | null = null;
+  let closed = false;
+  const stop = async () => {
+    const v = lv;
+    lv = null;
+    await v?.close();
+  };
+  const open = async () => {
+    const vp = view.main.viewportSize();
+    const fixed = view.fixed ?? (vp ? { w: vp.width, h: vp.height } : null);
+    // the run's size is the run's: a view with no fixed size would resize it
+    if (!fixed) return log(`${view.site}: a run with no viewport cannot be watched`);
+    const v = await startLiveView(context, {
+      ...view,
+      dpr: await paintScale(context, view.main, view.dpr),
+      fixed,
+      readOnly: true,
+      hub: { id: row.id, kind: row.kind, pausable: false },
+      host: async () => link.host(),
+      onIdle: { ms: row.idleMs ?? RUN_IDLE_MS, fn: () => void stop() },
+      log,
+    });
+    if (closed) await v.close();
+    else lv = v;
+  };
+  link.on((e) => {
+    if (e.t === "watch" && !lv && !opening && !closed)
+      opening = open()
+        .catch((err: Error) => log(`${view.site}: ${err.message}`))
+        .finally(() => {
+          opening = null;
+        });
+    // the hub went away: its pane with it
+    else if (e.t === "exit") void stop();
+  });
+  return {
+    async close() {
+      closed = true;
+      await opening;
+      await stop();
+      link.close();
+    },
+  };
 }

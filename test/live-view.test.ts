@@ -12,10 +12,12 @@ import {
   liveViewOf,
   startLiveView,
   streamSize,
+  watchRun,
 } from "../src/browser/live-view.js";
 import { isLive } from "../src/browser/session.js";
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
 import { writeHistory } from "./history-fixture.js";
+import { fakeHub, until } from "./hub-fixture.js";
 
 const SCREEN = { width: 1512, height: 982 };
 
@@ -323,11 +325,18 @@ describe("live view session", () => {
         [900, 640, 850, 500],
       ] as const) {
         await v.setViewportSize({ width: w, height: h });
-        const [l, t, sw, sh] = await stage();
-        // the viewer's resize waits 150 ms, then the page's: slow under a full run
+        // the viewer lays out on its own ResizeObserver: read the stage inside the poll
         await expect
-          .poll(() => page.evaluate(() => [innerWidth, innerHeight]), { timeout: 5_000 })
-          .toEqual([sw, sh]);
+          .poll(
+            async () => {
+              const [, , sw, sh] = await stage();
+              const [pw, ph] = await page.evaluate(() => [innerWidth, innerHeight]);
+              return sw > 0 && sw <= w && sh <= h && pw === sw && ph === sh;
+            },
+            { timeout: 5_000 },
+          )
+          .toBe(true);
+        const [l, t, sw] = await stage();
         await expect
           .poll(() => v.evaluate(() => document.getElementById("ov")?.style.width), {
             timeout: 5_000,
@@ -701,5 +710,88 @@ describe("live view session", () => {
     expect(liveViewOf(context)).toBeNull();
     await expect.poll(() => app.closed()).toBe(true);
     live = null;
+  });
+});
+
+describe("a watched run", () => {
+  let browser: Browser;
+  let dir = "";
+  beforeAll(async () => {
+    browser = await chromium.launch();
+  });
+  afterAll(async () => {
+    await browser.close();
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("joins as a lazy row; Open shows it read-only at its own size; no viewer puts it back", async () => {
+    // sockaddr_un holds 104 bytes: a short folder
+    dir = mkdtempSync(join(tmpdir(), "abw-"));
+    const sock = join(dir, "hub-1.sock");
+    const hub = fakeHub(sock);
+    await hub.up;
+    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    const page = await context.newPage();
+    await page.setContent("<title>Run</title><body>a run");
+    const run = watchRun(
+      context,
+      {
+        site: "example",
+        scale: 1,
+        dpr: 1,
+        screen: SCREEN,
+        main: page,
+        suggest: false,
+        log: () => undefined,
+      },
+      { id: "r1", kind: "desk", idleMs: 400 },
+      { sock },
+    );
+    if (!run) throw new Error("no hub link");
+    const watched = async () => {
+      const url = await until(
+        () =>
+          hub.got.findLast((e) => e.t === "url" && typeof e.url === "string")?.url as
+            | string
+            | undefined,
+      );
+      const u = new URL(url);
+      return viewer({ port: Number(u.port), token: u.searchParams.get("k") ?? "" } as LiveView);
+    };
+    try {
+      expect(await until(() => hub.got.find((e) => e.t === "add"))).toMatchObject({
+        id: "r1",
+        kind: "desk",
+        lazy: true,
+        pausable: false,
+      });
+      // nobody opened it: no live view
+      await new Promise((r) => setTimeout(r, 300));
+      expect(hub.got.some((e) => e.t === "url")).toBe(false);
+
+      hub.say({ t: "watch" });
+      const v = await watched();
+      const hello = await v.until(() => v.msgs.find((m) => m.t === "hello"));
+      expect(hello).toMatchObject({ readOnly: true, fixed: true, window: false });
+      expect(page.viewportSize()).toEqual({ width: 900, height: 600 });
+      // a watched run is no session's view
+      expect(liveViewOf(context)).toBeNull();
+
+      // the pane closed: back to lazy
+      v.ws.close();
+      await until(() => hub.got.at(-1)?.t === "url" && hub.got.at(-1)?.url === null);
+      hub.got.length = 0;
+      hub.say({ t: "watch" });
+      const again = await watched();
+      again.ws.close();
+      expect(page.viewportSize()).toEqual({ width: 900, height: 600 });
+    } finally {
+      await run.close();
+    }
+    await until(() => hub.ended === 1);
+    await context.close();
+    await hub.stop();
   });
 });

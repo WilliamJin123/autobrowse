@@ -1,55 +1,12 @@
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type HubAdd, joinHub } from "../src/browser/live-hub.js";
 import type { HostEvent } from "../src/explore/overlay-host.js";
+import { fakeHub, until } from "./hub-fixture.js";
 
 const ADD: HubAdd = { id: "s1", site: "example", kind: "explore", lazy: false, pausable: true };
-
-/** A hub on a Unix socket: records each session's lines, says hello first. */
-function fakeHub(path: string, hello: object = { t: "hello", v: 1, pid: 777 }) {
-  const got: HostEvent[] = [];
-  const conns: Socket[] = [];
-  const server: Server = createServer((c) => {
-    conns.push(c);
-    c.write(`${JSON.stringify(hello)}\n`);
-    let rest = "";
-    c.setEncoding("utf8");
-    c.on("data", (d: string) => {
-      rest += d;
-      for (let i = rest.indexOf("\n"); i >= 0; i = rest.indexOf("\n")) {
-        got.push(JSON.parse(rest.slice(0, i)));
-        rest = rest.slice(i + 1);
-      }
-    });
-    c.on("error", () => undefined);
-  });
-  const up = new Promise<void>((ok) => server.listen(path, ok));
-  return {
-    got,
-    up,
-    say: (e: object) => {
-      for (const c of conns) c.write(`${JSON.stringify(e)}\n`);
-    },
-    stop: () =>
-      new Promise<void>((ok) => {
-        for (const c of conns) c.destroy();
-        server.close(() => ok());
-      }),
-  };
-}
-
-async function until<T>(fn: () => T | undefined | false | null, ms = 3000): Promise<T> {
-  const end = Date.now() + ms;
-  for (;;) {
-    const v = fn();
-    if (v) return v;
-    if (Date.now() > end) throw new Error("timed out");
-    await new Promise((r) => setTimeout(r, 20));
-  }
-}
 
 describe("live hub link", () => {
   let dir = "";
@@ -109,6 +66,31 @@ describe("live hub link", () => {
     expect(await link?.ready(true)).toBe(true);
     await until(() => hub.got.find((e) => e.t === "add"));
     link?.close();
+  });
+
+  it("tells a live view that joins late whether the hub is on screen", async () => {
+    const sock = sockIn();
+    const hub = fakeHub(sock);
+    hubs.push(hub);
+    await hub.up;
+    const link = joinHub({ ...ADD, lazy: true }, { sock });
+    if (!link) throw new Error("no link");
+    expect(await link.ready(false)).toBe(true);
+    let watched = false;
+    link.on((e) => {
+      if (e.t === "watch") watched = true;
+    });
+    // the hub says visible once, at add: before the run's live view exists
+    hub.say({ t: "visible", on: true });
+    hub.say({ t: "watch" });
+    await until(() => watched);
+    const seen: HostEvent[] = [];
+    link.host().on((e) => seen.push(e));
+    expect(await until(() => seen.find((e) => e.t === "visible"))).toEqual({
+      t: "visible",
+      on: true,
+    });
+    link.close();
   });
 
   it("a lazy run never starts a hub; it joins when one starts", async () => {
