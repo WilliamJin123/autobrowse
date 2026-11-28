@@ -171,6 +171,34 @@ describe("live view session", () => {
     expect(liveViewOf(context)).toBe(lv);
   });
 
+  it("serves the viewer dark by default, or in the look it is given", async () => {
+    const page = async (lv: LiveView) =>
+      new Promise<string>((ok, fail) => {
+        request({ host: "127.0.0.1", port: lv.port, path: `/?k=${lv.token}` }, (res) => {
+          let b = "";
+          res.on("data", (d) => (b += d));
+          res.on("end", () => ok(b));
+        })
+          .on("error", fail)
+          .end();
+      });
+    expect(await page(await start())).toContain('<html lang="en" data-theme="dark">');
+    await live?.close();
+    await context.close();
+    context = await browser.newContext();
+    live = await startLiveView(context, {
+      site: "example",
+      scale: 1,
+      dpr: 1,
+      screen: SCREEN,
+      main: await context.newPage(),
+      theme: "system",
+      host: async () => fakeHost().host,
+      log: () => undefined,
+    });
+    expect(await page(live)).toContain('<html lang="en" data-theme="system">');
+  });
+
   it("refuses a socket from another origin", async () => {
     const lv = await start();
     await expect(viewer(lv, "https://evil.test")).rejects.toThrow();

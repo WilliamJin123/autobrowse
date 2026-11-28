@@ -364,7 +364,8 @@ a row; it is work.
   own window; a film, `--window` and `record` always get one): it never takes
   the front, a person step asks with a toast, ⌘⇧O hands the profile to a
   plain Chrome window. `LIVE_VIEW_SCALE` sets the stream's sharpness
-  (default 1.2). Design: `designs/2026-11-25-live-view.md`.
+  (default 1.2); `LIVE_VIEW_THEME` its look (`dark`, the default, `light` or
+  `system`). Design: `designs/2026-11-25-live-view.md`.
 - **Where the browser is.** `BROWSER=local` (a Chrome per site profile),
   `browserbase`, or `cdp` with `BROWSER_CDP_URL=http://127.0.0.1:9222`: a
   browser already running, or an Electron app (new Outlook, Slack, Notion)

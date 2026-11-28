@@ -45,7 +45,7 @@ import {
   readyOrThrow,
   recordCrash,
 } from "./launch-hygiene.js";
-import { type LiveView, startLiveView } from "./live-view.js";
+import { type LiveView, type LiveViewTheme, startLiveView } from "./live-view.js";
 import type { Hints } from "./locate.js";
 import { guardMemory, treeOf } from "./memory-guard.js";
 import { notReachable, type OwnBrowser, ownEndpoint, runsInOwn } from "./own.js";
@@ -231,6 +231,8 @@ export interface BrowserOptions {
   live?: boolean;
   /** The live view's stream scale (`LIVE_VIEW_SCALE`). */
   liveViewScale?: number;
+  /** The live view's look (`LIVE_VIEW_THEME`). */
+  liveViewTheme?: LiveViewTheme;
   /** Record the run's calls to a HAR (`AUTOBROWSE_HAR`, local only), or answer them from one (tests). */
   har?: HarOptions;
   /** Tests: a status, a delay or a dropped call on matching URLs (`browser/har`). */
@@ -425,6 +427,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       ? await startLiveView(context, {
           site,
           scale: opts.liveViewScale ?? 1.2,
+          theme: opts.liveViewTheme ?? "dark",
           ...liveScreen(await deviceFor(engine)),
           main: page,
           // ⌘⇧O: the profile goes to a real window; this session ends. Chromium only: no focus

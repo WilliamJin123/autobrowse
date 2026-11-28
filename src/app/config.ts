@@ -122,6 +122,8 @@ const schema = z.object({
   headedView: z.enum(["window", "live"]).default("live"),
   /** The live view's stream scale over CSS px; the page's DPR stays the fingerprint's. */
   liveViewScale: z.coerce.number().min(0.5).max(3).default(1.2),
+  /** The live view's look; `system` follows the Mac. */
+  liveViewTheme: z.enum(["dark", "light", "system"]).default("dark"),
   /** At most this many browsers kept open at once (~300 MB each). */
   browserKeepMax: z.coerce.number().int().min(1).default(2),
   /** Fetches and browsers may reach 127/8 and ::1 (local tools); false on a server. */
@@ -449,6 +451,7 @@ export const ENV_KEYS = {
   browserKeepMinutes: "BROWSER_KEEP_MINUTES",
   headedView: "HEADED_VIEW",
   liveViewScale: "LIVE_VIEW_SCALE",
+  liveViewTheme: "LIVE_VIEW_THEME",
   browserKeepMax: "BROWSER_KEEP_MAX",
   pace: "PACE",
   readTabs: "READ_TABS",

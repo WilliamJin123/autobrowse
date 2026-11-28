@@ -121,6 +121,7 @@ export function browserOptions(
     chromeBuild: settings.chromeBuild,
     headedView: settings.headedView,
     liveViewScale: settings.liveViewScale,
+    liveViewTheme: settings.liveViewTheme,
     // The site's account's passkeys ride along in its session.
     passkeys: async (site) => {
       return (await store.get(credentialFor(SITE_LOGINS, site)))?.passkeys ?? [];

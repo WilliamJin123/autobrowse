@@ -31,8 +31,12 @@ const DIALOG_MS = 60_000;
 const PERSON_MS = 10_000;
 const VIEWER = fileURLToPath(new URL("../../assets/live-view/viewer.html", import.meta.url));
 
+export type LiveViewTheme = "dark" | "light" | "system";
+
 export interface LiveViewOptions {
   site: string;
+  /** The viewer's look; default dark. */
+  theme?: LiveViewTheme;
   /** Stream scale over CSS px (`liveViewScale`). */
   scale: number;
   /** The page's DPR (the fingerprint's); Chrome is launched with it forced. */
@@ -805,7 +809,10 @@ export async function startLiveView(
     const k = new URL(req.url ?? "/", `http://127.0.0.1:${port}`).searchParams.get("k") ?? "";
     return sameSecret(k, token);
   };
-  const viewerHtml = readFileSync(VIEWER, "utf8");
+  const viewerHtml = readFileSync(VIEWER, "utf8").replace(
+    '<html lang="en" data-theme="dark">',
+    `<html lang="en" data-theme="${opts.theme ?? "dark"}">`,
+  );
   const server: Server = createServer((req, res) => {
     if (!allowed(req)) {
       res.statusCode = 403;
