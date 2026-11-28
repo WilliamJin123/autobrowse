@@ -6,18 +6,21 @@
 <title>autobrowse</title>
 <!-- The live view's page (designs/2026-11-25-live-view.md), in the `overlay-host live` window. Talks only to its session's socket. -->
 <style>
-:root{color-scheme:light dark;--bg:#ecebe8;--bar:#e3e2de;--fg:#1d1d1b;--mut:#6f6d68;--tab:transparent;--tabh:rgba(0,0,0,.05);--on:#fbfbfa;--field:rgba(0,0,0,.055);--fieldf:#fff;--ring:#2f6fed;--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--sheet:#fbfbfa;--shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);--menuh:#2f6fed;--menuhfg:#fff;--pri:#1d1d1b;--onpri:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1c1b;--bar:#242423;--fg:#ecebe6;--mut:#9b998f;--tabh:rgba(255,255,255,.06);--on:#323230;--field:rgba(255,255,255,.07);--fieldf:#1c1c1b;--ring:#6d9bff;--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--sheet:#2b2b29;--shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08);--pri:#ecebe6;--onpri:#1c1c1b}}
+:root{color-scheme:light dark;--bg:#ecebe8;--bar:#e3e2de;--fg:#1d1d1b;--mut:#6f6d68;--tab:transparent;--tabh:rgba(0,0,0,.05);--on:#fbfbfa;--field:rgba(0,0,0,.055);--fieldf:#fff;--ring:#2f6fed;--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--sheet:#fbfbfa;--shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);--menuh:#2f6fed;--menuhfg:#fff;--pri:#1d1d1b;--onpri:#fff;--brand:#6b4ee6;--brandt:rgba(107,78,230,.11);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--warn:#b4541a;--mkf:#fff;--mki:#16161a;--mkt:#6b4ee6;--kbd:rgba(0,0,0,.06);--page:#fff;--scrim:rgba(0,0,0,.13);--scrim2:rgba(0,0,0,.3)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1b;--bar:#242423;--fg:#ecebe6;--mut:#9b998f;--tabh:rgba(255,255,255,.06);--on:#323230;--field:rgba(255,255,255,.07);--fieldf:#1c1c1b;--ring:#6d9bff;--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--sheet:#2b2b29;--shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08);--pri:#ecebe6;--onpri:#1c1c1b;--brand:#b5a6ff;--brandt:rgba(169,150,255,.15);--held:#f0c060;--heldt:rgba(240,192,96,.15);--warn:#f0a070;--mkf:#16161a;--mki:#fff;--mkt:#a996ff;--kbd:rgba(255,255,255,.08);--scrim2:rgba(0,0,0,.55)}}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
+html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
 #top{background:var(--bar)}
 #strip{height:40px;display:flex;align-items:flex-end;padding:0 8px 0 78px;gap:2px}
 #tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:34px;align-items:flex-end}
 #tabs::-webkit-scrollbar{display:none}
-.tab{position:relative;flex:0 1 200px;min-width:120px;height:32px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-radius:9px 9px 0 0;color:var(--mut);transition:background-color .15s,color .15s,flex-basis .15s}
+.tab{position:relative;flex:0 1 200px;min-width:120px;height:32px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-radius:9px 9px 0 0;color:var(--mut);transition:background-color .15s,color .15s}
 .tab:hover{background:var(--tabh)}
 .tab.on{background:var(--on);color:var(--fg)}
+.tab .spw{flex:none;width:0;margin-right:-6px;overflow:hidden;opacity:0;transition:width .15s,margin .15s,opacity .15s}
+.tab.ld .spw{width:12px;margin-right:0;opacity:.75}
+.tab .sp{display:block;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
 .tab .t{flex:1;min-width:0;font-size:12px;line-height:14px;max-height:28px;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical}
 .tab .x{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
 .tab:hover .x,.tab.on .x{opacity:.7}
@@ -29,20 +32,47 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #nav{display:flex;align-items:center;gap:2px;padding:6px 8px;background:var(--on);border-bottom:1px solid var(--line)}
 .nb{width:30px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);transition:background-color .12s,color .12s}
 .nb:hover{background:var(--tabh);color:var(--fg)}
-.nb:disabled{opacity:.35}
-#url{flex:1;min-width:80px;height:28px;margin:0 6px;border:0;border-radius:7px;padding:0 10px;background:var(--field);color:var(--fg);font:inherit;outline:none;-webkit-user-select:text;user-select:text;transition:background-color .12s,box-shadow .12s}
-#url:focus{background:var(--fieldf);box-shadow:0 0 0 2px var(--ring)}
+.nb:disabled{opacity:.35;color:var(--mut);pointer-events:none}
+#field{position:relative;flex:1;min-width:80px;height:28px;margin:0 6px;border-radius:7px;background:var(--field);display:flex;align-items:center;overflow:hidden;transition:background-color .12s,box-shadow .12s}
+#field:focus-within{background:var(--fieldf);box-shadow:0 0 0 2px var(--ring)}
+#lock{flex:none;width:28px;height:28px;display:grid;place-items:center;color:var(--mut)}
+#lock .ic{width:13px;height:13px}
+#field.bad #lock{color:var(--warn)}
+#url{flex:1;min-width:0;height:28px;border:0;padding:0 10px 0 0;background:none;color:var(--fg);font:inherit;outline:none;-webkit-user-select:text;user-select:text}
+#url::placeholder{color:var(--mut)}
+#field:not(:focus-within).has #url{color:transparent}
+#disp{position:absolute;left:28px;right:10px;top:0;height:28px;display:flex;align-items:center;white-space:pre;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+#field:focus-within #disp{visibility:hidden}
+#disp .h{color:var(--fg)}
+#disp .p{color:var(--mut)}
+#prog{position:absolute;left:0;bottom:0;width:28%;height:2px;border-radius:2px;background:var(--ring);opacity:0;transform:translateX(-110%);transition:opacity .2s}
+#field.loading #prog{opacity:1;animation:sweep 1.1s cubic-bezier(.45,0,.2,1) infinite}
+@keyframes sweep{to{transform:translateX(370%)}}
+#agent{flex:none;height:26px;max-width:0;opacity:0;overflow:hidden;display:flex;align-items:center;gap:6px;padding:0;margin:0;border-radius:999px;background:var(--brandt);color:var(--brand);font-size:12px;font-weight:600;white-space:nowrap;transition:max-width .2s cubic-bezier(.16,1,.3,1),opacity .15s,padding .2s,margin .2s,background-color .2s,color .2s}
+#agent.on{max-width:180px;opacity:1;padding:0 8px 0 10px;margin-right:4px}
+#agent:hover{background:color-mix(in srgb,currentColor 20%,transparent)}
+#agent .dot{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;animation:breathe 1.8s ease-in-out infinite}
+#agent.held{background:var(--heldt);color:var(--held)}
+#agent.held .dot{animation:none;border-radius:2px}
+#agent .ic{width:14px;height:14px}
+@keyframes breathe{50%{opacity:.35}}
+@keyframes spin{to{transform:rotate(360deg)}}
 #needs{display:grid;grid-template-rows:0fr;transition:grid-template-rows .18s cubic-bezier(.16,1,.3,1);background:var(--needs);color:var(--needsfg)}
 #needs.on{grid-template-rows:1fr}
 #needs>div{overflow:hidden}
 #needs p{margin:0;padding:8px 12px;display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
-#c{position:absolute;left:0;top:0;outline:none;background:#fff}
+#c{position:absolute;left:0;top:0;outline:none;background:var(--page)}
 #ov{position:absolute;left:0;top:0;border:0;background:transparent;pointer-events:none;transform-origin:0 0;color-scheme:normal}
 #ov.off{display:none}
 #sink{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;pointer-events:none}
 #app{height:100%;display:flex;flex-direction:column}
-.cover{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--mut);font-size:14px;transition:opacity .15s}
+.cover{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--bg);color:var(--mut);font-size:14px;transition:opacity .15s}
+.cv{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:0 24px}
+.mk{display:block;color:var(--mki)}
+.cover .mk{width:56px;height:56px}
+.cover.wait .mk{animation:breathe 1.6s ease-in-out infinite}
+.cover.ended .mk{opacity:.55}
 .cover.hide{opacity:0;pointer-events:none}
 #menu{position:absolute;z-index:5;min-width:120px;max-height:60vh;overflow-y:auto;padding:4px;border-radius:8px;background:var(--sheet);box-shadow:var(--shadow);font-size:13px;transition:opacity .12s;opacity:0}
 #menu.on{opacity:1}
@@ -51,7 +81,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #menu .o.dis{opacity:.4}
 #menu .g{padding:6px 10px 2px;color:var(--mut);font-size:11px;font-weight:600}
 #menu .o.in{padding-left:20px}
-#dlg{position:absolute;inset:0;z-index:6;display:grid;place-items:start center;padding-top:40px;background:rgba(0,0,0,.12);transition:opacity .15s;opacity:0}
+#dlg{position:absolute;inset:0;z-index:6;display:grid;place-items:start center;padding-top:40px;background:var(--scrim);transition:opacity .15s;opacity:0}
 #dlg.on{opacity:1}
 #dlg .s{width:min(420px,calc(100% - 32px));padding:16px;border-radius:12px;background:var(--sheet);box-shadow:var(--shadow)}
 #dlg .h{color:var(--mut);font-size:12px;margin-bottom:6px}
@@ -64,10 +94,27 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #notes{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 .note{max-width:min(520px,calc(100vw - 32px));padding:8px 12px;border-radius:9px;background:var(--sheet);box-shadow:var(--shadow);overflow-wrap:anywhere;animation:up .18s cubic-bezier(.16,1,.3,1);transition:opacity .3s}
 @keyframes up{from{opacity:0;transform:translateY(6px)}}
-@media (max-width:520px){#url{min-width:40px}.tab{min-width:90px}}
+#sheet{position:absolute;inset:0;z-index:8;display:grid;place-items:start center;padding:56px 16px 16px;background:var(--scrim2);opacity:0;transition:opacity .16s}
+#sheet.on{opacity:1}
+#sheet .s{width:min(460px,100%);max-height:calc(100% - 16px);overflow:auto;padding:18px 18px 10px;border-radius:14px;background:var(--sheet);box-shadow:var(--shadow);transform:scale(.97) translateY(-4px);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+#sheet.on .s{transform:none}
+#sheet .hd{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:14px;font-weight:600}
+#sheet .hd .mk{width:22px;height:22px}
+#sheet .hd .cl{margin-left:auto;border-radius:6px}
+#newtab:disabled{opacity:.35;pointer-events:none}
+.ended #field{opacity:.5}
+#sheet .g{margin:12px 0 4px;color:var(--mut);font-size:11px;font-weight:600}
+#sheet .r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}
+#sheet .r+.r{border-top:1px solid var(--line)}
+#sheet .k{display:flex;gap:4px;flex:none;align-items:center;color:var(--mut);font-size:11px}
+kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--kbd);color:var(--fg);font:500 12px/22px -apple-system,system-ui,sans-serif;text-align:center}
+#sheet .hd .cl:hover kbd{background:var(--tabh)}
+@media (prefers-reduced-motion:reduce){#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
+@media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><path d="M27.0 3.2C28.3 3.0 30.0 3.1 31.5 3.0C33.0 2.9 34.5 2.8 36.0 2.7C37.5 2.6 39.0 2.5 40.5 2.4C42.0 2.3 43.5 2.2 45.0 2.2C46.5 2.1 48.0 2.2 49.5 2.2C51.0 2.2 52.5 2.3 54.0 2.4C55.5 2.5 57.0 2.6 58.5 2.7C60.0 2.8 61.5 3.0 63.0 3.1C64.5 3.1 66.0 3.2 67.5 3.3C69.0 3.3 70.5 3.3 72.0 3.3C73.5 3.3 75.0 3.3 76.5 3.2C78.0 3.2 79.7 3.1 81.0 3.2C82.3 3.3 83.3 3.4 84.4 3.9C85.4 4.3 86.4 5.1 87.1 5.9C87.8 6.7 88.4 7.7 88.8 8.8C89.2 9.8 89.2 10.9 89.3 12.1C89.4 13.2 89.3 14.5 89.4 15.7C89.4 16.9 89.5 18.1 89.6 19.3C89.8 20.6 89.9 21.8 90.0 23.0C90.2 24.2 90.3 25.4 90.4 26.7C90.5 27.9 90.6 29.1 90.7 30.3C90.7 31.6 90.7 32.8 90.7 34.0C90.7 35.2 90.6 36.4 90.6 37.7C90.5 38.9 90.4 40.1 90.4 41.3C90.3 42.6 90.4 43.8 90.2 45.0C90.1 46.2 89.9 47.4 89.5 48.5C89.0 49.6 88.3 50.7 87.5 51.5C86.7 52.3 85.6 53.1 84.5 53.5C83.5 54.0 82.4 54.1 81.0 54.2C79.7 54.3 78.0 54.1 76.5 54.0C75.0 53.9 73.5 53.8 72.0 53.7C70.5 53.6 69.0 53.5 67.5 53.4C66.0 53.3 64.5 53.2 63.0 53.2C61.5 53.1 60.0 53.2 58.5 53.2C57.0 53.2 55.5 53.3 54.0 53.4C52.5 53.5 51.0 53.6 49.5 53.7C48.0 53.8 46.5 54.0 45.0 54.1C43.5 54.1 42.0 54.2 40.5 54.3C39.0 54.3 37.5 54.3 36.0 54.3C34.5 54.3 33.0 54.3 31.5 54.2C30.0 54.2 28.3 54.3 27.0 54.2C25.6 54.1 24.6 54.0 23.5 53.5C22.4 53.1 21.3 52.4 20.4 51.6C19.5 50.8 18.7 49.8 18.2 48.7C17.7 47.6 17.5 46.3 17.3 45.1C17.2 43.8 17.3 42.6 17.4 41.3C17.4 40.1 17.5 38.9 17.6 37.7C17.8 36.4 17.9 35.2 18.0 34.0C18.2 32.8 18.3 31.6 18.4 30.3C18.5 29.1 18.6 27.9 18.7 26.7C18.7 25.4 18.7 24.2 18.7 23.0C18.7 21.8 18.6 20.6 18.6 19.3C18.5 18.1 18.4 16.9 18.4 15.7C18.3 14.4 18.1 13.2 18.2 12.0C18.3 10.8 18.4 9.7 18.8 8.6C19.3 7.6 20.0 6.6 20.8 5.8C21.6 5.0 22.6 4.3 23.6 3.9C24.7 3.5 25.7 3.3 27.0 3.2Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="3.62"/><path d="M18.1 12.8C19.4 12.7 20.9 12.8 22.3 12.8C23.8 12.8 25.2 12.7 26.7 12.6C28.1 12.6 29.6 12.5 31.0 12.4C32.4 12.3 33.9 12.3 35.3 12.2C36.8 12.2 38.2 12.2 39.7 12.2C41.1 12.2 42.6 12.2 44.0 12.3C45.4 12.3 46.9 12.3 48.3 12.3C49.8 12.3 51.2 12.3 52.7 12.2C54.1 12.2 55.6 12.1 57.0 12.0C58.4 11.9 59.9 11.7 61.3 11.6C62.8 11.5 64.2 11.3 65.7 11.2C67.1 11.1 68.7 10.9 70.1 11.0C71.5 11.1 72.9 11.3 74.2 11.9C75.4 12.5 76.7 13.4 77.5 14.5C78.4 15.5 79.1 16.8 79.5 18.1C79.9 19.3 79.9 20.6 79.9 22.0C80.0 23.4 79.8 25.0 79.7 26.4C79.7 27.9 79.7 29.4 79.7 30.9C79.7 32.4 79.7 33.9 79.7 35.3C79.8 36.8 79.8 38.3 79.8 39.8C79.8 41.3 79.8 42.7 79.7 44.2C79.7 45.7 79.6 47.2 79.5 48.7C79.5 50.1 79.4 51.6 79.3 53.1C79.3 54.6 79.2 56.1 79.2 57.6C79.2 59.0 79.3 60.6 79.3 61.9C79.2 63.3 79.2 64.5 78.9 65.7C78.5 66.9 77.9 68.1 77.1 69.1C76.3 70.1 75.2 71.1 74.0 71.7C72.8 72.3 71.5 72.6 70.1 72.8C68.7 72.9 67.1 72.8 65.7 72.8C64.2 72.8 62.8 72.7 61.3 72.6C59.9 72.6 58.4 72.5 57.0 72.4C55.6 72.3 54.1 72.3 52.7 72.2C51.2 72.2 49.8 72.2 48.3 72.2C46.9 72.2 45.4 72.2 44.0 72.3C42.6 72.3 41.1 72.3 39.7 72.3C38.2 72.3 36.8 72.3 35.3 72.2C33.9 72.2 32.4 72.1 31.0 72.0C29.6 71.9 28.1 71.7 26.7 71.6C25.2 71.5 23.8 71.3 22.3 71.2C20.9 71.1 19.4 71.2 18.1 71.0C16.8 70.9 15.6 70.8 14.5 70.4C13.4 70.0 12.3 69.4 11.4 68.6C10.5 67.8 9.6 66.8 9.0 65.7C8.4 64.6 8.1 63.4 7.9 62.0C7.7 60.6 7.8 59.0 7.7 57.6C7.7 56.1 7.7 54.6 7.7 53.1C7.7 51.6 7.7 50.1 7.7 48.7C7.8 47.2 7.8 45.7 7.8 44.2C7.8 42.7 7.8 41.3 7.7 39.8C7.7 38.3 7.6 36.8 7.5 35.3C7.5 33.9 7.4 32.4 7.3 30.9C7.3 29.4 7.2 27.9 7.2 26.4C7.2 25.0 7.1 23.3 7.3 21.9C7.5 20.5 7.8 19.2 8.4 18.0C9.0 16.9 10.0 15.8 11.0 15.0C12.0 14.2 13.2 13.6 14.4 13.2C15.5 12.9 16.7 12.8 18.1 12.8Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.7"/><circle cx="18.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="25.5" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="33.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><path d="M40.0 21.2C41.2 21.1 45.0 20.7 47.5 20.8C50.0 20.8 52.5 21.2 55.0 21.2C57.5 21.2 60.0 21.0 62.5 20.9C65.0 20.9 68.8 20.9 70.0 20.9" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M8.0 29.1C9.2 29.0 12.8 28.6 15.2 28.6C17.6 28.6 20.0 29.0 22.4 29.1C24.8 29.2 27.2 29.2 29.6 29.2C32.0 29.2 34.4 29.1 36.8 29.0C39.2 28.9 41.6 28.8 44.0 28.8C46.4 28.8 48.8 28.8 51.2 28.9C53.6 29.0 56.0 29.4 58.4 29.4C60.8 29.4 63.2 29.0 65.6 28.9C68.0 28.7 70.4 28.5 72.8 28.6C75.2 28.7 78.8 29.3 80.0 29.4" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M45 50H37M47.6 43.6L41.6 37.6M54 41V35" style="fill:none;stroke:var(--mkt)" stroke-width="4.5" /><path d="M54.0 50.0Q53.3 70.0 54.0 90.0Q58.4 85.3 63.3 81.3Q66.3 89.0 70.3 96.3Q73.9 94.4 77.7 93.1Q74.7 85.7 70.7 78.7Q76.8 78.4 83.0 79.0Q69.0 64.0 54.0 50.0Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.2"/></g></symbol></svg>
 <div id="app">
   <div id="top">
     <div id="strip"><div id="tabs" role="tablist"></div><button type="button" id="newtab" title="New tab (⌘T)" aria-label="New tab (⌘T)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button></div>
@@ -75,16 +122,18 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
       <button type="button" class="nb" id="back" title="Back (⌘[)" aria-label="Back (⌘[)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
       <button type="button" class="nb" id="fwd" title="Forward (⌘])" aria-label="Forward (⌘])"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
       <button type="button" class="nb" id="reload" title="Reload (⌘R)" aria-label="Reload (⌘R)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></svg></button>
-      <input id="url" spellcheck="false" autocomplete="off" aria-label="Address">
+      <div id="field"><span id="lock" aria-hidden="true"></span><input id="url" spellcheck="false" autocomplete="off" aria-label="Address" placeholder="Enter an address"><span id="disp" aria-hidden="true"></span><span id="prog"></span></div>
+      <button type="button" id="agent" aria-label="Pause the agent (⌃⌥P)" title="Pause the agent (⌃⌥P)"><span class="dot"></span><span class="lbl">Agent working</span><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></svg></button>
       <button type="button" class="nb" id="win" title="Open in a window (⌘⇧O)" aria-label="Open in a window (⌘⇧O)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></button>
+      <button type="button" class="nb" id="keys" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts (⌘/)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
     </div>
     <div id="needs"><div><p><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></svg><span id="why"></span></p></div></div>
   </div>
   <div id="stage">
-    <canvas id="c" tabindex="-1"></canvas>
+    <canvas id="c" tabindex="-1" aria-label="The page"></canvas>
     <iframe id="ov" class="off" title="autobrowse overlay"></iframe>
     <textarea id="sink" aria-label="Keys to the page" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
-    <div id="cover" class="cover">Connecting</div>
+    <div id="cover" class="cover wait"><div class="cv"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg><div id="cvt">Connecting</div></div></div>
     <div id="notes"></div>
   </div>
 </div>
@@ -103,7 +152,7 @@ function connect() {
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => { size(true); tx({ t: 'visible', on: !document.hidden }); };
   ws.onmessage = (e) => (typeof e.data === 'string' ? msg(JSON.parse(e.data)) : frame(e.data));
-  ws.onclose = () => { gone = true; cover('The session ended'); };
+  ws.onclose = () => { gone = true; closeSheet(); agentState({ off: true }); $('field').classList.remove('loading'); cover('The session ended', 'ended'); ended(); };
 }
 
 // --- frames: one decode at a time, a newer frame replaces a waiting one ----------
@@ -129,7 +178,13 @@ function layout() {
   const w = stage.clientWidth, h = stage.clientHeight, dpr = devicePixelRatio || 1;
   c.style.width = `${w}px`; c.style.height = `${h}px`;
   const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
-  if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
+  if (c.width !== bw || c.height !== bh) {
+    // a resize clears the canvas: keep the last frame, top-left, until the next one
+    const old = c.width && c.height ? new OffscreenCanvas(c.width, c.height) : null;
+    old?.getContext('2d').drawImage(c, 0, 0);
+    c.width = bw; c.height = bh;
+    if (old) g.drawImage(old, 0, 0);
+  }
   fitOverlay();
 }
 function size(now) {
@@ -155,16 +210,27 @@ function msg(m) {
     case 'dialog': return openDialog(m);
     case 'dialog-gone': if (dlg && dlg.id === m.id) closeDialog(); return;
     case 'note': return note(m.text);
-    case 'moving': return m.off ? cover(null) : cover('Opening a window');
+    case 'moving': return m.off ? cover(null) : cover('Opening a window', 'wait');
+    case 'agent': return agentState(m);
     case 'ov-html': return ovHtml(m.html);
     case 'ov-js': return ovJs(m.js);
     case 'ov-view': ovView = { w: m.w, h: m.h }; fitOverlay(); return;
     case 'ov-shown': ovShown = m.on; ovVisible(); return;
   }
 }
-function cover(text) {
+// nothing left to drive: the chrome goes quiet
+function ended() {
+  document.body.classList.add('ended');
+  for (const b of document.querySelectorAll('#nav button, #newtab, .tab .x')) b.disabled = true;
+  urlEl.disabled = true;
+}
+function cover(text, look) {
   const el = $('cover');
-  if (text) { el.textContent = text; el.classList.remove('hide'); } else el.classList.add('hide');
+  if (!text) { el.classList.add('hide'); return; }
+  $('cvt').textContent = text;
+  el.classList.toggle('wait', look === 'wait');
+  el.classList.toggle('ended', look === 'ended');
+  el.classList.remove('hide');
 }
 function needs(why) {
   $('why').textContent = why ? `The run waits for you: ${why}` : '';
@@ -189,14 +255,16 @@ function drawTabs(list, overlay) {
     if (!n) {
       n = document.createElement('div');
       n.className = 'tab'; n.dataset.id = t.id; n.setAttribute('role', 'tab');
-      n.innerHTML = `<span class="t"></span><button class="x" title="Close tab (⌘W)">${X}</button>`;
+      n.innerHTML = `<span class="spw" aria-hidden="true"><span class="sp"></span></span><span class="t"></span><button class="x" title="Close tab (⌘W)" aria-label="Close tab">${X}</button>`;
       n.addEventListener('mousedown', (e) => { if (e.button === 1) tx({ t: 'close', id: t.id }); });
       n.addEventListener('click', (e) => { if (e.target.closest('.x')) tx({ t: 'close', id: t.id }); else tx({ t: 'tab', id: t.id }); });
     }
-    n.querySelector('.t').textContent = t.title || t.url || 'New tab';
+    n.querySelector('.t').textContent = t.title || bare(t.url) || 'New tab';
     n.title = t.url;
     n.classList.toggle('on', t.on);
     n.classList.toggle('main', t.main);
+    n.classList.toggle('ld', !!t.loading);
+    n.setAttribute('aria-selected', String(!!t.on));
     if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
     keep.add(t.id);
   });
@@ -204,12 +272,116 @@ function drawTabs(list, overlay) {
   const on = list.find((t) => t.on) || null;
   if (on && (!shownTab || on.id !== shownTab.id)) { first = true; }
   shownTab = on;
+  $('field').classList.toggle('loading', !!on?.loading);
   if (on) {
-    if (document.activeElement !== urlEl) urlEl.value = on.url === 'about:blank' ? '' : on.url;
-    host({ t: 'title', text: on.title || 'autobrowse' });
+    if (document.activeElement !== urlEl) showUrl(on.url);
+    host({ t: 'title', text: on.title || bare(on.url) || 'autobrowse' });
     box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   ovFollowed = !!overlay; ovVisible();
+}
+
+// --- address: host in ink, the rest muted; a lock for https --------------------------
+const ICON = {
+  lock: '<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
+  open: '<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>',
+  page: '<svg class="ic" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4zM9 2v3h3"/></svg>',
+  find: '<svg class="ic" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+  pause: '<path d="M6 4v8M10 4v8"/>',
+  play: '<path d="M5.5 3.5v9l7-4.5z"/>',
+};
+let lockKind = '';
+function showUrl(u) {
+  const blank = !u || u === 'about:blank';
+  urlEl.value = blank ? '' : u;
+  let kind = 'find', h = '', rest = '';
+  if (!blank) {
+    try {
+      const x = new URL(u);
+      kind = x.protocol === 'https:' ? 'lock' : x.protocol === 'http:' ? 'open' : 'page';
+      if (x.host) { h = x.host; rest = u.slice(u.indexOf(x.host) + x.host.length); if (rest === '/') rest = ''; }
+      else rest = u;
+    } catch { kind = 'page'; rest = u; }
+  }
+  if (kind !== lockKind) { $('lock').innerHTML = ICON[kind]; lockKind = kind; }
+  const f = $('field');
+  f.classList.toggle('bad', kind === 'open');
+  f.classList.toggle('has', !blank);
+  $('lock').title = kind === 'lock' ? 'Secure (https)' : kind === 'open' ? 'Not secure (http)' : '';
+  const d = $('disp');
+  d.replaceChildren();
+  if (h) { const a = document.createElement('span'); a.className = 'h'; a.textContent = h; d.append(a); }
+  if (rest) { const b = document.createElement('span'); b.className = 'p'; b.textContent = rest; d.append(b); }
+}
+
+// --- the agent: a pill while one drives; a click pauses or resumes -------------------
+let agent = null;
+function agentState(m) {
+  agent = m.off ? null : { held: !!m.held };
+  const el = $('agent');
+  el.classList.toggle('on', !!agent);
+  if (!agent) return;
+  el.classList.toggle('held', agent.held);
+  el.querySelector('.lbl').textContent = agent.held ? 'Paused' : 'Agent working';
+  el.querySelector('svg').innerHTML = agent.held ? ICON.play : ICON.pause;
+  const tip = agent.held ? 'Resume the agent (⌃⌥P)' : 'Pause the agent (⌃⌥P)';
+  el.title = tip; el.setAttribute('aria-label', tip);
+}
+function pauseAgent() {
+  tx({ t: 'pause' });
+  // the panel's echo (`agent`) settles it
+  if (agent) agentState({ held: !agent.held });
+}
+$('agent').onclick = () => { pauseAgent(); focusPage(); };
+
+// --- the shortcuts sheet (⌘/) --------------------------------------------------------
+const KEYS = [
+  ['Tabs', [['New tab', ['⌘', 'T']], ['Close tab', ['⌘', 'W']], ['Next tab', ['⌘', '⇧', ']'], ['⌃', 'Tab']], ['Previous tab', ['⌘', '⇧', '['], ['⌃', '⇧', 'Tab']], ['Tab 1 to 8', ['⌘', '1–8']], ['Last tab', ['⌘', '9']]]],
+  ['Page', [['Address bar', ['⌘', 'L']], ['Back', ['⌘', '[']], ['Forward', ['⌘', ']']], ['Reload', ['⌘', 'R']]]],
+  ['Session', [['Pause or resume the agent', ['⌃', '⌥', 'P']], ['Open in a window', ['⌘', '⇧', 'O'], 'win'], ['Hide this view', ['⌘', '⇧', 'W']], ['Shortcuts', ['⌘', '/']]]],
+];
+let sheet = null;
+function openSheet() {
+  if (sheet || gone) return;
+  const el = document.createElement('div');
+  el.id = 'sheet';
+  const s = document.createElement('div'); s.className = 's'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-label', 'Keyboard shortcuts');
+  s.innerHTML = '<div class="hd"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div>';
+  s.querySelector('.cl').addEventListener('click', closeSheet);
+  for (const [group, rows] of KEYS) {
+    const g = document.createElement('div'); g.className = 'g'; g.textContent = group; s.append(g);
+    for (const [label, ...keys] of rows) {
+      if (keys.at(-1) === 'win') { if (!canWindow) continue; keys.pop(); }
+      const r = document.createElement('div'); r.className = 'r';
+      const l = document.createElement('span'); l.textContent = label;
+      const k = document.createElement('span'); k.className = 'k';
+      keys.forEach((combo, i) => {
+        if (i) k.append('or');
+        for (const c of combo) { const b = document.createElement('kbd'); b.textContent = c; k.append(b); }
+      });
+      r.append(l, k); s.append(r);
+    }
+  }
+  el.append(s);
+  el.addEventListener('mousedown', (e) => { if (e.target === el) closeSheet(); });
+  stage.append(el);
+  sheet = el;
+  requestAnimationFrame(() => el.classList.add('on'));
+}
+function closeSheet() {
+  if (!sheet) return;
+  const el = sheet;
+  sheet = null;
+  el.classList.remove('on');
+  setTimeout(() => el.remove(), 160);
+  focusPage();
+}
+const toggleSheet = () => (sheet ? closeSheet() : openSheet());
+$('keys').onclick = toggleSheet;
+function stepTab(d) {
+  if (!tabs.length) return;
+  const i = Math.max(0, tabs.findIndex((t) => t.on));
+  tx({ t: 'tab', id: tabs[(i + d + tabs.length) % tabs.length].id });
 }
 
 // --- toolbar --------------------------------------------------------------------
@@ -220,9 +392,10 @@ $('newtab').onclick = () => tx({ t: 'new' });
 $('win').onclick = () => tx({ t: 'window' });
 urlEl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { tx({ t: 'go', url: urlEl.value }); focusPage(); e.preventDefault(); }
-  else if (e.key === 'Escape') { urlEl.value = shownTab ? shownTab.url : ''; focusPage(); e.preventDefault(); }
+  else if (e.key === 'Escape') { showUrl(shownTab ? shownTab.url : ''); focusPage(); e.preventDefault(); }
 });
-urlEl.addEventListener('focus', () => setTimeout(() => urlEl.select(), 0));
+urlEl.addEventListener('focus', () => setTimeout(() => { urlEl.select(); urlEl.scrollLeft = 0; }, 0));
+urlEl.addEventListener('blur', () => { if (shownTab) showUrl(shownTab.url); });
 // the bar drags the window; a double click zooms it (a Mac title bar's own jobs)
 for (const id of ['strip', 'tabs']) {
   $(id).addEventListener('mousedown', (e) => { if (e.target === e.currentTarget && e.button === 0 && e.detail === 1) host({ t: 'drag' }); });
@@ -230,12 +403,17 @@ for (const id of ['strip', 'tabs']) {
 }
 
 // --- hotkeys: the viewer's own; every other key goes to the page --------------------
+// shifted and layout-bound keys match by e.code: ⌘⇧[ reports e.key '{'
 function hotkey(e) {
   const cmd = e.metaKey && !e.ctrlKey && !e.altKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (e.ctrlKey && e.altKey && !e.metaKey && e.code === 'KeyP') { tx({ t: 'pause' }); return true; }
+  if (e.ctrlKey && e.altKey && !e.metaKey && e.code === 'KeyP') { pauseAgent(); return true; }
+  if (e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'Tab') { stepTab(e.shiftKey ? -1 : 1); return true; }
   if (!cmd) return false;
+  if (e.code === 'Slash') { toggleSheet(); return true; }
   if (e.shiftKey) {
+    if (e.code === 'BracketRight') { stepTab(1); return true; }
+    if (e.code === 'BracketLeft') { stepTab(-1); return true; }
     if (e.code === 'KeyO') { if (canWindow) tx({ t: 'window' }); return true; }
     if (e.code === 'KeyW') { host({ t: 'hide' }); return true; }
     return false;
@@ -255,6 +433,11 @@ function hotkey(e) {
 }
 window.addEventListener('keydown', (e) => {
   if (menu) return menuKey(e);
+  if (sheet) {
+    if (e.key === 'Escape' || (e.metaKey && e.code === 'Slash')) closeSheet();
+    e.preventDefault(); e.stopPropagation();
+    return;
+  }
   if (dlg) { if (e.key === 'Escape') { answer(false); e.preventDefault(); } return; }
   if (hotkey(e)) { e.preventDefault(); e.stopPropagation(); }
 }, true);
@@ -321,7 +504,7 @@ sink.addEventListener('paste', (e) => {
 });
 // a click on the stage that lands on nothing focusable gives the keys to the page
 stage.addEventListener('mousedown', (e) => { if (e.target === stage) focusPage(); });
-window.addEventListener('focus', () => { if (!dlg && document.activeElement !== urlEl && document.activeElement !== ov) focusPage(); });
+window.addEventListener('focus', () => { if (!dlg && !sheet && document.activeElement !== urlEl && document.activeElement !== ov) focusPage(); });
 
 // --- <select>: headless paints no popup, so the page script sends the options --------
 let menu = null;
@@ -424,6 +607,7 @@ function closeDialog() {
   setTimeout(() => el.remove(), 150);
   focusPage();
 }
+const bare = (u) => (!u || u === 'about:blank' ? '' : u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
 const hostOf = (u) => { try { return new URL(u).host || u; } catch { return u; } };
 
 // --- the agent's overlay panel, over the stream ------------------------------------------
@@ -478,6 +662,7 @@ ov.addEventListener('blur', () => { ovKey = false; });
 // --- the app's clipboard answer (live_mac: clip-read) ------------------------------------
 window.live = { clip: (text) => { if (text) tx({ t: 'text', text }); } };
 
+showUrl('');
 layout();
 connect();
 focusPage();

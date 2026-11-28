@@ -36,6 +36,8 @@ export interface OverlayHost {
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const EXE = process.platform === "win32" ? "overlay-host.exe" : "overlay-host";
 const CRATE = join(ROOT, "native", "overlay");
+/** the Dock icon: the autobrowse mark (assets/brand) on a macOS tile */
+const LIVE_ICON = join(ROOT, "assets", "live-view", "AppIcon.icns");
 
 function cacheDir(): string {
   if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "autobrowse");
@@ -119,6 +121,7 @@ const LIVE_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <key>CFBundleExecutable</key><string>${EXE}</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
@@ -126,11 +129,17 @@ const LIVE_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 
 /**
  * macOS: the host binary inside `Autobrowse Live-<hash>.app` (designs/2026-11-25-live-view.md).
- * The hash is the binary's: a shipped prebuilt has no crate to hash.
+ * The hash covers the binary, the plist and the icon: a shipped prebuilt has no crate to hash,
+ * and a new icon needs a new bundle path (the Dock caches icons by path).
  */
 export async function liveBinary(): Promise<string> {
   const bin = await hostBinary();
-  const hash = createHash("sha256").update(readFileSync(bin)).digest("hex").slice(0, 12);
+  const hash = createHash("sha256")
+    .update(readFileSync(bin))
+    .update(LIVE_PLIST)
+    .update(readFileSync(LIVE_ICON))
+    .digest("hex")
+    .slice(0, 12);
   const app = join(cacheDir(), `Autobrowse Live-${hash}.app`);
   const exe = join(app, "Contents", "MacOS", EXE);
   if (existsSync(exe)) return exe;
@@ -138,7 +147,9 @@ export async function liveBinary(): Promise<string> {
   const tmp = `${app}.${process.pid}`;
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(join(tmp, "Contents", "MacOS"), { recursive: true });
+  mkdirSync(join(tmp, "Contents", "Resources"), { recursive: true });
   writeFileSync(join(tmp, "Contents", "Info.plist"), LIVE_PLIST);
+  copyFileSync(LIVE_ICON, join(tmp, "Contents", "Resources", "AppIcon.icns"));
   copyFileSync(bin, join(tmp, "Contents", "MacOS", EXE));
   try {
     renameSync(tmp, app);

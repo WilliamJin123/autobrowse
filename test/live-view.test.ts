@@ -1,4 +1,4 @@
-import { request } from "node:http";
+import { createServer, request, type ServerResponse } from "node:http";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
@@ -289,6 +289,61 @@ describe("live view session", () => {
     expect(g).toMatchObject({ pid: 4242, bounds: { x: 0, y: 0 } });
     expect(g && "screen" in g).toBe(false);
     v.ws.close();
+  });
+
+  it("tells the viewer the agent's state: working, paused, gone", async () => {
+    const lv = await start();
+    const v = await viewer(lv);
+    const ov = await lv.overlayHost(() => undefined);
+    if (!ov) throw new Error("no overlay host");
+    const agent = () => v.msgs.filter((m) => m.t === "agent").at(-1);
+    ov.send({ t: "html", html: "<div></div>" });
+    await v.until(() => agent()?.held === false);
+    ov.send({ t: "tray", held: true, shown: true });
+    await v.until(() => agent()?.held === true);
+    ov.close();
+    await v.until(() => agent()?.off === true);
+    // a late viewer sees no pill
+    const late = await viewer(lv);
+    await late.until(() => late.msgs.find((m) => m.t === "tabs"));
+    expect(late.msgs.some((m) => m.t === "agent" && !m.off)).toBe(false);
+    v.ws.close();
+    late.ws.close();
+  });
+
+  it("shows a tab that loads: its address first, its title after, and drops it on close", async () => {
+    const hold: ServerResponse[] = [];
+    const site = createServer((req, res) => {
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      if (req.url === "/slow") hold.push(res);
+      else res.end("<title>Fast · page</title>");
+    });
+    await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
+    const base = `http://127.0.0.1:${(site.address() as { port: number }).port}`;
+    try {
+      const lv = await start();
+      const v = await viewer(lv);
+      type T = { title: string; url: string; loading: boolean };
+      const last = () => (v.msgs.filter((m) => m.t === "tabs").at(-1)?.tabs ?? []) as T[];
+      const slow = await context.newPage();
+      void slow.goto(`${base}/slow`).catch(() => undefined);
+      const t = await v.until(() => last().find((x) => x.loading && x.url === `${base}/slow`));
+      // never Chromium's "Loading <url>": the viewer shows the bare address
+      expect(t.title).toBe("");
+      await v.until(() => hold.length);
+      hold[0]?.end("<title>Slow · page</title>");
+      await v.until(() => last().find((x) => !x.loading && x.title === "Slow · page"));
+      // closed while it loads: gone, no ghost tab
+      const again = await context.newPage();
+      void again.goto(`${base}/slow`).catch(() => undefined);
+      await v.until(() => last().filter((x) => x.loading).length === 1);
+      await again.close();
+      await v.until(() => last().length === 2 && !last().some((x) => x.loading));
+      v.ws.close();
+    } finally {
+      for (const r of hold) r.end();
+      site.close();
+    }
   });
 
   it("streams and clicks with no CDP (Firefox, WebKit)", async () => {

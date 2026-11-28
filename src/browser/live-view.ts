@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
-import type { BrowserContext, CDPSession, Page } from "playwright";
+import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
 import { type HostEvent, nativeHost, type OverlayHost } from "../explore/overlay-host.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
@@ -80,6 +80,10 @@ interface Tab {
   /** null: no CDP (Firefox, WebKit); frames come from `page.screencast`. */
   cdp: CDPSession | null;
   title: string;
+  /** The main frame loads (the strip's spinner). */
+  loading: boolean;
+  /** Where that load goes; `page.url()` stays about:blank until the first reply. */
+  going: string;
   /** The isolated world's context in the main frame. */
   world: number | null;
   /** The main frame's CDP id. */
@@ -266,10 +270,11 @@ export async function startLiveView(
       t: "tabs",
       tabs: tabs.map((t) => ({
         id: t.id,
-        title: t.title || t.page.url(),
-        url: t.page.url(),
+        title: t.title,
+        url: t.page.url() === "about:blank" && t.loading && t.going ? t.going : t.page.url(),
         on: t === shown,
         main: t.page === opts.main,
+        loading: t.loading,
       })),
       overlay: !!shown && shown.page === followed,
     });
@@ -294,7 +299,15 @@ export async function startLiveView(
       streamKey = key;
       if (!want) return;
       if (!want.cdp) return castFrames(want, size);
-      // a static page sends no frame: one screenshot first
+      // a static page sends no frame: one screenshot first, after the paint a resize owes
+      await want.cdp
+        .send("Runtime.evaluate", {
+          // a hidden tab runs no frames: 300 ms at most
+          expression:
+            "new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); })",
+          awaitPromise: true,
+        })
+        .catch(() => undefined);
       const shot = await want.cdp
         .send("Page.captureScreenshot", {
           format: "jpeg",
@@ -424,32 +437,28 @@ export async function startLiveView(
 
   const add = async (page: Page) => {
     if (closed || tabs.some((t) => t.page === page)) return;
+    // a navigation that starts before the tab is set up: still a spinner
+    let early = "";
+    const navStart = (r: Request) => {
+      if (r.isNavigationRequest() && r.frame() === page.mainFrame()) early = r.url();
+    };
+    page.on("request", navStart);
     // no CDP (Firefox, WebKit): frames and input still work; the page script stays off
     const cdp = await context.newCDPSession(page).catch(() => null);
     if (closed || tabs.some((t) => t.page === page)) return;
-    const t: Tab = { id: nextId++, page, cdp, title: "", world: null, frame: "" };
+    const t: Tab = {
+      id: nextId++,
+      page,
+      cdp,
+      title: "",
+      loading: !!early,
+      going: early,
+      world: null,
+      frame: "",
+    };
+    page.off("request", navStart);
     tabs.push(t);
-    if (cdp) await attachCdp(t, cdp);
-    page.on("filechooser", (fc) => {
-      // the agent's own chooser stays the agent's; the person's opens the Mac panel
-      if (Date.now() - personAt > PERSON_MS) return;
-      void pick(fc.isMultiple()).then((files) =>
-        files.length ? fc.setFiles(files).catch(() => undefined) : undefined,
-      );
-    });
-    void worldOf(t);
-    await sizeTab(t);
-    page.on("framenavigated", (fr) => {
-      if (fr !== page.mainFrame()) return;
-      void page
-        .title()
-        .catch(() => "")
-        .then((title) => {
-          t.title = title;
-          tabList();
-        });
-    });
-    page.on("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
+    // listeners before any await: a tab still loading holds `sizeTab` until its load ends
     page.on("close", () => {
       tabs.splice(tabs.indexOf(t), 1);
       if (shown === t) {
@@ -460,6 +469,62 @@ export async function startLiveView(
       }
       tabList();
     });
+    const retitle = () =>
+      void page
+        .title()
+        .catch(() => "")
+        .then((raw) => {
+          // Chromium names a first load "Loading <url>"; the viewer shows the bare address
+          const title = page.url() === "about:blank" && raw.startsWith("Loading ") ? "" : raw;
+          if (title === t.title) return;
+          t.title = title;
+          tabList();
+        });
+    page.on("request", (r) => {
+      if (!r.isNavigationRequest() || r.frame() !== page.mainFrame()) return;
+      t.going = r.url();
+      if (t.loading) return;
+      t.loading = true;
+      tabList();
+    });
+    page.on("requestfailed", (r) => {
+      if (!r.isNavigationRequest() || r.frame() !== page.mainFrame() || !t.loading) return;
+      t.loading = false;
+      tabList();
+    });
+    // a 204 or a download never loads: the spinner stops on the reply
+    page.on("response", (r) => {
+      const q = r.request();
+      if (!t.loading || !q.isNavigationRequest() || q.frame() !== page.mainFrame()) return;
+      if (
+        r.status() === 204 ||
+        r.status() === 205 ||
+        /attachment/i.test(r.headers()["content-disposition"] ?? "")
+      ) {
+        t.loading = false;
+        tabList();
+      }
+    });
+    page.on("domcontentloaded", retitle);
+    page.on("load", () => {
+      t.loading = false;
+      retitle();
+    });
+    page.on("framenavigated", (fr) => {
+      if (fr === page.mainFrame()) retitle();
+    });
+    retitle();
+    if (cdp) await attachCdp(t, cdp);
+    page.on("filechooser", (fc) => {
+      // the agent's own chooser stays the agent's; the person's opens the Mac panel
+      if (Date.now() - personAt > PERSON_MS) return;
+      void pick(fc.isMultiple()).then((files) =>
+        files.length ? fc.setFiles(files).catch(() => undefined) : undefined,
+      );
+    });
+    void worldOf(t);
+    page.on("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
+    await sizeTab(t);
     // the first tab, and what a page opened (an OAuth popup): shown at once. Our own
     // background tabs (read tabs, the held tab) join the strip without taking the view.
     const opener = await page.opener().catch(() => null);
@@ -691,6 +756,7 @@ export async function startLiveView(
             ov.loaded = false;
             ov.queue = [];
             send({ t: "ov-html", html: ov.html });
+            send(ov.html ? { t: "agent", held: ov.held } : { t: "agent", off: true });
             return;
           case "js":
             if (ov.loaded && clients.size) send({ t: "ov-js", js: String(o.js ?? "") });
@@ -709,6 +775,7 @@ export async function startLiveView(
           // the menu bar item's state: ⌃⌥P flips it
           case "tray":
             ov.held = o.held === true;
+            send({ t: "agent", held: ov.held });
             return;
           case "hide":
           case "show":
@@ -724,6 +791,7 @@ export async function startLiveView(
         ov.html = "";
         ov.fns = [];
         send({ t: "ov-html", html: "" });
+        send({ t: "agent", off: true });
       },
     };
     return adapter;
@@ -789,6 +857,7 @@ export async function startLiveView(
         ws.send(JSON.stringify({ t: "ov-html", html: ov.html }));
         if (ov.view) ws.send(JSON.stringify({ t: "ov-view", ...ov.view }));
         ws.send(JSON.stringify({ t: "ov-shown", on: ov.shown }));
+        ws.send(JSON.stringify({ t: "agent", held: ov.held }));
       }
       tabList();
       void stream();
