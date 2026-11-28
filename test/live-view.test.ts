@@ -293,6 +293,49 @@ describe("live view session", () => {
     v.ws.close();
   });
 
+  it("keeps one size after a resize: frames, clicks and the overlay at 1:1", async () => {
+    const lv = await start();
+    await page.setContent(
+      "<body style=margin:0><script>window.hits=[];addEventListener('mousedown',e=>hits.push([e.clientX,e.clientY]))</script>",
+    );
+    const ov = await lv.overlayHost(() => undefined);
+    if (!ov) throw new Error("no overlay host");
+    const events: HostEvent[] = [];
+    ov.on((e) => events.push(e));
+    // the real viewer, so its own pointer math runs
+    const shell = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    try {
+      const v = await shell.newPage();
+      await v.goto(`http://127.0.0.1:${lv.port}/?k=${lv.token}`);
+      // the cover takes clicks until the first frame
+      app.emit({ t: "visible", on: true });
+      await v.waitForFunction(() => document.getElementById("cover")?.classList.contains("hide"));
+      const stage = () =>
+        v.evaluate(() => {
+          const b = document.getElementById("c")?.getBoundingClientRect();
+          return b ? [b.left, b.top, b.width, b.height] : [0, 0, 0, 0];
+        });
+      for (const [w, h, x, y] of [
+        [1200, 800, 1000, 600],
+        [900, 640, 850, 500],
+      ] as const) {
+        await v.setViewportSize({ width: w, height: h });
+        const [l, t, sw, sh] = await stage();
+        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([sw, sh]);
+        await expect
+          .poll(() => v.evaluate(() => document.getElementById("ov")?.style.width))
+          .toBe(`${sw}px`);
+        await v.mouse.click((l ?? 0) + x, (t ?? 0) + y);
+        await expect
+          .poll(() => page.evaluate(() => (window as unknown as { hits: number[][] }).hits.at(-1)))
+          .toEqual([x, y]);
+      }
+      expect(events.some((e) => e.t === "moved")).toBe(true);
+    } finally {
+      await shell.close();
+    }
+  });
+
   it("draws the overlay in the viewer: html first, scripts after it loads", async () => {
     const lv = await start();
     const v = await viewer(lv);

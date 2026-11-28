@@ -592,7 +592,12 @@ export async function startLiveView(
         const next = fitViewport({ w: num(m.w), h: num(m.h) }, opts.screen);
         if (next.w === view.w && next.h === view.h) return;
         view = next;
-        void Promise.all(tabs.map(sizeTab)).then(() => stream());
+        void Promise.all(tabs.map(sizeTab)).then(() => {
+          // one size for frames, clicks and overlay; the overlay re-places on `moved`
+          send({ t: "view", w: view.w, h: view.h });
+          for (const fn of ov.fns) fn({ t: "moved" } as HostEvent);
+          return stream();
+        });
         return;
       }
       case "visible":
@@ -745,7 +750,6 @@ export async function startLiveView(
     loaded: false,
     queue: [] as string[],
     fns: [] as Array<(e: HostEvent) => void>,
-    view: null as null | { w: number; h: number },
     held: false,
   };
   const overlayHost = async (): Promise<OverlayHost | null> => {
@@ -772,9 +776,8 @@ export async function startLiveView(
               for (const fn of ov.fns) fn({ t: "found" });
             });
             return;
+          // the overlay's own geometry is `view`: sent on each size change
           case "view":
-            ov.view = { w: Number(o.innerW) || view.w, h: Number(o.innerH) || view.h };
-            send({ t: "ov-view", ...ov.view });
             return;
           // the menu bar item's state: ⌃⌥P flips it
           case "tray":
@@ -855,6 +858,7 @@ export async function startLiveView(
           site: opts.site,
           scale: opts.scale,
           view,
+          fixed: !!opts.fixed,
           needs,
           window: !!opts.onWindow,
         }),
@@ -862,7 +866,6 @@ export async function startLiveView(
       if (ov.html) {
         ov.loaded = false;
         ws.send(JSON.stringify({ t: "ov-html", html: ov.html }));
-        if (ov.view) ws.send(JSON.stringify({ t: "ov-view", ...ov.view }));
         ws.send(JSON.stringify({ t: "ov-shown", on: ov.shown }));
         ws.send(JSON.stringify({ t: "agent", held: ov.held }));
       }

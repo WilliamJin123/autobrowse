@@ -150,7 +150,9 @@ const $ = (id) => document.getElementById(id);
 const c = $('c'), g = c.getContext('2d'), stage = $('stage'), sink = $('sink'), urlEl = $('url'), ov = $('ov');
 const k = new URLSearchParams(location.search).get('k') || '';
 const host = (m) => { try { window.webkit.messageHandlers.host.postMessage(JSON.stringify(m)); } catch {} };
-let ws = null, view = { w: 0, h: 0 }, tabs = [], shownTab = null, canWindow = false, gone = false;
+let ws = null, view = { w: 0, h: 0 }, fixed = false, tabs = [], shownTab = null, canWindow = false, gone = false;
+// the page sits 1:1 in CSS px, top left; a fixed device viewport is centred
+const ox = () => (fixed ? Math.max(0, Math.round((stage.clientWidth - view.w) / 2)) : 0);
 
 // --- socket ---------------------------------------------------------------------
 const tx = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -171,7 +173,11 @@ async function frame(buf) {
     try {
       const bmp = await createImageBitmap(new Blob([b], { type: 'image/jpeg' }));
       g.imageSmoothingQuality = 'high';
-      g.drawImage(bmp, 0, 0, c.width, c.height);
+      // never stretch: the frame is view.w CSS px wide; a frame from a size in flight keeps its aspect
+      const k = c.width / (stage.clientWidth || 1), s = ((view.w || stage.clientWidth) * k) / bmp.width;
+      const dw = bmp.width * s, dh = bmp.height * s, dx = ox() * k;
+      if (dx > 0 || dw < c.width || dh < c.height) g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(bmp, dx, 0, dw, dh);
       bmp.close();
       if (first) { first = false; cover(null); }
     } catch {}
@@ -207,7 +213,8 @@ document.addEventListener('visibilitychange', () => tx({ t: 'visible', on: !docu
 function msg(m) {
   switch (m.t) {
     case 'hello':
-      view = m.view; canWindow = !!m.window; $('win').hidden = !canWindow;
+      view = m.view; fixed = !!m.fixed; canWindow = !!m.window; $('win').hidden = !canWindow;
+      fitOverlay();
       needs(m.needs);
       return;
     case 'tabs': return drawTabs(m.tabs, m.overlay);
@@ -221,7 +228,7 @@ function msg(m) {
     case 'agent': return agentState(m);
     case 'ov-html': return ovHtml(m.html);
     case 'ov-js': return ovJs(m.js);
-    case 'ov-view': ovView = { w: m.w, h: m.h }; fitOverlay(); return;
+    case 'view': view = { w: m.w, h: m.h }; fitOverlay(); return;
     case 'ov-shown': ovShown = m.on; ovVisible(); return;
   }
 }
@@ -454,7 +461,8 @@ const focusPage = () => { if (!gone) sink.focus({ preventScroll: true }); };
 const pos = (e) => {
   const r = c.getBoundingClientRect();
   const vw = view.w || r.width, vh = view.h || r.height;
-  return { x: Math.round(((e.clientX - r.left) / r.width) * vw), y: Math.round(((e.clientY - r.top) / r.height) * vh) };
+  const x = Math.round(e.clientX - r.left - ox()), y = Math.round(e.clientY - r.top);
+  return { x: Math.max(0, Math.min(vw - 1, x)), y: Math.max(0, Math.min(vh - 1, y)) };
 };
 const BTN = ['left', 'middle', 'right'];
 let moveRaf = 0, moveAt = null, down = 0;
@@ -519,7 +527,7 @@ function openMenu(m) {
   closeMenu(-1);
   const el = document.createElement('div');
   el.id = 'menu'; el.setAttribute('role', 'listbox');
-  const r = c.getBoundingClientRect(), sx = r.width / (view.w || r.width), sy = r.height / (view.h || r.height);
+  const r = c.getBoundingClientRect();
   let group = null;
   const items = [];
   m.options.forEach((o, i) => {
@@ -539,11 +547,11 @@ function openMenu(m) {
     el.append(d);
   });
   const [x, y, w, h] = m.rect;
-  el.style.left = `${Math.max(4, r.left - stage.getBoundingClientRect().left + x * sx)}px`;
-  el.style.minWidth = `${Math.max(120, w * sx)}px`;
+  el.style.left = `${Math.max(4, r.left - stage.getBoundingClientRect().left + ox() + x)}px`;
+  el.style.minWidth = `${Math.max(120, w)}px`;
   stage.append(el);
-  const top = (y + h) * sy + 2, room = stage.clientHeight - top - 8;
-  el.style.top = `${room < Math.min(el.offsetHeight, 200) ? Math.max(4, y * sy - el.offsetHeight - 2) : top}px`;
+  const top = y + h + 2, room = stage.clientHeight - top - 8;
+  el.style.top = `${room < Math.min(el.offsetHeight, 200) ? Math.max(4, y - el.offsetHeight - 2) : top}px`;
   menu = { el, items, at: -1, options: m.options };
   menuAt(m.at);
   requestAnimationFrame(() => el.classList.add('on'));
@@ -618,7 +626,7 @@ const bare = (u) => (!u || u === 'about:blank' ? '' : u.replace(/^https?:\/\/(ww
 const hostOf = (u) => { try { return new URL(u).host || u; } catch { return u; } };
 
 // --- the agent's overlay panel, over the stream ------------------------------------------
-let ovView = null, ovShown = true, ovFollowed = false, ovRect = null, ovKey = false;
+let ovShown = true, ovFollowed = false, ovRect = null, ovKey = false;
 function ovHtml(html) {
   ovRect = null; ovKey = false;
   if (!html) { ov.srcdoc = ''; ovVisible(); return; }
@@ -642,9 +650,9 @@ function ovJs(js) {
 }
 function ovVisible() { ov.classList.toggle('off', !(ovShown && ovFollowed && ov.srcdoc)); }
 function fitOverlay() {
-  const w = (ovView?.w) || stage.clientWidth, h = (ovView?.h) || stage.clientHeight;
-  ov.style.width = `${w}px`; ov.style.height = `${h}px`;
-  ov.style.transform = `scale(${stage.clientWidth / w}, ${stage.clientHeight / h})`;
+  // the page's own size, 1:1: a scale here stretched the panel while a resize was in flight
+  ov.style.width = `${view.w || stage.clientWidth}px`; ov.style.height = `${view.h || stage.clientHeight}px`;
+  ov.style.left = `${ox()}px`;
 }
 function ovPointer(x, y) {
   const r = ovRect;
