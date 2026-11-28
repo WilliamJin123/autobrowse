@@ -120,7 +120,7 @@ CREATE TABLE IF NOT EXISTS runners (
 `;
 
 /** node:sqlite warns it is experimental on first load: dropped, so the CLI's stderr stays clean. */
-function openDatabase(file: string): DatabaseSync {
+export function openDatabase(file: string): DatabaseSync {
   const emit = process.emitWarning;
   process.emitWarning = ((w: string | Error, ...rest: unknown[]) => {
     if (String(typeof w === "string" ? w : w?.message).includes("SQLite")) return;

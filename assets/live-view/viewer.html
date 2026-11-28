@@ -116,7 +116,22 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #sheet .k{display:flex;gap:4px;flex:none;align-items:center;color:var(--mut);font-size:11px}
 kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--kbd);color:var(--fg);font:500 12px/22px -apple-system,system-ui,sans-serif;text-align:center}
 #sheet .hd .cl:hover kbd{background:var(--tabh)}
-@media (prefers-reduced-motion:reduce){#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
+#sug{position:fixed;z-index:7;max-height:60vh;overflow-y:auto;padding:4px;border-radius:10px;background:var(--sheet);box-shadow:var(--shadow);opacity:0;transform:translateY(-3px);pointer-events:none;transition:opacity .12s,transform .14s cubic-bezier(.16,1,.3,1)}
+#sug.on{opacity:1;transform:none;pointer-events:auto}
+#sug .r{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px}
+#sug .r:hover{background:var(--tabh)}
+#sug .r.at{background:color-mix(in srgb,var(--ring) 16%,transparent)}
+#sug .r.s{align-items:center}
+#sug .r.h+.r.s{margin-top:6px}
+#sug .r.s .ic{margin-top:0}
+#sug .r.s .b{flex-direction:row;flex-wrap:wrap;column-gap:6px;align-items:baseline}
+#sug .r .ic{flex:none;width:14px;height:14px;margin-top:1px;color:var(--mut)}
+#sug .r.at .ic{color:var(--ring)}
+#sug .b{min-width:0;display:flex;flex-direction:column;gap:1px}
+#sug .t{overflow-wrap:anywhere}
+#sug .u{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+#sug .u .m{color:var(--fg)}
+@media (prefers-reduced-motion:reduce){#sug{transform:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
 @media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
 </style>
 </head>
@@ -129,7 +144,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
       <button type="button" class="nb" id="back" title="Back (⌘[)" aria-label="Back (⌘[)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
       <button type="button" class="nb" id="fwd" title="Forward (⌘])" aria-label="Forward (⌘])"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
       <button type="button" class="nb" id="reload" title="Reload (⌘R)" aria-label="Reload (⌘R)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></svg></button>
-      <div id="field"><span id="lock" aria-hidden="true"></span><input id="url" spellcheck="false" autocomplete="off" aria-label="Address" placeholder="Enter an address"><span id="disp" aria-hidden="true"></span><span id="prog"></span></div>
+      <div id="field"><span id="lock" aria-hidden="true"></span><input id="url" spellcheck="false" autocomplete="off" aria-label="Address" placeholder="Search or enter an address" role="combobox" aria-autocomplete="both" aria-controls="sug" aria-expanded="false"><span id="disp" aria-hidden="true"></span><span id="prog"></span></div>
       <button type="button" id="agent" aria-label="Pause the agent (⌃⌥P)" title="Pause the agent (⌃⌥P)"><span class="dot"></span><span class="lbl">Agent working</span><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></svg></button>
       <button type="button" class="nb" id="win" title="Open in a window (⌘⇧O)" aria-label="Open in a window (⌘⇧O)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></button>
       <button type="button" class="nb" id="keys" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts (⌘/)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
@@ -144,6 +159,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
     <div id="notes"></div>
   </div>
 </div>
+<div id="sug" role="listbox" aria-label="Suggestions"></div>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -230,6 +246,7 @@ function msg(m) {
     case 'ov-js': return ovJs(m.js);
     case 'view': view = { w: m.w, h: m.h }; fitOverlay(); return;
     case 'ov-shown': ovShown = m.on; ovVisible(); return;
+    case 'suggest': return suggested(m);
   }
 }
 // nothing left to drive: the chrome goes quiet
@@ -307,6 +324,8 @@ const ICON = {
   open: '<svg class="ic" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>',
   page: '<svg class="ic" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4zM9 2v3h3"/></svg>',
   find: '<svg class="ic" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+  history: '<svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>',
+  site: '<svg class="ic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 2 1.8 9 0 11M8 2.5c-1.8 2-1.8 9 0 11"/></svg>',
   pause: '<path d="M6 4v8M10 4v8"/>',
   play: '<path d="M5.5 3.5v9l7-4.5z"/>',
 };
@@ -411,11 +430,112 @@ $('reload').onclick = () => tx({ t: 'reload' });
 $('newtab').onclick = () => newTab();
 $('win').onclick = () => tx({ t: 'window' });
 urlEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { tx({ t: 'go', url: urlEl.value }); focusPage(); e.preventDefault(); }
-  else if (e.key === 'Escape') { showUrl(shownTab ? shownTab.url : ''); focusPage(); e.preventDefault(); }
+  if (e.isComposing) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (sug.rows.length) { pick(sug.at + (e.key === 'ArrowDown' ? 1 : -1)); e.preventDefault(); } return; }
+  if (e.key === 'Enter') {
+    const r = sug.rows[sug.at];
+    tx({ t: 'go', url: r ? r.url : urlEl.value }); closeSug(); focusPage(); e.preventDefault();
+  } else if (e.key === 'Escape') {
+    // first esc drops the list and the fill; the next one gives the page's URL back
+    if (sug.open) { urlEl.value = sug.typed; closeSug(); }
+    else { showUrl(shownTab ? shownTab.url : ''); focusPage(); }
+    e.preventDefault();
+  }
 });
-urlEl.addEventListener('focus', () => setTimeout(() => { urlEl.select(); urlEl.scrollLeft = 0; }, 0));
-urlEl.addEventListener('blur', () => { if (shownTab) showUrl(shownTab.url); });
+// a delete or an IME composition never fills inline
+urlEl.addEventListener('input', (e) => askSug(!e.isComposing && !/^delete/.test(e.inputType || '')));
+// focus selects the whole address; a focusing click does it on its mouseup, unless it dragged a range
+let clickIn = false;
+urlEl.addEventListener('mousedown', () => { clickIn = document.activeElement !== urlEl; });
+urlEl.addEventListener('mouseup', () => {
+  if (clickIn && urlEl.selectionStart === urlEl.selectionEnd) { urlEl.select(); urlEl.scrollLeft = 0; }
+  clickIn = false;
+});
+urlEl.addEventListener('focus', () => { if (!clickIn) { urlEl.select(); urlEl.scrollLeft = 0; } });
+urlEl.addEventListener('blur', () => { closeSug(); if (shownTab) showUrl(shownTab.url); });
+
+// --- address suggestions: history, then Google; the top history row fills the rest inline --
+const sugEl = $('sug');
+const sug = { id: 0, typed: '', fill: true, rows: [], at: -1, open: false, timer: 0 };
+function askSug(fill) {
+  sug.typed = urlEl.value; sug.fill = fill;
+  // editing: the search icon, as Chrome; blur puts the page's back
+  if (lockKind !== 'find') { $('lock').innerHTML = ICON.find; lockKind = 'find'; $('field').classList.remove('bad'); }
+  clearTimeout(sug.timer);
+  if (!sug.typed.trim()) { closeSug(); return; }
+  const id = ++sug.id;
+  sug.timer = setTimeout(() => tx({ t: 'suggest', q: sug.typed, id }), 50);
+}
+function suggested(m) {
+  if (m.id !== sug.id || document.activeElement !== urlEl || urlEl.value !== sug.typed) return;
+  sug.rows = m.rows || []; sug.at = -1;
+  const t = sug.typed, f = m.inline;
+  const end = urlEl.selectionStart === t.length && urlEl.selectionEnd === t.length;
+  if (sug.fill && end && f && f.length > t.length && f.toLowerCase().startsWith(t.toLowerCase())) {
+    urlEl.value = t + f.slice(t.length);
+    urlEl.setSelectionRange(t.length, urlEl.value.length);
+  }
+  drawSug();
+}
+// a row's second line: host and path, the typed part in ink
+function shortUrl(u) { try { const x = new URL(u); return (x.host + x.pathname).replace(/^www\./, '').replace(/\/$/, ''); } catch { return u; } }
+function drawSug() {
+  // no rows: the old list fades out whole, never as an empty box
+  if (!sug.rows.length) { closeSug(); return; }
+  sugEl.replaceChildren();
+  const q = sug.typed.trim().toLowerCase();
+  sug.rows.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'r ' + (r.kind === 'search' ? 's' : 'h') + (i === sug.at ? ' at' : '');
+    row.setAttribute('role', 'option'); row.id = 'sug' + i;
+    row.title = r.url;
+    const icon = document.createElement('span'); icon.innerHTML = ICON[r.kind === 'search' ? 'find' : r.kind]; row.append(icon.firstChild);
+    const b = document.createElement('span'); b.className = 'b';
+    const t = document.createElement('span'); t.className = 't';
+    const u = document.createElement('span'); u.className = 'u';
+    if (r.kind === 'search') { t.textContent = r.title; u.textContent = 'Google Search'; }
+    else {
+      const s = shortUrl(r.url);
+      t.textContent = r.title || s;
+      if (q && s.toLowerCase().startsWith(q)) { const m = document.createElement('span'); m.className = 'm'; m.textContent = s.slice(0, q.length); u.append(m, s.slice(q.length)); }
+      else u.textContent = s;
+    }
+    b.append(t, u); row.append(b);
+    row.addEventListener('mousedown', (e) => e.preventDefault()); // the field keeps focus
+    row.addEventListener('click', () => { tx({ t: 'go', url: r.url }); closeSug(); focusPage(); });
+    sugEl.append(row);
+  });
+  const f = $('field').getBoundingClientRect();
+  // under the field; a field narrower than 360 gets the whole bar
+  const wide = f.width >= 360;
+  sugEl.style.width = (wide ? f.width : innerWidth - 16) + 'px';
+  sugEl.style.left = (wide ? f.left : 8) + 'px';
+  sugEl.style.top = (f.bottom + 6) + 'px';
+  sug.open = true; sugEl.classList.add('on');
+  urlEl.setAttribute('aria-expanded', 'true');
+  mark();
+}
+function mark() {
+  [...sugEl.children].forEach((el, i) => el.classList.toggle('at', i === sug.at));
+  if (sug.at >= 0) { urlEl.setAttribute('aria-activedescendant', 'sug' + sug.at); sugEl.children[sug.at]?.scrollIntoView({ block: 'nearest' }); }
+  else urlEl.removeAttribute('aria-activedescendant');
+}
+// ↑/↓ walk the rows and back to what was typed; the field shows the row
+function pick(i) {
+  const n = sug.rows.length;
+  sug.at = i < -1 ? n - 1 : i >= n ? -1 : i;
+  const r = sug.rows[sug.at];
+  urlEl.value = r ? (r.kind === 'search' ? r.title : r.url) : sug.typed;
+  urlEl.setSelectionRange(urlEl.value.length, urlEl.value.length);
+  mark();
+}
+addEventListener('resize', () => { if (sug.open) closeSug(); });
+function closeSug() {
+  clearTimeout(sug.timer); sug.id++;
+  sug.rows = []; sug.at = -1; sug.open = false;
+  sugEl.classList.remove('on');
+  urlEl.setAttribute('aria-expanded', 'false'); urlEl.removeAttribute('aria-activedescendant');
+}
 // the bar drags the window; a double click zooms it (a Mac title bar's own jobs)
 for (const id of ['strip', 'tabs']) {
   $(id).addEventListener('mousedown', (e) => { if (e.target === e.currentTarget && e.button === 0 && e.detail === 1) host({ t: 'drag' }); });

@@ -122,6 +122,7 @@ export function browserOptions(
     headedView: settings.headedView,
     liveViewScale: settings.liveViewScale,
     liveViewTheme: settings.liveViewTheme,
+    liveViewSuggest: settings.liveViewSuggest,
     // The site's account's passkeys ride along in its session.
     passkeys: async (site) => {
       return (await store.get(credentialFor(SITE_LOGINS, site)))?.passkeys ?? [];

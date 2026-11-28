@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
 import { type HostEvent, nativeHost, type OverlayHost } from "../explore/overlay-host.js";
+import { addressSuggest, addressTarget } from "./address-suggest.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
 import { tabFocusOf } from "./tab-focus.js";
 
@@ -38,6 +39,10 @@ export interface LiveViewOptions {
   site: string;
   /** The viewer's look; default dark. */
   theme?: LiveViewTheme;
+  /** The profile's user data dir: its History feeds the address field. */
+  profileDir?: string | undefined;
+  /** Google suggestions in the address field (`liveViewSuggest`); default on. */
+  suggest?: boolean | undefined;
   /** Stream scale over CSS px (`liveViewScale`). */
   scale: number;
   /** The page's DPR (the fingerprint's); Chrome is launched with it forced. */
@@ -587,10 +592,12 @@ export async function startLiveView(
   const button = (v: unknown): "left" | "right" | "middle" =>
     v === "right" || v === "middle" ? v : "left";
 
-  const urlOf = (s: string) =>
-    /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : /^[^\s]+\.[^\s]+$/.test(s) ? `https://${s}` : null;
+  const suggester = addressSuggest({
+    profileDir: opts.profileDir ?? null,
+    google: opts.suggest ?? true,
+  });
 
-  const onViewer = (m: ViewerMsg) => {
+  const onViewer = (m: ViewerMsg, from?: WebSocket) => {
     const t = shown;
     const page = t?.page;
     switch (m.t) {
@@ -703,8 +710,19 @@ export async function startLiveView(
         return;
       }
       case "go": {
-        const u = urlOf(str(m.url).trim());
+        const u = addressTarget(str(m.url));
         if (page && u) void page.goto(u).catch(() => undefined);
+        return;
+      }
+      // the address field's list: only the asker gets it; a stale id is dropped there
+      case "suggest": {
+        const id = num(m.id);
+        void suggester
+          .suggest(str(m.q).slice(0, 500))
+          .then((r) => {
+            if (from?.readyState === 1) from.send(JSON.stringify({ t: "suggest", id, ...r }));
+          })
+          .catch(() => undefined);
         return;
       }
       case "back":
@@ -851,7 +869,7 @@ export async function startLiveView(
       ws.on("message", (d, binary) => {
         if (binary) return;
         try {
-          onViewer(JSON.parse(String(d)) as ViewerMsg);
+          onViewer(JSON.parse(String(d)) as ViewerMsg, ws);
         } catch {
           // not a message of ours
         }

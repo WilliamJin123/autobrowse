@@ -234,6 +234,8 @@ export interface BrowserOptions {
   liveViewScale?: number;
   /** The live view's look (`LIVE_VIEW_THEME`). */
   liveViewTheme?: LiveViewTheme;
+  /** Google suggestions in the live view's address field (`LIVE_VIEW_SUGGEST`). */
+  liveViewSuggest?: boolean;
   /** Record the run's calls to a HAR (`AUTOBROWSE_HAR`, local only), or answer them from one (tests). */
   har?: HarOptions;
   /** Tests: a status, a delay or a dropped call on matching URLs (`browser/har`). */
@@ -436,6 +438,8 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
           site,
           scale: opts.liveViewScale ?? 2,
           theme: opts.liveViewTheme ?? "dark",
+          profileDir,
+          suggest: opts.liveViewSuggest ?? true,
           ...liveScreen(await deviceFor(engine)),
           main: page,
           // ⌘⇧O: the profile goes to a real window; this session ends. Chromium only: no focus

@@ -124,6 +124,11 @@ const schema = z.object({
   liveViewScale: z.coerce.number().min(0.5).max(3).default(2),
   /** The live view's look; `system` follows the Mac. */
   liveViewTheme: z.enum(["dark", "light", "system"]).default("dark"),
+  /** The live view's address field asks Google for suggestions (what the person types goes to Google); history stays local. */
+  liveViewSuggest: z
+    .string()
+    .default("true")
+    .transform((v) => !/^(false|0|no|off)$/i.test(v)),
   /** At most this many browsers kept open at once (~300 MB each). */
   browserKeepMax: z.coerce.number().int().min(1).default(2),
   /** Fetches and browsers may reach 127/8 and ::1 (local tools); false on a server. */
@@ -452,6 +457,7 @@ export const ENV_KEYS = {
   headedView: "HEADED_VIEW",
   liveViewScale: "LIVE_VIEW_SCALE",
   liveViewTheme: "LIVE_VIEW_THEME",
+  liveViewSuggest: "LIVE_VIEW_SUGGEST",
   browserKeepMax: "BROWSER_KEEP_MAX",
   pace: "PACE",
   readTabs: "READ_TABS",

@@ -1,4 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, request, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
@@ -13,6 +16,7 @@ import {
 } from "../src/browser/live-view.js";
 import { isLive } from "../src/browser/session.js";
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
+import { writeHistory } from "./history-fixture.js";
 
 const SCREEN = { width: 1512, height: 982 };
 
@@ -138,7 +142,7 @@ describe("live view session", () => {
 
   async function start(
     onWindow?: (urls: string[]) => Promise<string | null>,
-    o: { touch?: boolean; noCdp?: boolean } = {},
+    o: { touch?: boolean; noCdp?: boolean; profileDir?: string } = {},
   ) {
     context = await browser.newContext(o.touch ? { hasTouch: true } : {});
     page = await context.newPage();
@@ -154,6 +158,9 @@ describe("live view session", () => {
       main: page,
       host: async () => app.host,
       ...(onWindow ? { onWindow } : {}),
+      ...(o.profileDir ? { profileDir: o.profileDir } : {}),
+      // tests never ask Google
+      suggest: false,
       log: () => undefined,
     });
     return live;
@@ -356,6 +363,80 @@ describe("live view session", () => {
       ).toBe(true);
     } finally {
       await shell.close();
+    }
+  });
+
+  it("suggests from history as the person types: inline fill, arrows, esc, ↩", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ab-live-hist-"));
+    const lv = await start(undefined, { profileDir: dir });
+    const at = `127.0.0.1:${lv.port}`;
+    // History is read on the first ask, so the live port can be in it
+    writeHistory(dir, [
+      { url: `http://${at}/docs`, title: "Local docs", visits: 3 },
+      { url: `http://${at}/`, title: "Local root", typed: 2 },
+    ]);
+    const shell = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+    try {
+      const v = await shell.newPage();
+      await v.goto(`http://${at}/?k=${lv.token}`);
+      await v.waitForFunction(() => document.querySelectorAll(".tab").length === 1);
+      const field = () =>
+        v.evaluate(() => {
+          const u = document.getElementById("url") as HTMLInputElement;
+          return { value: u.value, from: u.selectionStart, to: u.selectionEnd };
+        });
+      const rows = () =>
+        v.evaluate(() =>
+          document.getElementById("sug")?.classList.contains("on")
+            ? [...document.querySelectorAll("#sug .t")].map((t) => t.textContent)
+            : [],
+        );
+
+      await v.click("#url");
+      await v.keyboard.type("127");
+      // history first, then a search for the typed words (Google itself is off here)
+      await expect.poll(rows).toEqual(["Local root", "Local docs", "127"]);
+      // the top row's host fills the rest, selected, so the next key replaces it
+      expect(await field()).toEqual({ value: at, from: 3, to: at.length });
+
+      // a word of a title; ↓ puts that row in the field, ↩ opens it
+      await v.keyboard.press("Backspace");
+      await v.keyboard.press("Meta+a");
+      await v.keyboard.type("docs");
+      await expect.poll(rows).toEqual(["Local docs", "docs"]);
+      const on = () =>
+        v.evaluate(() => document.querySelector("#sug .r.at .t")?.textContent ?? null);
+      await v.keyboard.press("ArrowDown");
+      expect([(await field()).value, await on()]).toEqual([`http://${at}/docs`, "Local docs"]);
+      await v.keyboard.press("ArrowDown");
+      await v.keyboard.press("ArrowDown");
+      // past the last row: back to what was typed
+      expect([(await field()).value, await on()]).toEqual(["docs", null]);
+      await v.keyboard.press("ArrowUp");
+      expect(await on()).toBe("docs");
+      await v.keyboard.press("ArrowUp");
+      await v.keyboard.press("Enter");
+      await expect.poll(() => page.url()).toBe(`http://${at}/docs`);
+      expect(await rows()).toEqual([]);
+
+      // esc drops the list and the fill; the next one gives the page's URL back
+      await v.click("#url");
+      await v.keyboard.type("127");
+      await expect.poll(rows).toHaveLength(3);
+      await v.keyboard.press("Escape");
+      expect(await rows()).toEqual([]);
+      expect((await field()).value).toBe("127");
+      await v.keyboard.press("Escape");
+      expect((await field()).value).toBe(`http://${at}/docs`);
+
+      // host:port with no scheme opens over http
+      await v.click("#url");
+      await v.keyboard.type(`${at}/x`);
+      await v.keyboard.press("Enter");
+      await expect.poll(() => page.url()).toBe(`http://${at}/x`);
+    } finally {
+      await shell.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

@@ -365,7 +365,9 @@ a row; it is work.
   the front, a person step asks with a toast, ⌘⇧O hands the profile to a
   plain Chrome window. `LIVE_VIEW_SCALE` sets the stream's sharpness
   (default 2, the Mac screen's own); `LIVE_VIEW_THEME` its look (`dark`, the default, `light` or
-  `system`). Design: `designs/2026-11-25-live-view.md`.
+  `system`). Its address field suggests from the profile's history and from
+  Google; `LIVE_VIEW_SUGGEST=false` stops the Google part (what you type goes
+  to Google, as in Chrome). Design: `designs/2026-11-25-live-view.md`.
 - **Where the browser is.** `BROWSER=local` (a Chrome per site profile),
   `browserbase`, or `cdp` with `BROWSER_CDP_URL=http://127.0.0.1:9222`: a
   browser already running, or an Electron app (new Outlook, Slack, Notion)
