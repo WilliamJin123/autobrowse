@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tier 0: map a public page by its aria tree, journal two acts, save the recording, compile it, try the flow.
 # No login, no model (compile --no-llm), nothing irreversible. CLI verbs only.
-# Outside this repo: AB="npx @wrenautomation/autobrowse" walkthrough/demos/03-explore.sh
+# Outside this repo: AB="npx @william_jin/autobrowse" walkthrough/demos/03-explore.sh
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 AB=${AB:-pnpm -s autobrowse}

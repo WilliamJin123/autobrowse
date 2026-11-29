@@ -18,7 +18,7 @@ Anything that spends money or sends in your name waits for your yes.
 Needs Node 24+. No keys, no account.
 
 ```sh
-npm i @wrenautomation/autobrowse && npx playwright install chromium   # in your project folder
+npm i @william_jin/autobrowse && npx playwright install chromium   # in your project folder
 npx autobrowse explore scratch --url https://example.com --background   # one browser, waiting for commands
 npx autobrowse cmd '{"cmd":"aria"}'                                     # the page as controls
 npx autobrowse cmd '{"cmd":"click","hints":{"role":"link","nth":0}}'
@@ -49,7 +49,7 @@ desk); `deploy/operator.env.example` holds its keys.
 
 ## Library
 
-`import … from "@wrenautomation/autobrowse/sites"` (also `/auth`, `/do`,
+`import … from "@william_jin/autobrowse/sites"` (also `/auth`, `/do`,
 `/agent`, `/flows`, `/llm`, `/layout`). `/layout` is page text laid out as
 it looks (`layoutText(page, limit)` on a Playwright page; `layout(boxes)`
 is pure). A `v*` tag publishes (`.github/workflows/release.yml`, trusted
@@ -849,7 +849,7 @@ the eyes model can see), up to `captchaAttempts` tries. One request per host eve
 `themeColor`, `body` (`background`, `color`, `font`), `headings`, `buttons`, `links`, `logos`,
 with `finalUrl`, `status` and `block`. The values are computed styles, so a site that builds its
 CSS by script still answers. It does not climb to the exit; a worker with no browser answers 501.
-`@wrenautomation/read`'s `brandOf` is the caller. Code: `src/browser/brand.ts`.
+`@william_jin/read`'s `brandOf` is the caller. Code: `src/browser/brand.ts`.
 
 ### Chores on those APIs
 

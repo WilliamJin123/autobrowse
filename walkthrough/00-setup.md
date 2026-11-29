@@ -13,7 +13,7 @@ AWS is never needed for tiers 0 to 2.
 ## Tier 0: five minutes, no keys
 
 ```sh
-npm i @wrenautomation/autobrowse && npx playwright install chromium   # in your project folder
+npm i @william_jin/autobrowse && npx playwright install chromium   # in your project folder
 npx autobrowse explore scratch --url https://example.com --background   # one browser, waiting for commands
 npx autobrowse cmd '{"cmd":"aria"}'                                     # the page as controls
 npx autobrowse cmd '{"cmd":"click","hints":{"role":"link","nth":0}}'

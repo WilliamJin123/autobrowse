@@ -1,5 +1,5 @@
 /**
- * `@wrenautomation/autobrowse/files`: the sealed file store (designs/2026-10-20-files.md) for
+ * `@william_jin/autobrowse/files`: the sealed file store (designs/2026-10-20-files.md) for
  * other projects. `fileStore(dir, cipher)` is the sealed dir; `memoryFiles()` is for tests.
  */
 export {

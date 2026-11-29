@@ -1,5 +1,5 @@
 /**
- * `@wrenautomation/autobrowse/mail`: read an inbox without a browser. A pure library: the readers
+ * `@william_jin/autobrowse/mail`: read an inbox without a browser. A pure library: the readers
  * take a `fetch` or an IMAP login and return Gmail-shaped metadata, so one sync reads every kind
  * of inbox the same way.
  */

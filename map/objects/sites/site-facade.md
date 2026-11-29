@@ -32,7 +32,7 @@ One place picks the account, mints the bearer, matches the path, books the accou
 - Open research reads (WA-1251.5 A1): `src/sites/open/` (arxiv, openalex, pubmed, wikipedia, wikidata, dblp, openreview), one site per host on `kit.ts`. dblp and OpenReview `/notes` read inside the site's page: flows `dblp/api`, `openreview/api` (`src/browser/flows/page-api.ts`)
 - Open community reads (WA-1251.5 A2): stackoverflow, hackernews, lobsters, devto, bluesky, substack, medium, same `kit.ts` (`mapLimit` for HN's one call per item). Medium is RSS; Bluesky post search and Substack's and Medium's reader feeds need a sign-in, so none is here
 - Open news and finance (WA-1251.5 A3): bbc, bloomberg (`open/news.ts`, RSS through `rssFeed` in `kit.ts`), yahoo-finance (chart and search JSON)
-- Access codes (10-29, `designs/2026-10-28-signed-in-reads.md`): `SiteError.code` is one of `ACCESS_CODES` (`src/browser/session.ts`); `accessError` (`src/sites/facade.ts`) turns a GET browser leg's wall (`NeedsHuman.wall`) or `AccessRefused` into a coded, terminal SiteError. HTTP answers `code`; Restate answers `metadata.code`. weaver's ladder clients (`@wrenautomation/read`) read both
+- Access codes (10-29, `designs/2026-10-28-signed-in-reads.md`): `SiteError.code` is one of `ACCESS_CODES` (`src/browser/session.ts`); `accessError` (`src/sites/facade.ts`) turns a GET browser leg's wall (`NeedsHuman.wall`) or `AccessRefused` into a coded, terminal SiteError. HTTP answers `code`; Restate answers `metadata.code`. weaver's ladder clients (`@william_jin/read`) read both
 
 ## Connected to
 

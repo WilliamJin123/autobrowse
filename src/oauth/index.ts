@@ -1,5 +1,5 @@
 /**
- * `@wrenautomation/autobrowse/oauth`: the wire of every OAuth sign-in, without a browser. A pure
+ * `@william_jin/autobrowse/oauth`: the wire of every OAuth sign-in, without a browser. A pure
  * library: it takes a `fetch`, the app's client id and secret, codes and tokens, and returns token
  * JSON or an `OAuthError`. No env names, no files, no listener. Consent driving, the mint cache
  * and revoking live in autobrowse's `src/sites/oauth.ts`; what a token answer means to a product

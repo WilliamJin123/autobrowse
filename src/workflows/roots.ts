@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE = "@wrenautomation/autobrowse";
+export const PACKAGE = "@william_jin/autobrowse";
 
 /** The shipped flows: this file's own folder. */
 export const SHIPPED_DIR = dirname(fileURLToPath(import.meta.url));

@@ -463,7 +463,7 @@ export function fakeWindowsOf(o: Outline): string {
 }
 
 export function render(o: Outline, opts: RenderOptions = {}): Rendered {
-  const lib = opts.lib ?? "@wrenautomation/autobrowse";
+  const lib = opts.lib ?? "@william_jin/autobrowse";
   const steps = o.steps.map((s) =>
     s.kind === "browser"
       ? renderBrowserStep(o, s)

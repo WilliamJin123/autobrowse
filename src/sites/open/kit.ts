@@ -12,7 +12,7 @@ export const OPENCLI_SHA = "9bc5f5c";
 export const ported = (file: string) => `clis/${file}@${OPENCLI_SHA}`;
 
 /** A plain client name; Wikimedia and NCBI ask for one. */
-const UA = "autobrowse (+https://www.npmjs.com/package/@wrenautomation/autobrowse)";
+const UA = "autobrowse (+https://www.npmjs.com/package/@william_jin/autobrowse)";
 
 /** Each host's last call, so one process keeps a host's asked-for gap (arXiv 3 s). */
 const lastAt = new Map<string, number>();

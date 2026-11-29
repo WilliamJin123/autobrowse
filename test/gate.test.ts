@@ -138,7 +138,7 @@ describe("approvePack", () => {
     ]);
     const s = seen as unknown as { index: string; files: string[]; lib: string };
     expect(s.files).toHaveLength(4);
-    expect(s.lib).toContain(`from "@wrenautomation/autobrowse"`);
+    expect(s.lib).toContain(`from "@william_jin/autobrowse"`);
     expect(JSON.parse(s.index).flows[0]).toMatchObject({ name: "acme-signup", site: "acme" });
     expect([...store.keys()]).toEqual(["gate/approved/acme-signup-1.json"]);
   });
@@ -151,7 +151,7 @@ describe("addFlow", () => {
       "index.json": JSON.stringify({
         flows: [{ name: "acme-signup", site: "acme", files: ["index.ts", "outline.json"] }],
       }),
-      "flows/acme-signup/index.ts": `import { a } from "@wrenautomation/autobrowse";`,
+      "flows/acme-signup/index.ts": `import { a } from "@william_jin/autobrowse";`,
       "flows/acme-signup/outline.json": "{}",
     };
     const f = (async (url: string, init?: RequestInit) => {

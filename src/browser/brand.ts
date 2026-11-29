@@ -2,7 +2,7 @@
  * `web GET /brand`: what a person sees of a site's brand, read from one rendered page
  * (designs/2026-11-05-brand-probe.md). Computed styles, so a site whose colours are set by
  * script (no static stylesheet says them) still answers. The shape is `BrandProbe` in
- * `@wrenautomation/read` (`brand/brand.ts`), which votes on it; keep the two alike.
+ * `@william_jin/read` (`brand/brand.ts`), which votes on it; keep the two alike.
  */
 import type { Page } from "playwright";
 
