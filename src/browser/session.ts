@@ -304,9 +304,26 @@ async function openInWindow(
   engine: Engine,
   build?: ChromeBuild,
 ) {
-  const testing = runsTesting(engine, build ? { build } : {}) ? TESTING_ARGS : [];
-  const args = [`--user-data-dir=${profileDir}`, "--no-first-run", ...testing, ...urls];
-  spawn(await binaryOf(engine, build), args, { detached: true, stdio: "ignore" }).unref();
+  const testing = runsTesting(engine, build ? { build } : {});
+  spawn(await binaryOf(engine, build), windowArgs(profileDir, urls, testing), {
+    detached: true,
+    stdio: "ignore",
+  }).unref();
+}
+
+/**
+ * ⌘⇧O's command line, with Playwright's keychain flags: the cookies it wrote decrypt, and
+ * macOS never asks for the keychain's "Safe Storage" key.
+ */
+export function windowArgs(profileDir: string, urls: string[], testing: boolean): string[] {
+  return [
+    `--user-data-dir=${profileDir}`,
+    "--no-first-run",
+    "--use-mock-keychain",
+    "--password-store=basic",
+    ...(testing ? TESTING_ARGS : []),
+    ...urls,
+  ];
 }
 
 export async function openSession(site: string, given: BrowserOptions): Promise<Session> {

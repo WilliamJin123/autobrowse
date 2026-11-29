@@ -10,9 +10,23 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { windowArgs } from "../src/browser/session.js";
 import { backArgv, bringBack, chromeOn, readRestore } from "../src/explore/bring-back.js";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "chrome-session.snss");
+
+describe("the window ⌘⇧O opens", () => {
+  it("uses Playwright's keychain: no Safe Storage prompt, its cookies decrypt", () => {
+    expect(windowArgs("/p", ["https://a.test/"], true)).toEqual([
+      "--user-data-dir=/p",
+      "--no-first-run",
+      "--use-mock-keychain",
+      "--password-store=basic",
+      "--disable-infobars",
+      "https://a.test/",
+    ]);
+  });
+});
 
 describe("backArgv", () => {
   it("drops the one-shot flags and reruns live on the same port", () => {
