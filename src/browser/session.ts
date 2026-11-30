@@ -242,7 +242,7 @@ export interface BrowserOptions {
   liveViewTheme?: LiveViewTheme;
   /** Google suggestions in the live view's address field (`LIVE_VIEW_SUGGEST`). */
   liveViewSuggest?: boolean;
-  /** A headless run's hub row kind (a flow, a desk run); default `run`. */
+  /** The hub row kind (a flow, a workflow, a desk run); default `run`, or `explore` in the live view. */
   hubKind?: HubKind;
   /** Record the run's calls to a HAR (`AUTOBROWSE_HAR`, local only), or answer them from one (tests). */
   har?: HarOptions;
@@ -468,6 +468,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
           theme: opts.liveViewTheme ?? "dark",
           profileDir,
           suggest: opts.liveViewSuggest ?? true,
+          ...(opts.hubKind ? { hub: { kind: opts.hubKind } } : {}),
           ...liveScreen(await deviceFor(engine)),
           main: page,
           // ⌘⇧O: the profile goes to a real window; this session ends. Chromium only: no focus

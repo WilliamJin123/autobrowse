@@ -180,6 +180,8 @@ export interface BrowserFlow<I, O> {
   name: string;
   /** How it reaches its data; a laddered read's rungs in order (`browser/ladder`). On the route's row; the gates require it (U5). */
   strategies?: readonly Strategy[];
+  /** A compiled workflow's step (`compiledDeps` marks it): the hub row and overlay say so. */
+  compiled?: true;
   /** The flow puts a secret on screen (a minted token): no screenshot, trace or step watch keeps it. */
   secret?: boolean;
   /**
@@ -222,9 +224,17 @@ export function defineFlow<I, O>(flow: BrowserFlow<I, O>): BrowserFlow<I, O> {
   return flow;
 }
 
+export interface RunOn {
+  page?: Page;
+  label?: string;
+}
+
 export interface FlowRunner {
-  /** `on`: run in this tab (an armed one, `tab`) instead of the browser's own page, kept as it is. */
-  run<I, O>(flow: BrowserFlow<I, O>, input: I, on?: { page: Page }): Promise<O>;
+  /**
+   * `on.page`: run in this tab (an armed one, `tab`) instead of the browser's own page, kept as it is.
+   * `on.label`: the caller's words for this run, on the hub row, the overlay and the run row.
+   */
+  run<I, O>(flow: BrowserFlow<I, O>, input: I, on?: RunOn): Promise<O>;
   /**
    * A new tab in `site`'s browser (a profile name: `linkedin@wren`) that outlives the runs on it:
    * the browser stays open, pinned in the park, until `release`. Flows on the profile still

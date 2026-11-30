@@ -2165,7 +2165,14 @@ async function serve(
       const results = (await run.fx.get<Results>(KEYS.results)) ?? {};
       const name = nextStep(workflow, results);
       const k = name ? workflow.steps.findIndex((s) => s.name === name) + 1 : 0;
-      if (name && k) live?.flow({ name: c.name, step: k, of: workflow.steps.length, at: name });
+      if (name && k)
+        live?.flow({
+          type: "workflow",
+          name: c.name,
+          step: k,
+          of: workflow.steps.length,
+          at: name,
+        });
     };
     const answer = async (status: RunStatus) => {
       // waiting at a gate keeps the line; any other end takes it away

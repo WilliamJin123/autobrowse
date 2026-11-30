@@ -1,6 +1,7 @@
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { chromium } from "playwright";
 import { afterEach, describe, expect, it } from "vitest";
 import { type HubAdd, hubJobOf, hubPages, joinHub } from "../src/browser/live-hub.js";
 import type { HostEvent } from "../src/explore/overlay-host.js";
@@ -32,6 +33,81 @@ describe("hubJobOf", () => {
     expect(hubJobOf({ XPC_SERVICE_NAME: "com.wren.internships" })).toBeNull();
     expect(hubJobOf({})).toBeNull();
   });
+});
+
+describe("hub page: the run's type", () => {
+  it("names each run's type on its row; the flow line shows the label, then the step or the repair goal", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "abh-"));
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto(`file://${hubPages(dir)}`);
+      const base = { url: "", since: Date.now() - 5_000, state: { title: "t" } };
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      await send({
+        t: "all",
+        visible: true,
+        rows: [
+          { ...base, id: "a", site: "a.test", kind: "explore" },
+          {
+            ...base,
+            id: "b",
+            site: "b.test",
+            kind: "flow",
+            state: {
+              title: "t",
+              flow: { name: "x/post", type: "flow", step: 2, of: 5, at: "send", label: "Figma" },
+            },
+          },
+          {
+            ...base,
+            id: "c",
+            site: "c.test",
+            kind: "workflow",
+            state: { title: "t", flow: { name: "x/post", type: "workflow", step: 1, of: 3 } },
+          },
+        ],
+      });
+      const read = () =>
+        page.evaluate(() =>
+          Object.fromEntries(
+            [...document.querySelectorAll<HTMLElement>("[data-id]")].map((el) => [
+              el.dataset.id,
+              {
+                k: el.querySelector(".meta .k")?.textContent ?? "",
+                flow: el.querySelector(".flow")?.textContent ?? "",
+              },
+            ]),
+          ),
+        );
+      await expect.poll(read).toEqual({
+        a: { k: "Explore agent", flow: "" },
+        b: { k: "Hand-written flow", flow: "x/post\u00a0· Figma step 2 of 5\u00a0· send" },
+        c: { k: "Compiled workflow", flow: "x/post step 1 of 3" },
+      });
+      // a repair takes over: the word and the line ease to the agent's step
+      await send({
+        t: "row",
+        row: {
+          ...base,
+          id: "c",
+          site: "c.test",
+          kind: "workflow",
+          state: { title: "t", flow: { name: "x/post", type: "repair", at: "pay" } },
+        },
+      });
+      await expect
+        .poll(async () => (await read()).c)
+        .toEqual({ k: "Agent repair step", flow: "x/post pay" });
+    } finally {
+      await browser.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
 
 describe("live hub link", () => {

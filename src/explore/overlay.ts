@@ -1639,13 +1639,15 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
         clear?: boolean | undefined;
         /** The island opens (true) or closes. */
         open?: boolean | undefined;
+        /** The cursor pill's name: what drives the run (`agent`, `flow`, `workflow`). */
+        who?: string | undefined;
       },
     ): Promise<{ drawn: boolean; boxes?: number; why?: string }> {
       if (!enabled) {
         arm(page);
         return { drawn: false };
       }
-      const { refs, clear, open: expand, ...fields } = patch;
+      const { refs, clear, open: expand, who, ...fields } = patch;
       if (clear)
         state = {
           ...EMPTY,
@@ -1661,6 +1663,7 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
         };
       for (const [k, v] of Object.entries(fields))
         if (v !== undefined) (state as unknown as Record<string, unknown>)[k] = clipLine(v, 240);
+      if (who) state.who = { ...state.who, name: who };
       if (expand !== undefined) state.expand = { n: (state.expand?.n ?? 0) + 1, on: expand };
       if (refs && !prefs.marks) state.boxes = [];
       else if (refs) {

@@ -34,6 +34,7 @@ import { filmStep, handsLog } from "./film.js";
 import { flowKey } from "./fixes.js";
 import { freshSeed, HUMAN_PACE, handsFor, seeded } from "./human/index.js";
 import { asQuestion, settleKeeps } from "./keeps.js";
+import type { LiveFlow } from "./live-view.js";
 import { type Hints, locate, textOf } from "./locate.js";
 import { htmlForFile, NetLog, networkOn } from "./network.js";
 import { scrollAndSettle } from "./page-scroll.js";
@@ -42,6 +43,7 @@ import type { SessionPark } from "./park.js";
 import { type PoolMode, ProfilePool, poolTabs } from "./profile-pool.js";
 import { COMMITTING, canLearn, noRepairer, type RepairReport, snapshotPage } from "./repair.js";
 import { fileResumes, keptUrl, sameHost } from "./resume.js";
+import { RUN_TYPE_WORDS } from "./run-type.js";
 import {
   INTERRUPTS,
   isOn,
@@ -92,6 +94,7 @@ import {
   type OpenOptions,
   pageWide,
   type RunnerOptions,
+  type RunOn,
 } from "./flow-api.js";
 import {
   ACT_TIMEOUT_MS,
@@ -209,7 +212,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
       } catch (err) {
         // A read at a sign-in wall: again alone, so one run on the profile signs in (U15).
         if (err instanceof SignInAlone) return runOnce(writeOf(flow), input, on, false);
-        if (!(err instanceof NeedsHuman) || !err.person || !inWindow || on) throw err;
+        if (!(err instanceof NeedsHuman) || !err.person || !inWindow || on?.page) throw err;
         return runOnce(flow, input, on, true);
       }
     },
@@ -217,7 +220,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
   async function runOnce<I, O>(
     flow: BrowserFlow<I, O>,
     input: I,
-    on: { page: Page } | undefined,
+    on: RunOn | undefined,
     /** The run a person answers: its own headed browser, closed after. */
     withPerson: boolean,
   ): Promise<O> {
@@ -236,7 +239,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
       const opening = Date.now();
       const open = () =>
         openSession(flow.site, {
-          hubKind: "flow",
+          hubKind: flow.compiled ? "workflow" : "flow",
           ...sessionOpts,
           ...(profile ? { profile } : {}),
         }).catch((err: unknown) => {
@@ -269,7 +272,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           // A joined read leaves the window as the owner set it.
           if (lease.owner) await held.offscreen?.(flow.offscreen === true);
           // An armed tab, or a joined read's own tab, stands in for the browser's page.
-          const armed = on && !on.page.isClosed() ? on.page : null;
+          const armed = on?.page && !on.page.isClosed() ? on.page : null;
           const own = armed ?? (lease.owner ? null : lease.page);
           const session: Session = own
             ? (Object.create(held, { page: { value: own } }) as Session)
@@ -349,11 +352,24 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           // A new document: its boxes go, any tab.
           const redraw = (p: Page) => void overlay.loaded(p);
           const onPage = (p: Page) => p.on("load", redraw);
+          // The row and the panel name what drives the run: a joined read leaves the owner's.
+          const runType = flow.compiled ? "workflow" : "flow";
+          const label = on?.label?.trim() || undefined;
+          const shownFlow: LiveFlow = {
+            type: runType,
+            name: `${flow.site}/${flow.name}`,
+            ...(label ? { label } : {}),
+          };
+          const live = lease.owner && !flow.secret ? session.live : undefined;
+          live?.flow(shownFlow);
           if (overlay.enabled) {
             for (const p of session.context.pages()) onPage(p);
             session.context.on("page", onPage);
             overlay.tag(`seed ${seed}`);
-            await overlay.set(active, { goal: `${flow.site}/${flow.name}` });
+            await overlay.set(active, {
+              goal: `${RUN_TYPE_WORDS[runType]}: ${shownFlow.name}${label ? ` · ${label}` : ""}`,
+              who: runType,
+            });
           }
           /** One trace row per step: the act's box pulses first; never a typed value. */
           const shown = async <T>(
@@ -701,43 +717,55 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               // the way, then the op. The run goes on from there; nothing replays.
               const detours: Hints[] = [];
               const passed: { look: PageLook; reason: string }[] = [];
-              for (;;) {
-                const proposal = await repairer.propose({
-                  site: flow.site,
-                  goal: a.goal,
-                  failed: hints,
-                  url: page.url(),
-                  snapshot: await snapshotPage(page),
-                  ...(detours.length ? { detours } : {}),
+              // The agent has the run now: the row and the cursor pill say so until it hands back.
+              live?.flow({ ...shownFlow, type: "repair", at: a.goal });
+              if (overlay.enabled)
+                await overlay.set(page, {
+                  who: "agent",
+                  thought: `${RUN_TYPE_WORDS.repair}: ${a.goal}`,
                 });
-                if (!proposal) throw err;
-                if (proposal.detour) {
-                  const name = `${proposal.hints.name ?? ""} ${proposal.hints.text ?? ""}`;
-                  if (detours.length >= MAX_DETOURS || COMMITTING.test(name)) throw err;
-                  const look = await lookAt(page);
-                  await doOp(page, proposal.hints, { kind: "click" }, timeout, hands);
-                  detours.push(proposal.hints);
-                  passed.push({ look, reason: proposal.reason });
-                  continue;
+              try {
+                for (;;) {
+                  const proposal = await repairer.propose({
+                    site: flow.site,
+                    goal: a.goal,
+                    failed: hints,
+                    url: page.url(),
+                    snapshot: await snapshotPage(page),
+                    ...(detours.length ? { detours } : {}),
+                  });
+                  if (!proposal) throw err;
+                  if (proposal.detour) {
+                    const name = `${proposal.hints.name ?? ""} ${proposal.hints.text ?? ""}`;
+                    if (detours.length >= MAX_DETOURS || COMMITTING.test(name)) throw err;
+                    const look = await lookAt(page);
+                    await doOp(page, proposal.hints, { kind: "click" }, timeout, hands);
+                    detours.push(proposal.hints);
+                    passed.push({ look, reason: proposal.reason });
+                    continue;
+                  }
+                  const report: RepairReport = {
+                    ...proposal,
+                    ...(detours.length ? { detours } : {}),
+                    site: flow.site,
+                    flow: `${flow.site}/${flow.name}`,
+                    goal: a.goal,
+                    failed: hints,
+                    url: page.url(),
+                    ok: false,
+                  };
+                  try {
+                    await doOp(page, proposal.hints, op, timeout, hands);
+                    report.ok = true;
+                    repaired.push({ report, passed });
+                  } finally {
+                    runner.onRepair?.(report);
+                  }
+                  return "repaired";
                 }
-                const report: RepairReport = {
-                  ...proposal,
-                  ...(detours.length ? { detours } : {}),
-                  site: flow.site,
-                  flow: `${flow.site}/${flow.name}`,
-                  goal: a.goal,
-                  failed: hints,
-                  url: page.url(),
-                  ok: false,
-                };
-                try {
-                  await doOp(page, proposal.hints, op, timeout, hands);
-                  report.ok = true;
-                  repaired.push({ report, passed });
-                } finally {
-                  runner.onRepair?.(report);
-                }
-                return "repaired";
+              } finally {
+                live?.flow(shownFlow);
+                if (overlay.enabled) await overlay.set(page, { who: runType, thought: null });
               }
             }
           }
@@ -1028,6 +1056,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             }
             throw new FlowFailed(`${flow.site}/${flow.name}`, err, artifacts);
           } finally {
+            live?.flow(null);
             // a worker runs flows for days: collect between them
             collectWhenIdle();
             runs?.record(
@@ -1044,6 +1073,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 inputTokens: run.tally.inputTokens,
                 outputTokens: run.tally.outputTokens,
                 seed,
+                ...(label ? { label } : {}),
+                ...(flow.compiled ? { compiled: true as const } : {}),
                 ...(failureFile ? { failure: failureFile } : {}),
               }),
             );

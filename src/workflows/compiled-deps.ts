@@ -52,7 +52,7 @@ export function compiledDeps(
 ): CompiledDeps {
   const secrets = trackingSecrets(o.secrets ?? envSecrets(process.env, SECRET_ENV_PREFIX));
   return {
-    browser: boundRunner(runnerForAccount(browser, o.account), {
+    browser: boundRunner(runnerForAccount(markCompiled(browser), o.account), {
       secrets,
       allow: (site, host) => siteAllowsHost(SITE_LOGINS, site, host),
       audit: o.audit,
@@ -62,6 +62,14 @@ export function compiledDeps(
     keys: o.keys ?? noKeys,
     sink: o.sink ?? envFileSink(".env"),
     desktop: o.desktop ?? localDesktop(),
+  };
+}
+
+/** Every flow it runs is a compiled step: the hub row and overlay say "Compiled workflow". */
+export function markCompiled(browser: FlowRunner): FlowRunner {
+  return {
+    ...browser,
+    run: (flow, input, on) => browser.run({ ...flow, compiled: true }, input, on),
   };
 }
 

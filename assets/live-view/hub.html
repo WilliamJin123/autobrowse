@@ -470,6 +470,9 @@ function lineTo(el, html) {
   el.style.opacity = '0';
   el._out = setTimeout(() => { if (!el.dataset.h) { el.innerHTML = ''; el.style.opacity = ''; } }, 150);
 }
+/** what drives a row, in words (src/browser/run-type.ts); a run type beats the row's kind */
+const KIND_WORDS = { explore: 'Explore agent', flow: 'Hand-written flow', workflow: 'Compiled workflow', repair: 'Agent repair step', desk: 'Desk run', run: 'Script run' };
+const kindWord = (r, f) => KIND_WORDS[f?.type || (f ? 'workflow' : r.kind)] || r.kind || '';
 /** Pause reaches only an attached agent; an idle session has none to hold */
 const canPause = (r) => r.pausable && !!(r.state?.agent || r.state?.held);
 function stateOf(r) {
@@ -554,24 +557,29 @@ function fillRow(el, r, onIds) {
   // a row's word never repeats its section; a part with no value drops out with its dot
   const since = Number(r.since) > 0 ? Number(r.since) : 0;
   const w = r.torn ? 'Own window' : sec === 'run' ? word : '';
-  const meta = el.querySelector('.meta'), shape = `${r.torn ? 1 : 0}${w ? 1 : 0}${since ? 1 : 0}${r.kind ? 1 : 0}`;
+  // a flow, workflow or repair step in the session
+  const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null;
+  const kw = kindWord(r, f);
+  const meta = el.querySelector('.meta'), shape = `${r.torn ? 1 : 0}${w ? 1 : 0}${since ? 1 : 0}${kw ? 1 : 0}`;
   if (meta.dataset.s !== shape) {
     meta.dataset.s = shape;
-    meta.innerHTML = `${r.torn ? icon('tear') : ''}${w ? '<span class="w"></span>' : ''}${w && since ? '<span>·</span>' : ''}${since ? `<span class="t"></span>` : ''}${r.kind ? '<span class="k"></span>' : ''}`;
+    meta.innerHTML = `${r.torn ? icon('tear') : ''}${w ? '<span class="w"></span>' : ''}${w && since ? '<span>·</span>' : ''}${since ? `<span class="t"></span>` : ''}${kw ? '<span class="k"></span>' : ''}`;
   }
   if (w) swapText(meta.querySelector('.w'), w);
   if (since) { const t = meta.querySelector('.t'); t.dataset.since = since; t.textContent = ago(since); }
-  if (r.kind) meta.querySelector('.k').textContent = r.kind;
+  if (kw) swapText(meta.querySelector('.k'), kw);
   // a scheduled job: clock, name, schedule, next tick
   const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null;
   const next = job && Date.parse(job.next) > 0 ? Date.parse(job.next) : 0;
   lineTo(el.querySelector('.job'), job ? `${icon('clock')}<span class="n">${esc(job.name)}</span>${job.every ? `&nbsp;· <span>${esc(job.every)}</span>` : ''}${next ? `&nbsp;· <span class="x" data-next="${next}">next ${until(next)}</span>` : ''}` : '');
-  // a compiled workflow in the session: its name and the step about to run
-  const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null;
+  // its name, the caller's label, then the step about to run or the goal a repair works on
   const fl = el.querySelector('.flow');
-  if (f && fl.dataset.k === `${f.name}`) swapText(fl.querySelector('.s'), `step ${f.step} of ${f.of}${f.at ? `\u00a0· ${f.at}` : ''}`);
-  else lineTo(fl, f ? `${icon('flow')}<span class="n">${esc(f.name)}</span> <span class="s">step ${esc(f.step)} of ${esc(f.of)}${f.at ? `&nbsp;· ${esc(f.at)}` : ''}</span>` : '');
-  fl.dataset.k = f ? f.name : '';
+  const label = f && typeof f.label === 'string' ? f.label : '';
+  const at = !f ? '' : Number(f.step) > 0 ? `step ${f.step} of ${f.of}${f.at ? `\u00a0· ${f.at}` : ''}` : typeof f.at === 'string' ? f.at : '';
+  const fk = f ? `${f.name}\n${label}` : '';
+  if (f && fl.dataset.k === fk) swapText(fl.querySelector('.s'), at);
+  else lineTo(fl, f ? `${icon('flow')}<span class="n">${esc(f.name)}</span>${label ? `&nbsp;· <span class="l">${esc(label)}</span>` : ''} <span class="s">${esc(at)}</span>` : '');
+  fl.dataset.k = fk;
   el.querySelector('.why').textContent = r.needs && !r.ended ? r.needs : '';
   el.querySelector('.title').textContent = r.state?.title || '';
   const acts = el.querySelector('.acts');

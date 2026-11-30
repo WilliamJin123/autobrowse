@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { overlayOn } from "../src/app/services-signin.js";
 import { defineFlow, flowRunner } from "../src/browser/flow.js";
+import type { Repairer } from "../src/browser/repair.js";
 import type { OverlayHost } from "../src/explore/overlay-host.js";
+import { markCompiled } from "../src/workflows/compiled-deps.js";
 
 const PAGE = "<title>t</title><input aria-label=Card><button>Pay</button><p id=total>Total 12</p>";
 
@@ -53,6 +55,7 @@ describe("the overlay on a flow run", () => {
   const runnerWith = (
     overlay: boolean | undefined,
     overlayHost: ReturnType<typeof recorder>["host"],
+    repairer?: Repairer,
   ) => {
     const dir = mkdtempSync(join(tmpdir(), "autobrowse-flow-overlay-"));
     return flowRunner(
@@ -63,7 +66,12 @@ describe("the overlay on a flow run", () => {
         artifactsDir: join(dir, "artifacts"),
         headless: true,
       },
-      { pace: null, overlayHost, ...(overlay === undefined ? {} : { overlay }) },
+      {
+        pace: null,
+        overlayHost,
+        ...(overlay === undefined ? {} : { overlay }),
+        ...(repairer ? { repairer } : {}),
+      },
     );
   };
   const pay = (seen: () => void) =>
@@ -98,7 +106,8 @@ describe("the overlay on a flow run", () => {
     );
     expect(s).not.toBeNull();
     const got = s as unknown as NonNullable<typeof s>;
-    expect(got.goal).toBe("scratch/pay");
+    expect(got.goal).toBe("Hand-written flow: scratch/pay");
+    expect((got as unknown as { who: { name: string } }).who.name).toBe("flow");
     expect(got.trace.map((r) => [r.cmd, r.ok])).toEqual([
       ["open", true],
       ["fill", true],
@@ -109,6 +118,44 @@ describe("the overlay on a flow run", () => {
     expect(got.trace[2]?.note).toBe("8 chars read");
     expect(JSON.stringify(got)).not.toContain("4242");
     expect(JSON.stringify(got)).not.toContain("token");
+  }, 60_000);
+
+  it("names a compiled workflow's step and the caller's label; a repair says the agent has it", async () => {
+    const url = await ready;
+    const r = recorder();
+    type Seen = { goal: string; thought: string | null; who: { name: string } };
+    let mid: Seen | null = null;
+    let end: Seen | null = null;
+    const repairer: Repairer = {
+      id: "stub",
+      propose: async () => {
+        mid = r.seen() as Seen;
+        return { hints: { role: "button", name: "Pay" }, reason: "renamed" };
+      },
+    };
+    const flow = defineFlow<string, void>({
+      site: "scratch",
+      name: "pay",
+      async run(fp, u) {
+        await fp.open(u);
+        await fp.act(
+          { kind: "click" },
+          { role: "button", name: "Pay now" },
+          { goal: "pay", timeoutMs: 1_500 },
+        );
+        end = r.seen() as Seen;
+      },
+    });
+    await markCompiled(runnerWith(true, r.host, repairer)).run(flow, url, {
+      label: "Figma · SWE Intern Summer 2027",
+    });
+    expect(mid).toMatchObject({
+      goal: "Compiled workflow: scratch/pay · Figma · SWE Intern Summer 2027",
+      who: { name: "agent" },
+      thought: "Agent repair step: pay",
+    });
+    // handed back: the pill and the thought return
+    expect(end).toMatchObject({ who: { name: "workflow" }, thought: null });
   }, 60_000);
 
   it("is off unless asked", async () => {

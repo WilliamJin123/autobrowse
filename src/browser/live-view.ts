@@ -24,6 +24,7 @@ import {
   hubJobOf,
   joinHub,
 } from "./live-hub.js";
+import type { RunType } from "./run-type.js";
 import { tabFocusOf } from "./tab-focus.js";
 
 /** The isolated world the viewer's page script runs in: the page's own scripts never see it. */
@@ -95,12 +96,17 @@ export interface LiveViewOptions {
 
 /** A compiled workflow in a session: the hub row's step line. */
 export interface LiveFlow {
+  /** What drives it now; absent: a compiled workflow. */
+  type?: Exclude<RunType, "explore"> | undefined;
+  /** The flow id (`site/name`) or the workflow's name. */
   name: string;
-  /** The step about to run, from 1. */
-  step: number;
-  of: number;
-  /** That step's name. */
-  at: string;
+  /** The caller's words for the run (`FlowRunner.run` `on.label`). */
+  label?: string | undefined;
+  /** The step about to run, from 1; absent for a hand-written flow. */
+  step?: number | undefined;
+  of?: number | undefined;
+  /** That step's name, or the goal an agent repair step works on. */
+  at?: string | undefined;
 }
 
 export interface LiveView {
@@ -120,7 +126,7 @@ export interface LiveView {
   onBack(fn: () => void): void;
   /** A reason: the toast, the Dock bounce, the banner. null takes them away. */
   person(why: string | null): void;
-  /** The compiled workflow running in the session and its step; null when none runs. */
+  /** The flow, workflow or repair step running in the session; null when none runs. */
   flow(f: LiveFlow | null): void;
   /** The overlay's host: the panel draws in the viewer, over the stream. */
   overlayHost(why: (reason: string) => void): Promise<OverlayHost | null>;

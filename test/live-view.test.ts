@@ -871,6 +871,10 @@ describe("live view session", () => {
     lv.flow({ name: "x-post", step: 3, of: 7, at: "send" });
     await until(() => (state()?.flow as { step?: number } | undefined)?.step === 3, 5000);
     expect(state()?.flow).toEqual({ name: "x-post", step: 3, of: 7, at: "send" });
+    // a repair step: no step count, the goal it works on, the caller's label
+    lv.flow({ name: "x-post", type: "repair", label: "Figma", at: "send" });
+    await until(() => (state()?.flow as { type?: string } | undefined)?.type === "repair", 5000);
+    expect(state()?.flow).toEqual({ name: "x-post", type: "repair", label: "Figma", at: "send" });
     lv.flow(null);
     await until(() => state() !== undefined && !("flow" in (state() ?? {})), 5000);
   });

@@ -24,7 +24,7 @@ const LINE_MAX = 1_000_000;
 const START_MS = 15_000;
 const HUB_PAGE = fileURLToPath(new URL("../../assets/live-view/hub.html", import.meta.url));
 
-export type HubKind = "explore" | "flow" | "desk" | "run";
+export type HubKind = "explore" | "flow" | "workflow" | "desk" | "run";
 
 /** A scheduled job's run: the hub row's clock line. */
 export interface HubJob {

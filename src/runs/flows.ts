@@ -35,6 +35,10 @@ export interface FlowRunRow {
   outputTokens: number;
   /** The human motions' seed: `AUTOBROWSE_SEED=<it>` replays them on the same page. Absent: no browser opened. */
   seed?: number;
+  /** The caller's words for the run (`on.label`). */
+  label?: string;
+  /** A compiled workflow's step. */
+  compiled?: true;
   /** The failure record (`*.failure.json`): its screenshot, aria, network, trace beside it. */
   failure?: string;
 }
