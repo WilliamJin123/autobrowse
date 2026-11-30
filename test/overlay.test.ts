@@ -809,14 +809,14 @@ describe("headed overlay, out of the page", () => {
       const marks = await btnAt(h.view, "marks");
       await h.view.mouse.click(marks.x, marks.y);
       expect(await h.view.evaluate("ui.marks")).toBe(false);
-      // Off: no count, no box, no flash.
-      expect(await o.set(page, { refs: [...refs] })).toEqual({ drawn: true });
+      // Off: no count, no box, no flash. The click reaches the overlay async: poll.
+      await expect.poll(() => o.set(page, { refs: [...refs] })).toEqual({ drawn: true });
       await o.flash(page, { role: "button", name: "Save" }, "click: save");
       await h.idle();
       expect(await h.view.evaluate("ui.s.target")).toBeNull();
       const again = await btnAt(h.view, "marks");
       await h.view.mouse.click(again.x, again.y);
-      expect(await o.set(page, { refs: [...refs] })).toEqual({ drawn: true, boxes: 1 });
+      await expect.poll(() => o.set(page, { refs: [...refs] })).toEqual({ drawn: true, boxes: 1 });
     } finally {
       await browser.close();
     }
