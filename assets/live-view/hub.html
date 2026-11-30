@@ -19,7 +19,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .nb{height:26px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;color:var(--mut);transition:background-color .15s,color .15s}
 .nb:hover{background:var(--btnh);color:var(--fg)}
 .nb.on{color:var(--fg)}
-#seg{display:flex;margin:0;border:0;min-width:0;padding:2px;border-radius:8px;background:var(--seg)}
+#seg{display:flex;flex:none;margin:0;border:0;padding:2px;border-radius:8px;background:var(--seg)}
 #seg button{height:22px;padding:0 9px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
 #seg button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 #unmax{max-width:0;padding:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:500;pointer-events:none;transition:max-width .15s cubic-bezier(.16,1,.3,1),padding .15s cubic-bezier(.16,1,.3,1),opacity .1s,background-color .15s,color .15s}
@@ -28,10 +28,20 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 /* sizer: the longer label, never seen */
 #pauseall::after{content:"Resume all";height:0;overflow:hidden;visibility:hidden}
 #pauseall:disabled{opacity:.4}
+/* 390: traffic lights + all controls fit */
+@media (max-width:759px){#top{gap:4px}#seg button{padding:0 7px}#pauseall{padding:0 8px}}
 #main{position:absolute;inset:38px 0 0 0;display:flex}
-#side{position:relative;flex:none;width:248px;display:flex;flex-direction:column;background:var(--side);overflow:hidden;transition:width .2s cubic-bezier(.16,1,.3,1)}
-.noside #side{width:0}
-#list{position:relative;list-style:none;margin:0;flex:1;overflow-y:auto;padding:2px 6px 44px;width:248px;scrollbar-width:thin}
+#list{position:relative;list-style:none;margin:0;flex:1;overflow-y:auto;padding:2px 6px 44px;scrollbar-width:thin}
+/* §Sidebar collapse: #side holds the room in the layout (full, rail or none); #sidein is the panel, --sidew wide, clipped to that room. The flyout unclips it over the stage, so the stage never resizes */
+#side{position:relative;z-index:3;flex:none;width:var(--sidew,248px);background:var(--side);transition:width .2s cubic-bezier(.16,1,.3,1)}
+.m-rail #side{width:52px}
+.m-hidden #side{width:0}
+#sidein{position:absolute;inset:0 auto 0 0;width:var(--sidew,248px);display:flex;flex-direction:column;background:var(--side);overflow:hidden;clip-path:inset(0 0 0 0);transition:clip-path .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
+.m-rail #sidein{clip-path:inset(0 calc(100% - 52px) 0 0)}
+.m-hidden #sidein{clip-path:inset(0 100% 0 0);pointer-events:none}
+/* the flyout: unclipped, room on the right for its shadow */
+.m-rail.peek #sidein{clip-path:inset(0 -60px 0 0);box-shadow:0 0 0 1px var(--hair),var(--lift);transition-duration:.18s}
+.unpeek #side #sidein{transition-duration:.15s}
 /* a leaving row or label: out of the flow, fading, while the rest slide up */
 #list>.gone{position:absolute;left:6px;right:6px;opacity:0;pointer-events:none;transition:opacity .15s}
 .sec{position:sticky;top:0;z-index:1;background:var(--side);transition:opacity .15s,transform .2s cubic-bezier(.16,1,.3,1)}
@@ -143,12 +153,60 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #keys kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;font-size:12px}
 /* biome-ignore lint/complexity/noImportantStyles: reduced motion beats every rule; fades stay, moves go (MO-27) */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-property:opacity,background-color,color,box-shadow!important;animation:none!important}#keys .s{transform:none}}
+/* §Sidebar collapse: overrides, after the base rules */
+#bar #more{justify-content:center;width:26px;padding:0}
+#more[aria-expanded=true]{background:var(--btnh);color:var(--fg)}
+/* the sidebar's actions (Raycast's Actions): a native popover, grown from its button */
+#menu{position:fixed;inset:auto;margin:0;min-width:200px;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--side);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
+#menu:not(:popover-open){opacity:0;transform:scale(.97);transition-duration:.1s}
+@starting-style{#menu:popover-open{opacity:0;transform:scale(.97)}}
+#menu button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px 0 6px;border-radius:6px;text-align:left;white-space:nowrap;transition:background-color .15s}
+#menu button:hover:not(:disabled){background:var(--btnh)}
+#menu button:disabled{opacity:.4;cursor:not-allowed}
+#menu .ck{width:14px;height:14px;opacity:0}
+#menu [aria-checked=true] .ck{opacity:1}
+#menu .ks{margin-left:auto;padding-left:16px}
+#menu hr{border:0;height:1px;margin:4px 6px;background:var(--line)}
+/* the rail: one 40 px cell a row, the icon and its badge; the name stays for screen readers */
+.railrows #list{scrollbar-width:none}
+.railrows #list .row{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0}
+.railrows #list .row>:not(.ico):not(.site){display:none}
+.railrows #list .row .site,.railrows #list .sh .l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.railrows #list .sh{width:40px;justify-content:center;padding:8px 0 4px}
+.railrows #list .sec:first-child .sh{padding-top:4px}
+.railrows #list .sh::before{content:"";width:20px;height:1px;background:var(--line)}
+.railrows #list .sec:first-child .sh::before{background:transparent}
+.railrows #list .sh .n,.railrows #list .sh .ic{display:none}
+.railrows #list .sh[aria-expanded=true]{pointer-events:none}
+.railrows #list .sh[aria-expanded=false]::before{display:none}
+.railrows #list .sh[aria-expanded=false] .n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg);font-size:11px;opacity:1}
+.railrows #bar{padding:0 6px;gap:0}
+.railrows #barl,.railrows #bar .sp,.railrows #barkeys{display:none}
+.railrows #bar #more{width:40px}
+/* the edge: drag to size; neutral, never an accent stripe */
+#grip{position:absolute;top:0;bottom:0;right:-3px;width:6px;z-index:4;cursor:col-resize;touch-action:none}
+#grip::after{content:"";position:absolute;top:0;bottom:0;left:2px;width:2px;background:color-mix(in srgb,var(--fg) 22%,transparent);opacity:0;transition:opacity .15s}
+#grip:hover::after,#grip:focus-visible::after,.sizing #grip::after{opacity:1}
+#grip:focus-visible{outline:none}
+#grip:focus-visible::after{opacity:1;background:var(--ring)}
+.m-hidden #grip,.peek #grip,.narrow #grip{display:none}
+/* a drag: 1:1 with the pointer, so no tweens; frames take no pointer */
+.sizing,.sizing *{cursor:col-resize}
+.sizing #side,.sizing #side #sidein,.sizing #stage .pane{transition:none}
+.sizing iframe{pointer-events:none}
+/* a snap mid-drag (rail, hidden, back): the edge leaves the pointer, so it eases */
+.sizing.snap #side{transition:width .12s cubic-bezier(.16,1,.3,1)}
+.sizing.snap #side #sidein{transition:clip-path .12s cubic-bezier(.16,1,.3,1)}
+/* compact rows: one line; a needs-you reason stays */
+#list .row .meta,#list .row .title{transition:opacity .1s}
+.compacting .row :is(.meta,.job,.flow,.title){opacity:0}
+.compact #list .row :is(.meta,.job,.flow,.title){display:none}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><path d="M27.0 3.2C28.3 3.0 30.0 3.1 31.5 3.0C33.0 2.9 34.5 2.8 36.0 2.7C37.5 2.6 39.0 2.5 40.5 2.4C42.0 2.3 43.5 2.2 45.0 2.2C46.5 2.1 48.0 2.2 49.5 2.2C51.0 2.2 52.5 2.3 54.0 2.4C55.5 2.5 57.0 2.6 58.5 2.7C60.0 2.8 61.5 3.0 63.0 3.1C64.5 3.1 66.0 3.2 67.5 3.3C69.0 3.3 70.5 3.3 72.0 3.3C73.5 3.3 75.0 3.3 76.5 3.2C78.0 3.2 79.7 3.1 81.0 3.2C82.3 3.3 83.3 3.4 84.4 3.9C85.4 4.3 86.4 5.1 87.1 5.9C87.8 6.7 88.4 7.7 88.8 8.8C89.2 9.8 89.2 10.9 89.3 12.1C89.4 13.2 89.3 14.5 89.4 15.7C89.4 16.9 89.5 18.1 89.6 19.3C89.8 20.6 89.9 21.8 90.0 23.0C90.2 24.2 90.3 25.4 90.4 26.7C90.5 27.9 90.6 29.1 90.7 30.3C90.7 31.6 90.7 32.8 90.7 34.0C90.7 35.2 90.6 36.4 90.6 37.7C90.5 38.9 90.4 40.1 90.4 41.3C90.3 42.6 90.4 43.8 90.2 45.0C90.1 46.2 89.9 47.4 89.5 48.5C89.0 49.6 88.3 50.7 87.5 51.5C86.7 52.3 85.6 53.1 84.5 53.5C83.5 54.0 82.4 54.1 81.0 54.2C79.7 54.3 78.0 54.1 76.5 54.0C75.0 53.9 73.5 53.8 72.0 53.7C70.5 53.6 69.0 53.5 67.5 53.4C66.0 53.3 64.5 53.2 63.0 53.2C61.5 53.1 60.0 53.2 58.5 53.2C57.0 53.2 55.5 53.3 54.0 53.4C52.5 53.5 51.0 53.6 49.5 53.7C48.0 53.8 46.5 54.0 45.0 54.1C43.5 54.1 42.0 54.2 40.5 54.3C39.0 54.3 37.5 54.3 36.0 54.3C34.5 54.3 33.0 54.3 31.5 54.2C30.0 54.2 28.3 54.3 27.0 54.2C25.6 54.1 24.6 54.0 23.5 53.5C22.4 53.1 21.3 52.4 20.4 51.6C19.5 50.8 18.7 49.8 18.2 48.7C17.7 47.6 17.5 46.3 17.3 45.1C17.2 43.8 17.3 42.6 17.4 41.3C17.4 40.1 17.5 38.9 17.6 37.7C17.8 36.4 17.9 35.2 18.0 34.0C18.2 32.8 18.3 31.6 18.4 30.3C18.5 29.1 18.6 27.9 18.7 26.7C18.7 25.4 18.7 24.2 18.7 23.0C18.7 21.8 18.6 20.6 18.6 19.3C18.5 18.1 18.4 16.9 18.4 15.7C18.3 14.4 18.1 13.2 18.2 12.0C18.3 10.8 18.4 9.7 18.8 8.6C19.3 7.6 20.0 6.6 20.8 5.8C21.6 5.0 22.6 4.3 23.6 3.9C24.7 3.5 25.7 3.3 27.0 3.2Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="3.62"/><path d="M18.1 12.8C19.4 12.7 20.9 12.8 22.3 12.8C23.8 12.8 25.2 12.7 26.7 12.6C28.1 12.6 29.6 12.5 31.0 12.4C32.4 12.3 33.9 12.3 35.3 12.2C36.8 12.2 38.2 12.2 39.7 12.2C41.1 12.2 42.6 12.2 44.0 12.3C45.4 12.3 46.9 12.3 48.3 12.3C49.8 12.3 51.2 12.3 52.7 12.2C54.1 12.2 55.6 12.1 57.0 12.0C58.4 11.9 59.9 11.7 61.3 11.6C62.8 11.5 64.2 11.3 65.7 11.2C67.1 11.1 68.7 10.9 70.1 11.0C71.5 11.1 72.9 11.3 74.2 11.9C75.4 12.5 76.7 13.4 77.5 14.5C78.4 15.5 79.1 16.8 79.5 18.1C79.9 19.3 79.9 20.6 79.9 22.0C80.0 23.4 79.8 25.0 79.7 26.4C79.7 27.9 79.7 29.4 79.7 30.9C79.7 32.4 79.7 33.9 79.7 35.3C79.8 36.8 79.8 38.3 79.8 39.8C79.8 41.3 79.8 42.7 79.7 44.2C79.7 45.7 79.6 47.2 79.5 48.7C79.5 50.1 79.4 51.6 79.3 53.1C79.3 54.6 79.2 56.1 79.2 57.6C79.2 59.0 79.3 60.6 79.3 61.9C79.2 63.3 79.2 64.5 78.9 65.7C78.5 66.9 77.9 68.1 77.1 69.1C76.3 70.1 75.2 71.1 74.0 71.7C72.8 72.3 71.5 72.6 70.1 72.8C68.7 72.9 67.1 72.8 65.7 72.8C64.2 72.8 62.8 72.7 61.3 72.6C59.9 72.6 58.4 72.5 57.0 72.4C55.6 72.3 54.1 72.3 52.7 72.2C51.2 72.2 49.8 72.2 48.3 72.2C46.9 72.2 45.4 72.2 44.0 72.3C42.6 72.3 41.1 72.3 39.7 72.3C38.2 72.3 36.8 72.3 35.3 72.2C33.9 72.2 32.4 72.1 31.0 72.0C29.6 71.9 28.1 71.7 26.7 71.6C25.2 71.5 23.8 71.3 22.3 71.2C20.9 71.1 19.4 71.2 18.1 71.0C16.8 70.9 15.6 70.8 14.5 70.4C13.4 70.0 12.3 69.4 11.4 68.6C10.5 67.8 9.6 66.8 9.0 65.7C8.4 64.6 8.1 63.4 7.9 62.0C7.7 60.6 7.8 59.0 7.7 57.6C7.7 56.1 7.7 54.6 7.7 53.1C7.7 51.6 7.7 50.1 7.7 48.7C7.8 47.2 7.8 45.7 7.8 44.2C7.8 42.7 7.8 41.3 7.7 39.8C7.7 38.3 7.6 36.8 7.5 35.3C7.5 33.9 7.4 32.4 7.3 30.9C7.3 29.4 7.2 27.9 7.2 26.4C7.2 25.0 7.1 23.3 7.3 21.9C7.5 20.5 7.8 19.2 8.4 18.0C9.0 16.9 10.0 15.8 11.0 15.0C12.0 14.2 13.2 13.6 14.4 13.2C15.5 12.9 16.7 12.8 18.1 12.8Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.7"/><circle cx="18.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="25.5" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="33.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><path d="M40.0 21.2C41.2 21.1 45.0 20.7 47.5 20.8C50.0 20.8 52.5 21.2 55.0 21.2C57.5 21.2 60.0 21.0 62.5 20.9C65.0 20.9 68.8 20.9 70.0 20.9" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M8.0 29.1C9.2 29.0 12.8 28.6 15.2 28.6C17.6 28.6 20.0 29.0 22.4 29.1C24.8 29.2 27.2 29.2 29.6 29.2C32.0 29.2 34.4 29.1 36.8 29.0C39.2 28.9 41.6 28.8 44.0 28.8C46.4 28.8 48.8 28.8 51.2 28.9C53.6 29.0 56.0 29.4 58.4 29.4C60.8 29.4 63.2 29.0 65.6 28.9C68.0 28.7 70.4 28.5 72.8 28.6C75.2 28.7 78.8 29.3 80.0 29.4" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M45 50H37M47.6 43.6L41.6 37.6M54 41V35" style="fill:none;stroke:var(--mkt)" stroke-width="4.5" /><path d="M54.0 50.0Q53.3 70.0 54.0 90.0Q58.4 85.3 63.3 81.3Q66.3 89.0 70.3 96.3Q73.9 94.4 77.7 93.1Q74.7 85.7 70.7 78.7Q76.8 78.4 83.0 79.0Q69.0 64.0 54.0 50.0Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.2"/></g></symbol></svg>
 <div id="top">
-  <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Show or hide sessions (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
+  <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Collapse or expand the sidebar (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
   <div class="sp" id="drag"></div>
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
@@ -160,14 +218,17 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
 </div>
 <div id="main">
-  <nav id="side" aria-label="Sessions"><ul id="list"></ul>
-    <div id="bar" class="off"><span id="barl"></span><span class="sp"></span><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button></div>
+  <nav id="side" aria-label="Sessions"><div id="sidein"><ul id="list"></ul>
+    <div id="bar" class="off"><span id="barl"></span><span class="sp"></span><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div>
+    <!-- biome-ignore lint/a11y/useSemanticElements: a focusable splitter (WAI-ARIA window splitter); <hr> is a static rule -->
+    <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="0" aria-valuemax="420" aria-valuenow="248" title="Drag to resize; double-click to reset"></div>
   </nav>
   <div id="stage" class="single">
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
     <div id="keys"><div class="s" role="dialog" aria-label="Keyboard shortcuts"><div class="hd"><svg aria-hidden="true" viewBox="0 0 100 100"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" id="keysx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="g">Hub</div></div></div>
   </div>
 </div>
+<div id="menu" popover role="menu" aria-label="Sidebar actions"></div>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -194,7 +255,7 @@ const ICON = {
 const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
-const HUB_KEYS = [['Sessions', ['⌘', '\\']], ['Focus, Split, Grid', ['⌃', '⌘', '1–3']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
+const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Split, Grid', ['⌃', '⌘', '1–3']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
 /** a pane this wide or wider sizes its page; a narrower one scales it (pages under this go phone layout) */
 const SIZE_MIN = 480;
 
@@ -206,7 +267,24 @@ let order = [];
 let layout = CAP[store.get('hub.layout', 'focus')] ? store.get('hub.layout', 'focus') : 'focus';
 /** placed panes, by key (`id`, or `id#own` for a second view of one session) */
 let cells = [];
-let cur = 0, max = false, hubOn = false, side = store.get('hub.side', '1') === '1';
+let cur = 0, max = false, hubOn = false;
+// --- sidebar modes (§Sidebar collapse) ---
+const RAIL = 52, WMIN = 200, WMAX = 420, WDEF = 248, SNAP = 140, HIDE = 26;
+const clampW = (w) => Math.min(WMAX, Math.max(WMIN, Math.round(w)));
+/** 'full' | 'rail' | 'hidden'; the old '1' and '0' read as full and hidden */
+const modeOf = (v) => (v === '0' ? 'hidden' : v === 'rail' || v === 'hidden' ? v : 'full');
+let mode = modeOf(store.get('hub.side', 'full'));
+/** where ⌘\\ goes from full */
+let collapsedTo = store.get('hub.collapsed', 'rail') === 'hidden' ? 'hidden' : 'rail';
+let sidew = clampW(Number(store.get('hub.sidew', WDEF)) || WDEF);
+let compact = store.get('hub.compact', '0') === '1';
+/** flyout open by hover or focus; pinned open by ⌘\\ in a narrow window */
+let peek = false, pin = false;
+/** a drag on the grip: {x0, w0, m0, id, w, m} */
+let sizing = null;
+const narrowQ = matchMedia('(max-width: 759px)');
+/** what shows: a narrow window shows full as the rail */
+const shownMode = () => (narrowQ.matches && mode === 'full' ? 'rail' : mode);
 /** key → {el, frame, url, title, at} ; a pane out of the layout stays a while, hidden, for a quick return */
 const panes = new Map();
 const KEEP = 4;
@@ -403,8 +481,7 @@ function target(e) {
 
 // --- render --------------------------------------------------------------------------
 function render() {
-  document.documentElement.classList.toggle('noside', !side);
-  $('sidebtn').setAttribute('aria-pressed', String(side));
+  applySide();
   for (const b of $('seg').children) b.setAttribute('aria-pressed', String(b.dataset.l === layout));
   const single = max || (cells.length <= 1 && layout === 'focus');
   stage.classList.toggle('single', single);
@@ -496,7 +573,17 @@ let fold = {};
 try { fold = JSON.parse(store.get('hub.fold', '{}')) || {}; } catch {}
 /** Needs you never folds; Not watched starts folded past 8 rows */
 const folded = (sec, n) => sec !== 'needs' && (fold[sec] ?? (sec === 'lazy' && n > 8));
-function toggleFold(sec, n) { fold[sec] = !folded(sec, n); store.set('hub.fold', JSON.stringify(fold)); renderRows(); }
+/** ⌥-click: every section goes the way this one turns (Finder's outline) */
+function toggleFold(sec, n, all = false) {
+  const to = !folded(sec, n);
+  if (all) foldAll(to); else { fold[sec] = to; store.set('hub.fold', JSON.stringify(fold)); renderRows(); }
+}
+/** an explicit open per section, so Not watched stays open past 8 rows */
+function foldAll(to) {
+  for (const [k] of SECS) if (k !== 'needs') fold[k] = to;
+  store.set('hub.fold', JSON.stringify(fold));
+  renderRows();
+}
 /** the first grapheme of the host */
 const seg = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
 function letterOf(site) {
@@ -535,7 +622,7 @@ function secEl(sec, label) {
     ? `<div class="sh"><span class="l"></span><span class="n"></span></div>`
     : `<button type="button" class="sh" aria-expanded="true"><span class="l"></span><span class="n"></span>${icon('caret')}</button>`;
   el.querySelector('.l').textContent = label;
-  el.querySelector('button')?.addEventListener('click', () => toggleFold(sec, Number(el.dataset.n)));
+  el.querySelector('button')?.addEventListener('click', (e) => toggleFold(sec, Number(el.dataset.n), e.altKey));
   return el;
 }
 function fillRow(el, r, onIds) {
@@ -664,7 +751,7 @@ function focusList() {
   const all = shown();
   const el = all.find((x) => x.dataset.id === idOf(cells[cur] || '')) || all[0];
   if (!el) return;
-  if (!side) { side = true; store.set('hub.side', '1'); render(); }
+  if (shownMode() === 'hidden') setMode('full');
   window.focus(); el.focus(); el.scrollIntoView({ block: 'nearest' });
 }
 /** text changes ease: out 60 ms, in 60 ms; the first fill is instant */
@@ -734,7 +821,7 @@ function move(code) {
 }
 function key(k) {
   const { code, shift, alt, ctrl } = k;
-  if (!shift && !alt && !ctrl && code === 'Backslash') { side = !side; store.set('hub.side', side ? '1' : '0'); render(); return true; }
+  if (!shift && !alt && !ctrl && code === 'Backslash') { toggleSide(); return true; }
   if (ctrl && !alt && !shift && /^Digit[1-3]$/.test(code)) { setLayout(['focus', 'split', 'grid'][Number(code.slice(5)) - 1]); return true; }
   if (alt && !ctrl && !shift && /^Arrow/.test(code)) { move(code); return true; }
   if (alt && !ctrl && !shift && code === 'Digit0') { focusList(); return true; }
@@ -747,7 +834,11 @@ function key(k) {
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey && key({ code: e.code, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey })) e.preventDefault();
-  else if (e.key === 'Escape') keys(false);
+  else if (e.key === 'Escape') {
+    if (sizing) endSize(false);
+    else if ($('keys').classList.contains('on')) keys(false);
+    else if (peek || pin) { const inside = sidein.contains(document.activeElement); setPeek(false); if (inside) $('sidebtn').focus(); }
+  }
 });
 // a pane's words: only from a frame that is one of our panes
 addEventListener('message', (e) => {
@@ -756,7 +847,7 @@ addEventListener('message', (e) => {
   const hit = [...panes.entries()].find(([, p]) => p.frame.contentWindow === e.source);
   if (!hit) return;
   const [k, p] = hit;
-  if (m.t === 'focus') { const i = cells.indexOf(k); if (i >= 0 && i !== cur) { cur = i; render(); } }
+  if (m.t === 'focus') { closeFlyout(); const i = cells.indexOf(k); if (i >= 0 && i !== cur) { cur = i; render(); } }
   else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; const ph = p.el.querySelector('.ph'); ph.title = `${ph.title.split(' · ')[0]} · ${m.text}`; }
   else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
   else if (m.t === 'key') key(m);
@@ -789,8 +880,227 @@ for (const el of [$('top'), $('drag')]) {
   el.addEventListener('mousedown', (e) => { if (e.target === e.currentTarget && e.button === 0 && e.detail === 1) app({ t: 'drag' }); });
   el.addEventListener('dblclick', (e) => { if (e.target === e.currentTarget) app({ t: 'zoom' }); });
 }
+// --- sidebar: modes, flyout, resize, menu (§Sidebar collapse) ------------------------------
+const root = document.documentElement, sidein = $('sidein'), grip = $('grip'), menu = $('menu'), more = $('more');
+let railT = 0, peekT = 0, unpeekT = 0, snapT = 0, booted = false, sizeRaf = 0, railAnim = null, clickHold = 0;
+const reduceQ = matchMedia('(prefers-reduced-motion: reduce)');
+/** rows slide from where they were (FLIP, Y only) */
+function flipRows(change, ms) {
+  const els = live(), t0 = new Map(els.map((el) => [el, el.getBoundingClientRect().top]));
+  change();
+  if (reduceQ.matches) return;
+  for (const el of els) {
+    const d = t0.get(el) - el.getBoundingClientRect().top;
+    if (d) el.animate?.([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.16,1,.3,1)' });
+  }
+}
+function applySide() {
+  const m = sizing ? sizing.m : shownMode(), open = m === 'rail' && (peek || pin);
+  for (const k of ['full', 'rail', 'hidden']) root.classList.toggle(`m-${k}`, m === k);
+  root.classList.toggle('narrow', narrowQ.matches);
+  root.classList.toggle('peek', open);
+  root.classList.toggle('compact', compact);
+  root.style.setProperty('--sidew', `${sizing ? sizing.w : sidew}px`);
+  railRows(m === 'rail' && !open);
+  $('sidebtn').setAttribute('aria-pressed', String(m === 'full' || open));
+  const now = m === 'full' ? Math.round(sizing ? sizing.w : sidew) : m === 'rail' ? RAIL : 0;
+  grip.setAttribute('aria-valuenow', String(now));
+}
+/** rows turn to icons once the panel has clipped to the rail; back to full rows at once, under the opening clip */
+function railRows(on) {
+  clearTimeout(railT); railAnim?.cancel(); railAnim = null;
+  const is = root.classList.contains('railrows');
+  if (on === is) return;
+  if (!booted || sizing) { root.classList.toggle('railrows', on); return; }
+  // to full rows (flyout, mode): each row slides from its icon cell; clicks wait until they land
+  if (!on) { clickHold = performance.now() + 170; flipRows(() => root.classList.remove('railrows'), 150); return; }
+  // to icons: once the clip has closed, rows fade out, icons fade in
+  const swap = () => {
+    if (!root.classList.contains('m-rail') || root.classList.contains('peek')) return;
+    root.classList.add('railrows');
+    if (!reduceQ.matches) list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  };
+  if (reduceQ.matches) { swap(); return; }
+  railT = setTimeout(() => {
+    railAnim = list.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'ease-in', fill: 'forwards' }) ?? null;
+    if (!railAnim) { swap(); return; }
+    railAnim.onfinish = () => { swap(); railAnim?.cancel(); railAnim = null; };
+  }, 200);
+}
+function setMode(m) {
+  if (m !== 'full') { collapsedTo = m; store.set('hub.collapsed', m); }
+  mode = m; store.set('hub.side', m);
+  peek = false; pin = false;
+  render();
+}
+function toggleSide() {
+  // a narrow window has no room: ⌘\ pins the flyout over the stage
+  if (narrowQ.matches && mode !== 'hidden') { pin = !pin; setPeek(pin); if (pin) focusList(); return; }
+  setMode(mode === 'full' ? collapsedTo : 'full');
+}
+function setPeek(on) {
+  clearTimeout(peekT);
+  if (on && document.activeElement === grip) return;
+  if (!on) pin = false;
+  if (peek === on) { applySide(); return; }
+  // reduced motion: no clip sweep, a short fade
+  if (reduceQ.matches) sidein.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  peek = on;
+  clearTimeout(unpeekT);
+  root.classList.toggle('unpeek', !on);
+  if (!on) unpeekT = setTimeout(() => root.classList.remove('unpeek'), 150);
+  applySide();
+}
+const menuOpen = () => menu.matches(':popover-open');
+function closeFlyout() { if ((peek || pin) && !menuOpen()) setPeek(false); }
+// hover: 300 ms in opens, 250 ms out closes; the menu holds it open
+sidein.addEventListener('pointerenter', () => {
+  if (shownMode() !== 'rail' || sizing || peek) { clearTimeout(peekT); return; }
+  peekT = setTimeout(() => setPeek(true), 300);
+});
+sidein.addEventListener('pointerleave', () => {
+  clearTimeout(peekT);
+  if (peek && !pin) peekT = setTimeout(() => { if (!menuOpen()) setPeek(false); }, 250);
+});
+sidein.addEventListener('focusin', () => { if (shownMode() === 'rail' && !peek) setPeek(true); });
+sidein.addEventListener('focusout', (e) => {
+  if (sidein.contains(e.relatedTarget) || menu.contains(e.relatedTarget) || menuOpen()) return;
+  if (pin && e.relatedTarget === null) return;
+  closeFlyout();
+});
+// a row picked from the flyout: its pane comes up, the flyout goes
+list.addEventListener('click', (e) => { if (performance.now() < clickHold) { e.stopPropagation(); e.preventDefault(); } }, true);
+list.addEventListener('click', (e) => { if (e.target.closest('.row') && !e.target.closest('button')) closeFlyout(); });
+narrowQ.addEventListener('change', () => { peek = false; pin = false; render(); });
+
+// the grip: a drag follows the pointer 1:1 (GS-2); past a limit it resists (GS-13)
+const rubber = (x, dim = 100, c = 0.55) => (x * dim * c) / (dim + c * Math.abs(x));
+grip.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || sizing) return;
+  const m0 = shownMode();
+  sizing = { x0: e.clientX, w0: m0 === 'rail' ? RAIL : sidew, m0, id: e.pointerId, w: sidew, m: m0 };
+  grip.setPointerCapture(e.pointerId);
+  clearTimeout(peekT); peek = false; pin = false;
+  root.classList.add('sizing');
+  e.preventDefault();
+});
+grip.addEventListener('pointermove', (e) => {
+  if (!sizing || e.pointerId !== sizing.id) return;
+  const raw = sizing.w0 + e.clientX - sizing.x0, m0 = sizing.m;
+  if (raw < HIDE) sizing.m = 'hidden';
+  else if (raw < SNAP) sizing.m = 'rail';
+  else {
+    sizing.m = 'full';
+    sizing.w = raw > WMAX ? WMAX + rubber(raw - WMAX) : raw < WMIN ? WMIN - rubber(WMIN - raw) : raw;
+  }
+  if (sizing.m !== m0) { root.classList.add('snap'); clearTimeout(snapT); snapT = setTimeout(() => root.classList.remove('snap'), 140); }
+  if (!sizeRaf) sizeRaf = requestAnimationFrame(() => { sizeRaf = 0; if (sizing) applySide(); });
+});
+function endSize(keep) {
+  if (!sizing) return;
+  const s = sizing;
+  sizing = null;
+  cancelAnimationFrame(sizeRaf); sizeRaf = 0;
+  if (grip.hasPointerCapture?.(s.id)) grip.releasePointerCapture(s.id);
+  root.classList.remove('sizing', 'snap'); clearTimeout(snapT);
+  if (!keep) { render(); return; }
+  // a width past a limit settles back to it (200 ms)
+  if (s.m === 'full') { sidew = clampW(s.w); store.set('hub.sidew', String(sidew)); }
+  setMode(s.m);
+}
+grip.addEventListener('pointerup', (e) => { if (sizing && e.pointerId === sizing.id) endSize(true); });
+grip.addEventListener('pointercancel', () => endSize(false));
+grip.addEventListener('lostpointercapture', () => endSize(false));
+addEventListener('blur', () => endSize(false));
+grip.addEventListener('dblclick', () => { sidew = WDEF; store.set('hub.sidew', String(sidew)); setMode('full'); });
+grip.addEventListener('keydown', (e) => {
+  const m = shownMode(), step = e.shiftKey ? 64 : 16;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const d = e.key === 'ArrowRight' ? step : -step;
+    if (m === 'rail') { if (d > 0) setMode('full'); else setMode('hidden'); }
+    else if (m === 'full') {
+      if (sidew + d < WMIN) setMode('rail');
+      else { sidew = clampW(sidew + d); store.set('hub.sidew', String(sidew)); render(); }
+    }
+  } else if (e.key === 'Home') setMode('rail');
+  else if (e.key === 'End') { sidew = WMAX; store.set('hub.sidew', String(sidew)); setMode('full'); }
+  else if (e.key === 'Enter') setMode(m === 'full' ? 'rail' : 'full');
+  else return;
+  e.preventDefault();
+  requestAnimationFrame(() => { if (shownMode() !== 'hidden') grip.focus(); });
+});
+
+// the menu: built on open, so it always says what each item does now
+const CHECK = '<svg class="ic ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const kbds = (ks) => `<span class="ks">${ks.map((k) => `<kbd>${k}</kbd>`).join('')}</span>`;
+function menuItems() {
+  const m = shownMode(), secs = SECS.filter(([k]) => k !== 'needs' && [...rows.values()].some((r) => secOf(r) === k));
+  const n = (k) => [...rows.values()].filter((r) => secOf(r) === k).length;
+  const allFolded = secs.length > 0 && secs.every(([k]) => folded(k, n(k))), anyFolded = secs.some(([k]) => folded(k, n(k)));
+  const narrow = narrowQ.matches;
+  const out = [
+    { a: 'collapse', l: 'Collapse all', off: !secs.length || allFolded },
+    { a: 'expand', l: 'Expand all', off: !anyFolded },
+    { a: 'compact', l: 'Compact rows', check: compact },
+    null,
+  ];
+  if (m === 'full') out.push({ a: 'rail', l: 'Icon rail', k: collapsedTo === 'rail' }, { a: 'hidden', l: 'Hide sidebar', k: collapsedTo === 'hidden' });
+  else out.push({ a: 'full', l: narrow ? 'Show sessions' : 'Full sidebar', k: true }, m === 'rail' ? { a: 'hidden', l: 'Hide sidebar' } : null);
+  if (sidew !== WDEF && !narrow) out.push({ a: 'reset', l: 'Reset width' });
+  return out.filter((x, i, a) => x || (i > 0 && a[i - 1]));
+}
+function fillMenu() {
+  menu.innerHTML = menuItems().map((x) => !x ? '<hr>'
+    : `<button type="button" role="${'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${x.a}"${'check' in x ? ` aria-checked="${x.check}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
+}
+// placed before the first paint: anchored by its bottom edge, so no measure is needed
+menu.addEventListener('beforetoggle', (e) => {
+  if (e.newState !== 'open') return;
+  fillMenu();
+  const r = more.getBoundingClientRect(), byRight = r.right > 216; // room for the 200 px menu to its left
+  Object.assign(menu.style, { top: 'auto', bottom: `${innerHeight - r.top + 6}px`, left: byRight ? 'auto' : `${Math.max(8, r.left)}px`, right: byRight ? `${Math.max(8, innerWidth - r.right)}px` : 'auto' });
+  menu.style.setProperty('--org', `${byRight ? 'right' : 'left'} bottom`);
+});
+menu.addEventListener('toggle', (e) => {
+  const open = e.newState === 'open';
+  more.setAttribute('aria-expanded', String(open));
+  if (open) { menu.querySelector('button:not(:disabled)')?.focus(); return; }
+  if (peek && !pin) {
+    clearTimeout(peekT);
+    peekT = setTimeout(() => { if (!sidein.matches(':hover') && !sidein.contains(document.activeElement) && !menuOpen()) setPeek(false); }, 250);
+  }
+});
+menu.addEventListener('keydown', (e) => {
+  const all = [...menu.querySelectorAll('button:not(:disabled)')], at = all.indexOf(document.activeElement);
+  const to = e.key === 'ArrowDown' ? all[(at + 1) % all.length] : e.key === 'ArrowUp' ? all[(at - 1 + all.length) % all.length]
+    : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null;
+  if (to) { e.preventDefault(); to.focus(); }
+});
+menu.addEventListener('click', (e) => {
+  const a = e.target.closest('button')?.dataset.a;
+  if (!a) return;
+  menu.hidePopover();
+  if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
+  else if (a === 'compact') setCompact(!compact);
+  else if (a === 'reset') { sidew = WDEF; store.set('hub.sidew', String(sidew)); setMode('full'); }
+  else if (a === 'full' && narrowQ.matches) { pin = true; setPeek(true); }
+  else setMode(a);
+  if (e.detail === 0 && more.offsetParent && shownMode() !== 'hidden') more.focus(); else more.blur();
+});
+/** compact rows: lines fade (100 ms), then rows slide to their new places (FLIP 200 ms) */
+function setCompact(on) {
+  compact = on; store.set('hub.compact', on ? '1' : '0');
+  if (on) {
+    root.classList.add('compacting');
+    setTimeout(() => { flipRows(() => root.classList.toggle('compact', compact), 200); root.classList.remove('compacting'); }, 100);
+  } else {
+    flipRows(() => { root.classList.add('compacting'); root.classList.remove('compact'); }, 200);
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('compacting')));
+  }
+}
 new ResizeObserver(() => render()).observe(stage);
 render();
+booted = true;
 app({ t: 'ready' });
 </script>
 </body>
