@@ -33,6 +33,22 @@ const BACKLOG = 2_000_000;
 const DIALOG_MS = 60_000;
 /** Person input this recent makes a file chooser or a dialog theirs. */
 const PERSON_MS = 10_000;
+/** A site icon rides in the hub row as a data URL: bigger ones fall to the next choice. */
+const ICON_MAX = 24 * 1024;
+/** The page's icon links, best first: SVG, then the size nearest 32 px at or above it. Runs in our isolated world. */
+const ICON_LINKS = `(() => {
+  const rank = (l) => {
+    if (/svg/i.test(l.type) || /\\.svg([?#]|$)/i.test(l.href)) return 0;
+    const n = (l.getAttribute('sizes') || '').toLowerCase().split(/\\s+/).map((s) => parseInt(s, 10)).filter((x) => x > 0);
+    if (!n.length) return 500;
+    const up = n.filter((x) => x >= 32);
+    return up.length ? Math.min(...up) - 31 : 1000 - Math.max(...n);
+  };
+  return [...document.querySelectorAll('link[rel~="icon" i][href]')]
+    .filter((l) => !l.media || matchMedia(l.media).matches)
+    .sort((a, b) => rank(a) - rank(b))
+    .map((l) => l.href);
+})()`;
 const VIEWER = fileURLToPath(new URL("../../assets/live-view/viewer.html", import.meta.url));
 
 export type LiveViewTheme = "dark" | "light" | "system";
@@ -117,6 +133,22 @@ interface Tab {
   world: number | null;
   /** The main frame's CDP id. */
   frame: string;
+  /** The site icon as a data URL; "" = none yet (the hub draws a letter tile). */
+  icon: string;
+  iconSeq: number;
+}
+
+/** The image type from the bytes; the server's Content-Type is often wrong for icons. */
+export function imageType(b: Buffer): string | null {
+  if (b.length < 4) return null;
+  if (b[0] === 0x89 && b.toString("latin1", 1, 4) === "PNG") return "image/png";
+  if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return "image/x-icon";
+  if (b.toString("latin1", 0, 3) === "GIF") return "image/gif";
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP")
+    return "image/webp";
+  const head = b.toString("utf8", 0, Math.min(b.length, 1024));
+  return /<svg[\s>]/i.test(head) && !/<html/i.test(head) ? "image/svg+xml" : null;
 }
 
 /** In from the viewer. */
@@ -383,6 +415,7 @@ export async function startLiveView(
       needs,
       held: ov.held,
       agent: !!ov.html,
+      icon: shown?.icon ?? "",
     };
     const key = JSON.stringify(row);
     if (key === rowKey) return;
@@ -585,6 +618,79 @@ export async function startLiveView(
     return t.world;
   };
 
+  /** Icon URL → data URL ("" = unusable): one load per icon per session. */
+  const icons = new Map<string, Promise<string>>();
+  /** Chrome's own network stack (its TLS, its cache), as a tab's own icon fetch; first-party cookies still go (measured). */
+  const loadIcon = async (cdp: CDPSession, frameId: string, url: string): Promise<string> => {
+    const r = await cdp
+      .send("Network.loadNetworkResource", {
+        frameId,
+        url,
+        options: { disableCache: false, includeCredentials: false },
+      })
+      .catch(() => null);
+    const res = r?.resource;
+    const stream = res?.stream;
+    if (!stream) return "";
+    try {
+      if (!res.success || (res.httpStatusCode ?? 0) >= 400) return "";
+      const parts: Buffer[] = [];
+      let n = 0;
+      for (;;) {
+        const c = await cdp.send("IO.read", { handle: stream, size: 16384 });
+        const b = Buffer.from(c.data, c.base64Encoded ? "base64" : "utf8");
+        parts.push(b);
+        n += b.length;
+        if (n > ICON_MAX) return "";
+        if (c.eof) break;
+      }
+      const buf = Buffer.concat(parts);
+      const type = imageType(buf);
+      return type ? `data:${type};base64,${buf.toString("base64")}` : "";
+    } catch {
+      return "";
+    } finally {
+      void cdp.send("IO.close", { handle: stream }).catch(() => undefined);
+    }
+  };
+  /** The front tab's site icon for the hub row: the page's link, else /favicon.ico. */
+  const reicon = async (t: Tab) => {
+    const seq = ++t.iconSeq;
+    const cdp = t.cdp;
+    const url = t.page.url();
+    if (!cdp || !/^https?:/.test(url)) return;
+    // a watched run nobody looked at has no page script: /favicon.ico only
+    const world = t.world ?? (opts.readOnly ? null : await worldOf(t));
+    const hrefs: string[] = [];
+    if (world) {
+      const r = await cdp
+        .send("Runtime.evaluate", { expression: ICON_LINKS, contextId: world, returnByValue: true })
+        .catch(() => null);
+      const v: unknown = r?.result.value;
+      if (Array.isArray(v))
+        for (const h of v) if (typeof h === "string" && /^https?:/.test(h)) hrefs.push(h);
+    }
+    hrefs.splice(3);
+    hrefs.push(new URL("/favicon.ico", url).href);
+    if (!t.frame) {
+      const tree = await cdp.send("Page.getFrameTree").catch(() => null);
+      if (tree) t.frame = tree.frameTree.frame.id;
+    }
+    let icon = "";
+    for (const h of new Set(hrefs)) {
+      let p = icons.get(h);
+      if (!p) {
+        p = loadIcon(cdp, t.frame, h);
+        icons.set(h, p);
+      }
+      icon = await p;
+      if (icon) break;
+    }
+    if (seq !== t.iconSeq || closed || icon === t.icon) return;
+    t.icon = icon;
+    if (t === shown) hub();
+  };
+
   const onBinding = (t: Tab, payload: string) => {
     let m: ViewerMsg;
     try {
@@ -651,6 +757,8 @@ export async function startLiveView(
       going: early,
       world: null,
       frame: "",
+      icon: "",
+      iconSeq: 0,
     };
     page.off("request", navStart);
     tabs.push(t);
@@ -704,6 +812,7 @@ export async function startLiveView(
       }
     });
     page.on("domcontentloaded", retitle);
+    page.on("domcontentloaded", () => void reicon(t));
     page.on("load", () => {
       t.loading = false;
       retitle();
@@ -722,6 +831,8 @@ export async function startLiveView(
     });
     // a watched run gets no page script until the person looks (select menus, cursor)
     if (!opts.readOnly) void worldOf(t);
+    // a tab that loaded before we came (a watched run, the first page): its icon now
+    void reicon(t);
     page.on("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
     await sizeTab(t);
     // the first tab, and what a page opened (an OAuth popup): shown at once. Our own

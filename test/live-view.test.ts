@@ -822,6 +822,46 @@ describe("live view session", () => {
     }
   });
 
+  it("sends the site icon in the hub row: the page's link, else /favicon.ico, through Chrome", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const ico = Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0]), Buffer.alloc(60, 7)]);
+    const fetches: string[] = [];
+    const site = createServer((req, res) => {
+      if (req.url === "/i.png" || req.url === "/big.png" || req.url === "/favicon.ico")
+        fetches.push(String(req.headers["sec-fetch-mode"] ?? ""));
+      if (req.url === "/i.png") return res.end(png);
+      // over the cap: the next choice
+      if (req.url === "/big.png") return res.end(Buffer.concat([png, Buffer.alloc(30_000)]));
+      if (req.url === "/favicon.ico") return res.end(ico);
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      if (req.url === "/a") res.end("<link rel=icon href=/i.png><title>a</title>");
+      else if (req.url === "/c")
+        res.end("<link rel='shortcut icon' href=/big.png><title>c</title>");
+      else res.end("<title>b</title>");
+    });
+    await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
+    const base = `http://127.0.0.1:${(site.address() as { port: number }).port}`;
+    try {
+      await start();
+      const icon = () => app.sent.filter((m) => m.t === "state").at(-1)?.icon as string | undefined;
+      await page.goto(`${base}/a`);
+      await until(() => icon() === `data:image/png;base64,${png.toString("base64")}`, 5000);
+      await page.goto(`${base}/b`);
+      await until(() => icon()?.startsWith("data:image/x-icon;base64,"), 5000);
+      await page.goto(`${base}/c`);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(icon()).toMatch(/^data:image\/x-icon;base64,/);
+      // Chrome's own stack (Sec-Fetch headers), as a tab's own icon fetch: never a Node request
+      expect(fetches.length).toBe(3);
+      expect(fetches.every((m) => m === "no-cors")).toBe(true);
+    } finally {
+      site.close();
+    }
+  });
+
   it("streams and clicks with no CDP (Firefox, WebKit)", async () => {
     const lv = await start(undefined, { noCdp: true });
     await page.setContent(

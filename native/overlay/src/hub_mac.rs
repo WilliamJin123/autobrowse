@@ -458,7 +458,7 @@ impl Hub {
             "state" => {
                 if let Some(sess) = self.sessions.get_mut(&id) {
                     let mut st = Map::new();
-                    for k in ["title", "url", "held", "agent"] {
+                    for k in ["title", "url", "held", "agent", "icon"] {
                         if let Some(v) = o.get(k) {
                             st.insert(k.into(), v.clone());
                         }
@@ -571,15 +571,19 @@ impl Hub {
                 }
                 self.tell(&id, m);
             }
+            // the page's canPause: an agent to hold, or a hold to lift; every one held → resume all
             "pause-all" => {
-                let ids: Vec<String> = self
+                let flag = |s: &Session, k: &str| s.state.get(k).and_then(Value::as_bool) == Some(true);
+                let hits: Vec<(String, bool)> = self
                     .sessions
                     .iter()
                     .filter(|(_, s)| s.add.get("pausable").and_then(Value::as_bool) == Some(true))
-                    .map(|(id, _)| id.clone())
+                    .filter(|(_, s)| flag(s, "agent") || flag(s, "held"))
+                    .map(|(id, s)| (id.clone(), flag(s, "held")))
                     .collect();
-                for id in ids {
-                    self.tell(&id, json!({"t": "pause", "held": true}));
+                let hold = !hits.iter().all(|(_, held)| *held);
+                for (id, _) in hits {
+                    self.tell(&id, json!({"t": "pause", "held": hold}));
                 }
             }
             "tear" => self.tear(&id),

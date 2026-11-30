@@ -13,7 +13,7 @@
 }
 </script>
 <style>
-:root{color-scheme:light;--bg:#ecebe8;--bar:#e3e2de;--fg:#1d1d1b;--mut:#6f6d68;--tab:transparent;--tabh:rgba(0,0,0,.05);--on:#fbfbfa;--field:rgba(0,0,0,.055);--fieldf:#fff;--ring:#2f6fed;--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--sheet:#fbfbfa;--shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);--menuh:#2f6fed;--menuhfg:#fff;--pri:#1d1d1b;--onpri:#fff;--brand:#6b4ee6;--brandt:rgba(107,78,230,.11);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--warn:#b4541a;--mkf:#fff;--mki:#16161a;--mkt:#6b4ee6;--kbd:rgba(0,0,0,.06);--page:#fff;--scrim:rgba(0,0,0,.13);--scrim2:rgba(0,0,0,.3)}
+:root{color-scheme:light;--bg:#ecebe8;--bar:#e3e2de;--fg:#1d1d1b;--mut:#65635e;--tab:transparent;--tabh:rgba(0,0,0,.05);--on:#fbfbfa;--field:rgba(0,0,0,.055);--fieldf:#fff;--ring:#2f6fed;--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--sheet:#fbfbfa;--shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);--menuh:#2f6fed;--menuhfg:#fff;--pri:#1d1d1b;--onpri:#fff;--brand:#6b4ee6;--brandt:rgba(107,78,230,.11);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--warn:#b4541a;--mkf:#fff;--mki:#16161a;--mkt:#6b4ee6;--kbd:rgba(0,0,0,.06);--page:#fff;--scrim:rgba(0,0,0,.13);--scrim2:rgba(0,0,0,.3)}
 :root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--bg:#1c1c1b;--bar:#242423;--fg:#ecebe6;--mut:#9b998f;--tabh:rgba(255,255,255,.06);--on:#323230;--field:rgba(255,255,255,.07);--fieldf:#1c1c1b;--ring:#6d9bff;--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--sheet:#2b2b29;--shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08);--pri:#ecebe6;--onpri:#1c1c1b;--brand:#b5a6ff;--brandt:rgba(169,150,255,.15);--held:#f0c060;--heldt:rgba(240,192,96,.15);--warn:#f0a070;--mkf:#16161a;--mki:#fff;--mkt:#a996ff;--kbd:rgba(255,255,255,.08);--scrim2:rgba(0,0,0,.55)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
@@ -111,16 +111,24 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #notes{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 .note{max-width:min(520px,calc(100vw - 32px));padding:8px 12px;border-radius:9px;background:var(--sheet);box-shadow:var(--shadow);overflow-wrap:anywhere;animation:up .18s cubic-bezier(.16,1,.3,1);transition:opacity .3s}
 @keyframes up{from{opacity:0;transform:translateY(6px)}}
-#sheet{position:absolute;inset:0;z-index:8;display:grid;grid-template-rows:minmax(0,1fr);place-items:start center;padding:56px 16px 16px;background:var(--scrim2);opacity:0;transition:opacity .16s}
-#sheet.on{opacity:1}
-#sheet .s{width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:18px 18px 10px;border-radius:14px;background:var(--sheet);box-shadow:var(--shadow);transform:scale(.97) translateY(-4px);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+#sheet{position:absolute;inset:0;z-index:8;display:grid;grid-template-rows:minmax(0,1fr);place-items:start center;padding:56px 16px 16px;background:var(--scrim2);opacity:0;transition:opacity .12s cubic-bezier(.16,1,.3,1)}
+#sheet.on{opacity:1;transition-duration:.16s}
+#sheet .s{position:relative;width:min(460px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;padding:18px 18px 0;border-radius:14px;background:var(--sheet);box-shadow:var(--shadow);transform:scale(.97) translateY(-4px);transition:transform .2s cubic-bezier(.16,1,.3,1)}
 #sheet.on .s{transform:none}
 #sheet .hd{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:14px;font-weight:600}
 #sheet .hd .mk{width:22px;height:22px}
 #sheet .hd .cl{margin-left:auto;border-radius:6px}
 #newtab:disabled{opacity:.35;pointer-events:none}
 .ended #field{opacity:.5}
-#sheet .g{margin:12px 0 4px;color:var(--mut);font-size:11px;font-weight:600}
+/* the body scrolls under a fixed header; a fade marks each edge with more to see */
+#sheet .b{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:16px;scrollbar-width:thin}
+#sheet .s::before,#sheet .s::after{content:"";position:absolute;left:0;right:0;height:28px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:1}
+#sheet .s::before{top:var(--top,52px);background:linear-gradient(var(--sheet),transparent)}
+#sheet .s::after{bottom:0;border-radius:0 0 14px 14px;background:linear-gradient(transparent,var(--sheet))}
+#sheet .s.ft::before,#sheet .s.fb::after{opacity:1}
+#sheet .grp{break-inside:avoid;padding-top:12px}
+@media (min-width:820px){#sheet .s{width:min(760px,100%)}#sheet .b{columns:2;column-gap:32px}}
+#sheet .g{margin:0 0 4px;color:var(--mut);font-size:11px;font-weight:600}
 #sheet .r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}
 #sheet .r+.r{border-top:1px solid var(--line)}
 #sheet .k{display:flex;gap:4px;flex:none;align-items:center;color:var(--mut);font-size:11px}
@@ -141,7 +149,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 #sug .sr.h+.sr.s{margin-top:6px}
 #sug .sr.s>svg{margin-top:0}
 #sug .sr.s .sb{flex-direction:row;flex-wrap:wrap;column-gap:6px;align-items:baseline}
-@media (prefers-reduced-motion:reduce){#sug{transform:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
+@media (prefers-reduced-motion:reduce){#sug{transform:none}#sheet .s{transform:none;transition:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
 @media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
 </style>
 </head>
@@ -460,8 +468,11 @@ function openSheet() {
   const s = document.createElement('div'); s.className = 's'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-label', 'Keyboard shortcuts');
   s.innerHTML = '<div class="hd"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div>';
   s.querySelector('.cl').addEventListener('click', closeSheet);
+  const body = document.createElement('div'); body.className = 'b'; s.append(body);
   for (const [group, rows] of embed && hubKeys.length ? [...KEYS, ['Hub', hubKeys]] : KEYS) {
-    const g = document.createElement('div'); g.className = 'g'; g.textContent = group; s.append(g);
+    // a group never splits across the two columns
+    const grp = document.createElement('div'); grp.className = 'grp'; body.append(grp);
+    const g = document.createElement('div'); g.className = 'g'; g.textContent = group; grp.append(g);
     for (const [label, ...keys] of rows) {
       if (keys.at(-1) === 'win') { if (!canWindow) continue; keys.pop(); }
       const r = document.createElement('div'); r.className = 'r';
@@ -471,10 +482,17 @@ function openSheet() {
         if (i) k.append('or');
         for (const c of combo) { const b = document.createElement('kbd'); b.textContent = c; k.append(b); }
       });
-      r.append(l, k); s.append(r);
+      r.append(l, k); grp.append(r);
     }
   }
   el.append(s);
+  const edges = () => {
+    s.style.setProperty('--top', `${body.offsetTop}px`);
+    s.classList.toggle('ft', body.scrollTop > 1);
+    s.classList.toggle('fb', body.scrollTop + body.clientHeight < body.scrollHeight - 1);
+  };
+  body.addEventListener('scroll', edges, { passive: true });
+  new ResizeObserver(edges).observe(body);
   el.addEventListener('mousedown', (e) => { if (e.target === el) closeSheet(); });
   stage.append(el);
   sheet = el;
@@ -617,13 +635,13 @@ for (const id of embed ? [] : ['strip', 'tabs']) {
 
 // --- hotkeys: the viewer's own; every other key goes to the page --------------------
 // shifted and layout-bound keys match by e.code: ⌘⇧[ reports e.key '{'
-// the hub's keys, in any pane: ⌘\\ ⌃⌘1-3 ⌘⌥arrows ⌘⇧↩ ⌘⌥1-9 ⌘⇧T ⌘⇧P
+// the hub's keys, in any pane: ⌘\\ ⌃⌘1-3 ⌘⌥arrows ⌘⇧↩ ⌘⌥0-9 ⌘⇧T ⌘⇧P
 function hubKey(e) {
   if (!e.metaKey) return false;
   const { code } = e, sh = e.shiftKey, alt = e.altKey, ctl = e.ctrlKey;
   if (!sh && !alt && !ctl && code === 'Backslash') return true;
   if (ctl && !alt && !sh && /^Digit[1-3]$/.test(code)) return true;
-  if (alt && !ctl && !sh && (/^Arrow/.test(code) || /^Digit[1-9]$/.test(code))) return true;
+  if (alt && !ctl && !sh && (/^Arrow/.test(code) || /^Digit[0-9]$/.test(code))) return true;
   return sh && !alt && !ctl && ['Enter', 'KeyT', 'KeyP'].includes(code);
 }
 function hotkey(e) {
