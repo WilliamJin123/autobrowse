@@ -743,6 +743,8 @@ describe("live view session", () => {
     expect(v.msgs.some((m) => m.t === "ov-js")).toBe(false);
     v.send({ t: "overlay-ready" });
     await v.until(() => v.msgs.find((m) => m.t === "ov-js" && m.js === "draw(1)"));
+    // a fresh panel page: the overlay draws it whole (a viewer that joined late is blank)
+    await v.until(() => events.find((e) => e.t === "reloaded"));
     // the stream is the window: found at once
     ov.send({ t: "target" });
     await v.until(() => events.find((e) => e.t === "found"));
@@ -860,6 +862,17 @@ describe("live view session", () => {
     } finally {
       site.close();
     }
+  });
+
+  it("puts the running workflow and its step in the hub row; null takes it away", async () => {
+    const lv = await start();
+    const state = () => app.sent.filter((m) => m.t === "state").at(-1);
+    await page.setContent("<title>x</title>");
+    lv.flow({ name: "x-post", step: 3, of: 7, at: "send" });
+    await until(() => (state()?.flow as { step?: number } | undefined)?.step === 3, 5000);
+    expect(state()?.flow).toEqual({ name: "x-post", step: 3, of: 7, at: "send" });
+    lv.flow(null);
+    await until(() => state() !== undefined && !("flow" in (state() ?? {})), 5000);
   });
 
   it("streams and clicks with no CDP (Firefox, WebKit)", async () => {

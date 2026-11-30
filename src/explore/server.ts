@@ -119,7 +119,16 @@ import { localDesktop } from "../desktop/mac.js";
 import type { Desktop } from "../desktop/types.js";
 import type { Effects } from "../engine/effects.js";
 import { memoryEffects } from "../engine/memory.js";
-import { advance, applyAnswer, type OpenGate, outcomeOf, type RunStatus } from "../engine/run.js";
+import {
+  advance,
+  applyAnswer,
+  KEYS,
+  nextStep,
+  type OpenGate,
+  outcomeOf,
+  type Results,
+  type RunStatus,
+} from "../engine/run.js";
 import type { AnyWorkflow } from "../engine/workflow.js";
 import { errorOf } from "../errors.js";
 import {
@@ -137,6 +146,7 @@ import {
   activates,
   amountNear,
   chargesNow,
+  type PaneAsk,
   PaymentFlowYes,
   PaymentGate,
   PendingApprovals,
@@ -241,6 +251,8 @@ export { journalFileFor, readJournal, tokenFileFor } from "./journal.js";
 /** A tool as an answer lists it: what to send `flow`. */
 
 const FLOW_MS = 30 * 60_000;
+/** A panel approval waits as long as a phone one (`askOverChannel`). */
+const PANE_ASK_MS = 30 * 60_000;
 /** eval answer chars before compaction (~5k tokens). */
 const EVAL_LIMIT = 20_000;
 /** Page text read whole before compaction; past this a page is not text. */
@@ -1225,7 +1237,28 @@ async function serve(
    * same command is sent again after the reply (`reason: "asked"`); in
    * process the caller waits.
    */
-  const approvals = opts.approve ? new PendingApprovals(opts.approve) : null;
+  /** Questions on the panel now, oldest first: the hub row says Needs you with the first. */
+  const paneWhys: string[] = [];
+  /** The panel as one more answer channel, raced with the phone (`askOverChannel`). */
+  const pane: PaneAsk = async (text, signal) => {
+    if (!overlay.enabled) return null;
+    const why = `Approve: ${text.split("\n")[0]}`;
+    paneWhys.push(why);
+    live?.person(paneWhys[0] ?? null);
+    try {
+      return await overlay.ask(page, text, {
+        yes: "Approve",
+        no: "Reject",
+        whole: true,
+        ms: PANE_ASK_MS,
+        signal,
+      });
+    } finally {
+      paneWhys.splice(paneWhys.indexOf(why), 1);
+      live?.person(paneWhys[0] ?? null);
+    }
+  };
+  const approvals = opts.approve ? new PendingApprovals(opts.approve, { pane }) : null;
   /**
    * One yes per payment flow (William, 2026-09-25: "only ask one yes or no
    * for whether you want to start the payment flow and pay, not repeated
@@ -2100,7 +2133,16 @@ async function serve(
       await applyAnswer(run.fx, run.gate, { approved: true, note: c.choice, at: at() });
     run.gate = null;
     journal({ kind: "note", text: `flow ${c.name} start` });
+    /** The hub row's step line: the step about to run, from the run state. */
+    const stepOut = async () => {
+      const results = (await run.fx.get<Results>(KEYS.results)) ?? {};
+      const name = nextStep(workflow, results);
+      const k = name ? workflow.steps.findIndex((s) => s.name === name) + 1 : 0;
+      if (name && k) live?.flow({ name: c.name, step: k, of: workflow.steps.length, at: name });
+    };
     const answer = async (status: RunStatus) => {
+      // waiting at a gate keeps the line; any other end takes it away
+      if (status !== "waiting") live?.flow(null);
       const o = await outcomeOf(run.fx, workflow, status);
       // Done or refused: nothing to go on from. Failed or waiting: the next call goes on.
       if (status === "done" || status === "rejected") flowRuns.delete(c.name);
@@ -2131,6 +2173,7 @@ async function serve(
     try {
       for (;;) {
         flowGated = null;
+        await stepOut();
         const a = await advance(run.fx, workflow, deps, plan);
         // Kept: the step that met the gate runs again on the next call.
         if (flowGated) throw flowGated;
@@ -2144,7 +2187,8 @@ async function serve(
         try {
           if (!approvals) throw new PaymentGate(g.prompt, "no-approver");
           await approvals.decide(
-            `flow ${c.name} ${g.step} ${g.name}`,
+            // the question in the key: a changed draft is a new ask
+            `flow ${c.name} ${g.step} ${g.name} ${g.prompt}`,
             { what: `${c.name}: ${g.prompt}`, url: page.url(), site: opts.site },
             wait,
           );
@@ -2166,6 +2210,8 @@ async function serve(
     } catch (err) {
       // An ask or a refusal: the run is kept, the journal says where it stopped.
       journal({ kind: "note", text: `flow ${c.name} stopped` });
+      // an ask out over the socket still waits at its gate; anything else ends the line
+      if (!(err instanceof PaymentGate && err.reason === "asked")) live?.flow(null);
       throw err;
     }
   };

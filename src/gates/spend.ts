@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { chainedFile } from "credvault";
 import { registrable } from "../auth/guard.js";
-import type { Approval, Approver } from "./payment.js";
+import type { Approval, Approver, AskVia } from "./payment.js";
 
 export interface Amount {
   value: number;
@@ -214,7 +214,7 @@ export interface PolicedOptions {
  */
 export function policedApprover(ask: Approver, o: PolicedOptions): Approver {
   const now = o.now ?? (() => new Date());
-  return async (a: Approval) => {
+  return async (a: Approval, via?: AskVia) => {
     const amount = a.amount ?? null;
     const write = (decided: Decided, allowed: boolean) =>
       o.ledger.record({
@@ -245,7 +245,7 @@ export function policedApprover(ask: Approver, o: PolicedOptions): Approver {
       await write("auto", true);
       return true;
     }
-    const yes = await ask(a);
+    const yes = await ask(a, via);
     await write(yes ? "person" : yes === null ? "unanswered" : "denied", yes === true);
     return yes;
   };

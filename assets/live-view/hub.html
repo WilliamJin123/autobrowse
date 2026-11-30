@@ -75,6 +75,11 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .meta{grid-column:2/-1;color:var(--mut);font-size:12px;display:flex;gap:5px;align-items:center;min-width:0;white-space:nowrap}
 .row .meta .k{margin-left:auto;padding-left:8px;opacity:.75}
 .row.needs .meta{color:inherit;opacity:.8}
+.row .job,.row .flow{grid-column:2/-1;color:var(--mut);font-size:12px;min-width:0;overflow-wrap:anywhere;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+.row .job:empty,.row .flow:empty{display:none}
+.row .job .ic,.row .flow .ic{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:5px}
+.row .job .n,.row .flow .n{color:var(--fg);font-weight:500}
+.row.needs .job,.row.needs .flow,.row.needs .job .n,.row.needs .flow .n{color:inherit}
 .row .why{grid-column:2/-1;font-size:12px;font-weight:500;overflow-wrap:anywhere;white-space:pre-line}
 .row .why:empty{display:none}
 .row .title{grid-column:2/-1;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
@@ -177,6 +182,10 @@ const ICON = {
   // a window with an arrow out of it: our own window, not Chrome's ↗
   tear: '<rect x="1.75" y="2.25" width="9.5" height="8.5" rx="1.75"/><path d="M1.75 5h9.5M9 9l4.5 4.5M10.25 14h3.5v-3.5"/>',
   caret: '<path d="M4.5 6.25 8 9.75l3.5-3.5"/>',
+  // a scheduled job
+  clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/>',
+  // a compiled workflow: one step into the next
+  flow: '<rect x="1.75" y="2" width="5.5" height="4.25" rx="1.25"/><rect x="8.75" y="9.75" width="5.5" height="4.25" rx="1.25"/><path d="M4.5 6.25v2.5a1.5 1.5 0 0 0 1.5 1.5h2.75"/>',
   max: '<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>',
   min: '<path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/>',
   x: '<path d="M4 4l8 8M12 4l-8 8"/>',
@@ -450,6 +459,17 @@ function render() {
 }
 
 const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
+/** time to a future moment: "in 3h"; "now" once it passed */
+const until = (ms) => { const s = Math.round((ms - Date.now()) / 1000); return s <= 0 ? 'now' : `in ${ago(Date.now() - s * 1000)}`; };
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** a row line: swaps its text; an empty one fades, then goes */
+function lineTo(el, html) {
+  if (html) { el.style.opacity = ''; clearTimeout(el._out); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } return; }
+  if (!el.dataset.h) return;
+  delete el.dataset.h;
+  el.style.opacity = '0';
+  el._out = setTimeout(() => { if (!el.dataset.h) { el.innerHTML = ''; el.style.opacity = ''; } }, 150);
+}
 /** Pause reaches only an attached agent; an idle session has none to hold */
 const canPause = (r) => r.pausable && !!(r.state?.agent || r.state?.held);
 function stateOf(r) {
@@ -493,7 +513,7 @@ function enter(id) { const r = rows.get(id); if (enterOf(r) === 'Bring back') ac
 function rowEl(id) {
   const el = document.createElement('li');
   el.className = 'row'; el.dataset.k = id; el.dataset.id = id; el.tabIndex = 0; el.draggable = true;
-  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><div class="acts"></div><div class="meta"></div><div class="why" dir="auto"></div><div class="title" dir="auto"></div>';
+  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><div class="acts"></div><div class="meta"></div><div class="job" dir="auto"></div><div class="flow" dir="auto"></div><div class="why" dir="auto"></div><div class="title" dir="auto"></div>';
   const img = el.querySelector('img');
   img.addEventListener('load', () => el.querySelector('.ico').classList.add('has'));
   img.addEventListener('error', () => el.querySelector('.ico').classList.remove('has'));
@@ -542,6 +562,16 @@ function fillRow(el, r, onIds) {
   if (w) swapText(meta.querySelector('.w'), w);
   if (since) { const t = meta.querySelector('.t'); t.dataset.since = since; t.textContent = ago(since); }
   if (r.kind) meta.querySelector('.k').textContent = r.kind;
+  // a scheduled job: clock, name, schedule, next tick
+  const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null;
+  const next = job && Date.parse(job.next) > 0 ? Date.parse(job.next) : 0;
+  lineTo(el.querySelector('.job'), job ? `${icon('clock')}<span class="n">${esc(job.name)}</span>${job.every ? `&nbsp;· <span>${esc(job.every)}</span>` : ''}${next ? `&nbsp;· <span class="x" data-next="${next}">next ${until(next)}</span>` : ''}` : '');
+  // a compiled workflow in the session: its name and the step about to run
+  const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null;
+  const fl = el.querySelector('.flow');
+  if (f && fl.dataset.k === `${f.name}`) swapText(fl.querySelector('.s'), `step ${f.step} of ${f.of}${f.at ? `\u00a0· ${f.at}` : ''}`);
+  else lineTo(fl, f ? `${icon('flow')}<span class="n">${esc(f.name)}</span> <span class="s">step ${esc(f.step)} of ${esc(f.of)}${f.at ? `&nbsp;· ${esc(f.at)}` : ''}</span>` : '');
+  fl.dataset.k = f ? f.name : '';
   el.querySelector('.why').textContent = r.needs && !r.ended ? r.needs : '';
   el.querySelector('.title').textContent = r.state?.title || '';
   const acts = el.querySelector('.acts');
@@ -642,7 +672,10 @@ function swapHtml(el, html, text = false) {
   el._swap = setTimeout(() => { put(el.dataset.to); delete el.dataset.to; el.style.opacity = ''; }, 60);
 }
 const swapText = (el, text) => swapHtml(el, text, true);
-setInterval(() => { for (const t of list.querySelectorAll('.t[data-since]')) t.textContent = ago(Number(t.dataset.since)); }, 1000);
+setInterval(() => {
+  for (const t of list.querySelectorAll('.t[data-since]')) t.textContent = ago(Number(t.dataset.since));
+  for (const x of list.querySelectorAll('.x[data-next]')) x.textContent = `next ${until(Number(x.dataset.next))}`;
+}, 1000);
 
 // --- actions -------------------------------------------------------------------------
 const opening = new Set();

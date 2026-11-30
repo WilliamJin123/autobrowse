@@ -347,7 +347,10 @@ export function explorerOpener(
     signIn?: boolean;
   },
 ) => Promise<Explorer> {
-  const approver: Approver | null = approverFor(settings, gmailFor(settings));
+  // an explore session has a panel: with no phone set, the person answers there
+  const approver: Approver | null = approverFor(settings, gmailFor(settings), undefined, {
+    pane: true,
+  });
   const cards = cardsFor(settings);
   const cardCode = cardCodeFor(settings);
   const profiles = profilesForPlace(settings);

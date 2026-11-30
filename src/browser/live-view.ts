@@ -16,7 +16,14 @@ import { type WebSocket, WebSocketServer } from "ws";
 import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
 import { addressSuggest, addressTarget } from "./address-suggest.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
-import { type HubAdd, type HubKind, type HubLink, type HubOptions, joinHub } from "./live-hub.js";
+import {
+  type HubAdd,
+  type HubKind,
+  type HubLink,
+  type HubOptions,
+  hubJobOf,
+  joinHub,
+} from "./live-hub.js";
 import { tabFocusOf } from "./tab-focus.js";
 
 /** The isolated world the viewer's page script runs in: the page's own scripts never see it. */
@@ -86,6 +93,16 @@ export interface LiveViewOptions {
   log?: (line: string) => void;
 }
 
+/** A compiled workflow in a session: the hub row's step line. */
+export interface LiveFlow {
+  name: string;
+  /** The step about to run, from 1. */
+  step: number;
+  of: number;
+  /** That step's name. */
+  at: string;
+}
+
 export interface LiveView {
   readonly port: number;
   /** Tests only: the socket's secret. */
@@ -103,6 +120,8 @@ export interface LiveView {
   onBack(fn: () => void): void;
   /** A reason: the toast, the Dock bounce, the banner. null takes them away. */
   person(why: string | null): void;
+  /** The compiled workflow running in the session and its step; null when none runs. */
+  flow(f: LiveFlow | null): void;
   /** The overlay's host: the panel draws in the viewer, over the stream. */
   overlayHost(why: (reason: string) => void): Promise<OverlayHost | null>;
   /** The overlay's geometry: the viewport is the window. */
@@ -273,6 +292,7 @@ export async function startLiveView(
   opts: LiveViewOptions,
 ): Promise<LiveView> {
   const log = opts.log ?? ((l: string) => console.error(`autobrowse live: ${l}`));
+  const job = hubJobOf();
   const token = randomBytes(32).toString("hex");
   const tabs: Tab[] = [];
   const views = new Map<WebSocket, View>();
@@ -286,6 +306,7 @@ export async function startLiveView(
   const tabOf = (v: View): Tab | null => (v.own && v.tab && tabs.includes(v.tab) ? v.tab : shown);
   const looking = () => visible && [...views.values()].some((v) => v.on);
   let needs = "";
+  let flowNow: LiveFlow | null = null;
   let moved = false;
   let movedUrls: string[] = [];
   /** Bring back is offered (`onBack`); the hub row outlives `close()` once moved. */
@@ -347,6 +368,7 @@ export async function startLiveView(
         lazy: false,
         pausable: opts.hub?.pausable ?? !opts.readOnly,
         ...(opts.hub?.back ? { back: true } : {}),
+        ...(job ? { job } : {}),
       },
       { log },
     );
@@ -416,6 +438,7 @@ export async function startLiveView(
       held: ov.held,
       agent: !!ov.html,
       icon: shown?.icon ?? "",
+      ...(flowNow ? { flow: flowNow } : {}),
     };
     const key = JSON.stringify(row);
     if (key === rowKey) return;
@@ -1052,6 +1075,8 @@ export async function startLiveView(
         ov.loaded = true;
         for (const js of ov.queue) send({ t: "ov-js", js });
         ov.queue = [];
+        // a viewer that joined late has a blank panel: the overlay draws it whole again
+        for (const fn of ov.fns) fn({ t: "reloaded" });
         return;
       case "overlay": {
         // the panel's post: the native host's ipc, minus what only a window needs
@@ -1271,6 +1296,10 @@ export async function startLiveView(
     },
     overlayHost: () => overlayHost(),
     pause: (held) => hold(held),
+    flow(f) {
+      flowNow = f;
+      hub();
+    },
     async geometry(page) {
       followed = page;
       tabList();
@@ -1346,6 +1375,7 @@ export function watchRun(
   hubOpts: HubOptions = {},
 ): RunWatch | null {
   const log = view.log ?? ((l: string) => console.error(`autobrowse live: ${l}`));
+  const job = hubJobOf();
   const link = joinHub(
     {
       id: row.id,
@@ -1354,6 +1384,7 @@ export function watchRun(
       ...(view.profileDir ? { profile: basename(view.profileDir) } : {}),
       lazy: true,
       pausable: false,
+      ...(job ? { job } : {}),
     },
     { log, ...hubOpts },
   );

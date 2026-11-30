@@ -399,7 +399,7 @@ impl Hub {
                 self.drop_session(&id);
             }
             let mut add = Map::new();
-            for k in ["id", "site", "kind", "profile", "lazy", "pausable", "back"] {
+            for k in ["id", "site", "kind", "profile", "lazy", "pausable", "back", "job"] {
                 if let Some(v) = o.get(k) {
                     add.insert(k.into(), v.clone());
                 }
@@ -458,7 +458,7 @@ impl Hub {
             "state" => {
                 if let Some(sess) = self.sessions.get_mut(&id) {
                     let mut st = Map::new();
-                    for k in ["title", "url", "held", "agent", "icon"] {
+                    for k in ["title", "url", "held", "agent", "icon", "flow"] {
                         if let Some(v) = o.get(k) {
                             st.insert(k.into(), v.clone());
                         }

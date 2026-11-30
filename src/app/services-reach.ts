@@ -11,7 +11,7 @@ import {
 import { type GoogleAdminClient, googleAdmin } from "../clients/google-admin.js";
 import { fetchOf, type HttpClient, httpClient } from "../clients/http.js";
 import { phoneReader } from "../devices/phone.js";
-import { askOverChannel } from "../gates/ask.js";
+import { askOverChannel, paneApprover } from "../gates/ask.js";
 import type { Approver } from "../gates/payment.js";
 import {
   fileGrants,
@@ -107,15 +107,17 @@ export function gmailFor(settings: Settings, http = httpClient()): GmailUserClie
 /** The ways to reach people and systems, from settings: email, the paired phone, a webhook. */
 /**
  * Who answers a payment gate: the first channel the person both hears and
- * can reply on (phone → Linq → email); null when there is none, and then
- * the session refuses the act rather than guessing.
+ * can reply on (phone → Linq → email), raced with the session's panel when the
+ * caller passes one. `pane`: the caller has a panel, so no channel still asks there.
+ * null when nobody can be asked, and then the session refuses the act rather than guessing.
  */
 export function approverFor(
   settings: Settings,
   gmail: GmailUserClient,
   http = httpClient(),
+  o: { pane?: boolean } = {},
 ): Approver | null {
-  const person = personApprover(settings, gmail, http);
+  const person = personApprover(settings, gmail, http) ?? (o.pane ? paneApprover : null);
   if (!person) return null;
   return policedApprover(person, {
     policy: spendPolicyFor(settings),

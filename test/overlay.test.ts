@@ -340,6 +340,52 @@ describe("headed overlay, out of the page", () => {
     }
   });
 
+  it("asks queue: a second waits behind the first; an abort takes one away; an approval shows whole", async () => {
+    const browser = await chromium.launch();
+    try {
+      const h = await webHost(browser);
+      const page = await browser.newPage();
+      const o = overlayFor(true, { prefs: { look: "panel" }, host: h.factory, geometry: geo() });
+      await o.set(page, { goal: "post" });
+      await h.idle();
+      const draft = `${"A long post line. ".repeat(20)}\nsecond paragraph`;
+      const stop = new AbortController();
+      const first = o.ask(page, draft, { yes: "Approve", no: "Reject", whole: true, ms: 20_000 });
+      const second = o.ask(page, "Keep this sign-in?", { ms: 20_000, signal: stop.signal });
+      const q = "ui.tuiEl?.querySelector('.ask .q')?.textContent";
+      await expect.poll(() => h.view.evaluate(q)).toBe(draft);
+      expect(await h.view.evaluate("ui.tuiEl.querySelector('.ask .go.yes').textContent")).toBe(
+        "Approve",
+      );
+      // the phone answered the second: it goes before it ever showed
+      stop.abort();
+      expect(await second).toBeNull();
+      await settled(h.view);
+      const k = await btnAt(h.view, "yes");
+      await h.view.mouse.click(k.x, k.y);
+      expect(await first).toBe(true);
+      await h.idle();
+      expect(await h.view.evaluate("!!ui.tuiEl.querySelector('.ask')")).toBe(false);
+      // the next waits, then shows once the first is answered
+      const a = o.ask(page, "first?", { ms: 20_000 });
+      const b = o.ask(page, "second?", { ms: 20_000 });
+      await expect.poll(() => h.view.evaluate(q)).toBe("first?");
+      await settled(h.view);
+      const n = await btnAt(h.view, "no");
+      await h.view.mouse.click(n.x, n.y);
+      expect(await a).toBe(false);
+      await expect.poll(() => h.view.evaluate(q)).toBe("second?");
+      await settled(h.view);
+      const y = await btnAt(h.view, "yes");
+      await h.view.mouse.click(y.x, y.y);
+      expect(await b).toBe(true);
+      // aborted before it is asked: null at once
+      expect(await o.ask(page, "x", { signal: AbortSignal.abort() })).toBeNull();
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("the cursor follows the page's hands: a glide, a ripple on release, a focus ring, a name pill; keys never cross", async () => {
     const browser = await chromium.launch();
     try {
@@ -826,6 +872,48 @@ describe("headed overlay, out of the page", () => {
       await o.after(page);
       await h.idle();
       expect(await h.view.evaluate("ui.s.boxes.length")).toBe(0);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it("a late viewer gets every row; an ask says Waiting for you; a long one scrolls, Approve below it", async () => {
+    const browser = await chromium.launch();
+    try {
+      const h = await webHost(browser);
+      const page = await browser.newPage();
+      const o = overlayFor(true, { prefs: { look: "panel" }, host: h.factory, geometry: geo() });
+      await o.set(page, { goal: "post" });
+      for (let i = 0; i < 3; i++) await o.end(page, { ...row, what: `r${i}` });
+      await h.idle();
+      const rows = "ui.tuiEl?.querySelector('.rows')?.childElementCount ?? 0";
+      expect(await h.view.evaluate(rows)).toBe(3);
+      // a fresh panel page knows nothing; `reloaded` sends it every row, not only new ones
+      await h.view.reload();
+      expect(await h.view.evaluate(rows)).toBe(0);
+      h.emit({ t: "reloaded" });
+      await expect.poll(() => h.idle().then(() => h.view.evaluate(rows))).toBe(3);
+      const draft = `Post to X:\n${"A long post line that goes on. ".repeat(120)}`;
+      const answer = o.ask(page, draft, { yes: "Approve", no: "Reject", whole: true, ms: 20_000 });
+      const q = "ui.tuiEl.querySelector('.ask .q')";
+      await expect.poll(() => h.view.evaluate(`${q}?.textContent`)).toBe(draft);
+      expect(await h.view.evaluate("ui.tuiEl.querySelector('.live').textContent")).toBe(
+        "Waiting for you",
+      );
+      const box = (await h.view.evaluate(
+        `(() => { const t = ${q}; const y = ui.tuiEl.querySelector('.ask .go.yes').getBoundingClientRect(); return { cls: t.className, over: t.scrollHeight > t.clientHeight, below: y.top >= t.getBoundingClientRect().bottom, seen: y.bottom <= innerHeight }; })()`,
+      )) as { cls: string; over: boolean; below: boolean; seen: boolean };
+      expect(box).toEqual({ cls: "q long more", over: true, below: true, seen: true });
+      // scrolled to the end: the fade goes
+      await h.view.evaluate(`${q}.scrollTop = 1e6`);
+      await expect.poll(() => h.view.evaluate(`${q}.className`)).toBe("q long");
+      await settled(h.view);
+      const k = await btnAt(h.view, "yes");
+      await h.view.mouse.click(k.x, k.y);
+      expect(await answer).toBe(true);
+      // a short ask keeps its buttons on its line
+      void o.ask(page, "Keep this sign-in?", { ms: 20_000 });
+      await expect.poll(() => h.view.evaluate(`${q}?.className`)).toBe("q");
     } finally {
       await browser.close();
     }

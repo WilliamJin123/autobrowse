@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { askLine, askOverChannel } from "../src/gates/ask.js";
+import { askLine, askOverChannel, paneApprover, paneLine } from "../src/gates/ask.js";
 import {
   activates,
   amountNear,
@@ -153,6 +153,46 @@ describe("askOverChannel", () => {
   });
   it("is no answer, not a no, when nobody replies by the deadline", async () => {
     expect(await channel([]).approver(ask)).toBeNull();
+  });
+  it("races the pane: a pane answer wins and stops the phone; a phone answer aborts the pane", async () => {
+    const asked: Array<{ text: string; signal: AbortSignal }> = [];
+    const pane = (a: boolean | null, ms = 0) => ({
+      pane: (text: string, signal: AbortSignal) => {
+        asked.push({ text, signal });
+        return new Promise<boolean | null>((r) => {
+          // the fake clock polls in microtasks: an answer with no delay comes at once
+          if (a !== null && !ms) r(a);
+          else if (a !== null) setTimeout(() => r(a), ms);
+          signal.addEventListener("abort", () => r(null));
+        });
+      },
+    });
+    // the phone says yes at 10 s; the pane says no first
+    const late = channel([{ s: 10, text: "yes" }]);
+    expect(await late.approver(ask, pane(false))).toBe(false);
+    expect(asked[0]?.text).toBe(paneLine(ask));
+    expect(asked[0]?.text).not.toMatch(/Reply yes or no/);
+    expect(asked[0]?.signal.aborted).toBe(true);
+    // the pane never answers: the phone does, and the pane ask goes
+    expect(await channel([{ s: 5, text: "no" }]).approver(ask, pane(null))).toBe(false);
+    expect(asked[1]?.signal.aborted).toBe(true);
+    // the pane shows nothing (overlay off): the phone answers alone
+    const off = { pane: async () => null };
+    expect(await channel([{ s: 5, text: "yes" }]).approver(ask, off)).toBe(true);
+    // a failed note leaves the pane to answer
+    const broken = askOverChannel({
+      note: async () => {
+        throw new Error("phone down");
+      },
+      reader: { recent: async () => [] },
+      inbox: "+1",
+    });
+    expect(await broken(ask, pane(true, 5))).toBe(true);
+    await expect(broken(ask)).rejects.toThrow(/phone down/);
+  });
+  it("with no channel the pane alone answers; no pane is no answer", async () => {
+    expect(await paneApprover(ask, { pane: async () => true })).toBe(true);
+    expect(await paneApprover(ask)).toBeNull();
   });
 });
 

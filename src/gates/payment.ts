@@ -140,11 +140,19 @@ export interface Approval {
   amount?: Amount;
 }
 
+/** A yes/no on the session's panel; null when it shows nothing, nobody answers, or `signal` aborts. */
+export type PaneAsk = (text: string, signal: AbortSignal) => Promise<boolean | null>;
+
+/** Where else the person can answer, beside their own channel. */
+export interface AskVia {
+  pane?: PaneAsk | undefined;
+}
+
 /**
  * Asks a person: true on an explicit yes, false on a no, null when no answer
  * came in time. Only a yes lets the act happen.
  */
-export type Approver = (ask: Approval) => Promise<boolean | null>;
+export type Approver = (ask: Approval, via?: AskVia) => Promise<boolean | null>;
 
 /** The refusal an explore command answers with: the act did not happen. */
 export type GateReason = "no-approver" | "denied" | "no-answer" | "asked";
@@ -179,8 +187,10 @@ export class PendingApprovals {
     { promise: Promise<boolean | null>; answer: boolean | null | undefined }
   >();
   private readonly approve: Approver;
-  constructor(approve: Approver) {
+  private readonly via: AskVia | undefined;
+  constructor(approve: Approver, via?: AskVia) {
     this.approve = approve;
+    this.via = via;
   }
 
   /** True to proceed; throws PaymentGate("asked") when the answer is not in yet and `wait` is off. */
@@ -191,7 +201,7 @@ export class PendingApprovals {
         promise: null as never,
         answer: undefined,
       };
-      e.promise = this.approve(ask)
+      e.promise = this.approve(ask, this.via)
         .catch(() => null)
         .then((a) => {
           e.answer = a;

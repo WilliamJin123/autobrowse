@@ -293,7 +293,9 @@ const PANEL_CSS = [
   ".live{color:var(--ink-3);font-size:.92em}",
   // A question: tinted, outlined; the yes filled in the accent.
   ".ask{margin:4px 0 2px;padding:6px 8px;border-radius:9px;background:var(--tint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent);display:flex;flex-wrap:wrap;align-items:center;gap:6px;overflow-wrap:anywhere}",
-  ".ask .q{flex:1 1 160px;font-weight:600}",
+  ".ask .q{flex:1 1 160px;font-weight:600;white-space:pre-line;max-height:40vh;overflow-y:auto;overscroll-behavior:contain}",
+  ".ask .q.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}",
+  ".ask .q.long{flex-basis:100%}",
   ".ask .go{flex:none;padding:2px 10px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--ink-2);background:var(--fill)}",
   ".ask .go.yes{color:var(--on-accent);background:var(--accent)}",
   // Paused by the person: the same tinted box as a question, Resume filled.
@@ -368,7 +370,9 @@ const TERM_CSS = [
   `.thought{color:${T.ink2}}`,
   `.doing{color:${T.accent}}`,
   `.ask{margin:2px 0;border:1px solid ${T.accent};padding:2px 4px;display:flex;flex-wrap:wrap;gap:6px}`,
-  ".ask .q{flex:1 1 160px}",
+  ".ask .q{flex:1 1 160px;white-space:pre-line;max-height:40vh;overflow-y:auto;overscroll-behavior:contain}",
+  ".ask .q.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}",
+  ".ask .q.long{flex-basis:100%}",
   `.ask .go{cursor:pointer;color:${T.accent}}`,
   `.held{margin:2px 0;border:1px solid ${T.accent};padding:2px 4px;display:flex;flex-wrap:wrap;gap:6px;color:${T.accent}}`,
   ".held .q{flex:1 1 160px}",
@@ -451,7 +455,10 @@ const ISLAND_CSS = [
   ".isl .list .ms{color:rgb(245 245 247/.4);text-align:right;font-variant-numeric:tabular-nums}",
   ".isl .list .no{color:#ff6b5e}",
   ".isl .ask,.isl .held{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgb(255 255 255/.08)}",
-  ".isl .ask .q,.isl .held .q{flex:1 1 160px;font-weight:600}",
+  ".isl .ask .q,.isl .held .q{flex:1 1 160px;font-weight:600;white-space:pre-line}",
+  ".isl .ask .q{max-height:40vh;overflow-y:auto;overscroll-behavior:contain}",
+  ".isl .ask .q.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}",
+  ".isl .ask .q.long{flex-basis:100%}",
   ".isl .go{flex:none;padding:3px 12px;border-radius:999px;cursor:pointer;font-weight:600;background:rgb(255 255 255/.12)}",
   ".isl .go.yes,.isl .held .go{background:#f5f5f7;color:#000}",
   ".isl .steer{display:grid;gap:4px}",
@@ -515,6 +522,8 @@ export const panelHtml = (
 ) => `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style><style id="ph"></style></head><body><script>(() => {
   const ui = window.ui = { ...${JSON.stringify(prefs)} };
   ui.prefs = () => ({ min: ui.min, trace: ui.trace, marks: ui.marks, theme: ui.theme, look: ui.look, open: ui.open, top: ui.top, x: ui.x, y: ui.y, w: ui.w, h: ui.h, sized: ui.sized, corner: ui.corner });
+  /** a long ask: buttons on the row below; the text scrolls in its box, so Approve stays on screen; a fade says more is below */
+  const askText = (t) => { const q = el('span', 'q', t); if (t.length > 120 || t.includes('\\n')) q.classList.add('long'); const more = () => q.classList.toggle('more', q.scrollTop + q.clientHeight < q.scrollHeight - 1); q.addEventListener('scroll', more, { passive: true }); requestAnimationFrame(more); return q; };
   const el = (tag, cls, text, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (css) e.style.cssText = css; return e; };
   const COLOURS = ${JSON.stringify(MARK_COLOURS)};
   const at = (b) => 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px;';
@@ -752,7 +761,7 @@ export const panelHtml = (
     isl.style.setProperty('--top', (ui.top ?? 8) + 'px');
     isl.classList.toggle('open', !!ui.open);
     // the glyph: spinning while the hands act, breathing while the agent thinks
-    const g = s.held ? 'held' : s.busy ? 'busy' : s.goal ? 'think' : 'wait';
+    const g = s.ask ? 'wait' : s.held ? 'held' : s.busy ? 'busy' : s.goal ? 'think' : 'wait';
     if (glyph.dataset.k !== g) {
       glyph.dataset.k = g;
       glyph.textContent = '';
@@ -760,10 +769,12 @@ export const panelHtml = (
       else glyph.appendChild(el('span', g === 'busy' ? 'spin' : g === 'think' ? 'dot' : 'dot off'));
     }
     // line 1: the act under way; between acts, what the agent is doing
-    const k1 = s.held ? 'held:' + s.held.arming : s.doing ? 'd:' + s.doing : s.busy ? 'b:' + s.cmd : s.goal ? 'think' : 'wait';
+    const k1 = s.ask ? 'ask' : s.held ? 'held:' + s.held.arming : s.doing ? 'd:' + s.doing : s.busy ? 'b:' + s.cmd : s.goal ? 'think' : 'wait';
     swap(l1, k1, () => {
       const d = el('span');
-      if (s.held) d.textContent = s.held.arming ? 'Pausing after this act' : 'Paused';
+      // an ask blocks the agent on the person
+      if (s.ask) d.textContent = 'Waiting for you';
+      else if (s.held) d.textContent = s.held.arming ? 'Pausing after this act' : 'Paused';
       else if (s.doing) {
         const i = s.doing.indexOf(': ');
         if (i > 0) d.appendChild(el('span', 'verb', s.doing.charAt(0).toUpperCase() + s.doing.slice(1, i)));
@@ -843,7 +854,7 @@ export const panelHtml = (
       mBox.textContent = '';
       if (s.ask) {
         const q = el('div', 'ask');
-        q.appendChild(el('span', 'q', s.ask.text));
+        q.appendChild(askText(s.ask.text));
         const go = (a, t) => { const b = el('span', 'go ' + a, t); b.setAttribute('data-a', a); return b; };
         q.append(go('yes', s.ask.yes), go('no', s.ask.no));
         mBox.appendChild(q);
@@ -1042,7 +1053,8 @@ export const panelHtml = (
         // The shimmer runs on the wall clock, so a redraw continues it instead of restarting it.
         const live = el('div', 'live');
         const shim = (t) => el('span', 'shim', t, 'animation-delay:-' + ((Date.now() % 1800) / 1000).toFixed(2) + 's');
-        if (s.busy) {
+        if (s.ask) live.appendChild(el('span', '', 'Waiting for you'));
+        else if (s.busy) {
           const w = shim();
           w.append(el('span', 'phase', '', '--d:' + s.ph.n * ${PHASE_S} + 's;--t:-' + since + 's'), el('span', 'dots'));
           live.appendChild(w);
@@ -1061,7 +1073,7 @@ export const panelHtml = (
       }
       if (s.ask) {
         const q = el('div', 'ask');
-        q.appendChild(el('span', 'q', s.ask.text));
+        q.appendChild(askText(s.ask.text));
         const go = (a, t) => { const b = el('span', 'go ' + a, term ? '[' + t + ']' : t); b.setAttribute('data-a', a); return b; };
         q.append(go('yes', s.ask.yes), go('no', s.ask.no));
         body.appendChild(q);
@@ -1232,6 +1244,9 @@ export const panelHtml = (
 
 /** Sentence case for a phase word. */
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/** An approval's whole draft fits; past this the host line is no question a person reads. */
+const ASK_MAX = 4_000;
 
 const clipLine = (s: string | null | undefined, n: number) =>
   s ? (s.length > n ? `${s.slice(0, n - 1)}…` : s) : null;
@@ -1413,6 +1428,8 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
   const geometry = deps.geometry ?? surface.geometry;
   /** Questions out, by id: the panel's button answers one. */
   const asking = new Map<number, (yes: boolean | null) => void>();
+  /** Asks in arrival order; the panel shows the first, the rest wait behind it. */
+  let askQ: NonNullable<OverlayState["ask"]>[] = [];
   let personDone: ((r: { done: boolean; why?: string }) => void) | null = null;
   let askN = 0;
   let steered: (s: Steer) => void = () => undefined;
@@ -1441,7 +1458,8 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
     const done = asking.get(id);
     if (!done) return;
     asking.delete(id);
-    if (state.ask?.id === id) state.ask = null;
+    askQ = askQ.filter((q) => q.id !== id);
+    state.ask = askQ[0] ?? null;
     done(yes);
   };
 
@@ -1471,6 +1489,11 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
     else if (e.t === "found") {
       found = targets;
       if (why === NOT_FOUND) why = null;
+    }
+    // a fresh panel page (a viewer joined late): every row, not only the new ones
+    else if (e.t === "reloaded") {
+      sentN = -1;
+      if (followed && drawn) void draw(followed);
     }
     if ((e.t === "moved" || e.t === "lost") && followed) void place(followed);
   };
@@ -1746,22 +1769,29 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
     },
     /**
      * A yes-or-no on the panel; true on the yes button, false on the no. null at once when
-     * nothing draws (off, no host), or when `ms` pass unanswered.
+     * nothing draws (off, no host), or when `ms` pass unanswered or `signal` aborts.
+     * A second ask waits behind the first. `whole`: no 240-character clip (an approval's draft).
      */
     async ask(
       page: S,
       text: string,
-      o: { yes?: string; no?: string; ms?: number } = {},
+      o: { yes?: string; no?: string; ms?: number; whole?: boolean; signal?: AbortSignal } = {},
     ): Promise<boolean | null> {
-      if (!enabled) return null;
+      if (!enabled || o.signal?.aborted) return null;
       const id = ++askN;
       const answer = new Promise<boolean | null>((resolve) => asking.set(id, resolve));
-      state.ask = {
+      askQ.push({
         id,
-        text: clipLine(text, 240) ?? "",
+        text: clipLine(text, o.whole ? ASK_MAX : 240) ?? "",
         yes: o.yes ?? "Keep",
         no: o.no ?? "Not now",
+      });
+      state.ask = askQ[0] ?? null;
+      const gone = () => {
+        answered(id, null);
+        if (followed && drawn) void draw(followed);
       };
+      o.signal?.addEventListener("abort", gone, { once: true });
       if (!(await draw(page))) {
         answered(id, null);
         return null;
@@ -1773,6 +1803,7 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       late.unref();
       const yes = await answer;
       clearTimeout(late);
+      o.signal?.removeEventListener("abort", gone);
       if (followed && drawn) await draw(followed);
       return yes;
     },
@@ -1821,6 +1852,7 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       for (const w of woken) w();
       drawn = false;
       state = { ...EMPTY, who: state.who };
+      askQ = [];
       running = 0;
       handQ = [];
       close();

@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type HostEvent, liveBinary, type OverlayHost } from "../explore/overlay-host.js";
+import { jobOfEnv } from "./owner.js";
 
 /** The protocol version, in the socket's name: an older hub never serves a newer session. */
 export const HUB_VERSION = 1;
@@ -25,6 +26,28 @@ const HUB_PAGE = fileURLToPath(new URL("../../assets/live-view/hub.html", import
 
 export type HubKind = "explore" | "flow" | "desk" | "run";
 
+/** A scheduled job's run: the hub row's clock line. */
+export interface HubJob {
+  name: string;
+  /** The schedule in short words ("daily 10:15"); absent on a run by hand. */
+  every?: string | undefined;
+  /** The next tick, ISO. */
+  next?: string | undefined;
+}
+
+/** The runner's job (`job:<name>/<run>` in `AUTOBROWSE_JOB`), with its schedule; null for anything else. */
+export function hubJobOf(env: NodeJS.ProcessEnv = process.env): HubJob | null {
+  const name = /^job:([^/]+)\//.exec(jobOfEnv(env) ?? "")?.[1];
+  if (!name) return null;
+  const every = env.WREN_JOB_EVERY?.trim();
+  const next = env.WREN_JOB_NEXT?.trim();
+  return {
+    name,
+    ...(every ? { every } : {}),
+    ...(next && !Number.isNaN(Date.parse(next)) ? { next } : {}),
+  };
+}
+
 export interface HubAdd {
   /** One per session, stable across hub restarts. */
   id: string;
@@ -37,6 +60,8 @@ export interface HubAdd {
   pausable: boolean;
   /** The row offers Bring back (an explore session moved to Chrome). */
   back?: boolean | undefined;
+  /** A scheduled job runs it (`hubJobOf`). */
+  job?: HubJob | undefined;
 }
 
 export interface HubOptions {

@@ -2,11 +2,33 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { type HubAdd, hubPages, joinHub } from "../src/browser/live-hub.js";
+import { type HubAdd, hubJobOf, hubPages, joinHub } from "../src/browser/live-hub.js";
 import type { HostEvent } from "../src/explore/overlay-host.js";
 import { fakeHub, until } from "./hub-fixture.js";
 
 const ADD: HubAdd = { id: "s1", site: "example", kind: "explore", lazy: false, pausable: true };
+
+describe("hubJobOf", () => {
+  it("names a runner job with its schedule; a launchd label or a shell is none", () => {
+    expect(
+      hubJobOf({
+        AUTOBROWSE_JOB: "job:search-console-weekly/01JD",
+        WREN_JOB_EVERY: "Mon 09:00",
+        WREN_JOB_NEXT: "2026-11-30T15:15:00.000Z",
+      }),
+    ).toEqual({
+      name: "search-console-weekly",
+      every: "Mon 09:00",
+      next: "2026-11-30T15:15:00.000Z",
+    });
+    // a run by hand: no schedule; a bad time drops
+    expect(hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", WREN_JOB_NEXT: "soon" })).toEqual({
+      name: "capture",
+    });
+    expect(hubJobOf({ XPC_SERVICE_NAME: "com.wren.internships" })).toBeNull();
+    expect(hubJobOf({})).toBeNull();
+  });
+});
 
 describe("live hub link", () => {
   let dir = "";
