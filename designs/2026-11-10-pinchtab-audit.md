@@ -43,7 +43,7 @@ fewer turns, not a smaller page. The "800 tokens a page" line is not measured an
 | P1 | Navigation guard: http/https only; private, loopback, link-local, CGNAT refused after DNS (`P/internal/netguard/netguard.go:70-100`) | `fp.open`, explore `open` | S | Built: `src/reach/net-guard.ts` |
 | P2 | Page text to the agent: strip bidi, zero-width and control characters (`P/internal/sanitize/text.go`) | `src/agent/digest.ts`, explore reads | S | Built: `src/browser/clean-text.ts` |
 | P3 | `errors` channel: uncaught page errors (`pageerror`) kept per session | explore `{"cmd":"errors"}`, skill line | S | Built: `src/browser/page-errors.ts` |
-| P4 | Sparse stable refs on `snapshot`: `eN` per node, new numbers on a new document; `hints:{ref}` resolves to hints, the journal keeps hints. `marks` already does this for the viewport (`hints:{mark:n}`) | `src/browser/repair.ts`, `src/explore/server.ts` | M | Not built: D chosen (count `ambiguous` misses first) |
+| P4 | Sparse stable refs on `snapshot`: `eN` per node, new numbers on a new document; `hints:{ref}` resolves to hints, the journal keeps hints. `marks` already does this for the viewport (`hints:{mark:n}`) | `src/browser/repair.ts`, `src/explore/server.ts` | M | D chosen 11-11; then built 11-12 by another route: `aria` prints `[ref=eN]` and acts take `hints:{ref}` (be8c91f, agent-browser takes) |
 | P5 | Page-view budget by tier: controls, then headings, then prose, in page order; skip an oversized row | `aria` via `fitText` (`server.ts`), `compact.ts` | S | Not built: D chosen |
 | P6 | Diff fields: value, checked, disabled changes in `pageChange`. Our rows carry none of these yet, so the rows change first | `server.ts` | S | Built as B: `repair.ts` row state, `changed` in `pageChange` |
 | P7 | `text` article mode (Readability-style main text) beside layout text | `src/browser/layout.ts` | S | Built: `src/browser/article.ts`, `text` `article:true` |
@@ -129,6 +129,63 @@ OpenCLI U1 (`designs/2026-11-09-opencli-audit.md`) asked for a success envelope,
 | MCP server, dashboard auth, tab-lock TTL | CLI + skills policy; no multi-user exposure; a TTL can expire under a live writer |
 | Regex injection scan as a block | Detection only; a paraphrase passes. The allowlist and our gates are the real controls |
 
+## Second pass (2026-11-30)
+
+William, 11-30: "go back to auditing pinchtab and seeing how ti compares to our stuff".
+
+Read: commit subjects of the port branch, not its diffs. Upstream: `main` has no commit since `a626620` (09-30). The work is on the unmerged branch `chore/improvements-port`: 420 commits, last 10-16, about 150 of them bug fixes tagged PIN-001 to PIN-305. Most share one theme: an act answer must never claim a success that did not happen. `feat/lightpanda-engine` (a second engine, last 04-04) and `feat/benchmark-2` (05-16) are stale. Open PRs since 11-01 are small fixes and dependency bumps.
+
+Probe: three scripts in `scratchpad/pinchtab2/` (`probe.mts`, `probe2.mts`, `probe3.mts`) ran 21 PIN cases, 6 reruns and 3 stale-ref cases against our explore server on local fixture pages (headless, 11-30).
+
+Our own ledger, 11-11 to 11-30 (`autobrowse stats success --days 19`): 148 runs, 630 acts, 38 target misses, 0 `ambiguous`. `wait` failed 102 of 107: 42 were a bare `wait` with no condition, the rest real timeouts. Run rows keep no args, so a timed pause as the intent is a guess; 71 of the 102 fell on 11-13 and 11-18, mostly x.com.
+
+| Case (PIN) | autobrowse today | Verdict |
+|---|---|---|
+| Two or more elements match the hints (295) | `locate()` takes the first match silently (`src/browser/locate.ts`, `.nth(hints.nth ?? 0)`, since 09-19). "Edit" on a 3-row table clicked Alice's row and answered ok. Upload onto `label` filled the first of two inputs. The skill (`explore.md:185`) never says a vague hint takes the first | Wrong, silently. Strict mode can never fire, so the `ambiguous` count decision D waits on is always 0 |
+| Act by a ref after the page changed (241, 284, 297, 168) | a removed row's ref, a node redrawn as a twin, and every ref after a reload answer "ref eN is stale"; a surviving row's old ref still hits that row | Ours better. The error's hint says "act on a mark" while its text says "take aria again" |
+| Snapshot rows for repeated controls (295) | `button text=Edit` three times, no row | Gap |
+| Submit refused by a required field (230, 173) | ok, `changed` empty, no reason | Gap |
+| Click opens a new tab (206) | the tab opens about 1 s after the click answers, so the answer never names it; the next `open` closes it (`closedTabs`) | Gap |
+| Submit that confirms 800 ms later (304, 155) | the click answers before the status text lands; `changed` is empty | Gap, small: the next read sees it |
+| `open` on a 404 or 401 (199) | no HTTP status in the answer | Gap |
+| An open `<dialog>` in `snapshot` (193) | only its buttons; `aria` shows it whole | Gap |
+| `<select>` row (181, 164) | `select text=FreeProTeam [value=Pro]`: no label, options fused; `text` hides the value | Gap |
+| Date input (164, 160) | `input type=date [filled]`: no label, no value; a US date fails with Playwright's "Malformed value" | Gap |
+| `select` with no such option, or on a textbox (271, 221) | refused, value kept, but the error says "no element matches" | Wrong reason |
+| `fill` on a select (289) | refused with Playwright's raw error | Wrong reason |
+| A bare `wait` (248, 194) | refused; 42 real misses | Gap: no timed pause |
+| `confirm()` on Delete (305, 211) | answered no, listed in `dialogs` | Ours better |
+| Scroll that cannot move (195) | `moved: 0` | Same |
+| Unknown key name (244) | refused | Same |
+| `display:none` text (186), `role=alert` after a failed submit (144), contenteditable (247, 255), CSS-hidden `wait` (205) | right | Same |
+| `idle` wait after a debounced fetch (268) | inconclusive: `open` had already waited past the fetch | Not shown |
+
+### Takes
+
+| # | What | Size |
+|---|---|---|
+| Q1 | Two or more visible matches and no `nth`, `ref` or `mark`: explore does nothing and shows every match (up to 8) in each form the agent reads: `{ref, nth, aria, row, html}`. The agent picks the form that fits the page. One visible match among hidden ones: act on it. Compiled flows keep first-match replay | S |
+| Q2 | `snapshot` rows: a repeated control carries its row's text; an open dialog its heading and text; a select its label and options; a date or time input its label and value | S |
+| Q3 | Act answers add `tabs` (each tab the act opened, waited for up to 1.5 s after a click on a link or button), `invalid` (each field the browser refused, with its message) when a submit changed nothing, and `open` adds `status` at 400 or more | S |
+| Q4 | `select` and `fill` errors name the real reason: the options there, "not a select", the ISO format a date input takes | S |
+| Q5 | `{"cmd":"wait","ms":n}`: a timed pause, max 10 s | S |
+
+### Q1 options
+
+| Option | For | Against |
+|---|---|---|
+| A. Refuse and list the candidates as refs | The agent never acts on the wrong row; the count works; one extra turn only when it is ambiguous; the journal still gets hints | A turn on a page where the first was right. A ref resolves to hints that may need `nth` to replay, and `nth` replays by position, so a list that reorders can replay onto another row |
+| B. Act on the first, add `matches: 3` | No extra turn | The wrong row is already deleted when the agent reads it |
+| C. Refuse only when the act is gated (pay, send, delete); else B | Fewest turns | Two rules; a wrong-row Edit still lands silently |
+
+Recommend A. The cost is a turn on a rare page; the gain is never acting on a row nobody named.
+
+William's version of A (11-30): "the agent should make a principled decision": autobrowse shows the matches through every interface it has (aria line and ref, row text, HTML, `nth`); the agent picks the best one. No refusal framing.
+
+### Leave
+
+The CI, lint, census and refactor commits; `extract` and `find` fixes (we keep neither, see Leave); MCP and dashboard fixes; Lightpanda (another engine loses Patchright's stealth; stale since April).
+
 ## Decision log
 
 - 2026-11-10: PinchTab is a third source, not OpenCLI's other half (my read, from the code).
@@ -146,3 +203,10 @@ OpenCLI U1 (`designs/2026-11-09-opencli-audit.md`) asked for a success envelope,
 - 2026-11-11: D built: a strict-mode error is now a target miss of cause `ambiguous` (`runs/success.ts`, explore's run log), so the success report counts the misses refs would fix. Revisit P4 A when `ambiguous` misses show up there.
 - 2026-11-11: P6 B built: `snapshot` rows end in state tokens (`[checked]`, `[disabled]`, `[expanded]`, `[selected]`, a select's `[value=…]`, `[filled]`/`[empty]`). A text field's value never shows: `place` may have typed a secret there. `pageChange` pairs a gone and an added row alike but for state as `changed`.
 - 2026-11-11: P7 built: `@mozilla/readability` 0.6.0 in Patchright's isolated world; `isProbablyReaderable` skips a non-article before any extraction (20 ms on an app page, 42 ms to extract an article); PinchTab's 25 % fallback to layout text.
+- 2026-11-30: second pass on the unmerged port branch (PIN fixes) and a 22-case probe. `locate()` picks the first match silently, so the `ambiguous` count decision D waits on can never fire. Takes Q1–Q5 wait for William's go.
+- 2026-11-30: William: "q1-q5 sure. u can build all". Q1 is his version: on a vague hint act on nothing and show every match (aria line + ref, row text, html, nth); the agent picks.
+- 2026-11-30: Q1 built: `src/explore/target-matches.ts` (`oneTarget`, `AmbiguousTarget`), only on plain hints of a one-target act. Refs come from a per-element ai `ariaSnapshot`: Playwright keeps a ref on its element, so the ref in `matches` acts on that element (a page loaded again numbers its refs `f2e1`; they still resolve). Visible = box and style, Playwright's own rule, in one `evaluateAll`. `cmdFailure`/`missCause` count `ambiguous: ` as a target miss of cause `ambiguous`, so decision D's count now works.
+- 2026-11-30: Q2 built in `SNAPSHOT_SCRIPT` (`repair.ts`): `label=` on fields (the label's text without its controls), `options=A|B|C` (8, then `+n`) in place of a select's fused text, `[value=…]` on date and time inputs (no secret there), a `dialog` row with its text minus its controls, `in=<row text>` on a row that repeats exactly.
+- 2026-11-30: Q3 built: `src/explore/act-outcome.ts`. `tabs` waits up to 1.5 s only when the target is a link or submit with a target window (no wait on other clicks); `invalid` only for a submit of a form the browser checks; `open` reads `status` off a context `response` listener (the main frame's document).
+- 2026-11-30: Q4 built: `src/explore/control-kind.ts`, checked before `select` and `fill` act. Q5: `wait` takes `ms` (10 s at most). The stale-ref hint now says "take aria again".
+- 2026-11-30: Q2 follow-ups: `in=` goes before the state tokens, so text holding " [" stays whole. `redactRow` masks `[value=…]` on a row whose field names a secret (card expiry): a select row now carries `options=`, not `text=`, so the old mask missed it. A ref pick journals `nth` when its match is not the first (`refHints`), so a replay lands on the same row. Compiled flows never reach `oneTarget`: only explore's top-level and batch commands do.

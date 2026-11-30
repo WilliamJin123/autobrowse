@@ -323,6 +323,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     hidden: z.boolean().optional(),
     idle: z.literal(true).optional(),
     download: z.literal(true).optional(),
+    /** A plain pause in ms (10 s at most): an animation, a debounce, a site's rate. */
+    ms: z.number().int().positive().max(10_000).optional(),
     timeout: z.number().int().positive().max(60_000).optional(),
   }),
   /**
@@ -485,6 +487,19 @@ export const LOOKED_AT = new Set<Command["cmd"]>([
   "read",
   "keep",
   "captcha",
+]);
+/** Acts on one control: plain hints that match two or more on screen answer the matches instead. */
+export const ONE_TARGET = new Set<Command["cmd"]>([
+  "click",
+  "drag",
+  "fill",
+  "place",
+  "select",
+  "upload",
+  "press",
+  "hover",
+  "read",
+  "keep",
 ]);
 /** Acts that type into a control that may sit in a frame still loading (a bank's challenge opens a moment after the pay click). */
 export const WAITS_FOR_CONTROL = new Set<Command["cmd"]>(["fill", "place"]);

@@ -61,11 +61,13 @@ const SNAPSHOT_LIMIT = 200;
  */
 const SNAPSHOT_SCRIPT = `(max) => {
   const trim = (s) => (s ? s.replace(/\\s+/g, " ").trim().slice(0, 60) : "");
-  const SEL = "a, button, input, select, textarea, [role], summary, [contenteditable]:not([contenteditable=false])";
+  const SEL = "a, button, input, select, textarea, [role], summary, dialog, [contenteditable]:not([contenteditable=false])";
   const out = [];
   // State in [..] tokens, last on the row (pageChange keys rows without them). A field's text
   // never: \`place\` may have typed a secret there; only filled or empty.
   const TEXTLESS = /^(checkbox|radio|submit|button|reset|image|file|hidden|range|color)$/;
+  // a date or time holds no secret: its value shows
+  const DATED = /^(date|time|datetime-local|month|week)$/;
   const state = (e, tag) => {
     const s = [];
     const aria = (n) => e.getAttribute("aria-" + n);
@@ -76,15 +78,59 @@ const SNAPSHOT_SCRIPT = `(max) => {
     if (tag === "select") {
       const o = e.selectedOptions && e.selectedOptions[0];
       if (o) s.push("[value=" + trim(o.textContent).slice(0, 40) + "]");
-    } else if ((tag === "input" && !TEXTLESS.test(e.type)) || tag === "textarea")
+    } else if (tag === "input" && DATED.test(e.type))
+      s.push(e.value ? "[value=" + e.value + "]" : "[empty]");
+    else if ((tag === "input" && !TEXTLESS.test(e.type)) || tag === "textarea")
       s.push(e.value ? "[filled]" : "[empty]");
     return s;
   };
+  // a field's label, without the text of the controls inside it (a select's options)
+  const labelOf = (e) => {
+    const l = e.labels && e.labels[0];
+    if (!l) return "";
+    let t = "";
+    for (const n of l.childNodes)
+      if (n.nodeType === 3 || !(n.matches && n.matches("input, select, textarea, button"))) t += " " + n.textContent;
+    return trim(t);
+  };
+  // the nearest ancestor whose text says more than the element's own: a repeated control's row
+  const around = (e) => {
+    const own = trim(e.textContent);
+    let p = e.parentElement;
+    for (let i = 0; p && i < 6 && p !== document.body; i++, p = p.parentElement) {
+      const t = (p.innerText || p.textContent || "").replace(/\\s+/g, " ").trim();
+      if (t && t.slice(0, 60) !== own) return t.slice(0, 80);
+    }
+    return "";
+  };
+  // what a dialog says: its text, without its controls (each has its own row)
+  const popText = (e) => {
+    const parts = [];
+    const w = document.createTreeWalker(e, 4);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const c = n.parentElement && n.parentElement.closest("button, a, select, textarea, [role=button]");
+      if (!c || !e.contains(c)) parts.push(n.textContent);
+    }
+    return parts.join(" ").replace(/\\s+/g, " ").trim().slice(0, 200);
+  };
+  const boxes = [];
+  const tails = [];
   const row = (e) => {
     const rect = e.getBoundingClientRect();
     if (!rect.width && !rect.height) return;
     const attr = (n) => e.getAttribute(n);
     const tag = e.tagName.toLowerCase();
+    const field = tag === "input" || tag === "select" || tag === "textarea";
+    const pop = tag === "dialog" || attr("role") === "dialog" || attr("role") === "alertdialog";
+    // a dialog says what it asks; a select lists its options, not their fused text
+    const text =
+      tag === "select"
+        ? Array.from(e.options).slice(0, 8).map((o) => trim(o.label || o.text).slice(0, 30)).join("|") +
+          (e.options.length > 8 ? "|+" + (e.options.length - 8) : "")
+        : pop
+          ? popText(e)
+          : trim(e.textContent);
+    boxes.push(e);
     out.push([
       tag,
       e.isContentEditable && tag !== "input" && tag !== "textarea" ? "editable" : "",
@@ -93,10 +139,11 @@ const SNAPSHOT_SCRIPT = `(max) => {
       e.id ? "id=" + e.id : "",
       attr("data-testid") ? "testId=" + attr("data-testid") : "",
       attr("aria-label") ? "aria=" + trim(attr("aria-label")) : "",
+      field && labelOf(e) ? "label=" + labelOf(e) : "",
       attr("placeholder") ? "placeholder=" + trim(attr("placeholder")) : "",
-      trim(e.textContent) ? "text=" + trim(e.textContent) : "",
-      ...state(e, tag),
+      text ? (tag === "select" ? "options=" : "text=") + text : "",
     ].filter(Boolean).join(" "));
+    tails.push(state(e, tag).map((t) => " " + t).join(""));
   };
   const visit = (root) => {
     for (const e of root.querySelectorAll("*")) {
@@ -106,7 +153,13 @@ const SNAPSHOT_SCRIPT = `(max) => {
     }
   };
   visit(document);
-  return out;
+  // a row that repeats (Edit in each table row) says which row it is in
+  const seen = {};
+  for (const r of out) seen[r] = (seen[r] || 0) + 1;
+  return out.map((r, i) => {
+    const at = seen[r] > 1 ? around(boxes[i]) : "";
+    return r + (at ? " in=" + at : "") + tails[i];
+  });
 }`;
 
 /** Interactive elements as the recorder would describe them: cheap to send, enough to choose. Plain JS: it runs in the page. */

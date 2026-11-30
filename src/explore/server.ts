@@ -27,7 +27,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { type CredentialStore, keyId, parseKeyAddress, type SecretAudit } from "credvault";
-import type { Page } from "playwright";
+import type { Page, Response } from "playwright";
 import type { z } from "zod";
 import { writeRecords } from "../agent/records.js";
 import { seedInCalls, seedOnPage } from "../auth/enroll.js";
@@ -104,7 +104,10 @@ import {
 } from "../browser/session.js";
 import { memoryDir, readMemory, recall, rememberCalls } from "../browser/site-memory.js";
 import type { KeyKeeper } from "../deps/keys.js";
+import { actKind, refusedFields, tabWaiter } from "./act-outcome.js";
+import { checkFill, checkSelect } from "./control-kind.js";
 import { pageChange, steering } from "./steer.js";
+import { AmbiguousTarget, oneTarget } from "./target-matches.js";
 import { commandId, SENT_KEEP, withRepeat } from "./wire.js";
 
 export { type PageChange, pageChange } from "./steer.js";
@@ -218,6 +221,7 @@ import {
   LOOK_ONLY,
   LOOKED_AT,
   LOOKS,
+  ONE_TARGET,
   placeHint,
   type targetSchema,
   toLocatorHints,
@@ -229,7 +233,7 @@ import { compactValue } from "./compact.js";
 import { fitText, keepWhole } from "./fit.js";
 import { type Journaled, readJournal } from "./journal.js";
 import { DEFAULT_IDLE_MINUTES, leaseMs } from "./lease.js";
-import { type Box, marksFor, missed, missText, refHints, scrollOf } from "./marks.js";
+import { type Box, marksFor, missed, missText, refHints, StaleMark, scrollOf } from "./marks.js";
 import { handColour, type OverlayDeps, overlayFor, traceRow } from "./overlay.js";
 import { COLLECT_SCRIPTS, type ScriptText, scanScripts } from "./script-scan.js";
 import {
@@ -922,7 +926,7 @@ async function serve(
       error !== null &&
       "hints" in c &&
       c.hints &&
-      /^locator\.\w+: (Timeout|Error: strict mode violation)/.test(error)
+      /^(locator\.\w+: (Timeout|Error: strict mode violation)|ambiguous: )/.test(error)
         ? { target: redactText(targetOf(c.hints)), miss: missCause(detail ?? error) }
         : {};
     const cap = capture;
@@ -980,13 +984,17 @@ async function serve(
     return prev ? parseRows(readFileSync(join(shotsDir, prev), "utf8")) : null;
   };
   const waitFor = async (c: Extract<Command, { cmd: "wait" }>) => {
-    const asked = (["text", "gone", "url", "hints", "idle", "download"] as const).filter(
+    const asked = (["text", "gone", "url", "hints", "idle", "download", "ms"] as const).filter(
       (k) => c[k] !== undefined,
     );
     if (asked.length !== 1)
-      throw new Error("wait: give one of text, gone, url, hints, idle, download");
+      throw new Error("wait: give one of text, gone, url, hints, idle, download, ms");
     const ms = c.timeout ?? 15_000;
     const t0 = Date.now();
+    if (c.ms !== undefined) {
+      await new Promise((r) => setTimeout(r, c.ms));
+      return { waited: Date.now() - t0, url: page.url() };
+    }
     const n = downloads.count();
     try {
       if (c.text !== undefined)
@@ -1204,6 +1212,18 @@ async function serve(
 
   type Target = z.infer<typeof targetSchema>;
   const find = (t: Target) => locate(page, t.hints as Hints);
+  /** Every match of vague hints, redacted and marked as page data: the agent picks one. */
+  const matchesAnswer = (err: AmbiguousTarget) => ({
+    matches: err.matches.map((m) => ({
+      ...m,
+      aria: redactText(m.aria),
+      row: m.row && redactText(m.row),
+      html: redactText(m.html),
+    })),
+    ...(err.visible > err.matches.length ? { more: err.visible - err.matches.length } : {}),
+    page: originOf(page.url()),
+    hint: 'pick one: "hints":{"ref":"<ref>"}, or the same hints with its "nth"',
+  });
   const marks = marksFor();
   // page text in answers sits inside markers with this nonce: the page never sees it
   const fence = pageFence(randomBytes(6).toString("hex"));
@@ -1884,6 +1904,7 @@ async function serve(
     const seen = dialogs.count();
     const files = downloads.count();
     const errs = pageErrors.count();
+    const hadTabs = new Set(stepTabs);
     const out = await act(c, wait).finally(() => overlay.after(fp.page));
     page = fp.page;
     const after = await rows();
@@ -1895,10 +1916,16 @@ async function serve(
     const got = downloads.since(files);
     // the page threw during the act: the reason a click seems to do nothing
     const thrown = pageErrors.since(errs);
+    // a tab the act opened: `page` with its index goes there; the next `open` closes it
+    const all = page.context().pages();
+    const tabs = [...stepTabs]
+      .filter((p) => !hadTabs.has(p) && !p.isClosed())
+      .map((p) => ({ index: all.indexOf(p), url: p.url() }));
     return {
       answer: {
         ...(out as object),
         changed,
+        ...(tabs.length ? { tabs } : {}),
         ...(opened.length ? { dialogs: opened } : {}),
         ...(thrown.length ? { pageErrors: thrown.slice(-5).map((e) => e.message) } : {}),
         ...(got.length ? { downloads: got } : {}),
@@ -2355,7 +2382,7 @@ async function serve(
         : given;
     // A target on no frame that the page lacks is looked for in its iframes (card fields, a
     // bank's challenge). A fill or place gives frames still loading a moment.
-    const c =
+    const framed =
       "hints" in cmd && cmd.hints && !cmd.hints.frame
         ? ({
             ...cmd,
@@ -2366,6 +2393,11 @@ async function serve(
             ),
           } as Command)
         : cmd;
+    // Plain hints that match two or more on screen: no act; the matches answer (target-matches.ts).
+    const c =
+      !h?.mark && !h?.ref && ONE_TARGET.has(framed.cmd) && "hints" in framed && framed.hints
+        ? ({ ...framed, hints: await oneTarget(page, framed.hints as Hints) } as Command)
+        : framed;
     if (overlay.enabled && LOOKED_AT.has(c.cmd) && "hints" in c && c.hints)
       await overlay.flash(
         page,
@@ -2415,12 +2447,21 @@ async function serve(
             stayed: true,
             wall: await withAccounts(wallAnswer(await looksLikeWall(page), page.url())),
           };
+        // the main frame's last document answer: a 404 or 401 page reads like any other
+        let status = 0;
+        const onDoc = (r: Response) => {
+          if (r.request().isNavigationRequest() && r.frame() === r.frame().page().mainFrame())
+            status = r.status();
+        };
+        page.context().on("response", onDoc);
         try {
           // An agent at the console picks the account: open never signs in; the wall lists them.
           await fp.open(c.url, { allowWall: opts.signInOn !== "any" || !opts.login });
         } catch (err) {
           if (!(err instanceof NeedsHuman) || (await looksLikeWall(page))?.kind !== "captcha")
             throw err;
+        } finally {
+          page.context().off("response", onDoc);
         }
         journal({ kind: "navigate" });
         asLoaded = !openedOnce;
@@ -2442,6 +2483,7 @@ async function serve(
         }
         return {
           url: page.url(),
+          ...(status >= 400 ? { status } : {}),
           ...(closedTabs ? { closedTabs } : {}),
           ...(captcha ? { captcha } : {}),
           wall: await withAccounts(wallAnswer(wall, page.url())),
@@ -2451,11 +2493,18 @@ async function serve(
         const spent = await gate("click", c, wait);
         const billing = spent ? await fillBilling() : [];
         await hands.think(page);
+        const kind = await actKind(find(c));
+        const tab = kind.tab ? tabWaiter(page, actMs) : null;
         await hands.click(find(c), { timeout: actMs, ...(c.at ? { at: c.at } : {}) });
         await settle(page);
+        await tab?.();
         journalAct(c, (target) => ({ kind: "click", target }));
+        const invalid = kind.submits ? await refusedFields(find(c)) : [];
         // A receipt only for the click that takes money; checkout or "add a card" only led there.
-        const set = billing.length ? { billing } : {};
+        const set = {
+          ...(billing.length ? { billing } : {}),
+          ...(invalid.length ? { invalid } : {}),
+        };
         if (spent?.charges) return { url: page.url(), ...set, told: await reportSpend(spent) };
         return { url: page.url(), ...set };
       }
@@ -2473,6 +2522,7 @@ async function serve(
         return { url: page.url() };
       }
       case "fill": {
+        await checkFill(find(c), c.value, actMs);
         await gate("fill", c, wait);
         await hands.think(page);
         stepTyped = await hands.type(find(c), c.value, { timeout: actMs });
@@ -2526,6 +2576,7 @@ async function serve(
         return { ok: true, secret: c.secret };
       }
       case "select": {
+        await checkSelect(find(c), c.value, actMs);
         await gate("select", c, wait);
         await hands.think(page);
         await chooseOption(find(c), c.value, actMs, hands);
@@ -2550,10 +2601,18 @@ async function serve(
         const spent = activates(c.key) ? await gate("click", c, wait) : null;
         const billing = spent ? await fillBilling() : [];
         await hands.think(page);
+        const kind = activates(c.key) ? await actKind(find(c)) : null;
+        const tab = kind?.tab ? tabWaiter(page, actMs) : null;
         await hands.press(find(c), c.key, { timeout: actMs });
         await settle(page);
+        await tab?.();
         journalAct(c, (target) => ({ kind: "press", target, key: c.key }));
-        const set = billing.length ? { billing } : {};
+        const sent = kind?.submits || (kind?.field && c.key === "Enter");
+        const invalid = sent ? await refusedFields(find(c)) : [];
+        const set = {
+          ...(billing.length ? { billing } : {}),
+          ...(invalid.length ? { invalid } : {}),
+        };
         if (spent?.charges) return { url: page.url(), ...set, told: await reportSpend(spent) };
         return { url: page.url(), ...set };
       }
@@ -3102,6 +3161,7 @@ async function serve(
             const shot = "hints" in one && missed(err) ? await takeMarks().catch(() => null) : null;
             return answer({
               failed: { at: i, cmd: one.cmd, error },
+              ...(err instanceof AmbiguousTarget ? matchesAnswer(err) : {}),
               ...(shot ? { marks: shot } : {}),
             });
           }
@@ -3220,11 +3280,19 @@ async function serve(
             ...(notes.length ? { notes } : {}),
             url: shortUrl(page.url()),
             ...(err instanceof PaymentGate ? { gate: err.gate, reason: err.reason } : {}),
-            ...(shot
-              ? { marks: shot, hint: 'act on a mark: "hints":{"mark":n}' }
-              : e.code !== "failed"
-                ? { hint: e.hint }
-                : {}),
+            ...(err instanceof AmbiguousTarget
+              ? matchesAnswer(err)
+              : shot
+                ? {
+                    marks: shot,
+                    hint:
+                      err instanceof StaleMark && "hints" in parsed && parsed.hints?.ref
+                        ? 'take aria again ({"cmd":"aria"}) for a fresh ref, or act on a mark: "hints":{"mark":n}'
+                        : 'act on a mark: "hints":{"mark":n}',
+                  }
+                : e.code !== "failed"
+                  ? { hint: e.hint }
+                  : {}),
           },
           cleanStrings,
         );

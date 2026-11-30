@@ -105,7 +105,13 @@ export function redactRow(row: string): string {
   const [head, text] = row.split(/ text=(.*)$/, 2);
   const secret =
     text !== undefined && /role=combobox|^select /.test(row) && SECRET_FIELD.test(head ?? "");
-  return redactText(secret ? `${head} text=${REDACTED}` : row);
+  // a select (or a date input) shows its value as `[value=…]`; a secret one shows the mask
+  const out = secret
+    ? `${head} text=${REDACTED}`
+    : SECRET_FIELD.test(row.split(/ (?:options|in)=/, 1)[0] ?? "")
+      ? row.replace(/ \[value=[^\]]*\]/, ` [value=${REDACTED}]`)
+      : row;
+  return redactText(out);
 }
 
 const FIELD_LINE = /^(\s*)-\s*(?:'|")?(?:textbox|searchbox|combobox)\s+"([^"]*)"[^:\n]*:/;
