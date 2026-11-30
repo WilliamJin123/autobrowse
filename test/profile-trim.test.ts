@@ -14,6 +14,7 @@ import { DISK_CACHE_BYTES, trimProfiles } from "../src/browser/profile-trim.js";
 
 const big = Buffer.alloc(1.5 * DISK_CACHE_BYTES + 1);
 const model = Buffer.alloc(200 * 1024, 7);
+const crl = Buffer.alloc(200 * 1024, 9);
 
 function profiles() {
   const root = mkdtempSync(join(tmpdir(), "trim-"));
@@ -74,6 +75,28 @@ describe("trimProfiles", () => {
       expect(readFileSync(p.ledgerFile, "utf8").trim().split("\n")).toHaveLength(2);
       const again = await trimProfiles(o);
       expect(again.cloned).toBe(0);
+    },
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "clones the component lists too (CRL sets, safety lists, password dictionaries)",
+    async () => {
+      const p = profiles();
+      for (const prof of ["a", "b"]) {
+        mkdirSync(join(p.dir, prof, "CertificateRevocation", "10938"), { recursive: true });
+        writeFileSync(join(p.dir, prof, "CertificateRevocation", "10938", "crl-set"), crl);
+      }
+      const r = await trimProfiles({
+        profilesDir: p.dir,
+        ledgerFile: p.ledgerFile,
+        alive: p.alive,
+        clone: true,
+      });
+      expect(r.cloneError).toBeNull();
+      expect(r.cloned).toBe(2);
+      expect(
+        readFileSync(join(p.dir, "b", "CertificateRevocation", "10938", "crl-set")).equals(crl),
+      ).toBe(true);
     },
   );
 });

@@ -44,7 +44,15 @@ export const CACHE_DIRS = [
 ];
 
 /** Per-profile copies of the same downloads (measured: 3.8 GB, 0.26 GB unique, 83 profiles). */
-export const SHARED_DIRS = ["component_crx_cache", "WasmTtsEngine", "OnDeviceHeadSuggestModel"];
+export const SHARED_DIRS = [
+  "component_crx_cache",
+  "WasmTtsEngine",
+  "OnDeviceHeadSuggestModel",
+  // 2026-11-30, 121 profiles: 0.9 GB, about 0.3 GB unique (CRL sets differ by version)
+  "CertificateRevocation",
+  "ActorSafetyLists",
+  "ZxcvbnData",
+];
 const MIN_CLONE_BYTES = 100 * 1024;
 
 export interface TrimReport {
