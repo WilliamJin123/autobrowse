@@ -1,25 +1,72 @@
-# Publish a tagged version to npm with no stored credential: GitHub signs the request
-# and npm checks the signature (trusted publishing), which also attaches provenance.
+# Publish to npm after every green ci run on main, with no stored credential: GitHub signs the
+# request and npm checks the signature (trusted publishing), which also attaches provenance.
+# npm's trusted publisher for the package names this repository and this workflow file.
 #
-# One-time, and only possible once the package exists: npm's trusted publisher for the
-# package points at this repository and this workflow file. The very first publish was
-# therefore a manual `npm publish`; every one after it is a tag.
+# Version: package.json's when it is ahead of npm (a minor or major bump by hand), else npm
+# latest + 1 patch. Nothing is committed back; the tag v<version> marks the released commit.
+# No package file changed since the last released tag: no release.
 name: release
 on:
-  push: { tags: ["v*"] }
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
-  id-token: write
   contents: read
+concurrency: { group: release, cancel-in-progress: false }
 jobs:
-  # the overlay host, one binary per platform, into the package (no compiler on the user's machine)
-  overlay:
-    uses: ./.github/workflows/overlay.yml
-  publish:
-    needs: overlay
+  plan:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - id: plan
+        run: |
+          sha="$(git rev-parse HEAD)"
+          name="$(node -p 'require("./package.json").name')"
+          mine="$(node -p 'require("./package.json").version')"
+          latest="$(npm view "$name" version 2>/dev/null || echo 0.0.0)"
+          version="$(node -e '
+            const [a, b] = process.argv.slice(1).map((v) => v.split(".").map(Number));
+            const ahead = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+            console.log(ahead > 0 ? a.join(".") : [b[0], b[1], b[2] + 1].join("."));
+          ' "$mine" "$latest")"
+          release=true
+          # paths that reach the package (build inputs included); tests, docs and CI do not
+          if git rev-parse -q --verify "refs/tags/v$latest" >/dev/null &&
+            git diff --quiet "v$latest" "$sha" -- src ui assets vendor evals native scripts bin .claude/skills package.json pnpm-lock.yaml tsconfig.json README.md LICENSE.md; then
+            release=false
+          fi
+          echo "npm $latest, package.json $mine, next $version, release $release"
+          { echo "sha=$sha"; echo "version=$version"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+  # the overlay host, one binary per platform, into the package (no compiler on the user's machine)
+  overlay:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/overlay.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+  publish:
+    needs: [plan, overlay]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # trusted publishing
+      contents: write # the release tag
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -41,16 +88,11 @@ jobs:
         run: |
           npm pack --dry-run 2>&1 | grep overlay-host
           test "$(npm pack --dry-run 2>&1 | grep -c overlay-host)" -eq 6
-      # A tag for a version already on npm is history, not a release: stop quietly.
-      - id: published
-        run: |
-          name="$(node -p 'require("./package.json").name')"
-          v="$(node -p 'require("./package.json").version')"
-          if npm view "$name@$v" version >/dev/null 2>&1; then
-            echo "$name@$v is already on npm"; echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+      # in the runner only; nothing is committed back
+      - run: npm version "$VERSION" --no-git-tag-version
       # Trusted publishing needs a recent npm; the one bundled with node may predate it.
-      - if: steps.published.outputs.skip != 'true'
-        run: npm install -g npm@latest
-      - if: steps.published.outputs.skip != 'true'
-        run: npm publish --access public
+      - run: npm install -g npm@latest
+      - run: npm publish --access public
+      - run: |
+          git tag "v$VERSION" "$SHA"
+          git push origin "v$VERSION"

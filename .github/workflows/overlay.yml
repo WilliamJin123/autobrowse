@@ -10,6 +10,8 @@ on:
       - src/explore/overlay*.ts
       - .github/workflows/overlay.yml
   workflow_call:
+    inputs:
+      ref: { type: string, default: "" } # release builds the green commit, not main's tip
   workflow_dispatch:
 jobs:
   host:
@@ -27,6 +29,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
