@@ -25,6 +25,10 @@ describe("hubJobOf", () => {
     expect(hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", WREN_JOB_NEXT: "soon" })).toEqual({
       name: "capture",
     });
+    // the host agent's names win over command-run's
+    expect(
+      hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", JOB_EVERY: "every 5m", WREN_JOB_EVERY: "old" }),
+    ).toEqual({ name: "capture", every: "every 5m" });
     expect(hubJobOf({ XPC_SERVICE_NAME: "com.wren.internships" })).toBeNull();
     expect(hubJobOf({})).toBeNull();
   });

@@ -39,8 +39,9 @@ export interface HubJob {
 export function hubJobOf(env: NodeJS.ProcessEnv = process.env): HubJob | null {
   const name = /^job:([^/]+)\//.exec(jobOfEnv(env) ?? "")?.[1];
   if (!name) return null;
-  const every = env.WREN_JOB_EVERY?.trim();
-  const next = env.WREN_JOB_NEXT?.trim();
+  // JOB_*: wren's host agent; WREN_JOB_*: command-run.mjs until the swap
+  const every = (env.JOB_EVERY ?? env.WREN_JOB_EVERY)?.trim();
+  const next = (env.JOB_NEXT ?? env.WREN_JOB_NEXT)?.trim();
   return {
     name,
     ...(every ? { every } : {}),
