@@ -924,6 +924,21 @@ program
       console.log(`${o.dry ? "orphan" : "stopped"} ${x.profile} (pid ${x.pid})`);
   });
 program
+  .command("load")
+  .description(
+    "Browsers on any profile folder (with the job that launched each) and OS memory, for a host scheduler",
+  )
+  .option("--json", "as JSON")
+  .action(async (o: { json?: boolean }) => {
+    const { loadNow } = await import("../browser/load.js");
+    const v = await loadNow();
+    if (o.json) return console.log(JSON.stringify(v));
+    console.log(
+      `memory ${v.memory.level}, ${v.memory.freePct ?? "?"}% free; ${v.browsers.length} browsers`,
+    );
+    for (const b of v.browsers) console.log(`${b.pid}  ${b.job ?? "-"}  ${b.dir}`);
+  });
+program
   .command("trim")
   .description(
     "Free disk in closed browser profiles: caches over 200 MB go, shared component files become one APFS copy; cookies and storage untouched (the desk does this daily)",

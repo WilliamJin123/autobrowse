@@ -103,6 +103,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["fingerprint", "How a browser looks to bot checks"],
       ["browsers", "Our browsers and explore servers: owner, memory, stop one"],
       ["reap", "Stop browsers whose owner died"],
+      ["load", "Browsers on any profile and memory, for a host scheduler"],
       ["shots", "Screenshots kept in the bucket"],
       ["desktop", "Apps, menus and dialogs outside the browser"],
       ["langfuse", "Langfuse as the trace back end"],
