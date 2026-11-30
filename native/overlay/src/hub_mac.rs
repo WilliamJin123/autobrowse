@@ -37,6 +37,9 @@ const VERSION: u64 = 1;
 const LINE_MAX: u64 = 1_000_000;
 /// The hub quits this long after it goes idle (`Hub::idle`).
 const IDLE: Duration = Duration::from_secs(30);
+/// toast window: two lines of reason; taller only for a longer one
+const TOAST_H: f64 = 96.0;
+const TOAST_MAX_H: f64 = 360.0;
 
 enum Ev {
     Join(u64, UnixStream),
@@ -170,6 +173,8 @@ struct Hub {
     toast_web: WebView,
     toast_page: String,
     toast_for: Option<String>,
+    /// the toast page's own height: it grows to show the whole reason
+    toast_h: f64,
     /// conn → session id
     conns: HashMap<u64, String>,
     /// pending writers before `add`
@@ -517,6 +522,7 @@ impl Hub {
             .toast_web
             .load_html(&self.toast_page.replace("\"__TOAST__\"", &data));
         self.toast_for = Some(id.to_string());
+        self.toast_h = TOAST_H;
         self.place_toast();
         self.toast.orderFrontRegardless();
         let app = NSApplication::sharedApplication(self.mtm);
@@ -530,6 +536,11 @@ impl Hub {
         let o: Value = serde_json::from_str(&s).unwrap_or(Value::Null);
         let Some(id) = self.toast_for.clone() else { return };
         match o.get("t").and_then(Value::as_str) {
+            Some("size") => {
+                let h = o.get("h").and_then(Value::as_f64).unwrap_or(TOAST_H);
+                self.toast_h = h.clamp(TOAST_H, TOAST_MAX_H);
+                self.place_toast();
+            }
             Some("open") => {
                 self.front(Some(&id));
                 self.tell(&id, json!({"t": "opened"}));
@@ -743,7 +754,7 @@ impl Hub {
         let screen = self.win.screen().or_else(|| NSScreen::mainScreen(self.mtm));
         let Some(screen) = screen else { return };
         let v = screen.visibleFrame();
-        let (w, h) = (380.0, 96.0);
+        let (w, h) = (380.0, self.toast_h);
         let r = NSRect::new(
             NSPoint::new(v.origin.x + v.size.width - w - 12.0, v.origin.y + v.size.height - h - 12.0),
             NSSize::new(w, h),
@@ -996,6 +1007,7 @@ pub fn run() {
             toast_web,
             toast_page,
             toast_for: None,
+            toast_h: TOAST_H,
             conns: HashMap::new(),
             fresh: HashMap::new(),
             sessions: HashMap::new(),

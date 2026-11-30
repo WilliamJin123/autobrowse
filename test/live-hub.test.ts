@@ -1,8 +1,8 @@
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { type HubAdd, joinHub } from "../src/browser/live-hub.js";
+import { type HubAdd, hubPages, joinHub } from "../src/browser/live-hub.js";
 import type { HostEvent } from "../src/explore/overlay-host.js";
 import { fakeHub, until } from "./hub-fixture.js";
 
@@ -19,6 +19,16 @@ describe("live hub link", () => {
   afterEach(async () => {
     for (const h of hubs.splice(0)) await h.stop();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("copies the hub's pages beside its socket, whole, and twice over", () => {
+    const sock = sockIn();
+    const page = hubPages(join(sock, ".."));
+    expect(page).toBe(join(dir, "hub.html"));
+    expect(hubPages(dir)).toBe(page);
+    // no temp file left; the app reads nothing from the repo
+    expect(readdirSync(dir).sort()).toEqual(["hub.html", "toast.html"]);
+    expect(readFileSync(page, "utf8")).toContain("HUB_KEYS");
   });
 
   it("starts a hub when a person is needed, joins, and sends what the live view says", async () => {

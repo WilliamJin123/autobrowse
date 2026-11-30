@@ -137,9 +137,15 @@ describe("live view session", () => {
 
   async function start(
     onWindow?: (urls: string[]) => Promise<string | null>,
-    o: { touch?: boolean; noCdp?: boolean; profileDir?: string; readOnly?: boolean } = {},
+    o: {
+      touch?: boolean;
+      noCdp?: boolean;
+      profileDir?: string;
+      readOnly?: boolean;
+      browser?: Browser;
+    } = {},
   ) {
-    context = await browser.newContext(o.touch ? { hasTouch: true } : {});
+    context = await (o.browser ?? browser).newContext(o.touch ? { hasTouch: true } : {});
     page = await context.newPage();
     // Firefox and WebKit have no CDP session: same refusal, Chromium's speed
     if (o.noCdp) context.newCDPSession = () => Promise.reject(new Error("no CDP"));
@@ -377,6 +383,119 @@ describe("live view session", () => {
     }
   });
 
+  it("fills a view narrower than Chrome's 500 px window: the frame reaches the bottom", async () => {
+    // full Chrome: the headless shell never clamps its window, a real run's Chrome does
+    const chrome = await chromium.launch({ channel: "chromium" });
+    try {
+      const lv = await start(undefined, { browser: chrome });
+      // a moving part: cast frames keep coming (a static page shows only the first screenshot)
+      await page.setContent(
+        "<style>@keyframes s{to{transform:rotate(1turn)}}</style><body style=margin:0;background:rgb(0,128,0)><i style='position:fixed;right:9px;top:9px;width:9px;height:9px;background:#fff;animation:s 1s linear infinite'></i>",
+      );
+      const v = await (
+        await browser.newContext({ viewport: { width: 420, height: 600 } })
+      ).newPage();
+      await v.goto(`http://127.0.0.1:${lv.port}/?k=${lv.token}`);
+      app.emit({ t: "visible", on: true });
+      await v.waitForFunction(() => document.getElementById("cover")?.classList.contains("hide"));
+      await expect
+        .poll(
+          async () => {
+            const sw = await v.evaluate(() => document.getElementById("stage")?.clientWidth ?? 0);
+            return (await page.evaluate(() => innerWidth)) === sw && sw < 500;
+          },
+          { timeout: 5_000 },
+        )
+        .toBe(true);
+      // window bounds after the override widened the cast to 500 px: a short frame, a bare band at the bottom
+      const bottom = () =>
+        v.evaluate(() => {
+          const c = document.getElementById("c") as HTMLCanvasElement;
+          const [r = 0, g = 0, , a = 0] =
+            c.getContext("2d")?.getImageData(4, c.height - 3, 1, 1).data ?? [];
+          return a === 255 && g > 100 && r < 20; // JPEG: near, not exact
+        });
+      await new Promise((r) => setTimeout(r, 800));
+      await expect.poll(bottom, { timeout: 5_000 }).toBe(true);
+      await v.context().close();
+    } finally {
+      await live?.close();
+      live = null;
+      await chrome.close();
+    }
+  });
+
+  it("sizes the page to a wide hub pane and keeps that size", async () => {
+    const lv = await start();
+    await page.setContent("<body style=margin:0><p style=text-align:center>static</p>");
+    const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const hub = await shell.newPage();
+      await hub.setContent(
+        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:560px;height:640px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+      );
+      const pane = await (await hub.$("#p"))?.contentFrame();
+      if (!pane) throw new Error("no pane");
+      await pane.waitForFunction(() => document.getElementById("strip"));
+      app.emit({ t: "visible", on: true });
+      // the hub's first word: a pane among others that sizes its page; the viewer sends size, then visible
+      await hub.evaluate(() =>
+        window.frames[0]?.postMessage(
+          { hub: { t: "embed", tile: false, bare: true, on: true } },
+          "*",
+        ),
+      );
+      const fits = async () => {
+        const sw = await pane.evaluate(() => document.getElementById("stage")?.clientWidth ?? 0);
+        return (await page.evaluate(() => innerWidth)) === sw && sw > 0;
+      };
+      await expect.poll(fits, { timeout: 5_000 }).toBe(true);
+      // and holds it: no late size from a cast puts the old one back
+      await new Promise((r) => setTimeout(r, 800));
+      expect(await fits()).toBe(true);
+    } finally {
+      await shell.close();
+    }
+  });
+
+  it("zooms a narrow first pane: the page takes the pane's shape at 480 wide, scaled down", async () => {
+    const lv = await start();
+    await page.setContent("<body style=margin:0><p>static</p>");
+    const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const hub = await shell.newPage();
+      await hub.setContent(
+        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:360px;height:500px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+      );
+      const pane = await (await hub.$("#p"))?.contentFrame();
+      if (!pane) throw new Error("no pane");
+      await pane.waitForFunction(() => document.getElementById("strip"));
+      app.emit({ t: "visible", on: true });
+      await hub.evaluate(() =>
+        window.frames[0]?.postMessage(
+          { hub: { t: "embed", tile: true, zoom: 480, bare: true, on: true } },
+          "*",
+        ),
+      );
+      const [sw, sh] = (await pane.evaluate("[stage.clientWidth, stage.clientHeight]")) as number[];
+      const want = [480, Math.round(((sh ?? 0) * 480) / (sw ?? 1))];
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual(want);
+      // the frame fills the pane: one scale, no bands
+      await expect
+        .poll(async () => {
+          const [z, x, y] = (await pane.evaluate("[zs(), ox(), oy()]")) as number[];
+          return [
+            Math.abs((z ?? 0) * 480 - (sw ?? 0)) < 1,
+            Math.abs(x ?? 9) < 1,
+            Math.abs(y ?? 9) < 1,
+          ];
+        })
+        .toEqual([true, true, true]);
+    } finally {
+      await shell.close();
+    }
+  });
+
   it("clicks in a half-size hub tile: the page keeps its size; select, dialog, overlay scale", async () => {
     const lv = await start();
     watchDialogs(context);
@@ -399,7 +518,10 @@ describe("live view session", () => {
       if (!pane) throw new Error("no pane");
       await pane.waitForFunction(() => document.getElementById("strip"));
       await hub.evaluate(() =>
-        window.frames[0]?.postMessage({ hub: { t: "embed", tile: true, on: true } }, "*"),
+        window.frames[0]?.postMessage(
+          { hub: { t: "embed", tile: true, bare: true, on: true } },
+          "*",
+        ),
       );
       app.emit({ t: "visible", on: true });
       await pane.waitForFunction(() =>
@@ -419,7 +541,12 @@ describe("live view session", () => {
       const at = await place();
       expect(at.z).toBeLessThan(0.6);
       expect(at.z).toBeGreaterThan(0.3);
-      // a tile never resizes the page
+      // a narrow tile never resizes the page; one bar: the hub's pane header
+      expect(
+        await pane.evaluate(
+          () => getComputedStyle(document.getElementById("strip") as HTMLElement).display,
+        ),
+      ).toBe("none");
       expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual(size);
       // a click lands on the page point under the pointer
       await hub.mouse.click(at.x + 300 * at.z, at.y + 200 * at.z);

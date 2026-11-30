@@ -397,8 +397,33 @@ export async function startLiveView(
       if (v.on && tabOf(v) === t && v.ws.bufferedAmount < BACKLOG) v.ws.send(buf);
   };
 
-  /** Frames flow for each tab a view shows, while that view is on screen; the size its biggest view needs. */
+  /** Casts and resizes run one at a time, in order. */
   let streamQ: Promise<void> = Promise.resolve();
+  /** The size the views last asked for; `view` takes it inside the stream queue. */
+  let wanted = view;
+  /**
+   * One queue job: casts stop, every tab resizes, casts restart. A capture in flight while the
+   * metrics change brings the old size back (page at 1280 under a 510 view) or keeps the old paint.
+   */
+  const resize = (): Promise<void> => {
+    streamQ = streamQ.then(async () => {
+      if (wanted.w === view.w && wanted.h === view.h) return;
+      for (const t of streaming.keys()) await stopCast(t);
+      streaming.clear();
+      view = wanted;
+      await Promise.all(tabs.map(sizeTab));
+      // one size for frames, clicks and overlay; the overlay re-places on `moved`
+      send({ t: "view", w: view.w, h: view.h });
+      for (const fn of ov.fns) fn({ t: "moved" } as HostEvent);
+    });
+    return stream();
+  };
+  const stopCast = async (t: Tab) => {
+    if (t.cdp) await t.cdp.send("Page.stopScreencast").catch(() => undefined);
+    else await t.page.screencast.stop().catch(() => undefined);
+  };
+
+  /** Frames flow for each tab a view shows, while that view is on screen; the size its biggest view needs. */
   const stream = (): Promise<void> => {
     streamQ = streamQ.then(async () => {
       const full = streamSize(view, opts.scale);
@@ -426,8 +451,7 @@ export async function startLiveView(
           continue;
         }
         streaming.delete(t);
-        if (t.cdp) await t.cdp.send("Page.stopScreencast").catch(() => undefined);
-        else await t.page.screencast.stop().catch(() => undefined);
+        await stopCast(t);
       }
       for (const [t, size] of want) {
         if (!tabs.includes(t)) continue;
@@ -521,6 +545,15 @@ export async function startLiveView(
     if (opts.fixed) return; // the device's own viewport, set at launch
     await t.page.setViewportSize({ width: view.w, height: view.h }).catch(() => undefined);
     if (!t.cdp) return;
+    // window first: Chrome clamps it to 500 px wide, and bounds set after the override widen the cast surface past the view
+    const w = await t.cdp.send("Browser.getWindowForTarget").catch(() => null);
+    if (w)
+      await t.cdp
+        .send("Browser.setWindowBounds", {
+          windowId: w.windowId,
+          bounds: { width: view.w, height: view.h + CHROME_TOP },
+        })
+        .catch(() => undefined);
     // Playwright's resize sets screen to the viewport: put the fingerprint's back
     await t.cdp
       .send("Emulation.setDeviceMetricsOverride", {
@@ -532,14 +565,6 @@ export async function startLiveView(
         screenHeight: opts.screen.height,
       })
       .catch(() => undefined);
-    const w = await t.cdp.send("Browser.getWindowForTarget").catch(() => null);
-    if (w)
-      await t.cdp
-        .send("Browser.setWindowBounds", {
-          windowId: w.windowId,
-          bounds: { width: view.w, height: view.h + CHROME_TOP },
-        })
-        .catch(() => undefined);
   };
 
   const worldOf = async (t: Tab): Promise<number | null> => {
@@ -776,16 +801,12 @@ export async function startLiveView(
         void stream();
         return;
       case "size": {
-        if (opts.fixed || v.tile) return;
+        // a tile sizes only as a zoom pane (the hub's narrow first pane)
+        if (opts.fixed || (v.tile && m.zoom !== true)) return;
         const next = fitViewport({ w: num(m.w), h: num(m.h) }, opts.screen);
-        if (next.w === view.w && next.h === view.h) return;
-        view = next;
-        void Promise.all(tabs.map(sizeTab)).then(() => {
-          // one size for frames, clicks and overlay; the overlay re-places on `moved`
-          send({ t: "view", w: view.w, h: view.h });
-          for (const fn of ov.fns) fn({ t: "moved" } as HostEvent);
-          return stream();
-        });
+        if (next.w === wanted.w && next.h === wanted.h) return;
+        wanted = next;
+        void resize();
         return;
       }
       case "visible":

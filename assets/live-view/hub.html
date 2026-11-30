@@ -13,6 +13,7 @@ html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
 button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.fill{fill:currentColor;stroke:none}
 #top{position:absolute;inset:0 0 auto 0;height:38px;display:flex;align-items:center;gap:6px;padding:0 10px 0 80px;background:var(--bar)}
 #top .sp{flex:1;align-self:stretch}
 .nb{height:26px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;color:var(--mut);transition:background-color .15s,color .15s}
@@ -21,6 +22,8 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #seg{display:flex;margin:0;border:0;min-width:0;padding:2px;border-radius:8px;background:var(--seg)}
 #seg button{height:22px;padding:0 9px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
 #seg button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#unmax{max-width:0;padding:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:500;pointer-events:none;transition:max-width .15s cubic-bezier(.16,1,.3,1),padding .15s cubic-bezier(.16,1,.3,1),opacity .1s,background-color .15s,color .15s}
+.maxed #unmax{max-width:120px;padding:0 8px 0 6px;opacity:1;pointer-events:auto;transition-duration:.2s,.2s,.15s,.15s,.15s}
 #pauseall{padding:0 10px;font-size:12px;font-weight:500;background:var(--btn);color:var(--fg)}
 #pauseall:disabled{opacity:.4}
 #main{position:absolute;inset:38px 0 0 0;display:flex}
@@ -33,22 +36,24 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row.needs{background:var(--needs);color:var(--needsfg)}
 .row.ended{opacity:.45}
 .row.out{opacity:0}
-.row .site{font-weight:600;min-width:0;overflow-wrap:anywhere;display:flex;align-items:center;gap:6px}
-.row .site .ic{width:13px;height:13px;color:var(--mut)}
-.row .meta{grid-column:1;color:var(--mut);font-size:12px;display:flex;gap:6px;align-items:center;min-width:0}
-.row .meta .w{white-space:nowrap}
+.row .site{font-weight:600;min-width:0;overflow-wrap:break-word}
+/* inline: a wrapped name starts on the row's text edge */
+.row .site .ic{width:13px;height:13px;color:var(--mut);display:inline-block;vertical-align:-2px;margin-right:5px}
+.row .meta{grid-column:1/-1;color:var(--mut);font-size:12px;display:flex;gap:6px;align-items:center;min-width:0;white-space:nowrap}
 .row.needs .meta{color:inherit;opacity:.8}
-.row .why{grid-column:1/-1;font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.row .why{grid-column:1/-1;font-size:12px;font-weight:500;overflow-wrap:anywhere;white-space:pre-line}
 .row .why:empty{display:none}
-.row .title{grid-column:1/-1;color:var(--mut);font-size:12px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .title{grid-column:1/-1;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
 .row .title:empty{display:none}
-.row .acts{grid-row:1/3;grid-column:2;display:flex;align-items:center;gap:2px}
+/* beside the name, never over the meta line; the negative margin keeps the name line's height */
+.row .acts{grid-row:1;grid-column:2;align-self:start;display:flex;align-items:center;gap:2px;margin:-4px -2px -4px 0}
 .row .t{font-variant-numeric:tabular-nums}
 .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
 .dot.work{animation:breathe 1.8s ease-in-out infinite}
 .dot.held{background:var(--held);border-radius:2px}
 .dot.idle{background:var(--mut);opacity:.6}
 .dot.needs{background:currentColor}
+.ph .dot.needs{background:var(--needsfg)}
 @keyframes breathe{50%{opacity:.35}}
 .rb{height:24px;padding:0 9px;border-radius:7px;background:var(--btn);font-size:12px;font-weight:500;color:var(--fg);transition:background-color .15s}
 .rb:hover{background:var(--btnh)}
@@ -66,7 +71,9 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .pane.drop::before{content:"";position:absolute;inset:0;background:var(--drop);z-index:2;pointer-events:none}
 .ph{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--bar);font-size:12px}
 .single .ph{display:none}
-.ph .nm{font-weight:600;white-space:nowrap}
+.ph .nm{font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:0;max-width:50%;overflow:hidden}
+.ph .nm.cut{-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)}
+.ph .dot{margin-right:1px}
 .ph .tt{flex:1;min-width:0;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
 .ph .rb.ico{width:22px;height:22px}
 .pane iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
@@ -88,6 +95,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 <div id="top">
   <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Show or hide sessions (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
   <div class="sp" id="drag"></div>
+  <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
     <button type="button" data-l="focus" title="Focus (⌃⌘1)" aria-pressed="true">Focus</button>
     <button type="button" data-l="split" title="Split (⌃⌘2)" aria-pressed="false">Split</button>
@@ -100,15 +108,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
   <nav id="side" aria-label="Sessions"><ul id="list"></ul></nav>
   <div id="stage" class="single">
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s">A session shows here when it starts. Runs nobody opens cost nothing.</div></div>
-    <div id="keys" role="dialog" aria-label="Keys">
-      <kbd>⌘\</kbd><span>Sessions</span>
-      <kbd>⌃⌘1 2 3</kbd><span>Focus, Split, Grid</span>
-      <kbd>⌘⌥ arrows</kbd><span>Next pane</span>
-      <kbd>⌘⇧↩</kbd><span>Maximize a pane</span>
-      <kbd>⌘⌥1–9</kbd><span>Session by row</span>
-      <kbd>⌘⇧T</kbd><span>Own window, dock back</span>
-      <kbd>⌘⇧P</kbd><span>Pause all</span>
-    </div>
+    <div id="keys" role="dialog" aria-label="Keys"></div>
   </div>
 </div>
 <script>
@@ -119,8 +119,8 @@ const app = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.st
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const CAP = { focus: 1, split: 2, grid: 9 };
 const ICON = {
-  pause: '<path d="M6 4v8M10 4v8"/>',
-  play: '<path d="M5.5 3.5v9l7-4.5z"/>',
+  pause: '<rect x="4.25" y="3.25" width="2.6" height="9.5" rx=".9"/><rect x="9.15" y="3.25" width="2.6" height="9.5" rx=".9"/>',
+  play: '<path d="M5 3.3v9.4a.7.7 0 0 0 1.07.6l7.3-4.7a.7.7 0 0 0 0-1.2L6.07 2.7A.7.7 0 0 0 5 3.3z"/>',
   win: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6h12"/>',
   tear: '<path d="M9 2.5h4.5V7M13.5 2.5 8 8M6.5 3.5H4A1.5 1.5 0 0 0 2.5 5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5"/>',
   max: '<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>',
@@ -128,7 +128,12 @@ const ICON = {
   x: '<path d="M4 4l8 8M12 4l-8 8"/>',
   eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
 };
-const icon = (n) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
+const FILLED = new Set(['pause', 'play']);
+const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
+/** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
+const HUB_KEYS = [['Sessions', ['⌘', '\\']], ['Focus, Split, Grid', ['⌃', '⌘', '1–3']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause all', ['⌘', '⇧', 'P']]];
+/** a pane this wide or wider sizes its page; a narrower one scales it (pages under this go phone layout) */
+const SIZE_MIN = 480;
 
 // --- state ------------------------------------------------------------------------
 /** id → row from the app; plus `ended` (ms) once the session left */
@@ -219,22 +224,41 @@ function setLayout(l) {
   fill(); render();
 }
 /** bento cells, in fractions of the stage */
-function rects(n) {
+/** a page's usual shape (1280x800) */
+const PAGE = 1.6;
+function rects(n, W = stage.clientWidth, H = stage.clientHeight) {
   if (n <= 1) return [[0, 0, 1, 1]];
   if (n === 2) return [[0, 0, .5, 1], [.5, 0, .5, 1]];
   if (n === 3) return [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]];
   if (n === 4) return [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]];
-  const cols = 3, rowsN = Math.ceil(n / cols), out = [];
+  // the column count whose tiles show the most page (a page keeps its shape in a tile)
+  let cols = 3, best = -1;
+  for (let c = 2; c <= 4; c++) {
+    const rn = Math.ceil(n / c);
+    let shown = 0;
+    for (let r = 0; r < rn; r++) {
+      const inRow = Math.min(c, n - r * c), w = W / inRow, h = H / rn;
+      shown += inRow * Math.min(w, h * PAGE) * Math.min(h, w / PAGE);
+    }
+    if (shown > best + 1) { best = shown; cols = c; }
+  }
+  const rowsN = Math.ceil(n / cols), out = [];
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), c = i - r * cols;
     out.push([c / inRow, r / rowsN, 1 / inRow, 1 / rowsN]);
   }
   return out;
 }
-/** what a pane's viewer needs: tiles scale frames and never resize the page; one full pane sets the viewport */
+/** what a pane's viewer needs: tiles scale frames; one full pane sets the viewport; a narrow first pane zooms out */
 function embedOf(key) {
   const i = cells.indexOf(key), single = max ? i === cur : cells.length === 1 && layout === 'focus';
-  return { t: 'embed', tile: i < 0 ? true : !single, on: hubOn && i >= 0 && (!max || i === cur) };
+  // a session's first pane, wide enough, sizes its page as a split browser does; a second view of it only scales
+  const first = !key.includes('#') && cells.findIndex((k) => idOf(k) === idOf(key)) === i;
+  const w = panes.get(key)?.w ?? 0, owns = i >= 0 && !max && first && w > 0;
+  const sizes = i >= 0 && (single || (owns && w >= SIZE_MIN));
+  // under SIZE_MIN: page at SIZE_MIN wide, the pane's shape, scaled down (no phone layout, no bands)
+  const zoom = owns && w < SIZE_MIN ? SIZE_MIN : 0;
+  return { t: 'embed', tile: !sizes, zoom, bare: !single, on: hubOn && i >= 0 && (!max || i === cur), keys: HUB_KEYS };
 }
 
 // --- panes -------------------------------------------------------------------------
@@ -244,7 +268,7 @@ function pane(key) {
   if (p) return p;
   const el = document.createElement('div');
   el.className = 'pane';
-  el.innerHTML = `<div class="ph" draggable="true"><span class="nm"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div>`;
+  el.innerHTML = `<div class="ph" draggable="true"><span class="dot idle"></span><span class="nm"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div>`;
   const frame = document.createElement('iframe');
   // the viewer keeps its own token, Host and Origin checks: the frame's origin is the session's
   const u = new URL(r.url);
@@ -321,8 +345,10 @@ function render() {
   for (const b of $('seg').children) b.setAttribute('aria-pressed', String(b.dataset.l === layout));
   const single = max || (cells.length <= 1 && layout === 'focus');
   stage.classList.toggle('single', single);
+  document.documentElement.classList.toggle('maxed', max);
+  $('unmax').tabIndex = max ? 0 : -1;
   stage.classList.toggle('grid', !single);
-  $('pauseall').disabled = ![...rows.values()].some((r) => r.pausable && !r.ended && !r.moved);
+  $('pauseall').disabled = ![...rows.values()].some((r) => canPause(r) && !r.ended && !r.moved);
   renderRows();
   // panes
   const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : 6;
@@ -331,8 +357,13 @@ function render() {
     const p = pane(key);
     const r = rows.get(idOf(key));
     p.at = Date.now();
-    p.el.querySelector('.nm').textContent = r.site;
+    p.el.querySelector('.nm').textContent = r.site || 'session';
+    p.el.querySelector('.ph .dot').className = `dot ${stateOf(r)[0]}`;
+    p.w = max ? W : Math.round(R[i][2] * W);
     p.el.querySelector('.tt').textContent = p.title || r.state?.title || '';
+    // the bar is one line: the whole name and title on hover
+    p.el.querySelector('.ph').title = `${r.site || 'session'} · ${p.title || r.state?.title || ''}`;
+    const nm = p.el.querySelector('.nm'); nm.classList.toggle('cut', nm.scrollWidth > nm.clientWidth);
     p.el.classList.toggle('cur', i === cur && cells.length > 1);
     const hidden = max && i !== cur;
     p.el.classList.toggle('off', hidden);
@@ -355,7 +386,9 @@ function render() {
     : 'A session shows here when it starts. Runs nobody opens cost nothing.';
 }
 
-const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
+const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
+/** Pause reaches only an attached agent; an idle session has none to hold */
+const canPause = (r) => r.pausable && !!(r.state?.agent || r.state?.held);
 function stateOf(r) {
   if (r.ended) return ['idle', 'Ended'];
   if (r.moved) return ['idle', 'In Chrome'];
@@ -363,7 +396,8 @@ function stateOf(r) {
   if (r.lazy && !r.url) return ['idle', 'Not watched'];
   if (r.state?.held) return ['held', 'Paused'];
   if (r.state?.agent) return ['work', 'Working'];
-  return ['idle', r.url ? 'Live' : 'Starting'];
+  // an agent session with no step running is idle; a watched run streams
+  return ['idle', !r.url ? 'Starting' : r.pausable ? 'Idle' : 'Live'];
 }
 function renderRows() {
   const ids = sorted();
@@ -378,7 +412,7 @@ function renderRows() {
     if (!el) {
       el = document.createElement('li');
       el.className = 'row'; el.dataset.id = id; el.tabIndex = 0; el.draggable = true;
-      el.innerHTML = '<div class="site"></div><div class="acts"></div><div class="meta"></div><div class="why"></div><div class="title"></div>';
+      el.innerHTML = '<div class="site" dir="auto"></div><div class="acts"></div><div class="meta"></div><div class="why" dir="auto"></div><div class="title" dir="auto"></div>';
       el.addEventListener('click', (e) => { const a = e.target.closest('button')?.dataset.a; if (a) act(id, a); else show(id); });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) show(id); });
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', `row:${id}`); e.dataTransfer.effectAllowed = 'move'; });
@@ -391,19 +425,21 @@ function renderRows() {
     el.classList.toggle('ended', !!r.ended);
     el.classList.toggle('on', onIds.has(id) && hubOn);
     el.querySelector('.site').innerHTML = (r.torn ? icon('win') : r.lazy ? icon('eye') : '');
-    el.querySelector('.site').append(document.createTextNode(r.site || 'session'));
-    el.querySelector('.meta').innerHTML = `<span class="dot ${dot}"></span><span class="w"></span><span>·</span><span class="t" data-since="${Number(r.since) || 0}"></span><span>·</span><span class="k"></span>`;
+    for (const part of (r.site || 'session').split(/(?<=[./_-])/)) el.querySelector('.site').append(part, document.createElement('wbr'));
+    // a part with no value drops out with its dot: no "0" time (epoch), no trailing "·"
+    const since = Number(r.since) > 0 ? Number(r.since) : 0;
+    el.querySelector('.meta').innerHTML = `<span class="dot ${dot}"></span><span class="w"></span>${since ? `<span>·</span><span class="t" data-since="${since}"></span>` : ''}${r.kind ? '<span>·</span><span class="k"></span>' : ''}`;
     el.querySelector('.meta .w').textContent = word;
     el.querySelector('.why').textContent = r.needs && !r.ended ? r.needs : '';
-    el.querySelector('.meta .t').textContent = ago(r.since);
-    el.querySelector('.meta .k').textContent = r.kind || '';
+    if (since) el.querySelector('.meta .t').textContent = ago(since);
+    if (r.kind) el.querySelector('.meta .k').textContent = r.kind;
     el.querySelector('.title').textContent = r.state?.title || '';
     const acts = el.querySelector('.acts');
     let html = '';
     if (r.ended) html = '';
     else if (r.moved) html = r.back ? '<button type="button" class="rb" data-a="back">Bring back</button>' : '';
     else if (r.lazy && !r.url) html = '<button type="button" class="rb" data-a="watch">Open</button>';
-    else if (r.pausable) html = `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
+    else if (canPause(r)) html = `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
     if (acts.dataset.h !== html) { acts.innerHTML = html; acts.dataset.h = html; }
   });
   if (!ids.length && !$('sideempty')) list.insertAdjacentHTML('beforeend', '<div id="sideempty">No sessions yet.</div>');
@@ -489,7 +525,7 @@ addEventListener('message', (e) => {
   if (!hit) return;
   const [k, p] = hit;
   if (m.t === 'focus') { const i = cells.indexOf(k); if (i >= 0 && i !== cur) { cur = i; render(); } }
-  else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; }
+  else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; const ph = p.el.querySelector('.ph'); ph.title = `${ph.title.split(' · ')[0]} · ${m.text}`; }
   else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
   else if (m.t === 'key') key(m);
 });
@@ -498,8 +534,18 @@ addEventListener('message', (e) => {
 $('sidebtn').addEventListener('click', () => key({ code: 'Backslash' }));
 for (const b of $('seg').children) b.addEventListener('click', () => setLayout(b.dataset.l));
 $('pauseall').addEventListener('click', () => app({ t: 'pause-all' }));
+$('unmax').addEventListener('click', () => { if (max) toggleMax(); });
+for (const [label, combo] of HUB_KEYS) {
+  const k = document.createElement('kbd'); k.textContent = combo.join('');
+  const s = document.createElement('span'); s.textContent = label;
+  $('keys').append(k, s);
+}
 function keys(on = !$('keys').classList.contains('on')) { $('keys').classList.toggle('on', on); $('keysbtn').setAttribute('aria-expanded', String(on)); }
-$('keysbtn').addEventListener('click', () => keys());
+$('keysbtn').addEventListener('click', () => {
+  const p = panes.get(cells[cur]);
+  // one sheet: the pane's lists its keys and the hub's
+  if (p) { keys(false); p.frame.contentWindow?.postMessage({ hub: { t: 'keys' } }, '*'); } else keys();
+});
 // the bar drags the window; a double click zooms it
 for (const el of [$('top'), $('drag')]) {
   el.addEventListener('mousedown', (e) => { if (e.target === e.currentTarget && e.button === 0 && e.detail === 1) app({ t: 'drag' }); });

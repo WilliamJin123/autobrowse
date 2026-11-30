@@ -6,7 +6,7 @@
  * in:  hello {v,pid}, watch, visible, picked, opened, later, pause, back, closed
  */
 import { spawn } from "node:child_process";
-import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
+import { copyFileSync, type FSWatcher, mkdirSync, renameSync, statSync, watch } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -82,7 +82,25 @@ function ownFolder(sock: string): string | null {
 async function startApp(sock: string): Promise<void> {
   const exe = await liveBinary();
   // detached: the hub outlives the session that started it
-  spawn(exe, ["hub", sock, HUB_PAGE], { detached: true, stdio: "ignore" }).unref();
+  // cwd too: nothing of the hub's sits under ~/Documents
+  spawn(exe, ["hub", sock, hubPages(dirname(sock))], {
+    cwd: dirname(sock),
+    detached: true,
+    stdio: "ignore",
+  }).unref();
+}
+
+/**
+ * The hub's pages, copied beside its socket: the app never reads the repo, so macOS never asks
+ * it for ~/Documents. Temp, then rename: a hub that starts meanwhile reads a whole file.
+ */
+export function hubPages(dir: string): string {
+  for (const name of ["toast.html", "hub.html"]) {
+    const tmp = join(dir, `${name}.${process.pid}`);
+    copyFileSync(join(dirname(HUB_PAGE), name), tmp);
+    renameSync(tmp, join(dir, name));
+  }
+  return join(dir, "hub.html");
 }
 
 /** Lines in, one JSON event each; a line too long drops the link. */
