@@ -112,76 +112,23 @@ export async function imageData(source: string, fetcher?: typeof fetch): Promise
 }
 
 /**
- * A server laid out by sales channel: one category per group, one text
- * channel per lane, each lane's pings through its own webhook, so one
- * channel's data never lands in another's. The env names are the ones wren
- * reads (`WREN_DISCORD_<LANE>_WEBHOOK_URL`) and the lander's intake form.
+ * Barebones (William, 11-30): pings to #ops, lander leads and bookings to their own.
+ * Env names = what wren, CI and the lander read.
  */
 export const WREN_LAYOUT: Layout = [
   {
-    category: "Outbound",
+    category: "Wren",
     channels: [
       {
-        name: "email",
-        topic: "Cold email: replies, bounces, pauses",
-        webhook: "WREN_DISCORD_EMAIL_WEBHOOK_URL",
+        name: "ops",
+        topic: "Pings from the worker, autobrowse and CI: someone waits, or something broke",
+        webhook: "WREN_DISCORD_WEBHOOK_URL",
       },
-      {
-        name: "sms",
-        topic: "Cold SMS: replies, opt-outs, health",
-        webhook: "WREN_DISCORD_SMS_WEBHOOK_URL",
-      },
-      {
-        name: "reach",
-        topic: "Reddit and LinkedIn DMs",
-        webhook: "WREN_DISCORD_REACH_WEBHOOK_URL",
-      },
-    ],
-  },
-  {
-    category: "Inbound",
-    channels: [
       { name: "intake", topic: "Lander form submissions", webhook: "LANDER_DISCORD_WEBHOOK" },
       {
         name: "meetings",
         topic: "Calls booked, moved or cancelled on cal.com",
         webhook: "LANDER_DISCORD_MEETINGS_WEBHOOK",
-      },
-      {
-        name: "search",
-        topic: "Search Console and answer engines",
-        webhook: "WREN_DISCORD_SEARCH_WEBHOOK_URL",
-      },
-    ],
-  },
-  {
-    category: "Marketing",
-    channels: [
-      { name: "ads", topic: "Meta ads: spend and pauses", webhook: "WREN_DISCORD_ADS_WEBHOOK_URL" },
-      {
-        name: "content",
-        topic: "Organic posts: schedule and metrics",
-        webhook: "WREN_DISCORD_CONTENT_WEBHOOK_URL",
-      },
-    ],
-  },
-  {
-    category: "Clients",
-    channels: [
-      {
-        name: "clients",
-        topic: "Delivery and reactivation",
-        webhook: "WREN_DISCORD_CLIENTS_WEBHOOK_URL",
-      },
-    ],
-  },
-  {
-    category: "Ops",
-    channels: [
-      {
-        name: "ops",
-        topic: "Morning digest and system pings",
-        webhook: "WREN_DISCORD_WEBHOOK_URL",
       },
     ],
   },
@@ -408,7 +355,7 @@ export const discord: SiteApi = {
       request: z.object({ guild: id, layout: layoutSchema.default(WREN_LAYOUT) }),
       api: ({ guild, layout }, leg) => applyLayout(leg, guild, layout),
       summary:
-        "Lay the server out by sales channel (no official path: autobrowse's own): a category per group, a channel per lane, each lane's webhook URL kept under its env name; idempotent, never deletes. Default layout = Wren's lanes",
+        "Lay the server out (no official path: autobrowse's own): a category per group, a channel per lane, each lane's webhook URL kept under its env name; idempotent, never deletes. Default layout = Wren's three channels",
     }),
     route({
       method: "GET",

@@ -127,7 +127,7 @@ describe("discord site", () => {
     expect(inviteUrl("123456", "777777")).toContain("guild_id=777777");
   });
 
-  it("lays a server out by lane, then a second run only re-keeps the URLs", async () => {
+  it("lays a server out, then a second run only re-keeps the URLs", async () => {
     // A tiny Discord: channels and webhooks in memory.
     const chans: {
       id: string;
@@ -137,7 +137,7 @@ describe("discord site", () => {
       topic?: string | null;
     }[] = [
       { id: "10001", name: "general", type: 0, parent_id: null },
-      { id: "10002", name: "sms", type: 0, parent_id: null },
+      { id: "10002", name: "ops", type: 0, parent_id: null },
     ];
     const hooks: { id: string; name: string; channel_id: string; token: string }[] = [];
     let n = 20000;
@@ -166,11 +166,11 @@ describe("discord site", () => {
       return { status: 404, body: { message: "no" } };
     });
     const first = await applyLayout(t.leg, "44444", WREN_LAYOUT);
-    const sms = first.channels.find((c) => c.channel === "sms");
-    expect(sms?.did).toEqual(["moved", "topic", "webhook"]);
+    const ops = first.channels.find((c) => c.channel === "ops");
+    expect(ops?.did).toEqual(["moved", "topic", "webhook"]);
     expect(first.channels.find((c) => c.channel === "intake")?.did).toEqual(["made", "webhook"]);
     expect(first.untouched).toEqual(["general"]);
-    expect(t.kept.get("WREN_DISCORD_SMS_WEBHOOK_URL")).toMatch(
+    expect(t.kept.get("WREN_DISCORD_WEBHOOK_URL")).toMatch(
       /^https:\/\/discord\.com\/api\/webhooks\/\d+\/tok/,
     );
     expect(JSON.stringify(first)).not.toContain("tok");
