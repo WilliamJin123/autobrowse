@@ -34,15 +34,25 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "track" {
 
 resource "aws_s3_bucket_lifecycle_configuration" "track" {
   bucket = aws_s3_bucket.track.id
+  # Screen blobs (files.bin, 4-70 MB) to Deep Archive at 30 days: $0.00099/GB vs $0.004 in GLACIER_IR;
+  # a read needs a restore (~12 h). Small JSON (events, stats, files.json, session.json) stays
+  # readable for list and import. William's yes, 11-30.
   rule {
-    id     = "cold-after-30-days"
+    id     = "blobs-deep-archive-after-30-days"
     status = "Enabled"
-    filter {}
+    filter {
+      object_size_greater_than = 1048576
+    }
     transition {
       days          = 30
-      storage_class = "GLACIER_IR"
+      storage_class = "DEEP_ARCHIVE"
     }
-    # A laptop that drops off mid-upload leaves parts that cost until aborted.
+  }
+  # A laptop that drops off mid-upload leaves parts that cost until aborted.
+  rule {
+    id     = "abort-stale-uploads"
+    status = "Enabled"
+    filter {}
     abort_incomplete_multipart_upload {
       days_after_initiation = 2
     }
