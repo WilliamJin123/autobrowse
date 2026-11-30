@@ -210,7 +210,8 @@ describe("software WebGL flag by platform", () => {
 
   it("on a Mac leaves the GPU alone", async () => {
     setPlatform("darwin");
-    const l = await launchOf("google", {});
+    // stable: a faked Mac on a Linux runner has no Chrome for Testing to find
+    const l = await launchOf("google", { chromeBuild: "stable" });
     expect(l.args).not.toContain("--enable-unsafe-swiftshader");
   });
 });

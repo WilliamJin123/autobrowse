@@ -691,7 +691,7 @@ describe("live view session", () => {
 
       // a word of a title; ↓ puts that row in the field, ↩ opens it
       await v.keyboard.press("Backspace");
-      await v.keyboard.press("Meta+a");
+      await v.keyboard.press("ControlOrMeta+a");
       await v.keyboard.type("docs");
       await expect.poll(rows).toEqual(["Local docs", "docs"]);
       const on = () =>
