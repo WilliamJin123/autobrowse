@@ -1,6 +1,14 @@
 /** `autobrowse login <site>` and `autobrowse record <name>`: the recorder's command line. */
 import { spawn } from "node:child_process";
-import { existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { type Command, Option } from "commander";
 import type { StepRecord } from "../agent/explorer.js";
@@ -272,7 +280,15 @@ export function registerRecordCommands(
         `port ${port}: explore ${held.site} (pid ${held.pid}) is alive and does not answer. End it: autobrowse stop ${port}`,
       );
     rmSync(tokenFile, { force: true });
-    const log = join(dirname(tokenFile), `explore-${port}.log`);
+    // beside the session's journal and network log, one per session: a later session on the port never overwrites it
+    const logDir = join(expandHome(settings.recordingsDir), `.explore-${site}`);
+    mkdirSync(logDir, { recursive: true });
+    const olds = readdirSync(logDir)
+      .filter((f) => /^server-.+\.log$/.test(f))
+      .sort();
+    for (const f of olds.slice(0, Math.max(0, olds.length - 9)))
+      rmSync(join(logDir, f), { force: true });
+    const log = join(logDir, `server-${new Date().toISOString().replace(/[:.]/g, "-")}.log`);
     const argv = given ?? process.argv.slice(2).filter((a) => a !== "--background");
     // the child takes the picked port by name; this pid's claim covers it until it listens
     if (picked) argv.push("--port", String(port));

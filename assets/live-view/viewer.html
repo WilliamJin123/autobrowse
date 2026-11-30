@@ -66,8 +66,12 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #ro .ic{width:14px;height:14px}
 /* a hub tile: the page scales to fit; the bar shrinks to the address */
 .embed #strip{padding-left:8px}
-/* a pane among others: the hub's pane header is its one bar */
+/* a pane among others: the hub's pane header is its one bar; a second tab (a sign-in popup) brings a compact strip */
 .bare #strip,.bare #nav{display:none}
+.bare.many #strip{display:flex;height:31px;padding:0 6px;align-items:flex-end}
+.bare.many #tabs{height:29px}
+.bare.many .tab{height:27px;flex-basis:170px;min-width:96px;padding-left:10px}
+.bare #newtab{display:none}
 .embed #keys{display:none}
 @keyframes breathe{50%{opacity:.35}}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -360,6 +364,8 @@ let typeIn = null;
 function newTab() { typeIn = new Set(tabs.map((t) => t.id)); tx({ t: 'new' }); }
 function drawTabs(list, overlay) {
   tabs = list;
+  // instant, no slide: a moving strip would resize the page each frame
+  document.documentElement.classList.toggle('many', list.length > 1);
   const box = $('tabs');
   const had = new Map([...box.children].map((n) => [Number(n.dataset.id), n]));
   const keep = new Set();

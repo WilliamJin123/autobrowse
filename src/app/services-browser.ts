@@ -124,9 +124,11 @@ export function browserOptions(
     liveViewScale: settings.liveViewScale,
     liveViewTheme: settings.liveViewTheme,
     liveViewSuggest: settings.liveViewSuggest,
-    // The site's account's passkeys ride along in its session.
+    // Every stored passkey (a Google popup signs in here too); each answers its own rpId only.
     passkeys: async (site) => {
-      return (await store.get(credentialFor(SITE_LOGINS, site)))?.passkeys ?? [];
+      const { sessionPasskeys } = await import("../auth/session-passkeys.js");
+      const local = credentialsFor(settings, { armed: false, shared: false });
+      return sessionPasskeys(store, credentialFor(SITE_LOGINS, site), local);
     },
     // `x@<username>` opens the profile of the account it names (`x@wren`); so does a
     // site that signs in as one account (google-admin as `google@admin`).
