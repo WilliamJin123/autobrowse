@@ -93,6 +93,7 @@ b.onclick=()=>hits.clicks++;
   const events: HostEvent[] = [];
   let why = "";
   const o = overlayFor(true, {
+    prefs: { look: "panel" }, // the default is the island now; the panel bar has theme, look and min
     host: async (w) => {
       host = await nativeHost((r) => {
         why = r;
@@ -175,9 +176,8 @@ b.onclick=()=>hits.clicks++;
     check(t1 !== undefined && t1 !== null, `theme button: prefs.theme ${String(t1)}`);
     snap("1-theme");
     await press("theme");
-    await press("look");
+    await press("look"); // panel → term; term's bar has min too
     snap("2-look");
-    await press("look");
     await press("min");
     check(prefs()?.min === true, "min button minimizes");
     snap("3-min");

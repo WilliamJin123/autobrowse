@@ -506,8 +506,10 @@ describe("headed overlay, out of the page", () => {
       await h.view.keyboard.type("use the second account");
       await h.view.keyboard.press("Enter");
       await expect.poll(() => got.at(-1)).toEqual({ note: "use the second account" });
+      const before = h.posts.length;
       await h.view.keyboard.press("Escape");
-      await expect.poll(() => h.posts.at(-1)?.key).toBe(false);
+      // another post can land after the key one
+      await expect.poll(() => h.posts.slice(before).some((m) => m.key === false)).toBe(true);
       expect(await h.view.evaluate("document.querySelector('.say').value")).toBe("");
       const st = () =>
         h.view.evaluate<string[]>(
