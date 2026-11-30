@@ -179,11 +179,13 @@ b.onclick=()=>hits.clicks++;
     await press("look"); // panel → term; term's bar has min too
     snap("2-look");
     await press("min");
+    // slow runners (linux-arm64) post the pref late
+    for (let i = 0; i < 40 && prefs()?.min !== true; i++) await sleep(100);
     check(prefs()?.min === true, "min button minimizes");
     snap("3-min");
     // the tab: at the left edge, mid height
     click(Math.round(vx + 6), Math.round(vy + v.ih / 2));
-    await sleep(700);
+    for (let i = 0; i < 47 && prefs()?.min !== false; i++) await sleep(100);
     check(prefs()?.min === false, "the tab opens it again");
     const s1 = await hits();
     check(
