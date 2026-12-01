@@ -207,6 +207,8 @@ interface View {
   tile: { w: number; h: number } | null;
   /** The viewer says it is on screen. */
   on: boolean;
+  /** The tab whose frames it has now; another tab, or none, gets that tab's last frame. */
+  fed?: Tab | null;
 }
 
 /** Input a watched run drops: the person watches, the run drives. */
@@ -544,11 +546,29 @@ export async function startLiveView(
     host?.send(row);
   };
 
+  /** Each casting tab's newest frame: a view that joins a still page sees it at once. */
+  const lastFrame = new Map<Tab, Buffer>();
   const frame = (t: Tab, data: string | Buffer) => {
     if (!streaming.has(t)) return;
     const buf = typeof data === "string" ? Buffer.from(data, "base64") : data;
+    lastFrame.set(t, buf);
     for (const v of views.values())
-      if (v.on && tabOf(v) === t && v.ws.bufferedAmount < BACKLOG) v.ws.send(buf);
+      if (v.on && tabOf(v) === t && v.ws.bufferedAmount < BACKLOG) {
+        v.ws.send(buf);
+        v.fed = t;
+      }
+  };
+  /** A view new to its tab gets the tab's newest frame; the cast sends only on change. */
+  const feed = () => {
+    for (const v of views.values()) {
+      const t = tabOf(v);
+      if (!v.on || !t || v.fed === t || !streaming.has(t)) continue;
+      const b = lastFrame.get(t);
+      if (b) {
+        v.ws.send(b);
+        v.fed = t;
+      }
+    }
   };
 
   /** Casts and resizes run one at a time, in order. */
@@ -613,6 +633,7 @@ export async function startLiveView(
         if (!t.cdp) await castFrames(t, size);
         else await startCast(t, t.cdp, size);
       }
+      feed();
     });
     return streamQ;
   };
@@ -888,6 +909,7 @@ export async function startLiveView(
     // listeners before any await: a tab still loading holds `sizeTab` until its load ends
     page.on("close", () => {
       tabs.splice(tabs.indexOf(t), 1);
+      lastFrame.delete(t);
       for (const v of views.values()) if (v.tab === t) v.tab = null;
       if (shown === t) {
         shown = null;
@@ -1050,6 +1072,7 @@ export async function startLiveView(
       case "visible":
         if (typeof m.on === "boolean") {
           v.on = m.on;
+          if (!m.on) v.fed = null;
           void stream();
         }
         return;

@@ -637,6 +637,104 @@ describe("hub page: pane edges", () => {
   }, 30_000);
 });
 
+describe("hub page: fit layout (WA-1501)", () => {
+  it("packs fixed pages: equal pages equal boxes, 10 px gaps, mixed rows in bounds", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1201, height: 733 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      type Box = [number, number, number, number];
+      type Item = { cell: Box; fit: Box | null };
+      const out = await page.evaluate(() => {
+        // classic-script globals of hub.html
+        const g = globalThis as unknown as {
+          rects(n: number, W: number, H: number, pg: unknown[]): number[][];
+          justified(cuts: number, pg: unknown[], W: number, H: number): number[][];
+          boxOf(r: number[], W: number, H: number, gap: number): Box;
+          hug(cell: Box, pg: unknown, single: boolean): Box | null;
+          packRows(items: Item[], gap: number): Item[];
+        };
+        const W = 1201,
+          H = 733,
+          GAP = 10;
+        const wide = { w: 1280, h: 800, fixed: true, chrome: 0 };
+        const phone = { w: 390, h: 844, fixed: true, chrome: 0 };
+        const lay = (R: number[][], pg: unknown[]) =>
+          g.packRows(
+            R.map((c, i) => {
+              const cell = g.boxOf(c, W, H, GAP);
+              return { cell, fit: g.hug(cell, pg[i], false) };
+            }),
+            GAP,
+          );
+        const set = (pg: unknown[]) => lay(g.rects(pg.length, W, H, pg), pg);
+        const free = { cell: [10, 10, 400, 300] as Box, fit: null };
+        return {
+          two: set([wide, wide]),
+          four: set([wide, wide, wide, wide]),
+          mixed: set([wide, phone, wide]),
+          row: lay(g.justified(0, [wide, phone, wide], W, H), [wide, phone, wide]),
+          held: g.packRows([free, { cell: [420, 10, 400, 300], fit: [500, 10, 220, 300] }], GAP),
+        };
+      });
+      const W = 1201,
+        H = 733;
+      const fits = (xs: Item[]) => xs.map((x) => x.fit ?? x.cell);
+      // neighbours in one row: exactly one gap apart
+      const rowGaps = (bs: Box[]) => {
+        const gaps: number[] = [];
+        for (const a of bs)
+          for (const b of bs) {
+            const dx = b[0] - (a[0] + a[2]);
+            if (dx >= 0 && dx < 40 && b[1] < a[1] + a[3] && b[1] + b[3] > a[1]) gaps.push(dx);
+          }
+        return gaps;
+      };
+      const inStage = (b: Box) =>
+        b[0] >= 10 && b[1] >= 10 && b[0] + b[2] <= W - 10 && b[1] + b[3] <= H - 10;
+      const overlap = (bs: Box[]) =>
+        bs.some((a, i) =>
+          bs.some(
+            (b, j) =>
+              i < j &&
+              a[0] < b[0] + b[2] &&
+              b[0] < a[0] + a[2] &&
+              a[1] < b[1] + b[3] &&
+              b[1] < a[1] + a[3],
+          ),
+        );
+      for (const [name, xs] of Object.entries(out).filter(([k]) => k !== "held")) {
+        const bs = fits(xs);
+        expect(bs.every(inStage), name).toBe(true);
+        expect(overlap(bs), name).toBe(false);
+        expect([...new Set(rowGaps(bs))], name).toEqual([10]);
+      }
+      // equal pages: equal boxes, the row centred on the stage
+      for (const name of ["two", "four"] as const) {
+        const bs = fits(out[name]);
+        expect(
+          Math.max(...bs.map((b) => b[2])) - Math.min(...bs.map((b) => b[2])),
+          name,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.max(...bs.map((b) => b[3])) - Math.min(...bs.map((b) => b[3])),
+          name,
+        ).toBeLessThanOrEqual(1);
+      }
+      const two = fits(out.two);
+      expect(Math.abs(two[0][0] - (W - two[1][0] - two[1][2]))).toBeLessThanOrEqual(1);
+      // the phone pane is no narrower than its bar's buttons
+      expect(fits(out.row)[1][2]).toBeGreaterThanOrEqual(220);
+      // a row holding a pane that fills its cell is left as drawn
+      expect(out.held[1].fit).toEqual([500, 10, 220, 300]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: quiet renders", () => {
   it("a repeated state line writes nothing; a row without icons keeps the ones it had (WA-1494)", async () => {
     const browser = await chromium.launch();

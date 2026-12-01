@@ -7,8 +7,8 @@
      A sidebar of sessions and panes; each pane is an iframe of its session's viewer. Talks only to the app (ipc). -->
 <style>
 /* wren's workspace glass (wren packages/ui/src/theme.tsx: BASE + GLASS.light, night + GLASS.dark): wall on the desk, glass chrome, paper panes */
-:root{color-scheme:light;--accent:#2450c4;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(20 30 60/.06);--wall:linear-gradient(rgb(244 246 250/.55),rgb(244 246 250/.55)),radial-gradient(70% 90% at 8% 8%,#adc6f4 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#f4c4d8 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#bfe3c6 0,transparent 62%) #e2e6ef;--glass:rgb(255 255 255/.62);--blur:blur(36px) saturate(1.6);--frost:linear-gradient(var(--glass),var(--glass)),var(--wall);--paper:#fff;--bg:var(--paper);--side:var(--glass);--sidebg:#f3f5fa;--fg:#16161a;--mut:color-mix(in srgb,#55555e 68%,#16161a);--rowh:color-mix(in srgb,var(--fg) 5%,transparent);--rowon:color-mix(in srgb,var(--fg) 8%,transparent);--line:color-mix(in srgb,var(--fg) 8%,transparent);--needs:#f9edd3;--needsfg:#74490a;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:color-mix(in srgb,var(--fg) 6%,transparent);--btnh:color-mix(in srgb,var(--fg) 10%,transparent);--seg:color-mix(in srgb,var(--fg) 6%,transparent);--segon:#fff;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgb(20 24 40/.25);--lift:0 12px 40px rgb(40 50 90/.18);--tbar:var(--paper);--frame:0 0 0 1px rgb(20 30 60/.10),0 1px 2px rgb(0 0 0/.06),0 10px 30px -10px rgb(40 50 90/.24)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#7f9dff;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--wall:linear-gradient(rgb(6 6 8/.3),rgb(6 6 8/.3)),radial-gradient(70% 90% at 8% 8%,#283f86 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#5c2a55 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#17503a 0,transparent 62%) #08080a;--glass:rgb(20 20 23/.78);--paper:#1c1c20;--sidebg:#141418;--fg:#f2f2f2;--mut:color-mix(in srgb,#9a9aa2 68%,#f2f2f2);--needs:#3e3216;--needsfg:#f3dfa8;--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:color-mix(in srgb,var(--fg) 7%,transparent);--btnh:color-mix(in srgb,var(--fg) 12%,transparent);--segon:color-mix(in srgb,#fff 14%,transparent);--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
+:root{color-scheme:light;--accent:#2450c4;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(20 30 60/.06);--wall:linear-gradient(rgb(244 246 250/.85),rgb(244 246 250/.85)),radial-gradient(70% 90% at 8% 8%,#adc6f4 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#f4c4d8 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#bfe3c6 0,transparent 62%) #e2e6ef;--glass:rgb(255 255 255/.62);--blur:blur(36px) saturate(1.6);--frost:linear-gradient(var(--glass),var(--glass)),var(--wall);--paper:#fff;--bg:var(--paper);--side:var(--glass);--sidebg:#f3f5fa;--fg:#16161a;--mut:color-mix(in srgb,#55555e 68%,#16161a);--rowh:color-mix(in srgb,var(--fg) 5%,transparent);--rowon:color-mix(in srgb,var(--fg) 8%,transparent);--line:color-mix(in srgb,var(--fg) 8%,transparent);--needs:#f9edd3;--needsfg:#74490a;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:color-mix(in srgb,var(--fg) 6%,transparent);--btnh:color-mix(in srgb,var(--fg) 10%,transparent);--seg:color-mix(in srgb,var(--fg) 6%,transparent);--segon:#fff;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgb(20 24 40/.25);--lift:0 12px 40px rgb(40 50 90/.18);--tbar:var(--paper);--frame:0 0 0 1px rgb(20 30 60/.10),0 1px 2px rgb(0 0 0/.06),0 10px 30px -10px rgb(40 50 90/.24)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#7f9dff;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--wall:linear-gradient(rgb(6 6 8/.8),rgb(6 6 8/.8)),radial-gradient(70% 90% at 8% 8%,#283f86 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#5c2a55 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#17503a 0,transparent 62%) #08080a;--glass:rgb(20 20 23/.78);--paper:#1c1c20;--sidebg:#141418;--fg:#f2f2f2;--mut:color-mix(in srgb,#9a9aa2 68%,#f2f2f2);--needs:#3e3216;--needsfg:#f3dfa8;--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:color-mix(in srgb,var(--fg) 7%,transparent);--btnh:color-mix(in srgb,var(--fg) 12%,transparent);--segon:color-mix(in srgb,#fff 14%,transparent);--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
 @media (prefers-reduced-transparency:reduce){:root{--frost:linear-gradient(var(--sidebg),var(--sidebg))}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:clip;background:var(--wall);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
@@ -164,7 +164,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 @starting-style{.pane.in{opacity:0}}
 .pane.off{visibility:hidden;pointer-events:none}
 /* §Hub windows: each run in Grid or Split is a window: frame, shadow, a raised title bar over the darker desk */
-.grid .pane{border-radius:var(--win-r);box-shadow:var(--frame)}
+.grid .pane,.single .pane.hug{border-radius:var(--win-r);box-shadow:var(--frame)}
 .pane::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px var(--ring);pointer-events:none;opacity:0;transition:opacity .15s}
 .pane.cur::after{opacity:1}
 .single .pane.cur::after{display:none}
@@ -419,7 +419,7 @@ function end(id) {
     el?.classList.add('out');
     setTimeout(() => {
       if (!rows.get(id)?.ended) return;
-      rows.delete(id); order = order.filter((x) => x !== id); auto.delete(id);
+      rows.delete(id); pageBy.delete(id); order = order.filter((x) => x !== id); auto.delete(id);
       cells = cells.filter((k) => idOf(k) !== id);
       for (const k of [...panes.keys()]) if (idOf(k) === id) drop(k);
       fill(); render();
@@ -472,7 +472,8 @@ function setLayout(l) {
 /** bento cells, in fractions of the stage */
 /** a page's usual shape (1280x800) */
 const PAGE = 1.6;
-function rects(n, W = stage.clientWidth, H = stage.clientHeight) {
+/** the arrangement with no fixed run shown */
+function baseRects(n, W, H) {
   if (n <= 1) return [[0, 0, 1, 1]];
   if (n === 2) return [[0, 0, .5, 1], [.5, 0, .5, 1]];
   if (n === 3) return [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]];
@@ -488,12 +489,98 @@ function rects(n, W = stage.clientWidth, H = stage.clientHeight) {
     }
     if (shown > best + 1) { best = shown; cols = c; }
   }
+  return evenGrid(n, cols);
+}
+/** n cells in rows of `cols`; a short last row spreads wide */
+function evenGrid(n, cols) {
   const rowsN = Math.ceil(n / cols), out = [];
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), c = i - r * cols;
     out.push([c / inRow, r / rowsN, 1 / inRow, 1 / rowsN]);
   }
   return out;
+}
+// --- §Hub fit: a fixed run's pane is its page, scaled whole, plus its bar ------------------
+/** the pane bar's height (.ph); a hugged pane is never narrower than its buttons need */
+const PH = 28, HUG_MIN = 220;
+/** another arrangement must show this much more page: a window drag never flips at a line */
+const PICK_MARGIN = 1.04;
+/** a lazy row before its viewer reports: a run's usual viewport */
+const LAZY_PAGE = { w: 1280, h: 800, fixed: true, chrome: 0 };
+/** run id → its viewer's last `page`: a new pane of the run fits at once */
+const pageBy = new Map();
+function pageOf(key) {
+  return panes.get(key)?.page ?? pageBy.get(idOf(key)) ?? (rows.get(idOf(key))?.lazy ? LAZY_PAGE : null);
+}
+/** the viewer's own fit (viewer.html zs): whole, never above 1:1 */
+const fitScale = (w, h, pg) => Math.max(0, Math.min(1, w / pg.w, h / pg.h));
+/** the page area a cell shows: a fixed page scaled whole; any other page fills its cell */
+function pageArea([, , w, h], pg) {
+  const rh = h - PH - (pg?.chrome || 0);
+  if (!pg?.fixed) return w * Math.max(0, rh);
+  const s = fitScale(w, rh, pg);
+  return s * s * pg.w * pg.h;
+}
+/** the arrangements to weigh: Split side by side or stacked; Grid the bento, its stacked twin, 1 to 5 columns */
+function arrangements(n) {
+  const out = [];
+  if (n === 3) out.push(['bento', [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]]], ['bento-stack', [[0, 0, 1, .6], [0, .6, .5, .4], [.5, .6, .5, .4]]]);
+  for (let c = 1; c <= Math.min(n, 5); c++) out.push([`g${c}`, evenGrid(n, c)]);
+  return out;
+}
+/** rows in order, one height per row, each pane as wide as its page needs at that height: mixed shapes pack tight */
+const JUSTIFY_MAX = 6;
+function justified(cuts, pg, W, H) {
+  const n = pg.length, Wu = W - GAP, Hu = H - GAP, rowsOf = [];
+  for (let i = 0, r = []; i < n; i++) { r.push(i); if (i === n - 1 || cuts & (1 << i)) { rowsOf.push(r); r = []; } }
+  const asp = (p) => (p?.fixed && p.w > 0 && p.h > 0 ? p.w / p.h : PAGE), ch = (p) => PH + (p?.chrome || 0);
+  // the height a row needs to fill the width: sum (h - bar) * aspect = room
+  const need = rowsOf.map((r) => (Wu - r.length * GAP + r.reduce((a, i) => a + ch(pg[i]) * asp(pg[i]), 0)) / r.reduce((a, i) => a + asp(pg[i]), 0));
+  const tall = need.reduce((a, h) => a + h + GAP, 0), k = Math.min(1, Hu / tall);
+  const out = [];
+  let y = (1 - Math.min(1, tall / Hu)) / 2;
+  rowsOf.forEach((r, ri) => {
+    const h = need[ri] * k - (1 - k) * GAP, g = (h + GAP) / Hu;
+    // a pane never narrower than its bar's buttons (hug's HUG_MIN); a row past the width shrinks its wider panes to fit
+    const floor = (HUG_MIN + GAP + 1) / Wu; // +1: boxOf rounds each edge
+    let fs = r.map((i) => Math.max(floor, (Math.max(0, h - ch(pg[i])) * asp(pg[i]) + GAP) / Wu));
+    const sum = fs.reduce((a, b) => a + b, 0);
+    for (let pass = 0; pass <= r.length && fs.reduce((a, b) => a + b, 0) > 1 + 1e-9; pass++) {
+      const low = fs.filter((f) => f <= floor + 1e-9).reduce((a, b) => a + b, 0), rest = fs.reduce((a, b) => a + b, 0) - low;
+      // every pane at the floor: all shrink alike
+      const s = rest > 0 ? Math.max(0, 1 - low) / rest : 1 / (low || 1);
+      fs = fs.map((f) => (rest > 0 && f <= floor + 1e-9 ? f : Math.max(rest > 0 ? floor : 0, f * s)));
+    }
+    let x = (1 - Math.min(1, sum)) / 2;
+    r.forEach((_, j) => { out.push([x, y, fs[j], g]); x += fs[j]; });
+    y += g;
+  });
+  return out;
+}
+/** the arrangement shown now (its key), and its cells: arrow keys move over what is drawn */
+let pick = '', shownRects = [];
+function rects(n, W = stage.clientWidth, H = stage.clientHeight, pg = []) {
+  if (n <= 1 || !pg.some((x) => x?.fixed)) { pick = ''; return baseRects(n, W, H); }
+  // justified rows first: a tie goes to the tightest packing
+  const all = [];
+  if (n <= JUSTIFY_MAX) for (let c = 0; c < 1 << (n - 1); c++) all.push([`j${c}`, justified(c, pg, W, H)]);
+  all.push(['base', baseRects(n, W, H)], ...arrangements(n));
+  const score = (R) => R.reduce((a, r, i) => a + pageArea(boxOf(r, W, H, GAP), pg[i]), 0);
+  const scored = all.map(([k, R]) => [k, R, score(R)]);
+  const now = scored.find(([k]) => k === pick) ?? scored[0];
+  const top = scored.reduce((a, b) => (b[2] > a[2] ? b : a));
+  const got = top[2] > now[2] * PICK_MARGIN ? top : now;
+  pick = got[0];
+  return got[1];
+}
+/** a fixed run's box: its page scaled whole plus its bar, centred in the cell; null: the whole cell */
+function hug([l, t, w, h], pg, single) {
+  if (!pg?.fixed || !(pg.w > 0) || !(pg.h > 0)) return null;
+  const head = single ? 0 : PH, pad = single ? GAP : 0, ch = pg.chrome || 0;
+  const rw = w - 2 * pad, rh = h - 2 * pad - head - ch, s = fitScale(rw, rh, pg);
+  if (s <= 0) return null;
+  const bw = Math.min(rw, Math.max(HUG_MIN, Math.round(pg.w * s))), bh = Math.round(pg.h * s) + head + ch;
+  return [l + Math.round((w - bw) / 2), t + Math.round((h - bh) / 2), bw, bh];
 }
 // --- §Hub motion: FLIP --------------------------------------------------------------
 // a pane takes its new box at once (one layout, one page resize); a transform plays from the old box
@@ -543,10 +630,27 @@ function sweep(p, o, n, r) {
 /** desk between windows and their corners (§Hub windows); the CSS reads `--win-r` */
 const GAP = 10, RADIUS = 10;
 document.documentElement.style.setProperty('--win-r', `${RADIUS}px`);
-/** a cell in px: each edge rounds once, so neighbours share it and every gap is exactly `gap` */
+/** a cell in px: fractions of the stage less one gap, each edge rounds once; every gap is exactly `gap`, equal fractions equal boxes */
 function boxOf([x, y, w, h], W, H, gap) {
-  const l = Math.round(x * W), t = Math.round(y * H), r = Math.round((x + w) * W), b = Math.round((y + h) * H);
-  return [l + gap, t + gap, r - l - gap * (x + w >= .999 ? 2 : 1), b - t - gap * (y + h >= .999 ? 2 : 1)];
+  const Wu = W - gap, Hu = H - gap;
+  const l = Math.round(x * Wu), t = Math.round(y * Hu), r = Math.round((x + w) * Wu), b = Math.round((y + h) * Hu);
+  return [l + gap, t + gap, r - l - gap, b - t - gap];
+}
+/** hugged panes in one row of cells sit together, centred in the row's span: no desk inside a row */
+function packRows(items, gap) {
+  const byRow = new Map();
+  items.forEach((it) => { const k = `${it.cell[1]},${it.cell[3]}`; byRow.set(k, [...(byRow.get(k) ?? []), it]); });
+  for (const row of byRow.values()) {
+    // a pane that fills its cell holds the row as drawn
+    if (row.length < 2 || row.some((it) => !it.fit)) continue;
+    row.sort((a, b) => a.cell[0] - b.cell[0]);
+    const l = row[0].cell[0], r = Math.max(...row.map((it) => it.cell[0] + it.cell[2]));
+    const used = row.reduce((a, it) => a + it.fit[2], 0) + gap * (row.length - 1);
+    if (used >= r - l) continue;
+    let x = l + Math.round((r - l - used) / 2);
+    for (const it of row) { it.fit = [x, it.fit[1], it.fit[2], it.fit[3]]; x += it.fit[2] + gap; }
+  }
+  return items;
 }
 /** what a pane's viewer needs: tiles scale frames; one full pane sets the viewport; a narrow first pane zooms out */
 function embedOf(key) {
@@ -668,13 +772,18 @@ function render() {
   renderRows(rowsWas);
   // panes
   const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : GAP;
-  const R = rects(cells.length);
+  const R = rects(cells.length, W, H, cells.map(pageOf));
+  shownRects = R;
   // a window resize or a grip drag tracks the hand: no sweep; a sidebar mode change sweeps
   const resized = `${W}x${H}` !== stageWH; stageWH = `${W}x${H}`;
   // reduced motion: no sweep; a moved pane fades in at its new box
   const morph = (!resized || roomMoved) && !sizing && booted && motionOn(), moves = morph && !reduceQ.matches;
   roomMoved = false;
   const at = moves ? stage.getBoundingClientRect() : null, cuts = [];
+  const boxes = packRows(cells.map((key, i) => {
+    const cell = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
+    return { cell, fit: hug(cell, pageOf(key), single) };
+  }), gap);
   cells.forEach((key, i) => {
     const p = pane(key);
     const r = rows.get(idOf(key));
@@ -694,7 +803,9 @@ function render() {
     if (morph && (back || (hidden && !off))) fade(p, back);
     const mb = p.el.querySelector('[data-a=max]'), mi = max ? 'min' : 'max';
     if (mb.dataset.i !== mi) { mb.dataset.i = mi; mb.innerHTML = icon(mi); }
-    const [left, top, width, height] = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
+    const { cell, fit } = boxes[i];
+    const [left, top, width, height] = fit ?? cell;
+    p.el.classList.toggle('hug', !!fit);
     const z = i === cur ? '1' : '0';
     if (p.el.style.zIndex !== z) p.el.style.zIndex = z;
     const box = `${left},${top},${width},${height}`;
@@ -705,7 +816,7 @@ function render() {
       p.box = box;
       Object.assign(p.el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       const o = moves && !hidden && !back ? was.get(key) : null;
-      if (o) sweep(p, o, { left: at.left + left, top: at.top + top, width, height }, single ? 0 : RADIUS);
+      if (o) sweep(p, o, { left: at.left + left, top: at.top + top, width, height }, single && !fit ? 0 : RADIUS);
       else stopSweep(p);
       if (morph && !moves && !hidden && !back && was.has(key)) fade(p, true);
     }
@@ -1109,7 +1220,7 @@ function focusPane() {
 function toggleMax() { if (cells.length > 1 || max) { max = !max; render(); focusPane(); } }
 function move(code) {
   if (cells.length < 2) return;
-  const R = rects(cells.length), [x, y, w, h] = R[cur], cx = x + w / 2, cy = y + h / 2;
+  const R = shownRects.length === cells.length ? shownRects : rects(cells.length), [x, y, w, h] = R[cur], cx = x + w / 2, cy = y + h / 2;
   let best = -1, bd = Infinity;
   R.forEach(([x2, y2, w2, h2], i) => {
     if (i === cur) return;
@@ -1154,6 +1265,12 @@ addEventListener('message', (e) => {
   if (m.t === 'focus') { closeFlyout(); const i = cells.indexOf(k); if (i >= 0 && i !== cur) { cur = i; render(); } }
   else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; const ph = p.el.querySelector('.ph'); ph.title = `${ph.title.split(' · ')[0]} · ${m.text}`; }
   else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
+  else if (m.t === 'page' && m.w > 0 && m.h > 0) {
+    const pg = { w: +m.w, h: +m.h, fixed: !!m.fixed, chrome: Math.max(0, +m.chrome || 0) };
+    if (JSON.stringify(pg) === JSON.stringify(p.page)) return;
+    p.page = pg; pageBy.set(idOf(k), pg);
+    if (cells.includes(k)) render();
+  }
   else if (m.t === 'key') key(m);
 });
 

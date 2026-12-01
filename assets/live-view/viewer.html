@@ -282,6 +282,17 @@ function layout() {
     if (old) { g.drawImage(old, 0, 0); if (!tile && !fixed) edgeFill(old.width, old.height); }
   }
   fitOverlay();
+  pageOut();
+}
+/** the hub fits a fixed run's pane to its page (§Hub fit): the page size and our bars above the stage; only on change */
+let pageSent = '';
+function pageOut() {
+  // before the hub's embed the bars are a full viewer's: the pane would size twice
+  if (!embed || !placed || !view.w || !view.h) return;
+  const chrome = Math.max(0, $('app').clientHeight - stage.clientHeight);
+  const m = { t: 'page', w: view.w, h: view.h, fixed, chrome };
+  const j = JSON.stringify(m);
+  if (j !== pageSent) { pageSent = j; hub(m); }
 }
 function size(now) {
   layout();
@@ -334,6 +345,7 @@ function msg(m) {
       view = m.view; fixed = !!m.fixed; document.documentElement.classList.toggle('fixed', fixed); canWindow = !!m.window; $('win').hidden = !canWindow;
       if (m.readOnly) watchOnly();
       fitOverlay();
+      pageOut();
       needs(m.needs);
       signingAs(m.signing);
       return;
@@ -349,7 +361,7 @@ function msg(m) {
     case 'agent': return agentState(m);
     case 'ov-html': return ovHtml(m.html);
     case 'ov-js': return ovJs(m.js);
-    case 'view': view = { w: m.w, h: m.h }; fitOverlay(); return;
+    case 'view': view = { w: m.w, h: m.h }; fitOverlay(); pageOut(); return;
     case 'ov-shown': ovShown = m.on; ovVisible(); return;
     case 'suggest': return suggested(m);
   }
