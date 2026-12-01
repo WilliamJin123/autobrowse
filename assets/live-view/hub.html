@@ -337,7 +337,7 @@ window.hub = {
       case 'row': put(m.row); fill(); render(); break;
       case 'gone': end(m.id); break;
       case 'show': show(m.id); break;
-      case 'visible': hubOn = !!m.on; render(); break;
+      case 'visible': hubOn = !!m.on; fill(); render(); break;
       case 'clip': {
         const p = panes.get(cells[cur]);
         if (p && idOf(cells[cur]) === m.id) p.frame.contentWindow?.postMessage({ hub: { t: 'clip', text: m.text } }, '*');
@@ -350,6 +350,7 @@ function put(r) {
   const was = rows.get(r.id);
   if (!was) order.push(r.id);
   rows.set(r.id, r);
+  if (r.url || r.ended) auto.delete(r.id);
   // a lazy run's live view just came up because a person opened it: show it
   if (was && !was.url && r.url && opening.has(r.id)) { opening.delete(r.id); show(r.id); }
   // a session's viewer moved: its panes reload on the new address
@@ -367,7 +368,7 @@ function end(id) {
     el?.classList.add('out');
     setTimeout(() => {
       if (!rows.get(id)?.ended) return;
-      rows.delete(id); order = order.filter((x) => x !== id);
+      rows.delete(id); order = order.filter((x) => x !== id); auto.delete(id);
       cells = cells.filter((k) => idOf(k) !== id);
       for (const k of [...panes.keys()]) if (idOf(k) === id) drop(k);
       fill(); render();
@@ -387,6 +388,29 @@ function fill() {
   }
   cur = Math.min(cur, Math.max(0, cells.length - 1));
   if (max && !cells[cur]) max = false;
+  autoOpen(cap);
+}
+/** lazy runs asked to watch by themselves; on arrival fill places them, never taking cur or focus */
+const auto = new Set();
+/** asked, never came up: a person's Watch only */
+const autoFailed = new Set();
+const AUTO_MS = 20_000;
+/** hub on screen and a pane free: watch lazy runs, in row order, one per free pane */
+function autoOpen(cap) {
+  if (!hubOn) return;
+  const asked = (id) => auto.has(id) || opening.has(id);
+  let free = cap - cells.length - [...rows.keys()].filter((id) => asked(id) && !rows.get(id).url).length;
+  for (const id of sorted()) {
+    if (free <= 0) return;
+    const r = rows.get(id);
+    if (!r.lazy || r.url || r.ended || r.torn || r.moved || asked(id) || autoFailed.has(id)) continue;
+    auto.add(id); free--;
+    app({ t: 'watch', id });
+    setTimeout(() => {
+      if (!auto.delete(id) || rows.get(id)?.url) return;
+      autoFailed.add(id); fill(); render();
+    }, AUTO_MS);
+  }
 }
 function setLayout(l) {
   if (!CAP[l]) return;

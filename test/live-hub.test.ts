@@ -113,6 +113,67 @@ describe("hub page: the run's type", () => {
   }, 30_000);
 });
 
+describe("hub page: runs open by themselves", () => {
+  it("with the hub on screen, watches lazy runs into free panes; never takes the current pane or focus", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript(() => {
+        localStorage.setItem("hub.layout", "split");
+        const w = window as unknown as { sent: unknown[]; webkit: unknown };
+        w.sent = [];
+        w.webkit = {
+          messageHandlers: { ipc: { postMessage: (m: string) => w.sent.push(JSON.parse(m)) } },
+        };
+      });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const base = { since: Date.now() - 5_000, state: { title: "t" }, kind: "flow" };
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const watched = () =>
+        page.evaluate(() =>
+          (window as unknown as { sent: { t: string; id?: string }[] }).sent
+            .filter((m) => m.t === "watch")
+            .map((m) => m.id),
+        );
+      const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
+      const x = { ...base, id: "x", site: "x.test", lazy: false, url: "about:blank#x" };
+      // off screen: nothing opens
+      await send({ t: "all", visible: false, rows: [x, lazy("a"), lazy("b")] });
+      expect(await watched()).toEqual([]);
+      // on screen: one watch per free pane, in row order
+      await send({ t: "visible", on: true });
+      await expect.poll(watched).toEqual(["a"]);
+      // the run comes up: it takes the free pane, not the current one, and not focus
+      await send({ t: "row", row: lazy("a", "about:blank#a") });
+      const panes = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".pane:not(.off)")].map((el) => ({
+            nm: el.querySelector(".nm")?.textContent,
+            cur: el.classList.contains("cur"),
+          })),
+        );
+      await expect.poll(panes).toEqual([
+        { nm: "x.test", cur: true },
+        { nm: "a.test", cur: false },
+      ]);
+      expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("IFRAME");
+      // no pane free: b stays a Not watched row
+      expect(await watched()).toEqual(["a"]);
+      // a pane frees up: b opens
+      await send({ t: "gone", id: "x" });
+      await expect.poll(watched, { timeout: 8_000 }).toEqual(["a", "b"]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("live hub link", () => {
   let dir = "";
   const hubs: Array<ReturnType<typeof fakeHub>> = [];
