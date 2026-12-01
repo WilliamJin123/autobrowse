@@ -96,6 +96,9 @@ jobs:
       # Trusted publishing needs a recent npm; the one bundled with node may predate it.
       - run: npm install -g npm@latest
       - run: npm publish --access public
-      - run: |
-          git tag "v$VERSION" "$SHA"
-          git push origin "v$VERSION"
+      # tag through the API: a git push of a tag is refused when main's workflow files differ from the tagged commit (GITHUB_TOKEN has no workflows scope)
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$SHA" ||
+            echo "::warning::tag v$VERSION not created; npm holds $VERSION, push the tag by hand"
