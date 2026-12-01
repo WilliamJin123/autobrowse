@@ -2,8 +2,8 @@
 # request and npm checks the signature (trusted publishing), which also attaches provenance.
 # npm's trusted publisher for the package names this repository and this workflow file.
 #
-# Version: package.json's when it is ahead of npm (a minor or major bump by hand), else npm
-# latest + 1 patch. Nothing is committed back; the tag v<version> marks the released commit.
+# Version: package.json's when it is ahead of npm (a minor or major bump by hand), else the
+# higher of npm latest and the newest v* tag, + 1 patch. Nothing is committed back; the tag v<version> marks the released commit.
 # No package file changed since the last released tag: no release.
 name: release
 on:
@@ -33,7 +33,10 @@ jobs:
           sha="$(git rev-parse HEAD)"
           name="$(node -p 'require("./package.json").name')"
           mine="$(node -p 'require("./package.json").version')"
-          latest="$(npm view "$name" version 2>/dev/null || echo 0.0.0)"
+          npm_latest="$(npm view "$name" version 2>/dev/null || echo 0.0.0)"
+          # npm's latest lags a fresh publish: the newest release tag counts too (two runs close together took one version)
+          tag_latest="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1 | sed 's/^v//')"
+          latest="$(printf '%s\n' "$npm_latest" "${tag_latest:-0.0.0}" | sort -V | tail -1)"
           version="$(node -e '
             const [a, b] = process.argv.slice(1).map((v) => v.split(".").map(Number));
             const ahead = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
