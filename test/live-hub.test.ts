@@ -126,28 +126,26 @@ describe("live hub link", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("opens by hand: a hub up comes front; one from an older build says so; none up is launched", async () => {
+  it("opens by hand: a hub up is asked to show; one from an older build says so; none up is started", async () => {
     const sock = sockIn();
     const hub = fakeHub(sock, { t: "hello", v: 1, pid: 777, build: "aaa" });
     hubs.push(hub);
     await hub.up;
     const install = async () => "aaa";
-    let launched = 0;
-    const launch = async () => void launched++;
-    // this build up: a reopen through LaunchServices, nothing on the socket
-    expect(await openHub({ sock, install, launch })).toEqual({ how: "front", stale: false });
-    expect(launched).toBe(1);
-    // an older build, no restart: asked over its socket, and stale
-    expect(await openHub({ sock, install: async () => "bbb", launch })).toEqual({
-      how: "front",
+    let started = 0;
+    const start = async () => void started++;
+    expect(await openHub({ sock, install, start })).toEqual({ how: "shown", stale: false });
+    // an older build, no restart: asked all the same, and stale
+    expect(await openHub({ sock, install: async () => "bbb", start })).toEqual({
+      how: "shown",
       stale: true,
     });
-    await until(() => hub.got.length >= 1);
-    expect(hub.got).toEqual([{ t: "open" }]);
-    expect(launched).toBe(1);
+    await until(() => hub.got.length >= 2);
+    expect(hub.got).toEqual([{ t: "open" }, { t: "open" }]);
+    expect(started).toBe(0);
     await hub.stop();
-    expect(await openHub({ sock, install, launch })).toEqual({ how: "started", stale: false });
-    expect(launched).toBe(2);
+    expect(await openHub({ sock, install, start })).toEqual({ how: "started", stale: false });
+    expect(started).toBe(1);
   });
 
   it("starts a hub when a person is needed, joins, and sends what the live view says", async () => {

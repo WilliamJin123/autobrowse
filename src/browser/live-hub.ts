@@ -5,12 +5,11 @@
  * out: add, url, state, attention, calm, clip, pick, front, moved; `autobrowse hub`: open
  * in:  hello {v,pid,build}, watch, visible, picked, opened, later, pause, back, closed
  */
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { promisify } from "node:util";
 import {
   type HostEvent,
   liveApp,
@@ -110,13 +109,14 @@ function ownFolder(sock: string): string | null {
   }
 }
 
-async function startApp(sock: string): Promise<void> {
+/** Starts the hub app; `open`: a person's (`autobrowse hub`): its window shows behind the front app's. */
+async function startApp(sock: string, open = false): Promise<void> {
   const exe = await liveBinary();
   // <app>/Contents/MacOS/overlay-host → the bundle's own pages
   const page = join(dirname(dirname(exe)), "Resources", "hub.html");
   // detached: the hub outlives the session that started it
   // cwd too: nothing of the hub's sits under ~/Documents
-  spawn(exe, ["hub", sock, page], {
+  spawn(exe, ["hub", sock, page, ...(open ? ["open"] : [])], {
     cwd: dirname(sock),
     detached: true,
     stdio: "ignore",
@@ -354,17 +354,17 @@ function stripHtml(m: HostEvent): HostEvent {
 }
 
 export interface HubOpened {
-  /** front: a hub was up and came front; started: none was up; restarted: an older build was replaced */
-  how: "front" | "started" | "restarted";
+  /** shown: a hub was up and shows its window; started: none was up; restarted: an older build was replaced */
+  how: "shown" | "started" | "restarted";
   /** the hub up is from an older build (left up: no `restart`) */
   stale: boolean;
 }
 
 /**
- * A person's ask (`autobrowse hub`, designs/2026-11-25-live-view.md §Open by hand): the app comes
- * front and stays while its window does. A hub up already is asked over its socket; with `restart`,
- * one from an older build quits first (its lazy runs rejoin the new one; explore rows come back at
- * their next ask).
+ * A person's ask (`autobrowse hub`, designs/2026-11-25-live-view.md §Open by hand): the hub's window
+ * shows behind the front app's and stays while it is open; it never takes focus. A hub up already is
+ * asked over its socket; with `restart`, one from an older build quits first (its lazy runs rejoin
+ * the new one; explore rows come back at their next ask).
  */
 export async function openHub(
   opts: {
@@ -372,8 +372,8 @@ export async function openHub(
     sock?: string;
     /** puts the app in place, gives its stamp (tests: no bundle) */
     install?: () => Promise<string>;
-    /** the app's own launch (tests: a fake hub) */
-    launch?: () => Promise<void>;
+    /** starts the app (tests: a fake hub) */
+    start?: (sock: string) => Promise<void>;
   } = {},
 ): Promise<HubOpened> {
   if (process.platform !== "darwin" && !opts.sock)
@@ -385,23 +385,15 @@ export async function openHub(
       return stampOf(liveApp());
     });
   const want = await install();
-  // LaunchServices: the app's own launch, as from Spotlight or the Dock. A hub up from this bundle
-  // gets a reopen; macOS grants the activation, which an app's own activate call may not get
-  const launch = opts.launch ?? (async () => void (await promisify(execFile)("open", [liveApp()])));
+  const start = opts.start ?? ((p: string) => startApp(p, true));
   const path = opts.sock ?? hubSocket();
   const no = ownFolder(path);
   if (no) throw new Error(no);
   const up = await dial(path, () => undefined);
   const stale = !!up && up.build !== want;
-  if (up && !stale) {
-    up.s.destroy();
-    await launch();
-    return { how: "front", stale };
-  }
-  if (up && !opts.restart) {
-    // an older bundle: `open` would start a second app; the hub up is asked instead
+  if (up && !(stale && opts.restart)) {
     up.s.end(`${JSON.stringify({ t: "open" })}\n`);
-    return { how: "front", stale };
+    return { how: "shown", stale };
   }
   if (up) {
     up.s.destroy();
@@ -412,7 +404,7 @@ export async function openHub(
       if (alive(up.pid)) throw new Error(`the old hub (pid ${up.pid}) did not quit`);
     }
   }
-  await launch();
+  await start(path);
   return { how: up ? "restarted" : "started", stale: false };
 }
 

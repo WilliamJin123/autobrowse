@@ -1,7 +1,7 @@
 //! The live hub (designs/2026-11-25-live-view.md §Hub): `overlay-host hub <sock> <page>`, one per Mac
 //! user. One window shows every session's viewer (iframes in the hub page); a session can tear off to
 //! its own window and dock back. It never activates itself; it never drives a page. Opened by a
-//! person (Spotlight, the Dock, `autobrowse hub`: `open`) it comes front and stays while its window does.
+//! person (`autobrowse hub`, Spotlight) its window shows behind the front app's and stays while it is open.
 //! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
 //! any link: open
 //! hub → session: hello {v,pid,build}, watch, visible {on}, picked, opened, later, pause {held?}, back
@@ -137,10 +137,10 @@ define_class!(
             if let Some(l) = LISTENER.with(|l| l.borrow_mut().take()) {
                 serve(l);
             }
-            // a person launched it: launch has ended, so coming front is theirs to ask
+            // a person opened it: shown behind the front app, never activated (William 11-30)
             with(|h| {
                 if h.opened {
-                    h.front(None);
+                    h.show_back();
                 }
             });
         }
@@ -307,6 +307,17 @@ impl Hub {
         }
     }
 
+    /// A person opened the hub (`autobrowse hub`, Spotlight): the window behind the front app's,
+    /// kept while it is open. ⌘Tab or the Dock brings it.
+    fn show_back(&mut self) {
+        self.opened = true;
+        if !self.win.isVisible() {
+            self.win.orderBack(None);
+        }
+        self.shown = true;
+        self.visibility();
+    }
+
     /// Only on the person's ask (toast Open, Dock click, a session's `front`): never on a page event.
     fn front(&mut self, id: Option<&str>) {
         NSRunningApplication::currentApplication()
@@ -448,7 +459,7 @@ impl Hub {
         }
         if s("t") == "open" {
             // a person's ask from outside (a second launch, `autobrowse hub`)
-            self.front(None);
+            self.show_back();
             return;
         }
         let Some(id) = self.conns.get(&conn).cloned() else { return };
@@ -915,14 +926,15 @@ fn serve(listener: UnixListener) {
     });
 }
 
-/// `overlay-host hub <sock> <page>`: a session starts it, in the background.
+/// `overlay-host hub <sock> <page> [open]`: a session starts it; `open` is a person's (`autobrowse hub`).
 pub fn run() {
     let mut args = std::env::args().skip(2);
     let (Some(sock), Some(page_path)) = (args.next(), args.next()) else {
-        eprintln!("usage: overlay-host hub <sock> <page>");
+        eprintln!("usage: overlay-host hub <sock> <page> [open]");
         std::process::exit(2)
     };
-    serve_hub(sock, page_path, false)
+    let opened = args.next().as_deref() == Some("open");
+    serve_hub(sock, page_path, opened)
 }
 
 /// A person launched the app (Spotlight, the Dock, `open`): the socket in its fixed place, the pages

@@ -337,7 +337,7 @@ export function registerRecordCommands(
   program
     .command("hub")
     .description(
-      "Open the live hub (Autobrowse Live, also in Spotlight and the Dock): every session on this Mac, headless runs as rows you open to watch. It stays while its window is open",
+      "Open the live hub (Autobrowse Live, also in Spotlight and the Dock) behind the front app (⌘Tab to it): every session on this Mac, headless runs as rows you open to watch. It stays while its window is open",
     )
     .option(
       "--restart",

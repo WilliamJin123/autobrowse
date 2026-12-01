@@ -14,7 +14,7 @@ mod os;
 #[path = "linux.rs"]
 mod os;
 
-/// `overlay-host hub <sock> <page>`, or a launch by a person: the live hub, one per Mac user (designs/2026-11-25-live-view.md §Hub)
+/// `overlay-host hub <sock> <page> [open]`, or a launch by a person: the live hub, one per Mac user (designs/2026-11-25-live-view.md §Hub)
 #[cfg(target_os = "macos")]
 mod hub_mac;
 
