@@ -486,6 +486,76 @@ describe("hub page: pane edges", () => {
   }, 30_000);
 });
 
+describe("hub page: quiet renders", () => {
+  it("a repeated state line writes nothing; a row without icons keeps the ones it had (WA-1494)", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const ico = "data:image/png;base64,iVBORw0KGgo=";
+      // two days old: the 1 s clock shows "2d" and stays still
+      const since = Date.now() - 2 * 86_400_000;
+      const row = (id: string, title: string, icons = true) => ({
+        id,
+        site: `${id}.test`,
+        kind: "flow",
+        since,
+        lazy: false,
+        url: `about:blank#${id}`,
+        state: icons ? { title, icon: ico, icons: [ico] } : { title },
+      });
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const frames = () =>
+        page.evaluate(
+          () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))),
+        );
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "grid", hubMotion: false },
+        rows: [row("a", "one"), row("b", "two")],
+      });
+      await page.waitForSelector(".pane.in");
+      await page.waitForTimeout(400);
+      await page.evaluate(() => {
+        const w = window as unknown as { muts: number };
+        w.muts = 0;
+        new MutationObserver((l) => {
+          w.muts += l.length;
+        }).observe(document, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true,
+        });
+      });
+      for (let i = 0; i < 3; i++) await send({ t: "row", row: row("a", "one") });
+      await frames();
+      expect(await page.evaluate(() => (window as unknown as { muts: number }).muts)).toBe(0);
+      // a title change with no icons: the title moves, the icon stays
+      await send({ t: "row", row: row("a", "uno", false) });
+      await frames();
+      const a = () =>
+        page.evaluate(() => {
+          const el = document.querySelector('#list .row[data-k="a"]') as HTMLElement;
+          return {
+            title: el.querySelector(".title")?.textContent,
+            src: el.querySelector("img")?.getAttribute("src"),
+          };
+        });
+      expect(await a()).toEqual({ title: "uno", src: ico });
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: windows", () => {
   it("frames each run in Grid as a window over the desk; Focus stays full-bleed (WA-1493)", async () => {
     const browser = await chromium.launch();

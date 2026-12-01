@@ -229,7 +229,7 @@ const tx = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function connect() {
   ws = new WebSocket(`ws://${location.host}/?k=${encodeURIComponent(k)}`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { if (own) tx({ t: 'own' }); if (placed) { size(true); seen(); } };
+  ws.onopen = () => { if (own) tx({ t: 'own' }); if (placed) { size(true); seen(true); } };
   ws.onmessage = (e) => (typeof e.data === 'string' ? msg(JSON.parse(e.data)) : frame(e.data));
   ws.onclose = () => { gone = true; closeSheet(); agentState({ off: true }); $('field').classList.remove('loading'); cover('The session ended', 'ended'); ended(); };
 }
@@ -297,8 +297,14 @@ function size(now) {
   if (now) send(); else sizeT = setTimeout(send, 150);
 }
 new ResizeObserver(() => size(false)).observe(stage);
-const seen = () => tx({ t: 'visible', on: !document.hidden && onScreen });
-document.addEventListener('visibilitychange', seen);
+/** the last `visible` sent: each one restarts the session's stream check; a new socket sends again */
+let seenOn = null;
+const seen = (force = false) => {
+  const on = !document.hidden && onScreen;
+  if (!force && on === seenOn) return;
+  seenOn = on; tx({ t: 'visible', on });
+};
+document.addEventListener('visibilitychange', () => seen());
 // the hub page: tile or not, on screen or not; the app's clipboard answer
 window.addEventListener('message', (e) => {
   if (!embed || e.source !== parent || !e.data || typeof e.data !== 'object' || !e.data.hub) return;

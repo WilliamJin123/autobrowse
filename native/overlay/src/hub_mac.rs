@@ -174,6 +174,8 @@ struct Session {
     torn: Option<Torn>,
     /// the last `visible` sent
     seen: Option<bool>,
+    /// the page holds this state's icons (`ICON_KEYS`)
+    icons_sent: bool,
 }
 
 struct Hub {
@@ -286,6 +288,27 @@ fn read_prefs(path: &std::path::Path) -> Value {
     )
 }
 
+/// A row's tab icons: data URLs of up to 24 KB each. They ride a row only when they change (WA-1494).
+const ICON_KEYS: [&str; 2] = ["icon", "icons"];
+
+fn icons_changed(old: &Map<String, Value>, new: &Map<String, Value>) -> bool {
+    ICON_KEYS.iter().any(|k| old.get(*k) != new.get(*k))
+}
+
+/// The row's state for the page: without icons, the page keeps the ones it has; with them, both
+/// keys are there (null when none), so the page never keeps a stale icon.
+fn page_state(state: &Map<String, Value>, icons: bool) -> Map<String, Value> {
+    let mut st = state.clone();
+    for k in ICON_KEYS {
+        if icons {
+            st.entry(k).or_insert(Value::Null);
+        } else {
+            st.remove(k);
+        }
+    }
+    st
+}
+
 fn js(v: &Value) -> String {
     v.to_string().replace('<', "\\u003c")
 }
@@ -319,11 +342,11 @@ impl Hub {
         }
     }
 
-    fn row(&self, id: &str) -> Option<Value> {
+    fn row(&self, id: &str, icons: bool) -> Option<Value> {
         let s = self.sessions.get(id)?;
         let mut r = s.add.clone();
         r.insert("url".into(), json!(s.url));
-        r.insert("state".into(), Value::Object(s.state.clone()));
+        r.insert("state".into(), Value::Object(page_state(&s.state, icons)));
         r.insert("needs".into(), json!(s.needs));
         r.insert("moved".into(), json!(s.moved));
         r.insert("since".into(), json!(s.since));
@@ -331,8 +354,15 @@ impl Hub {
         Some(Value::Object(r))
     }
 
-    fn push_row(&self, id: &str) {
-        if let Some(r) = self.row(id) {
+    fn push_row(&mut self, id: &str) {
+        if !self.ready {
+            return;
+        }
+        let Some(s) = self.sessions.get_mut(id) else {
+            return;
+        };
+        let icons = !std::mem::replace(&mut s.icons_sent, true);
+        if let Some(r) = self.row(id, icons) {
             self.page(json!({"t": "row", "row": r}));
         }
     }
@@ -486,6 +516,7 @@ impl Hub {
                     since: now_ms(),
                     torn: None,
                     seen: None,
+                    icons_sent: false,
                 },
             );
             self.order.push(id.clone());
@@ -539,6 +570,9 @@ impl Hub {
                         if let Some(v) = o.get(k) {
                             st.insert(k.into(), v.clone());
                         }
+                    }
+                    if icons_changed(&sess.state, &st) {
+                        sess.icons_sent = false;
                     }
                     sess.state = st;
                 }
@@ -645,7 +679,14 @@ impl Hub {
         match o.get("t").and_then(Value::as_str).unwrap_or("") {
             "ready" => {
                 self.ready = true;
-                let rows: Vec<Value> = self.order.iter().filter_map(|id| self.row(id)).collect();
+                let rows: Vec<Value> = self
+                    .order
+                    .iter()
+                    .filter_map(|id| self.row(id, true))
+                    .collect();
+                for s in self.sessions.values_mut() {
+                    s.icons_sent = true;
+                }
                 self.page(
                     json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs}),
                 );
@@ -1242,4 +1283,34 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
     // the lock is held until exit
     std::mem::forget(lock);
     app.run();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn st(v: Value) -> Map<String, Value> {
+        v.as_object().cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_title_change_leaves_the_icons_out() {
+        let a = st(json!({"title": "a", "icon": "data:x", "icons": ["data:x"]}));
+        let b = st(json!({"title": "b", "icon": "data:x", "icons": ["data:x"]}));
+        assert!(!icons_changed(&a, &b));
+        assert_eq!(page_state(&b, false), st(json!({"title": "b"})));
+        assert_eq!(page_state(&b, true), b);
+        assert_eq!(
+            page_state(&st(json!({"title": "c"})), true),
+            st(json!({"title": "c", "icon": null, "icons": null}))
+        );
+    }
+
+    #[test]
+    fn a_new_icon_is_a_change() {
+        let a = st(json!({"icon": "data:x", "icons": ["data:x"]}));
+        let b = st(json!({"icon": "data:y", "icons": ["data:y"]}));
+        assert!(icons_changed(&a, &b));
+        assert!(icons_changed(&Map::new(), &st(json!({"icons": []}))));
+    }
 }

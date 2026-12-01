@@ -156,7 +156,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .pane.in{opacity:1}
 .pane.off{visibility:hidden;pointer-events:none}
 /* §Hub windows: each run in Grid or Split is a window: frame, shadow, a raised title bar over the darker desk */
-.grid .pane{border-radius:10px;box-shadow:var(--frame)}
+.grid .pane{border-radius:var(--win-r);box-shadow:var(--frame)}
 .pane::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px var(--ring);pointer-events:none;opacity:0;transition:opacity .15s}
 .pane.cur::after{opacity:1}
 .single .pane.cur::after{display:none}
@@ -367,7 +367,7 @@ window.hub = {
         hubOn = !!m.visible;
         fill(); render();
         break;
-      case 'row': put(m.row); fill(); render(); break;
+      case 'row': put(m.row); fill(); soon(); break;
       case 'gone': end(m.id); break;
       case 'show': show(m.id); break;
       case 'visible': hubOn = !!m.on; fill(); render(); break;
@@ -382,6 +382,8 @@ window.hub = {
 };
 function put(r) {
   const was = rows.get(r.id);
+  // icons come only when they change (WA-1494): a row without them keeps the ones it had
+  if (was && r.state && !('icons' in r.state)) r.state = { ...r.state, icon: was.state?.icon, icons: was.state?.icons };
   if (!was) order.push(r.id);
   rows.set(r.id, r);
   if (r.url || r.ended) auto.delete(r.id);
@@ -505,11 +507,11 @@ function fade(p, show) {
   p.fade = p.el.animate(show ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1, visibility: v }, { opacity: 0, visibility: v }], { duration: show ? 150 : 120, easing: EASE });
 }
 function stopSweep(p) { for (const a of p.sweep ?? []) a.cancel(); p.sweep = null; }
-function sweep(p, o, n) {
+function sweep(p, o, n, r) {
   stopSweep(p);
   const sx = o.width / n.width, sy = o.height / n.height, dx = o.left - n.left, dy = o.top - n.top;
   if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && Math.abs(sx - 1) < .002 && Math.abs(sy - 1) < .002) return;
-  const box = [], pin = [], r = parseFloat(getComputedStyle(p.el).borderTopLeftRadius) || 0;
+  const box = [], pin = [];
   SWEEP_AT.forEach((offset, k) => {
     const e = k / KF, x = sx + (1 - sx) * e, y = sy + (1 - sy) * e;
     const f = { offset, transform: `translate(${dx * (1 - e)}px,${dy * (1 - e)}px) scale(${x},${y})` };
@@ -522,8 +524,9 @@ function sweep(p, o, n) {
   p.sweep = [p.el.animate(box, t), p.el.firstChild.animate(pin, t)];
   p.sweep[0].onfinish = () => { p.sweep = null; };
 }
-/** desk between windows (§Hub windows) */
-const GAP = 10;
+/** desk between windows and their corners (§Hub windows); the CSS reads `--win-r` */
+const GAP = 10, RADIUS = 10;
+document.documentElement.style.setProperty('--win-r', `${RADIUS}px`);
 /** a cell in px: each edge rounds once, so neighbours share it and every gap is exactly `gap` */
 function boxOf([x, y, w, h], W, H, gap) {
   const l = Math.round(x * W), t = Math.round(y * H), r = Math.round((x + w) * W), b = Math.round((y + h) * H);
@@ -619,23 +622,34 @@ function target(e) {
 }
 
 // --- render --------------------------------------------------------------------------
+// writes only on change: a same-value write still dirties layout, and the next read forces one (WA-1494)
+function txt(el, s) { if (el.textContent !== s) el.textContent = s; }
+function cls(el, s) { if (el.className !== s) el.className = s; }
+function attr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }
+let renderRaf = 0;
+/** state lines come in bursts (url, title, icon per navigation, per run): one render a frame */
+function soon() { if (!renderRaf) renderRaf = requestAnimationFrame(() => { renderRaf = 0; render(); }); }
+/** each list item's place now, read before any write */
+const rowTops = () => new Map(live().map((el) => [el.dataset.k, { top: el.getBoundingClientRect().top, off: el.offsetTop }]));
 function render() {
-  const was = sweepFrom();
+  if (renderRaf) { cancelAnimationFrame(renderRaf); renderRaf = 0; }
+  // reads first: after a frame, layout is clean and they cost nothing
+  const was = sweepFrom(), rowsWas = rowTops();
   applySide();
   roomFrom = null;
-  for (const b of $('seg').children) b.setAttribute('aria-pressed', String(b.dataset.l === layout));
+  for (const b of $('seg').children) attr(b, 'aria-pressed', String(b.dataset.l === layout));
   const single = max || (cells.length <= 1 && layout === 'focus');
   stage.classList.toggle('single', single);
   document.documentElement.classList.toggle('maxed', max);
-  $('unmax').tabIndex = max ? 0 : -1;
+  if ($('unmax').tabIndex !== (max ? 0 : -1)) $('unmax').tabIndex = max ? 0 : -1;
   stage.classList.toggle('grid', !single);
   // the app toggles: it holds every agent unless all are held
   const agents = [...rows.values()].filter((r) => canPause(r) && !r.ended && !r.moved);
   const allHeld = agents.length > 0 && agents.every((r) => r.state?.held);
-  $('pauseall').disabled = !agents.length;
+  if ($('pauseall').disabled !== !agents.length) $('pauseall').disabled = !agents.length;
   swapText($('pauseall'), allHeld ? 'Resume all' : 'Pause all');
-  $('pauseall').title = `${allHeld ? 'Resume' : 'Pause'} every agent (⌘⇧P)`;
-  renderRows();
+  attr($('pauseall'), 'title', `${allHeld ? 'Resume' : 'Pause'} every agent (⌘⇧P)`);
+  renderRows(rowsWas);
   // panes
   const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : GAP;
   const R = rects(cells.length);
@@ -644,46 +658,57 @@ function render() {
   // reduced motion: no sweep; a moved pane fades in at its new box
   const morph = (!resized || roomMoved) && !sizing && booted && motionOn(), moves = morph && !reduceQ.matches;
   roomMoved = false;
-  const at = moves ? stage.getBoundingClientRect() : null;
+  const at = moves ? stage.getBoundingClientRect() : null, cuts = [];
   cells.forEach((key, i) => {
     const p = pane(key);
     const r = rows.get(idOf(key));
     p.at = Date.now();
-    p.el.querySelector('.nm').textContent = r.site || 'session';
+    const nm = p.el.querySelector('.nm');
+    txt(nm, r.site || 'session');
     const [pd, pw] = stateOf(r);
-    p.el.querySelector('.ph .dot').className = `dot ${pd}`;
+    cls(p.el.querySelector('.ph .dot'), `dot ${pd}`);
     swapText(p.el.querySelector('.sw'), pw);
     p.w = max ? W : Math.round(R[i][2] * W);
-    p.el.querySelector('.tt').textContent = p.title || r.state?.title || '';
+    txt(p.el.querySelector('.tt'), p.title || r.state?.title || '');
     // the bar is one line: the whole name and title on hover
-    p.el.querySelector('.ph').title = `${r.site || 'session'} · ${p.title || r.state?.title || ''}`;
-    const nm = p.el.querySelector('.nm'); nm.classList.toggle('cut', nm.scrollWidth > nm.clientWidth);
+    attr(p.el.querySelector('.ph'), 'title', `${r.site || 'session'} · ${p.title || r.state?.title || ''}`);
     p.el.classList.toggle('cur', i === cur && cells.length > 1);
     const off = p.el.classList.contains('off'), hidden = max && i !== cur, back = off && !hidden;
     p.el.classList.toggle('off', hidden);
     if (morph && (back || (hidden && !off))) fade(p, back);
-    p.el.querySelector('[data-a=max]').innerHTML = icon(max ? 'min' : 'max');
+    const mb = p.el.querySelector('[data-a=max]'), mi = max ? 'min' : 'max';
+    if (mb.dataset.i !== mi) { mb.dataset.i = mi; mb.innerHTML = icon(mi); }
     const [left, top, width, height] = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
-    p.el.style.zIndex = i === cur ? 1 : 0;
+    const z = i === cur ? '1' : '0';
+    if (p.el.style.zIndex !== z) p.el.style.zIndex = z;
     const box = `${left},${top},${width},${height}`;
+    // the name fades when cut: measured after every write, and only when name, word or width changed
+    const ck = `${nm.textContent}|${pw}|${width}`;
+    if (p.cutKey !== ck) cuts.push([p, nm, ck]);
     if (p.box !== box) {
       p.box = box;
       Object.assign(p.el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       const o = moves && !hidden && !back ? was.get(key) : null;
-      if (o) sweep(p, o, { left: at.left + left, top: at.top + top, width, height });
+      if (o) sweep(p, o, { left: at.left + left, top: at.top + top, width, height }, single ? 0 : RADIUS);
       else stopSweep(p);
       if (morph && !moves && !hidden && !back && was.has(key)) fade(p, true);
     }
   });
+  const cut = cuts.map(([, nm]) => nm.scrollWidth > nm.clientWidth);
+  cuts.forEach(([p, nm, ck], i) => { p.cutKey = ck; nm.classList.toggle('cut', cut[i]); });
   // panes out of the layout: hidden and off screen, the oldest go
   const out = [...panes.entries()].filter(([k]) => !cells.includes(k)).sort((a, b) => b[1].at - a[1].at);
   out.forEach(([k, p], i) => {
     if (i >= KEEP || !placeable(idOf(k))) drop(k);
     else if (!p.el.classList.contains('off')) { p.el.classList.add('off'); if (morph) fade(p, false); }
   });
-  for (const [k, p] of panes) p.frame.contentWindow?.postMessage({ hub: embedOf(k) }, '*');
+  // a viewer hears only a change (each message makes it re-send `visible` to its session)
+  for (const [k, p] of panes) {
+    const e = embedOf(k), j = JSON.stringify(e);
+    if (p.embed !== j) { p.embed = j; p.frame.contentWindow?.postMessage({ hub: e }, '*'); }
+  }
   $('empty').classList.toggle('on', cells.length === 0);
-  $('empty').querySelector('.h').textContent = rows.size ? 'Pick a session' : 'No sessions';
+  txt($('empty').querySelector('.h'), rows.size ? 'Pick a session' : 'No sessions');
   const es = $('empty').querySelector('.s'), want = rows.size ? 'pick' : 'none';
   if (es.dataset.k !== want) {
     es.dataset.k = want;
@@ -822,8 +847,8 @@ function fillRow(el, r, onIds) {
   el.classList.toggle('needs', !!r.needs && !r.ended);
   el.classList.toggle('ended', !!r.ended);
   el.classList.toggle('on', onIds.has(r.id) && hubOn);
-  el.querySelector('.ico .dot').className = `dot ${dot}`;
-  el.querySelector('.lt').textContent = letterOf(r.site);
+  cls(el.querySelector('.ico .dot'), `dot ${dot}`);
+  txt(el.querySelector('.lt'), letterOf(r.site));
   const img = el.querySelector('img'), src = typeof r.state?.icon === 'string' ? r.state.icon : '';
   if (!src) { el.querySelector('.ico').classList.remove('has'); img.removeAttribute('src'); }
   else if (img.getAttribute('src') !== src) img.src = src;
@@ -845,7 +870,7 @@ function fillRow(el, r, onIds) {
     meta.innerHTML = `${r.torn ? icon('tear') : ''}${w ? '<span class="w"></span>' : ''}${w && since ? '<span>·</span>' : ''}${since ? `<span class="t"></span>` : ''}${kw ? '<span class="k"></span>' : ''}`;
   }
   if (w) swapText(meta.querySelector('.w'), w);
-  if (since) { const t = meta.querySelector('.t'); t.dataset.since = since; t.textContent = ago(since); }
+  if (since) { const t = meta.querySelector('.t'); if (t.dataset.since !== String(since)) t.dataset.since = since; txt(t, ago(since)); }
   if (kw) swapText(meta.querySelector('.k'), kw);
   // a scheduled job: clock, name, schedule, next tick
   const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null;
@@ -858,10 +883,10 @@ function fillRow(el, r, onIds) {
   const fk = f ? `${f.name}\n${label}` : '';
   if (f && fl.dataset.k === fk) swapText(fl.querySelector('.s'), at);
   else lineTo(fl, f ? `${icon('flow')}<span class="n">${esc(f.name)}</span>${label ? `&nbsp;· <span class="l">${esc(label)}</span>` : ''} <span class="s">${esc(at)}</span>` : '');
-  fl.dataset.k = fk;
-  el.querySelector('.why').textContent = r.needs && !r.ended ? r.needs : '';
+  if (fl.dataset.k !== fk) fl.dataset.k = fk;
+  txt(el.querySelector('.why'), r.needs && !r.ended ? r.needs : '');
   const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
-  el.querySelector('.title').textContent = tl.length ? '' : r.state?.title || '';
+  txt(el.querySelector('.title'), tl.length ? '' : r.state?.title || '');
   fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
   const acts = el.querySelector('.acts');
   let html = '';
@@ -913,15 +938,15 @@ function fillTabs(box, tabs, icons, site, rid) {
     if (live[i] !== b) box.insertBefore(b, live[i] ?? null);
     const on = !!t.on, title = (typeof t.title === 'string' && t.title.trim()) || hostOf(t.url) || 'New tab';
     b.classList.toggle('on', on);
-    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    if (on) attr(b, 'aria-current', 'true'); else b.removeAttribute('aria-current');
     const pop = t.opener != null, k = `${pop ? 1 : 0}\n${title}`;
     if (b.dataset.k !== k) {
       b.dataset.k = k; b.querySelector('.tl').textContent = title;
       const ti = b.querySelector('.ti'), g = ti.querySelector('.ic');
       if (pop && !g) ti.insertAdjacentHTML('beforeend', icon('pop')); else if (!pop) g?.remove();
     }
-    b.title = pop ? `Popup: ${t.url || title}` : t.url || title;
-    b.querySelector('.lt').textContent = letterOf(hostOf(t.url) || site);
+    attr(b, 'title', pop ? `Popup: ${t.url || title}` : t.url || title);
+    txt(b.querySelector('.lt'), letterOf(hostOf(t.url) || site));
     const img = b.querySelector('img'), src = Number.isInteger(t.ic) && typeof icons[t.ic] === 'string' ? icons[t.ic] : '';
     if (!src) { b.querySelector('.ti').classList.remove('has'); img.removeAttribute('src'); }
     else if (img.getAttribute('src') !== src) img.src = src;
@@ -933,13 +958,13 @@ function fillTabs(box, tabs, icons, site, rid) {
     mb.type = 'button'; mb.className = 'tab more'; mb.dataset.more = '1';
     mb.innerHTML = `<span class="ti">${icon('caret')}</span><span class="tl"></span>`;
   }
-  box.append(mb);
-  mb.querySelector('.tl').textContent = more;
-  mb.setAttribute('aria-expanded', String(!cut));
+  if (box.lastElementChild !== mb) box.append(mb);
+  txt(mb.querySelector('.tl'), more);
+  attr(mb, 'aria-expanded', String(!cut));
 }
 /** the list's live items: rows and labels not on their way out */
 const live = () => [...list.children].filter((el) => !el.classList.contains('gone'));
-function renderRows() {
+function renderRows(was = rowTops()) {
   const gl = groupList(), groups = new Map(gl.map((g) => [g.k, g.ids]));
   // the list as it should be: a label per non-empty group, then its rows unless folded
   const want = [];
@@ -949,14 +974,13 @@ function renderRows() {
     if (!folded(sec, ids.length)) for (const id of ids) want.push({ k: id, id });
   }
   const keep = new Set(want.map((w) => w.k));
-  // FLIP: what stays slides from where it was
-  const before = new Map(live().map((el) => [el.dataset.k, el.getBoundingClientRect().top]));
+  // FLIP: what stays slides from where it was (`was`, read before any write)
   for (const el of live()) {
     if (keep.has(el.dataset.k)) continue;
     const r = rows.get(el.dataset.k);
     // a folded row, or one that already faded (ended): out at once; a label fades out of the flow
     if (el.classList.contains('row') && (el.classList.contains('out') || (r && folded(secOf(r), groups.get(secOf(r))?.length ?? 0)))) { el.remove(); continue; }
-    const top = el.offsetTop;
+    const top = was.get(el.dataset.k)?.off ?? 0;
     el.classList.add('gone'); el.style.top = `${top}px`;
     list.append(el);
     setTimeout(() => el.remove(), 150);
@@ -968,18 +992,23 @@ function renderRows() {
     if (list.children[i] !== el) list.insertBefore(el, list.children[i] ?? null);
     if (w.id) fillRow(el, rows.get(w.id), onIds);
     else {
-      el.dataset.n = w.n;
+      if (el.dataset.n !== String(w.n)) el.dataset.n = w.n;
       swapText(el.querySelector('.n'), String(w.n));
       const nn = el.querySelector('.nn');
-      if (nn) nn.textContent = w.nn ? `${w.nn} need${w.nn > 1 ? '' : 's'} you` : '';
-      el.querySelector('button')?.setAttribute('aria-expanded', String(!folded(w.sec, w.n)));
+      if (nn) txt(nn, w.nn ? `${w.nn} need${w.nn > 1 ? '' : 's'} you` : '');
+      const fb = el.querySelector('button');
+      if (fb) attr(fb, 'aria-expanded', String(!folded(w.sec, w.n)));
     }
   });
+  // all reads, then all writes: one layout, not one per moved row
+  const moved = [];
   for (const el of live()) {
-    const t0 = before.get(el.dataset.k);
+    const t0 = was.get(el.dataset.k);
     if (t0 === undefined) continue;
-    const d = t0 - el.getBoundingClientRect().top;
-    if (!d) continue;
+    const d = t0.top - el.getBoundingClientRect().top;
+    if (d) moved.push([el, d]);
+  }
+  for (const [el, d] of moved) {
     el.style.transition = 'none'; el.style.transform = `translateY(${d}px)`;
     requestAnimationFrame(() => { el.style.transition = ''; el.style.transform = ''; });
   }
@@ -1028,8 +1057,8 @@ function swapHtml(el, html, text = false) {
 }
 const swapText = (el, text) => swapHtml(el, text, true);
 setInterval(() => {
-  for (const t of list.querySelectorAll('.t[data-since]')) t.textContent = ago(Number(t.dataset.since));
-  for (const x of list.querySelectorAll('.x[data-next]')) x.textContent = `next ${until(Number(x.dataset.next))}`;
+  for (const t of list.querySelectorAll('.t[data-since]')) txt(t, ago(Number(t.dataset.since)));
+  for (const x of list.querySelectorAll('.x[data-next]')) txt(x, `next ${until(Number(x.dataset.next))}`);
 }, 1000);
 
 // --- actions -------------------------------------------------------------------------
@@ -1162,11 +1191,12 @@ function applySide() {
   root.classList.toggle('narrow', narrowQ.matches);
   root.classList.toggle('peek', open);
   root.classList.toggle('compact', compact);
-  root.style.setProperty('--sidew', `${sizing ? sizing.w : sidew}px`);
+  const sw = `${sizing ? sizing.w : sidew}px`;
+  if (root.style.getPropertyValue('--sidew') !== sw) root.style.setProperty('--sidew', sw);
   railRows(m === 'rail' && !open);
-  $('sidebtn').setAttribute('aria-pressed', String(m === 'full' || open));
+  attr($('sidebtn'), 'aria-pressed', String(m === 'full' || open));
   const now = m === 'full' ? Math.round(sizing ? sizing.w : sidew) : m === 'rail' ? RAIL : 0;
-  grip.setAttribute('aria-valuenow', String(now));
+  attr(grip, 'aria-valuenow', String(now));
 }
 /** rows turn to icons once the panel has clipped to the rail; back to full rows at once, under the opening clip */
 function railRows(on) {
