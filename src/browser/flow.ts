@@ -144,6 +144,18 @@ export function browserPool(park?: SessionPark): ProfilePool {
   });
 }
 
+/**
+ * The default rerun for a person's step: headed (the live view: toast, Dock bounce), on a Mac
+ * or a screen. A film stays with the first try: a live view cannot film (WA-1484).
+ */
+export function personRerun(
+  opts: Pick<BrowserOptions, "tier" | "film">,
+  hasScreen = process.platform === "darwin" || !!process.env.DISPLAY,
+): ((o: BrowserOptions) => BrowserOptions) | null {
+  if (!hasScreen || opts.tier !== "local") return null;
+  return (o) => ({ ...o, headless: false, film: null });
+}
+
 export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): FlowRunner {
   const artifactsDir = expandHome(opts.artifactsDir);
   const pool = runner.pool ?? browserPool(runner.park);
@@ -196,14 +208,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
         );
       }
     : undefined;
-  const HAS_SCREEN = process.platform === "darwin" || !!process.env.DISPLAY;
-  const inWindow =
-    runner.person === false
-      ? null
-      : (runner.person ??
-        (HAS_SCREEN && opts.tier === "local" && !opts.film
-          ? (o: BrowserOptions): BrowserOptions => ({ ...o, headless: false })
-          : null));
+  const inWindow = runner.person === false ? null : (runner.person ?? personRerun(opts));
   return {
     ...(tab ? { tab } : {}),
     run: async (flow, input, on) => {
@@ -314,7 +319,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           mkdirSync(artifactsDir, { recursive: true });
           // Tracing is best effort: a CDP-attached context may refuse it. Never
           // in the person's own browser: it would film their other tabs. A filmed
-          // session's frames are the film's: a page has one screencast, and its first client sets the size.
+          // session's frames are the film's: Playwright has one screencast per page, its first client sets the size.
           // One trace per context: a joined read records none.
           const tracing =
             lease.owner &&

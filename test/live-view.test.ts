@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { createServer, request, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +7,7 @@ import { type Browser, type BrowserContext, chromium, type Page } from "playwrig
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { watchDialogs } from "../src/browser/dialogs.js";
+import { filmContext, missingNeeds } from "../src/browser/film.js";
 import {
   fitViewport,
   type LiveView,
@@ -1083,4 +1085,89 @@ describe("a watched run", () => {
     await context.close();
     await hub.stop();
   });
+
+  it.skipIf(!!missingNeeds(["ffmpeg"]).length)(
+    "a filmed page: the film and the hub each get frames, the page keeps the film's size",
+    async () => {
+      dir = mkdtempSync(join(tmpdir(), "abw-"));
+      const sock = join(dir, "hub-1.sock");
+      const take = join(dir, "take");
+      const hub = fakeHub(sock);
+      await hub.up;
+      const context = await browser.newContext({ viewport: null });
+      const film = await filmContext(context, { dir: take, size: { width: 800, height: 600 } });
+      const page = await context.newPage();
+      // a moving page: both screencasts keep getting frames
+      await page.setContent(
+        "<title>Film</title><b id=n>0</b><script>let i=0;setInterval(()=>n.textContent=++i,30)</script>",
+      );
+      const size = () => page.evaluate(() => [innerWidth, innerHeight]);
+      const filmed = async () => {
+        const d = (await readdir(take)).find((f) => f.endsWith("-frames"));
+        return d ? (await readdir(join(take, d))).length : 0;
+      };
+      // more film frames than n, within 5 s
+      const filmsPast = async (n: number) => {
+        for (const end = Date.now() + 5000; (await filmed()) <= n; ) {
+          if (Date.now() > end) throw new Error(`film stuck at ${n} frames`);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      };
+      const before = await size();
+      try {
+        await filmsPast(3);
+        const run = watchRun(
+          context,
+          {
+            site: "example",
+            scale: 1,
+            dpr: 1,
+            screen: SCREEN,
+            fixed: { w: before[0] as number, h: before[1] as number },
+            main: page,
+            suggest: false,
+          },
+          { id: "f2", kind: "flow", idleMs: 60_000 },
+          { sock },
+        );
+        if (!run) throw new Error("no hub link");
+        await until(() => hub.got.find((e) => e.t === "add"));
+        hub.say({ t: "watch" });
+        const url = await until(
+          () =>
+            hub.got.findLast((e) => e.t === "url" && typeof e.url === "string")?.url as
+              | string
+              | undefined,
+        );
+        const u = new URL(url);
+        const v = await viewer({
+          port: Number(u.port),
+          token: u.searchParams.get("k") ?? "",
+        } as LiveView);
+        hub.say({ t: "visible", on: true });
+        const atWatch = await filmed();
+        await v.until(() => v.frames() > 5);
+        await filmsPast(atWatch + 5);
+        expect(await size()).toEqual(before);
+        v.ws.close();
+        await run.close();
+        const atClose = await filmed();
+        await filmsPast(atClose + 5);
+        expect(await size()).toEqual(before);
+        await film.stop();
+        const pane = JSON.parse(
+          await readFile(
+            join(take, (await readdir(take)).find((f) => f.endsWith(".json")) as string),
+            "utf8",
+          ),
+        ) as { size: number[] };
+        expect(pane.size).toEqual(before);
+      } finally {
+        await film.stop();
+        await context.close();
+        await hub.stop();
+      }
+    },
+    60_000,
+  );
 });

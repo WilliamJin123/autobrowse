@@ -1,11 +1,11 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { personStep } from "../src/auth/login.js";
-import { defineFlow, flowRunner } from "../src/browser/flow.js";
+import { defineFlow, flowRunner, personRerun } from "../src/browser/flow.js";
 import { type BrowserOptions, NeedsHuman } from "../src/browser/session.js";
 
 describe("a person's step in a flow", () => {
@@ -72,6 +72,43 @@ describe("a person's step in a flow", () => {
       "Sign-in for a@example.com waits for you in a browser window: a phone tap",
     ]);
   }, 60_000);
+
+  it("the default rerun: headed on a local screen, a film left with the first try", () => {
+    const film = { dir: "/tmp/take", size: { width: 1280, height: 800 } };
+    const rerun = personRerun({ tier: "local", film }, true);
+    expect(rerun?.({ ...opts, film })).toEqual({ ...opts, headless: false, film: null });
+    expect(personRerun({ tier: "local" }, false)).toBeNull();
+    expect(personRerun({ tier: "browserbase", film }, true)).toBeNull();
+  });
+
+  it("a filmed run: the person's rerun runs without the film, the first try keeps it", async () => {
+    const base = await ready;
+    loads = 0;
+    told.length = 0;
+    const take = join(dir, "take");
+    const film = { dir: take, size: { width: 800, height: 600 } };
+    const reruns: BrowserOptions[] = [];
+    const runner = flowRunner(
+      { ...opts, film },
+      {
+        pace: null,
+        runs: null,
+        resume: false,
+        // the default rerun, still headless: no window in a test
+        person: (o) => {
+          const r = {
+            ...(personRerun({ tier: "local" }, true)?.(o) as BrowserOptions),
+            headless: true,
+          };
+          reruns.push(r);
+          return r;
+        },
+      },
+    );
+    expect(await runner.run(check(base), undefined)).toBe(`${base}/in`);
+    expect(reruns.map((r) => r.film)).toEqual([null]);
+    expect(readdirSync(take).some((f) => f.endsWith(".json"))).toBe(true);
+  }, 90_000);
 
   it("with no window to open, it is a NeedsHuman marked as a person's", async () => {
     const base = await ready;

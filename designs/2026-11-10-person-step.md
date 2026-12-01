@@ -31,7 +31,8 @@ Priorities, in order: one seam for every caller, no second sign-in try that Goog
 - The second run is a new page load, so the site sees one more visit. It is not a second password try when the profile kept the first step's cookies; Google shows the challenge again directly.
 - No second run after a submit (`submitted`): a form sent twice is worse than a stop.
 - No second run in a caller's own tab (`on`, explore): that page is already in a window or is the agent's to handle.
-- No second run without a screen (the box, `tier` not local) or on a filmed run. There the step stays a `NeedsHuman`.
+- No second run without a screen (the box, `tier` not local). There the step stays a `NeedsHuman`.
+- A filmed run (WA-1484): the second run goes without the film (a live view cannot film). The first try keeps its film.
 - The parked headless browser of the profile closes before the headed run opens: one Chrome per profile.
 - The headed browser closes after the run and is not parked: the next run is headless again.
 - `runner.person: false` turns the rerun off (tests, the bench).
