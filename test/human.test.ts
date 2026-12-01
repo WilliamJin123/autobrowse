@@ -32,6 +32,16 @@ function seeded(seed = 7): () => number {
   };
 }
 
+describe("package root", () => {
+  it("exports brisk and the paces, so a caller sets RunnerOptions.pace without a dist path", async () => {
+    const root = await import("../src/index.js");
+    const human = await import("../src/browser/human/index.js");
+    expect(root.brisk).toBe(human.brisk);
+    expect(root.HUMAN_PACE).toBe(human.HUMAN_PACE);
+    expect(root.FILM_PACE).toBe(human.FILM_PACE);
+  });
+});
+
 describe("draws", () => {
   it("stay inside their range, mostly low", () => {
     for (const r of [0, 0.25, 0.5, 0.99]) {
