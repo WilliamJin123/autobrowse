@@ -42,6 +42,23 @@ const BACKLOG = 2_000_000;
 const DIALOG_MS = 60_000;
 /** Person input this recent makes a file chooser or a dialog theirs. */
 const PERSON_MS = 10_000;
+/**
+ * A page whose main thread is busy (a JS loop) answers Page.enable, Runtime.* and
+ * getLayoutMetrics only when it frees; screenshots and the cast still come (measured 12-01).
+ * Nothing on the way to a view waits on it longer than this.
+ */
+const BUSY_MS = 2_000;
+/** `p`, or undefined once `ms` pass; `p` runs on. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  let t: NodeJS.Timeout | undefined;
+  return Promise.race([
+    p.finally(() => clearTimeout(t)),
+    new Promise<undefined>((ok) => {
+      t = setTimeout(() => ok(undefined), ms);
+      t.unref();
+    }),
+  ]);
+}
 /** A site icon rides in the hub row as a data URL: bigger ones fall to the next choice. */
 const ICON_MAX = 24 * 1024;
 /** The page's icon links, best first: SVG, then the size nearest 32 px at or above it. Runs in our isolated world. */
@@ -648,28 +665,35 @@ export async function startLiveView(
     cdp: CDPSession,
     size: { maxWidth: number; maxHeight: number },
   ) => {
-    // a static page sends no frame: one screenshot first, after the paint a resize owes
-    await cdp
-      .send("Runtime.evaluate", {
-        // a hidden tab runs no frames: 300 ms at most
-        expression:
-          "new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); })",
-        awaitPromise: true,
-      })
-      .catch(() => undefined);
-    const shot = await cdp
-      .send("Page.captureScreenshot", {
-        format: "jpeg",
-        quality: QUALITY,
-        clip: {
-          x: 0,
-          y: 0,
-          width: view.w,
-          height: view.h,
-          scale: Math.min(1, size.maxWidth / (view.w * opts.scale)) * (opts.scale / opts.dpr),
-        },
-      })
-      .catch(() => null);
+    // a static page sends no frame: one screenshot first, after the paint a resize owes.
+    // A busy page never holds the cast: the queue moves on after BUSY_MS
+    await within(
+      cdp
+        .send("Runtime.evaluate", {
+          // a hidden tab runs no frames: 300 ms at most
+          expression:
+            "new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); })",
+          awaitPromise: true,
+        })
+        .catch(() => undefined),
+      BUSY_MS,
+    );
+    const shot = await within(
+      cdp
+        .send("Page.captureScreenshot", {
+          format: "jpeg",
+          quality: QUALITY,
+          clip: {
+            x: 0,
+            y: 0,
+            width: view.w,
+            height: view.h,
+            scale: Math.min(1, size.maxWidth / (view.w * opts.scale)) * (opts.scale / opts.dpr),
+          },
+        })
+        .catch(() => null),
+      BUSY_MS,
+    );
     if (shot) frame(t, shot.data);
     await cdp
       .send("Page.startScreencast", { format: "jpeg", quality: QUALITY, ...size })
@@ -974,7 +998,8 @@ export async function startLiveView(
       rechoose(t);
     });
     retitle();
-    if (cdp) await attachCdp(t, cdp);
+    // a busy page answers its setup late: the view comes up without waiting on it
+    if (cdp) await within(attachCdp(t, cdp), BUSY_MS);
     page.on("filechooser", (fc) => {
       // the agent's own chooser stays the agent's; the person's opens the Mac panel
       if (opts.readOnly || Date.now() - personAt > PERSON_MS) return;
@@ -1497,15 +1522,17 @@ export interface RunWatch {
  * DPR; without --force-device-scale-factor frames come at 1x (measured 11-28).
  */
 async function paintScale(context: BrowserContext, page: Page, fallback: number): Promise<number> {
-  const s = await context.newCDPSession(page);
+  const s = await context.newCDPSession(page).catch(() => null);
+  if (!s) return fallback;
   try {
-    const m = await s.send("Page.getLayoutMetrics");
-    const css = m.cssVisualViewport.clientWidth;
-    return css > 0 ? m.visualViewport.clientWidth / css : fallback;
+    // a busy page answers when it frees: the launch's scale meanwhile
+    const m = await within(s.send("Page.getLayoutMetrics"), BUSY_MS);
+    const css = m?.cssVisualViewport.clientWidth ?? 0;
+    return m && css > 0 ? m.visualViewport.clientWidth / css : fallback;
   } catch {
     return fallback;
   } finally {
-    await s.detach().catch(() => {});
+    void s.detach().catch(() => {});
   }
 }
 
@@ -1544,13 +1571,17 @@ export function watchRun(
     await v?.close();
   };
   const open = async () => {
-    const vp = view.main.viewportSize();
+    // the run closed its first page: the one it still has
+    const main = view.main.isClosed() ? context.pages()[0] : view.main;
+    if (!main) return log(`${view.site}: a run with no page cannot be watched`);
+    const vp = main.viewportSize();
     const fixed = view.fixed ?? (vp ? { w: vp.width, h: vp.height } : null);
     // the run's size is the run's: a view with no fixed size would resize it
     if (!fixed) return log(`${view.site}: a run with no viewport cannot be watched`);
     const v = await startLiveView(context, {
       ...view,
-      dpr: await paintScale(context, view.main, view.dpr),
+      main,
+      dpr: await paintScale(context, main, view.dpr),
       fixed,
       readOnly: true,
       hub: { id: row.id, kind: row.kind, pausable: false },

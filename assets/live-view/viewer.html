@@ -236,26 +236,30 @@ function connect() {
 }
 
 // --- frames: one decode at a time, a newer frame replaces a waiting one ----------
-let decoding = false, waiting = null, first = true;
+/** the newest frame, kept: a pane that resizes before the next one (a busy page sends none) redraws it to fit */
+let decoding = false, waiting = null, first = true, last = null;
 async function frame(buf) {
   if (decoding) { waiting = buf; return; }
   decoding = true;
   for (let b = buf; b; b = waiting, waiting = null) {
     try {
       const bmp = await createImageBitmap(new Blob([b], { type: 'image/jpeg' }));
-      g.imageSmoothingQuality = 'high';
-      // never stretch: the frame is view.w CSS px wide; a frame from a size in flight keeps its aspect
-      const k = c.width / (stage.clientWidth || 1), s = ((view.w || stage.clientWidth) * zs() * k) / bmp.width;
-      const dw = bmp.width * s, dh = bmp.height * s, dx = ox() * k, dy = oy() * k;
-      const gap = dx > 0 || dy > 0 || dw < c.width || dh < c.height;
-      if (gap) g.clearRect(0, 0, c.width, c.height);
-      g.drawImage(bmp, dx, dy, dw, dh);
-      if (gap && !tile && !fixed) edgeFill(dw, dh);
-      bmp.close();
+      draw(bmp);
+      last?.close(); last = bmp;
       if (first) { first = false; cover(null); }
     } catch {}
   }
   decoding = false;
+}
+function draw(bmp) {
+  g.imageSmoothingQuality = 'high';
+  // never stretch: the frame is view.w CSS px wide; a frame from a size in flight keeps its aspect
+  const k = c.width / (stage.clientWidth || 1), s = ((view.w || stage.clientWidth) * zs() * k) / bmp.width;
+  const dw = bmp.width * s, dh = bmp.height * s, dx = ox() * k, dy = oy() * k;
+  const gap = dx > 0 || dy > 0 || dw < c.width || dh < c.height;
+  if (gap) g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, dx, dy, dw, dh);
+  if (gap && !tile && !fixed) edgeFill(dw, dh);
 }
 
 // a sized page short of the stage = resize in flight: the gap takes the page's corner color, not the dark stage
@@ -275,11 +279,10 @@ function layout() {
   c.style.width = `${w}px`; c.style.height = `${h}px`;
   const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
   if (c.width !== bw || c.height !== bh) {
-    // a resize clears the canvas: keep the last frame, top-left, until the next one
-    const old = c.width && c.height ? new OffscreenCanvas(c.width, c.height) : null;
-    old?.getContext('2d').drawImage(c, 0, 0);
+    // a resize clears the canvas: the last frame again, at the new fit (a tile scales it; a full
+    // view keeps it 1:1 top-left until the page answers the resize)
     c.width = bw; c.height = bh;
-    if (old) { g.drawImage(old, 0, 0); if (!tile && !fixed) edgeFill(old.width, old.height); }
+    if (last) draw(last);
   }
   fitOverlay();
   pageOut();

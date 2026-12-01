@@ -275,6 +275,62 @@ describe("hub page: runs open by themselves", () => {
   }, 30_000);
 });
 
+describe("hub page: a run that never came up", () => {
+  it("is asked again after a while, never left Not watched for good", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.clock.install();
+      await page.addInitScript(() => {
+        localStorage.setItem("hub.layout", "grid");
+        const w = window as unknown as { sent: unknown[]; webkit: unknown };
+        w.sent = [];
+        w.webkit = {
+          messageHandlers: { ipc: { postMessage: (m: string) => w.sent.push(JSON.parse(m)) } },
+        };
+      });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const watched = () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { sent: { t: string; id?: string }[] }).sent.filter(
+              (m) => m.t === "watch",
+            ).length,
+        );
+      const row = {
+        id: "a",
+        site: "a.test",
+        kind: "run",
+        lazy: true,
+        url: "",
+        since: Date.now(),
+        state: {},
+      };
+      await send({ t: "all", visible: true, rows: [row] });
+      expect(await watched()).toBe(1);
+      // its page was busy: no address in 20 s
+      await page.clock.runFor(21_000);
+      expect(await watched()).toBe(1);
+      await page.clock.runFor(31_000);
+      expect(await watched()).toBe(2);
+      // it comes up: placed, and asked no more
+      await send({ t: "row", row: { ...row, url: "about:blank#a" } });
+      await page.clock.runFor(60_000);
+      expect(await watched()).toBe(2);
+      expect(await page.locator(".pane:not(.off) .nm").allTextContents()).toEqual(["a.test"]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: the person's hub settings", () => {
   it("takes layout, most panes, auto-open and motion from the app's prefs, and a change while open", async () => {
     const browser = await chromium.launch();

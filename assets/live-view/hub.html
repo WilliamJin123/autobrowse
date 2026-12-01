@@ -433,7 +433,7 @@ function end(id) {
     el?.classList.add('out');
     setTimeout(() => {
       if (!rows.get(id)?.ended) return;
-      rows.delete(id); pageBy.delete(id); order = order.filter((x) => x !== id); auto.delete(id);
+      rows.delete(id); pageBy.delete(id); order = order.filter((x) => x !== id); auto.delete(id); autoFailed.delete(id);
       cells = cells.filter((k) => idOf(k) !== id);
       for (const k of [...panes.keys()]) if (idOf(k) === id) drop(k);
       fill(); render();
@@ -457,9 +457,10 @@ function fill() {
 }
 /** lazy runs asked to watch by themselves; on arrival fill places them, never taking cur or focus */
 const auto = new Set();
-/** asked, never came up: a person's Watch only */
-const autoFailed = new Set();
+/** asked, never came up: when to ask again (a busy page answers late; every run opens by itself) */
+const autoFailed = new Map();
 const AUTO_MS = 20_000;
+const AUTO_RETRY_MS = 30_000;
 /** a pane free: watch lazy runs, in row order, one per free pane. Off screen too: a run streams no frame
  *  while the hub is hidden, and a switch to the hub then shows it in ~0.3 s, not ~1.5 s (WA-1500) */
 function autoOpen(cap) {
@@ -469,12 +470,14 @@ function autoOpen(cap) {
   for (const id of sorted()) {
     if (free <= 0) return;
     const r = rows.get(id);
-    if (!r.lazy || r.url || r.ended || r.torn || r.moved || asked(id) || autoFailed.has(id)) continue;
+    if (!r.lazy || r.url || r.ended || r.torn || r.moved || asked(id) || (autoFailed.get(id) ?? 0) > Date.now()) continue;
+    autoFailed.delete(id);
     auto.add(id); free--;
     app({ t: 'watch', id });
     setTimeout(() => {
       if (!auto.delete(id) || rows.get(id)?.url) return;
-      autoFailed.add(id); fill(); render();
+      autoFailed.set(id, Date.now() + AUTO_RETRY_MS); fill(); render();
+      setTimeout(() => { if (rows.has(id)) { fill(); render(); } }, AUTO_RETRY_MS + 50);
     }, AUTO_MS);
   }
 }

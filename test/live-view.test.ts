@@ -517,6 +517,50 @@ describe("live view session", () => {
     }
   });
 
+  it("a hub tile that grows before the next frame redraws the last one to fit (12-01)", async () => {
+    const lv = await start();
+    await page.setContent('<body style="margin:0;background:rgb(200,30,30)">');
+    const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const hub = await shell.newPage();
+      await hub.setContent(
+        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:430px;height:300px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+      );
+      const pane = await (await hub.$("#p"))?.contentFrame();
+      if (!pane) throw new Error("no pane");
+      await pane.waitForFunction(() => document.getElementById("strip"));
+      await hub.evaluate(() =>
+        window.frames[0]?.postMessage(
+          { hub: { t: "embed", tile: true, bare: true, on: true } },
+          "*",
+        ),
+      );
+      app.emit({ t: "visible", on: true });
+      await pane.waitForFunction(() =>
+        document.getElementById("cover")?.classList.contains("hide"),
+      );
+      // the page answers no more (a hung page): no frame after this one
+      await pane.evaluate("ws.onmessage = null");
+      await hub.evaluate(() => {
+        const f = document.getElementById("p") as HTMLIFrameElement;
+        f.style.width = "860px";
+        f.style.height = "600px";
+      });
+      await pane.waitForFunction(
+        () => (document.getElementById("c") as HTMLCanvasElement).clientWidth >= 860,
+      );
+      // the fitted page's far corner: the page's red, not the old frame's empty edge
+      const px = (await pane.evaluate(
+        "(() => { const k = c.width / stage.clientWidth; const x = (ox() + view.w * zs()) * k - 4, y = (oy() + view.h * zs()) * k - 4; return [...g.getImageData(x, y, 1, 1).data]; })()",
+      )) as number[];
+      expect(px[0]).toBeGreaterThan(150);
+      expect(px[1]).toBeLessThan(80);
+      expect(px[3]).toBe(255);
+    } finally {
+      await shell.close();
+    }
+  });
+
   it("clicks in a half-size hub tile: the page keeps its size; select, dialog, overlay scale", async () => {
     const lv = await start();
     watchDialogs(context);
@@ -1131,6 +1175,66 @@ describe("a watched run", () => {
     await context.close();
     await hub.stop();
   });
+
+  it("comes up while its page is busy in a JS loop, and after its first page closed", async () => {
+    dir = mkdtempSync(join(tmpdir(), "abw-"));
+    const sock = join(dir, "hub-1.sock");
+    const hub = fakeHub(sock);
+    await hub.up;
+    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    const first = await context.newPage();
+    const page = await context.newPage();
+    await page.setContent("<title>Busy</title><body>busy");
+    await first.close();
+    const run = watchRun(
+      context,
+      {
+        site: "example",
+        scale: 1,
+        dpr: 1,
+        screen: SCREEN,
+        main: first,
+        suggest: false,
+        log: () => undefined,
+      },
+      { id: "r2", kind: "run", idleMs: 5_000 },
+      { sock },
+    );
+    if (!run) throw new Error("no hub link");
+    try {
+      await until(() => hub.got.find((e) => e.t === "add"));
+      // the main thread pinned, as a hung Workday page (12-01): Page.enable and friends wait on it
+      await page.evaluate(() => {
+        setTimeout(() => {
+          const e = Date.now() + 15_000;
+          while (Date.now() < e);
+        }, 0);
+      });
+      const t0 = Date.now();
+      hub.say({ t: "watch" });
+      const url = await until(
+        () =>
+          hub.got.find((e) => e.t === "url" && typeof e.url === "string")?.url as
+            | string
+            | undefined,
+        12_000,
+      );
+      expect(Date.now() - t0).toBeLessThan(10_000);
+      const u = new URL(url);
+      const v = await viewer({
+        port: Number(u.port),
+        token: u.searchParams.get("k") ?? "",
+      } as LiveView);
+      expect(await v.until(() => v.msgs.find((m) => m.t === "hello"))).toMatchObject({
+        readOnly: true,
+      });
+      v.ws.close();
+    } finally {
+      await run.close();
+    }
+    await context.close();
+    await hub.stop();
+  }, 40_000);
 
   it("a filmed run (no viewport) opens at the film's size", async () => {
     dir = mkdtempSync(join(tmpdir(), "abw-"));
