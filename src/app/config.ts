@@ -178,6 +178,8 @@ const schema = z.object({
     .string()
     .regex(/^\d{3,4}x\d{3,4}$/, "WIDTHxHEIGHT")
     .default("1920x1080"),
+  /** A film's frames a second, 1 to 60: a timelapse takes ~8 (fewer frames written, a smaller mp4). A run's own `film.fps` wins. */
+  filmFps: z.coerce.number().int().min(1).max(60).default(60),
   /**
    * The terminal panel and act boxes over a flow run's page (`explore/overlay`).
    * auto: on for `try --headed` and a film; the worker only with `on`.
@@ -487,6 +489,7 @@ export const ENV_KEYS = {
   film: "AUTOBROWSE_FILM",
   har: "AUTOBROWSE_HAR",
   filmSize: "AUTOBROWSE_FILM_SIZE",
+  filmFps: "AUTOBROWSE_FILM_FPS",
   artifactsDir: "ARTIFACTS_DIR",
   fixesFile: "FIXES_FILE",
   screensFile: "SCREENS_FILE",

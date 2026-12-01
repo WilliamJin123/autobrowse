@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PNG } from "pngjs";
@@ -10,12 +10,15 @@ import {
   FILM_FPS,
   type Frame,
   ffconcat,
+  filmContext,
+  filmFps,
   filmGeometry,
   filmSizeOf,
   holds,
   jpegSize,
   missingNeeds,
   settledFrames,
+  slotOf,
   takePanes,
 } from "../src/browser/film.js";
 
@@ -31,6 +34,36 @@ describe("film", () => {
     const slot = 1000 / FILM_FPS;
     const frames = [frame(1_000, 0), frame(1_000 + 3 * slot, 1), frame(1_000 + 3.5 * slot, 2)];
     expect(cfrPlan(frames, 1_000, 1_000 + 6 * slot)).toEqual([0, 0, 0, 1, 2, 2]);
+  });
+
+  it("a take's rate: whole, 1 to 60, else 60", () => {
+    expect([
+      filmFps(undefined),
+      filmFps(8),
+      filmFps(7.6),
+      filmFps(0),
+      filmFps(500),
+      filmFps(Number.NaN),
+    ]).toEqual([60, 8, 8, 1, 60, 60]);
+  });
+
+  it("at 8 fps: one frame a slot, the slot's last, and the same video as all frames (WA-1502)", () => {
+    const slot = 1000 / 8;
+    // a page painting every 16 ms for 1 s
+    const all = Array.from({ length: 63 }, (_, i) => frame(1_000 + i * 16, i));
+    const plan = cfrPlan(all, 1_000, 2_000, 8);
+    expect(plan).toHaveLength(8);
+    // capture keeps the last frame of each slot only
+    const bySlot = new Map<number, Frame>();
+    for (const f of all) bySlot.set(slotOf(f.at, 1_000, 8), f);
+    const kept = [...bySlot.values()];
+    expect(kept.length).toBeLessThanOrEqual(9);
+    const shown = (fs: Frame[], p: number[]) => p.map((i) => (fs[i] as Frame).file);
+    expect(shown(kept, cfrPlan(kept, 1_000, 2_000, 8))).toEqual(shown(all, plan));
+    const list = ffconcat(holds(plan), (i) => `${i}.jpg`, 8);
+    expect(list).toContain("option framerate 8\n");
+    expect(list).toContain(`duration ${(1 / 8).toFixed(6)}`);
+    expect(slot).toBe(125);
   });
 
   it("shows the first frame from the start, even when it came late", () => {
@@ -151,4 +184,50 @@ describe("film", () => {
     writeFileSync(join(dir, "take.json"), JSON.stringify({ version: 1 }));
     expect((await takePanes(dir)).map((p) => p.name)).toEqual(["web-1"]);
   });
+});
+
+describe.skipIf(!!missingNeeds(["ffmpeg"]).length)("a film at 8 fps (WA-1502)", () => {
+  it("writes about 8 frames a second of a page that paints every frame", async () => {
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch();
+    const take = mkdtempSync(join(tmpdir(), "abw-fps-"));
+    try {
+      const context = await browser.newContext({ viewport: { width: 400, height: 300 } });
+      const film = await filmContext(context, {
+        dir: take,
+        size: { width: 400, height: 300 },
+        fps: 8,
+      });
+      const page = await context.newPage();
+      await page.setContent(
+        "<body style=margin:0><div id=n style=font:80px/1 monospace>0</div><script>let k=0;(function f(){n.textContent=++k;requestAnimationFrame(f)})()</script>",
+      );
+      const t0 = Date.now();
+      await page.waitForTimeout(1_500);
+      // frames written to disk so far: capture drops the rest (a 60 fps take writes ~90 here)
+      const written = readdirSync(join(take, ".web-1-frames")).length;
+      expect(written).toBeLessThanOrEqual(Math.ceil(((Date.now() - t0) / 1000 + 0.5) * 8) + 1);
+      await film.stop();
+      await context.close();
+      const pane = JSON.parse(readFileSync(join(take, "web-1.json"), "utf8"));
+      expect(pane.fps).toBe(8);
+      const secs = (pane.end - pane.start) / 1000;
+      const frames = execFileSync(
+        "ffprobe",
+        [
+          ["-v", "error", "-select_streams", "v:0", "-count_frames"],
+          ["-show_entries", "stream=nb_read_frames", "-of", "csv=p=0"],
+          [join(take, pane.file)],
+        ].flat(),
+      )
+        .toString()
+        .trim();
+      // one frame a slot at most; a painting page fills most slots
+      expect(Number(frames)).toBeLessThanOrEqual(Math.ceil(secs * 8) + 1);
+      expect(Number(frames)).toBeGreaterThanOrEqual(Math.floor(secs * 8) - 3);
+    } finally {
+      await browser.close();
+      rmSync(take, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

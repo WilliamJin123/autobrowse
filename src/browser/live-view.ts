@@ -16,6 +16,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
 import { addressSuggest, addressTarget } from "./address-suggest.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
+import { paceOf, setPace } from "./human/index.js";
 import {
   type HubAdd,
   type HubKind,
@@ -375,6 +376,10 @@ export async function startLiveView(
     } else if (e.t === "pause") {
       // the hub's row Pause, or Pause all
       hold(typeof e.held === "boolean" ? e.held : undefined);
+    } else if (e.t === "pace") {
+      // the hub's speed for this run, or Pace all (WA-1503)
+      setPace(context, typeof e.k === "number" ? e.k : null);
+      hub();
     } else if (e.t === "back" && moved && backFn) {
       const fn = backFn;
       backFn = null;
@@ -536,6 +541,7 @@ export async function startLiveView(
       needs,
       held: ov.held,
       agent: !!ov.html,
+      pace: shown ? paceOf(shown.page) : 1,
       icon: shown?.icon ?? "",
       ...hubTabs(),
       ...(flowNow ? { flow: flowNow } : {}),
@@ -1556,7 +1562,9 @@ export function watchRun(
     else lv = v;
   };
   link.on((e) => {
-    if (e.t === "watch" && !lv && !opening && !closed)
+    // the hub's speed: the run's hands read it, watched or not (WA-1503)
+    if (e.t === "pace") setPace(context, typeof e.k === "number" ? e.k : null);
+    else if (e.t === "watch" && !lv && !opening && !closed)
       opening = open()
         .catch((err: Error) => log(`${view.site}: ${err.message}`))
         .finally(() => {

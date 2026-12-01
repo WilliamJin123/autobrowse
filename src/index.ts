@@ -40,7 +40,16 @@ export type {
 } from "./browser/flow.js";
 export { defineFlow, flowRunner, SITES } from "./browser/flow.js";
 /** The runner's `pace` (RunnerOptions.pace): `brisk(HUMAN_PACE, k)` runs k times faster. */
-export { brisk, FILM_PACE, HUMAN_PACE, type Pace } from "./browser/human/index.js";
+export {
+  brisk,
+  FILM_PACE,
+  HUMAN_PACE,
+  PACE_STEPS,
+  type Pace,
+  paced,
+  paceOf,
+  setPace,
+} from "./browser/human/index.js";
 /** `BrowserOptions.hub`: `start` opens the live hub behind the front app when a headless run finds none. */
 export type { HubMode } from "./browser/live-hub.js";
 export { type Hints, type LocatorPlan, locate, planLocator } from "./browser/locate.js";

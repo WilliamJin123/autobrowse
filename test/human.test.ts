@@ -16,8 +16,12 @@ import {
   handsFor,
   instantHands,
   mousePath,
+  PACE_STEPS,
+  paced,
+  paceOf,
   restAt,
   scrollPlan,
+  setPace,
   tremor,
   typingPlan,
   wanderPath,
@@ -39,6 +43,62 @@ describe("package root", () => {
     expect(root.brisk).toBe(human.brisk);
     expect(root.HUMAN_PACE).toBe(human.HUMAN_PACE);
     expect(root.FILM_PACE).toBe(human.FILM_PACE);
+    expect(root.setPace).toBe(human.setPace);
+    expect(root.paceOf).toBe(human.paceOf);
+  });
+});
+
+describe("a run's speed (WA-1503)", () => {
+  const fakeContext = () => ({}) as import("playwright").BrowserContext;
+  const pageIn = (context: import("playwright").BrowserContext, waits: number[]) =>
+    ({
+      context: () => context,
+      waitForTimeout: async (ms: number) => void waits.push(ms),
+    }) as unknown as Page;
+
+  it("paced: k times shorter ranges; key holds keep the base floor when faster, grow when slower", () => {
+    expect(paced(HUMAN_PACE, 1)).toBe(HUMAN_PACE);
+    const fast = paced(HUMAN_PACE, 2);
+    expect(fast.think).toEqual(brisk(HUMAN_PACE, 2).think);
+    expect(fast.mouse.reach).toEqual(brisk(HUMAN_PACE, 2).mouse.reach);
+    expect(fast.typing.hold).toEqual(HUMAN_PACE.typing.hold);
+    expect(fast.typing.typo).toBe(HUMAN_PACE.typing.typo);
+    const slow = paced(HUMAN_PACE, 0.5);
+    expect(slow.typing.hold).toEqual([130, 190]);
+    expect(slow.think[1]).toBe(HUMAN_PACE.think[1] * 2);
+  });
+
+  it("setPace: per context, clamped to ½×..4×; null or 1 clears it", () => {
+    const a = fakeContext();
+    const b = fakeContext();
+    const pa = pageIn(a, []);
+    expect(paceOf(pa)).toBe(1);
+    setPace(a, 2);
+    expect(paceOf(pa)).toBe(2);
+    expect(paceOf(pageIn(b, []))).toBe(1);
+    setPace(a, 50);
+    expect(paceOf(pa)).toBe(PACE_STEPS[PACE_STEPS.length - 1]);
+    setPace(a, 0.01);
+    expect(paceOf(pa)).toBe(0.5);
+    setPace(a, Number.NaN);
+    expect(paceOf(pa)).toBe(1);
+    setPace(a, 4);
+    setPace(a, null);
+    expect(paceOf(pa)).toBe(1);
+  });
+
+  it("hands read the speed on each act: a change mid-run applies to the next act", async () => {
+    const neat = { ...HUMAN_PACE, drift: 0, think: [800, 800] as [number, number] };
+    const ctx = fakeContext();
+    const waits: number[] = [];
+    const page = pageIn(ctx, waits);
+    const hands = handsFor(neat, seeded());
+    await hands.think(page);
+    setPace(ctx, 4);
+    await hands.think(page);
+    setPace(ctx, 0.5);
+    await hands.think(page);
+    expect(waits).toEqual([800, 200, 1600]);
   });
 });
 

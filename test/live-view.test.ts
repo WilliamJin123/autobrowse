@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { watchDialogs } from "../src/browser/dialogs.js";
 import { filmContext, missingNeeds } from "../src/browser/film.js";
+import { paceOf } from "../src/browser/human/index.js";
 import {
   fitViewport,
   type LiveView,
@@ -234,6 +235,21 @@ describe("live view session", () => {
     expect(v.frames()).toBe(0);
     app.emit({ t: "visible", on: true });
     await v.until(() => v.frames() > 0);
+    v.ws.close();
+  });
+
+  it("takes the hub's speed for the run and reports it in its row (WA-1503)", async () => {
+    const lv = await start();
+    const v = await viewer(lv);
+    await v.until(() => app.sent.find((m) => m.t === "state"));
+    const pace = () => app.sent.filter((m) => m.t === "state").at(-1)?.pace;
+    expect(pace()).toBe(1);
+    app.emit({ t: "pace", k: 2 });
+    expect(paceOf(page)).toBe(2);
+    await v.until(() => (pace() === 2 ? true : undefined));
+    app.emit({ t: "pace", k: null });
+    expect(paceOf(page)).toBe(1);
+    await v.until(() => (pace() === 1 ? true : undefined));
     v.ws.close();
   });
 
@@ -1086,6 +1102,11 @@ describe("a watched run", () => {
       // nobody opened it: no live view
       await new Promise((r) => setTimeout(r, 300));
       expect(hub.got.some((e) => e.t === "url")).toBe(false);
+      // the hub's speed reaches the run's hands while nobody watches (WA-1503)
+      hub.say({ t: "pace", k: 4 });
+      await expect.poll(() => paceOf(page)).toBe(4);
+      hub.say({ t: "pace", k: null });
+      await expect.poll(() => paceOf(page)).toBe(1);
 
       hub.say({ t: "watch" });
       const v = await watched();

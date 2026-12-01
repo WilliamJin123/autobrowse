@@ -4,7 +4,7 @@
  * Each page is a pane: its screencast frames (sharp at 2x) and every act the
  * hands did on it (`HandsLog`), on one clock, epoch ms. When the page or the
  * session closes, ffmpeg makes `<pane>.mp4`: each frame once, held until the
- * next, on a 1/60 s clock; `<pane>.json` says the rest. The cursor
+ * next, on a 1/fps s clock (60 unless the take asks for fewer); `<pane>.json` says the rest. The cursor
  * is not filmed: an editor draws it from the log.
  *
  * Panes from several processes share a take folder (a tape's terminal and
@@ -33,13 +33,20 @@ export interface FilmOptions {
   size: { width: number; height: number };
   /** Values boxed in the frames only (a phone, an email, an address): `browser/film-mask`. */
   mask?: readonly string[];
+  /** Frames a second, 1 to 60 (default 60): a timelapse takes ~8; frames past the rate are dropped at capture. */
+  fps?: number;
 }
 
 /** Frames at this many device px per CSS px: a 1.8x zoom stays sharp. */
 export const FILM_SCALE = 2;
 export const FILM_SIZE = { width: 1920, height: 1080 };
-/** Every pane's mp4 keeps time in slots of 1/this s, whatever rate the page painted at. */
+/** Every pane's mp4 keeps time in slots of 1/this s by default, whatever rate the page painted at. */
 export const FILM_FPS = 60;
+/** A take's rate: a whole number 1 to 60; anything else is the default. */
+export const filmFps = (fps: number | undefined): number =>
+  fps !== undefined && Number.isFinite(fps)
+    ? Math.min(FILM_FPS, Math.max(1, Math.round(fps)))
+    : FILM_FPS;
 
 /** A flow step's overlay row, at its start; an editor draws the overlay from these. */
 export interface StepEvent {
@@ -66,6 +73,8 @@ export interface Pane {
   size: [number, number];
   /** Video px per CSS px. */
   scale: number;
+  /** The video's frames a second; absent: 60. */
+  fps?: number;
   /** `t` is ms from `start`. */
   events: PaneEvent[];
   /** Contact sheets beside the mp4: the first frame and each scene change, 4x4 a sheet. */
@@ -229,22 +238,31 @@ export function settledFrames(frames: readonly Frame[]): {
 }
 
 /**
- * Which frame each 1/60 s of the video shows, for frames that came only when
+ * Which frame each 1/fps s of the video shows, for frames that came only when
  * the page changed: the latest one painted by then, the first from `start`,
  * the last until `end`.
  *
  */
-export function cfrPlan(frames: readonly Frame[], start: number, end: number): number[] {
-  const slots = Math.max(1, Math.ceil(((end - start) * FILM_FPS) / 1000));
+export function cfrPlan(
+  frames: readonly Frame[],
+  start: number,
+  end: number,
+  fps = FILM_FPS,
+): number[] {
+  const slots = Math.max(1, Math.ceil(((end - start) * fps) / 1000));
   const plan: number[] = [];
   let i = 0;
   for (let k = 0; k < slots; k++) {
-    const at = start + (k * 1000) / FILM_FPS;
+    const at = start + (k * 1000) / fps;
     while (i + 1 < frames.length && (frames[i + 1] as Frame).at <= at) i++;
     plan.push(i);
   }
   return plan;
 }
+
+/** The slot whose start first shows a frame painted at `at` (cfrPlan's rule): a later frame of the same slot replaces it. */
+export const slotOf = (at: number, start: number, fps: number) =>
+  Math.max(0, Math.ceil(((at - start) * fps) / 1000));
 
 export interface Recorder {
   readonly name: string;
@@ -260,7 +278,9 @@ export async function filmPage(
   kind: Pane["kind"] = "web",
   size: FilmOptions["size"] = FILM_SIZE,
   mask: readonly string[] = [],
+  fps = FILM_FPS,
 ): Promise<Recorder> {
+  fps = filmFps(fps);
   await mkdir(dir, { recursive: true });
   await fitWindow(page, size).catch(() => undefined);
   const values = mask.filter((v) => v.trim());
@@ -275,19 +295,27 @@ export async function filmPage(
   const writes = new Set<Promise<void>>();
   const events: PaneEvent[] = [];
   const view0 = await innerSize(page).catch((): [number, number] => [size.width, size.height]);
+  const keep = (data: Buffer, at: number, view: [number, number]) => {
+    const file = `${String(frames.length).padStart(6, "0")}.jpg`;
+    frames.push({ file, at, px: jpegSize(data), view });
+    const w = writeFile(join(framesDir, file), data).finally(() => writes.delete(w));
+    writes.add(w);
+  };
+  // under 60 fps: one frame a slot, the slot's last (the one cfrPlan shows), held in memory until the next slot
+  let held: { data: Buffer; at: number; view: [number, number]; slot: number } | null = null;
+  const flush = () => {
+    if (held) keep(held.data, held.at, held.view);
+    held = null;
+  };
   await page.screencast.start({
     size: { width: view0[0] * FILM_SCALE, height: view0[1] * FILM_SCALE },
     quality: 90,
     onFrame: ({ data, timestamp, viewportWidth, viewportHeight }) => {
-      const file = `${String(frames.length).padStart(6, "0")}.jpg`;
-      frames.push({
-        file,
-        at: timestamp,
-        px: jpegSize(data),
-        view: [viewportWidth, viewportHeight],
-      });
-      const w = writeFile(join(framesDir, file), data).finally(() => writes.delete(w));
-      writes.add(w);
+      const view: [number, number] = [viewportWidth, viewportHeight];
+      if (fps >= FILM_FPS) return keep(data, timestamp, view);
+      const slot = slotOf(timestamp, start, fps);
+      if (held && held.slot !== slot) flush();
+      held = { data, at: timestamp, view, slot };
     },
   });
   const onNav = (frame: ReturnType<Page["mainFrame"]>) => {
@@ -306,6 +334,7 @@ export async function filmPage(
         filming.delete(page);
         page.off("framenavigated", onNav);
         await page.screencast.stop().catch(() => undefined);
+        flush();
         const samples = (await sampler?.stop()) ?? [];
         await Promise.all([...writes]);
         const kept = settledFrames(frames);
@@ -318,7 +347,7 @@ export async function filmPage(
         const file = `${name}.mp4`;
         const [w, h] = kept.view ?? last.view;
         const px = kept.px ?? [w, h];
-        const plan = cfrPlan(kept.frames, start, end);
+        const plan = cfrPlan(kept.frames, start, end, fps);
         const masked =
           terms &&
           maskPlan({
@@ -331,7 +360,7 @@ export async function filmPage(
             views: kept.frames.map((f, i) => (kept.odd[i] ? null : f.view)),
             runs: holds(plan),
             start,
-            fps: FILM_FPS,
+            fps,
             scale: px[0] / w,
             size: [px[0] & ~1, px[1] & ~1],
           });
@@ -342,6 +371,7 @@ export async function filmPage(
             px,
             join(dir, file),
             masked ? drawboxes(masked.segments) : "",
+            fps,
           );
         } finally {
           // a masked pane's raw frames never outlive the encode
@@ -357,6 +387,7 @@ export async function filmPage(
           end,
           size: [w, h],
           scale: px[0] / w,
+          ...(fps !== FILM_FPS ? { fps } : {}),
           events: terms ? redactEvents(events, terms) : events,
           ...(sheets.length ? { sheets } : {}),
           ...(masked ? { mask: { values: values.length, ...masked.record } } : {}),
@@ -416,14 +447,18 @@ export function holds(plan: readonly number[]): { i: number; n: number }[] {
 }
 
 /**
- * The runs as an ffconcat list: each JPEG once, held its slots. `framerate 60` puts the image
- * demuxer on the 1/60 s clock (its default 1/25 s rounds each hold). Concat drops the last
+ * The runs as an ffconcat list: each JPEG once, held its slots. `framerate <fps>` puts the image
+ * demuxer on the 1/fps s clock (its default 1/25 s rounds each hold). Concat drops the last
  * entry's duration, so the last slot is its own entry, and the video ends on the plan's last slot.
  */
-export function ffconcat(runs: readonly { i: number; n: number }[], fileOf: (i: number) => string) {
+export function ffconcat(
+  runs: readonly { i: number; n: number }[],
+  fileOf: (i: number) => string,
+  fps = FILM_FPS,
+) {
   const quote = (f: string) => `'${f.replaceAll("'", "'\\''")}'`;
   const entry = (i: number, n: number) =>
-    `file ${quote(fileOf(i))}\noption framerate ${FILM_FPS}\nduration ${(n / FILM_FPS).toFixed(6)}\n`;
+    `file ${quote(fileOf(i))}\noption framerate ${fps}\nduration ${(n / fps).toFixed(6)}\n`;
   const last = runs.at(-1);
   if (!last) return "ffconcat version 1.0\n";
   const body = [
@@ -437,7 +472,7 @@ export function ffconcat(runs: readonly { i: number; n: number }[], fileOf: (i: 
 const fitInto = (w: number, h: number) =>
   `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,format=yuv420p`;
 
-/** A plan's frames as an mp4 a browser and an editor both play: H.264, on the 1/60 s clock, even sides. */
+/** A plan's frames as an mp4 a browser and an editor both play: H.264, on the 1/fps s clock, even sides. */
 async function encode(
   plan: readonly number[],
   fileOf: (i: number) => string,
@@ -445,21 +480,22 @@ async function encode(
   out: string,
   /** More filters after the fit (the mask's boxes). */
   more = "",
+  fps = FILM_FPS,
 ) {
   const [w, h] = [px[0] & ~1, px[1] & ~1];
   const list = `${out}.ffconcat`;
   const graph = `${out}.vf`;
-  await writeFile(list, ffconcat(holds(plan), fileOf));
+  await writeFile(list, ffconcat(holds(plan), fileOf, fps));
   // a script file: hundreds of boxes outgrow one argument
   await writeFile(graph, more ? `${fitInto(w, h)},${more}` : fitInto(w, h));
   await ffmpeg(
     [
       ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list],
-      // Only the frames the page painted, each on its 1/60 s slot: a still page costs nothing.
+      // Only the frames the page painted, each on its 1/fps s slot: a still page costs nothing.
       ["-fps_mode", "vfr", "-filter_script:v", graph],
       // No B-frames: with them a held frame's dts runs ahead, and the mp4 comes out short.
       ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-bf", "0"],
-      ["-video_track_timescale", "60000"],
+      ["-video_track_timescale", String(fps * 1000)],
       ["-movflags", "+faststart", out],
     ].flat(),
     out,
@@ -518,11 +554,13 @@ export async function filmContext(
   assertNeeds(["ffmpeg"]);
   const recs: Promise<Recorder | null>[] = [];
   const add = (page: Page) => {
-    const rec = filmPage(page, film.dir, "web", film.size, film.mask).catch((err: Error) => {
-      // a masked page that cannot be read is never filmed
-      console.error(`autobrowse film: ${err.message}`);
-      return null;
-    });
+    const rec = filmPage(page, film.dir, "web", film.size, film.mask, film.fps).catch(
+      (err: Error) => {
+        // a masked page that cannot be read is never filmed
+        console.error(`autobrowse film: ${err.message}`);
+        return null;
+      },
+    );
     recs.push(rec);
     return rec;
   };

@@ -4,8 +4,8 @@
 //! person (`autobrowse hub`, Spotlight) its window shows behind the front app's and stays while it is open.
 //! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
 //! any link: open
-//! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, back
-//! hub page ipc: ready, watch, pause, pause-all, tear, dock, back, drag, zoom
+//! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, pace {k}, back
+//! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
 //! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
 use block2::RcBlock;
@@ -210,6 +210,8 @@ struct Hub {
     /// the hub fields of the person's settings.json, and the file's mtime when read
     prefs: Value,
     prefs_at: Option<std::time::SystemTime>,
+    /// the speed Pace all set (null = each run's own); a session that joins later gets it too
+    pace_all: Value,
     delegate: Retained<Delegate>,
 }
 
@@ -217,6 +219,14 @@ thread_local! {
     static HUB: RefCell<Option<Hub>> = const { RefCell::new(None) };
     /// bound in `run`, served once launch ends
     static LISTENER: RefCell<Option<UnixListener>> = const { RefCell::new(None) };
+}
+
+/// A speed factor from the page: a positive finite number, else null (the base pace).
+fn pace_k(o: &Map<String, Value>) -> Value {
+    match o.get("k").and_then(Value::as_f64) {
+        Some(k) if k.is_finite() && k > 0.0 && k != 1.0 => json!(k),
+        _ => Value::Null,
+    }
 }
 
 fn with(f: impl FnOnce(&mut Hub)) {
@@ -370,6 +380,18 @@ impl Hub {
         if let Some(r) = self.row(id, icons) {
             self.page(json!({"t": "row", "row": r}));
         }
+    }
+
+    /// A run's speed: to the session, and into its row (a lazy run sends no state until watched).
+    fn set_pace(&mut self, id: &str, k: Value) {
+        if let Some(s) = self.sessions.get_mut(id) {
+            s.state.insert(
+                "pace".into(),
+                if k.is_null() { json!(1) } else { k.clone() },
+            );
+        }
+        self.tell(id, json!({"t": "pace", "k": k}));
+        self.push_row(id);
     }
 
     fn tell(&mut self, id: &str, v: Value) {
@@ -526,6 +548,10 @@ impl Hub {
                 },
             );
             self.order.push(id.clone());
+            if !self.pace_all.is_null() {
+                let k = self.pace_all.clone();
+                self.set_pace(&id, k);
+            }
             let lazy = o.get("lazy").and_then(Value::as_bool) == Some(true);
             if !self.shown && !lazy {
                 // behind every window: it opens in the background, the Dock icon brings it
@@ -571,7 +597,7 @@ impl Hub {
                 if let Some(sess) = self.sessions.get_mut(&id) {
                     let mut st = Map::new();
                     for k in [
-                        "title", "url", "held", "agent", "icon", "flow", "tabs", "icons",
+                        "title", "url", "held", "agent", "icon", "flow", "tabs", "icons", "pace",
                     ] {
                         if let Some(v) = o.get(k) {
                             st.insert(k.into(), v.clone());
@@ -694,7 +720,7 @@ impl Hub {
                     s.icons_sent = true;
                 }
                 self.page(
-                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs}),
+                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all}),
                 );
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
@@ -726,6 +752,20 @@ impl Hub {
                 for (id, _) in hits {
                     self.tell(&id, json!({"t": "pause", "held": hold}));
                 }
+            }
+            // a run's speed; null = back to the base pace
+            "pace" => {
+                let k = pace_k(&o);
+                self.set_pace(&id, k);
+            }
+            "pace-all" => {
+                self.pace_all = pace_k(&o);
+                let k = self.pace_all.clone();
+                let ids: Vec<String> = self.sessions.keys().cloned().collect();
+                for id in ids {
+                    self.set_pace(&id, k.clone());
+                }
+                self.page(json!({"t": "pace", "k": k}));
             }
             "tear" => self.tear(&id),
             "dock" => self.dock(&id),
@@ -1287,6 +1327,7 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
             prefs: settings_path().map_or(json!({}), |p| read_prefs(&p)),
             prefs_at: settings_path()
                 .and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()),
+            pace_all: Value::Null,
             delegate,
         })
     });

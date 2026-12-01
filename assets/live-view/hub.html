@@ -139,6 +139,13 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .rb.ico{padding:0;width:24px;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mut)}
 .rb.ico:hover{background:var(--btnh);color:var(--fg)}
 .rb.ico .ic{width:14px;height:14px}
+/* a run's speed (WA-1503): quiet at 1×, shown on hover; any other speed stays in view */
+.rb.sp{min-width:28px;padding:0 5px;background:none;color:var(--mut);font-variant-numeric:tabular-nums;transition:background-color .15s,color .15s,opacity .15s}
+.rb.sp:hover{background:var(--btnh);color:var(--fg)}
+.rb.sp:not(.base){color:var(--fg);font-weight:600}
+.rb.sp.base{opacity:0}
+.row:hover .rb.sp.base,.row:focus-within .rb.sp.base{opacity:1}
+@media (hover:none){.rb.sp.base{opacity:1}}
 .row .tab .ti .ic{position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;padding:1px;border-radius:3px;background:var(--rowbg);color:var(--fg)}
 .row .tab.more .ti .ic{position:static;width:12px;height:12px;padding:0;background:none;color:inherit;transition:transform .15s cubic-bezier(.16,1,.3,1)}
 .row .tab.more[aria-expanded=false] .ti .ic{transform:rotate(-90deg)}
@@ -205,7 +212,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #bar #more{justify-content:center;width:26px;padding:0}
 #more[aria-expanded=true]{background:var(--btnh);color:var(--fg)}
 /* the sidebar's actions (Raycast's Actions): a native popover, grown from its button */
-#menu{position:fixed;inset:auto;margin:0;min-width:200px;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--paper);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
+#menu{position:fixed;inset:auto;margin:0;min-width:200px;overflow-y:auto;overscroll-behavior:contain;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--paper);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
 #menu:not(:popover-open){opacity:0;transform:scale(.97);transition-duration:.1s}
 @starting-style{#menu:popover-open{opacity:0;transform:scale(.97)}}
 #menu button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px 0 6px;border-radius:6px;text-align:left;white-space:nowrap;transition:background-color .15s}
@@ -325,6 +332,11 @@ let order = [];
 let layout = CAP[store.get('hub.layout', 'grid')] ? store.get('hub.layout', 'grid') : 'grid';
 /** the hub fields of the person's settings.json, from the app (§Hub settings) */
 let prefs = {};
+/** Speed for all runs from the menu (null: each run keeps its own); the app holds it */
+let paceAll = null;
+const PACES = [0.5, 1, 2, 4];
+const paceName = (k) => (k === 0.5 ? '½×' : `${k}×`);
+const paceNext = (k) => PACES[(PACES.indexOf(k) + 1) % PACES.length] ?? 1;
 const isOff = (v) => v === false || /^(false|0|no|off)$/i.test(String(v ?? ''));
 const autoOn = () => !isOff(prefs.hubAutoOpen);
 const motionOn = () => !isOff(prefs.hubMotion);
@@ -378,6 +390,7 @@ window.hub = {
     switch (m.t) {
       case 'all':
         takePrefs(m.prefs, true);
+        paceAll = typeof m.pace === 'number' ? m.pace : null;
         for (const r of m.rows) put(r);
         hubOn = !!m.visible;
         fill(); render();
@@ -387,6 +400,7 @@ window.hub = {
       case 'show': show(m.id); break;
       case 'visible': hubOn = !!m.on; fill(); render(); break;
       case 'prefs': takePrefs(m.prefs, false); fill(); render(); break;
+      case 'pace': paceAll = typeof m.k === 'number' ? m.k : null; break;
       case 'clip': {
         const p = panes.get(cells[cur]);
         if (p && idOf(cells[cur]) === m.id) p.frame.contentWindow?.postMessage({ hub: { t: 'clip', text: m.text } }, '*');
@@ -859,6 +873,8 @@ function lineTo(el, html) {
 const KIND_WORDS = { explore: 'Explore agent', flow: 'Hand-written flow', workflow: 'Compiled workflow', repair: 'Agent repair step', desk: 'Desk run', run: 'Script run' };
 const kindWord = (r, f) => KIND_WORDS[f?.type || (f ? 'workflow' : r.kind)] || r.kind || '';
 /** Pause reaches only an attached agent; an idle session has none to hold */
+/** a run whose hands the hub can speed up: a run that drives (a lazy run is always one), not a window someone shares */
+const hasHands = (r) => !!(r.pausable || r.lazy);
 const canPause = (r) => r.pausable && !!(r.state?.agent || r.state?.held);
 function stateOf(r) {
   if (r.ended) return ['idle', 'Ended'];
@@ -950,7 +966,7 @@ function rowEl(id) {
     const b = e.target.closest('button');
     if (b?.dataset.more) { if (allTabs.has(id)) allTabs.delete(id); else allTabs.add(id); renderRows(); return; }
     if (b?.dataset.tab) { show(id); app({ t: 'tab', id, tab: Number(b.dataset.tab) }); return; }
-    if (b?.dataset.a) act(id, b.dataset.a); else show(id);
+    if (b?.dataset.a) act(id, b.dataset.a, b.dataset); else show(id);
   });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) enter(id); });
   el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', `row:${id}`); e.dataTransfer.effectAllowed = 'move'; });
@@ -1018,8 +1034,14 @@ function fillRow(el, r, onIds) {
   let html = '';
   if (r.ended) html = '';
   else if (r.moved) html = r.back ? '<button type="button" class="rb" data-a="back">Bring back</button>' : '';
-  else if (r.lazy && !r.url) html = '<button type="button" class="rb" data-a="watch">Watch</button>';
-  else if (canPause(r)) html = `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
+  else {
+    if (hasHands(r)) {
+      const k = PACES.includes(r.state?.pace) ? r.state.pace : 1, n = paceNext(k);
+      html = `<button type="button" class="rb sp${k === 1 ? ' base' : ''}" data-a="pace" data-k="${n}" title="Speed ${paceName(k)}: click for ${paceName(n)}" aria-label="Speed ${paceName(k)}, set ${paceName(n)}">${paceName(k)}</button>`;
+    }
+    if (r.lazy && !r.url) html += '<button type="button" class="rb" data-a="watch">Watch</button>';
+  }
+  if (!r.ended && !r.moved && !(r.lazy && !r.url) && canPause(r)) html += `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
   if (acts.dataset.h !== html) { acts.innerHTML = html; acts.dataset.h = html; }
 }
 /** tab order, but a popup right after its opener (depth first); a popup whose opener closed stays put */
@@ -1189,9 +1211,17 @@ setInterval(() => {
 
 // --- actions -------------------------------------------------------------------------
 const opening = new Set();
-function act(id, a) {
+function act(id, a, d = {}) {
   const r = rows.get(id);
   if (!r) return;
+  if (a === 'pace') {
+    const k = Number(d.k);
+    app({ t: 'pace', id, k: k === 1 ? null : k });
+    // shown at once; the run's next state says the same
+    r.state = { ...r.state, pace: k };
+    soon();
+    return;
+  }
   if (a === 'watch') { opening.add(id); app({ t: 'watch', id }); }
   else if (a === 'pause') app({ t: 'pause', id, held: !r.state?.held });
   else if (a === 'back') app({ t: 'back', id });
@@ -1469,6 +1499,9 @@ function menuItems() {
     { h: 'Group by' },
     ...GROUPS.map(([k, l]) => ({ a: `group:${k}`, l, radio: groupBy === k })),
     null,
+    { h: 'Speed, all runs' },
+    ...PACES.map((k) => ({ a: `pace:${k}`, l: paceName(k), radio: (paceAll ?? 1) === k })),
+    null,
   ];
   if (m === 'full') out.push({ a: 'rail', l: 'Icon rail', k: collapsedTo === 'rail' }, { a: 'hidden', l: 'Hide sidebar', k: collapsedTo === 'hidden' });
   else out.push({ a: 'full', l: narrow ? 'Show sessions' : 'Full sidebar', k: true }, m === 'rail' ? { a: 'hidden', l: 'Hide sidebar' } : null);
@@ -1484,7 +1517,7 @@ menu.addEventListener('beforetoggle', (e) => {
   if (e.newState !== 'open') return;
   fillMenu();
   const r = more.getBoundingClientRect(), byRight = r.right > 216; // room for the 200 px menu to its left
-  Object.assign(menu.style, { top: 'auto', bottom: `${innerHeight - r.top + 6}px`, left: byRight ? 'auto' : `${Math.max(8, r.left)}px`, right: byRight ? `${Math.max(8, innerWidth - r.right)}px` : 'auto' });
+  Object.assign(menu.style, { top: 'auto', bottom: `${innerHeight - r.top + 6}px`, maxHeight: `${Math.max(120, r.top - 14)}px`, left: byRight ? 'auto' : `${Math.max(8, r.left)}px`, right: byRight ? `${Math.max(8, innerWidth - r.right)}px` : 'auto' });
   menu.style.setProperty('--org', `${byRight ? 'right' : 'left'} bottom`);
 });
 menu.addEventListener('toggle', (e) => {
@@ -1508,6 +1541,13 @@ menu.addEventListener('click', (e) => {
   menu.hidePopover();
   if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
   else if (a === 'compact') setCompact(!compact);
+  else if (a.startsWith('pace:')) {
+    const k = Number(a.slice(5));
+    paceAll = k === 1 ? null : k;
+    app({ t: 'pace-all', k: paceAll });
+    for (const r of rows.values()) if (hasHands(r) && !r.ended) r.state = { ...r.state, pace: k };
+    soon();
+  }
   else if (a.startsWith('group:')) { groupBy = a.slice(6); store.set('hub.group', groupBy); renderRows(); }
   else if (a === 'reset') { sidew = WDEF; store.set('hub.sidew', String(sidew)); setMode('full'); }
   else if (a === 'full' && narrowQ.matches) { pin = true; setPeek(true); }

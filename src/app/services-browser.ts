@@ -168,7 +168,13 @@ export function browserOptions(
     artifactsDir: settings.artifactsDir,
     ...(settings.watchFlows ? { watchFlows: settings.watchFlows } : {}),
     ...(settings.film
-      ? { film: { dir: expandHome(settings.film), size: filmSizeOf(settings.filmSize) } }
+      ? {
+          film: {
+            dir: expandHome(settings.film),
+            size: filmSizeOf(settings.filmSize),
+            fps: settings.filmFps,
+          },
+        }
       : {}),
     ...(settings.har ? { har: { record: expandHome(settings.har) } } : {}),
     browserbase:

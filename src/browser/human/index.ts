@@ -37,7 +37,7 @@
  *
  * This folder imports nothing from autobrowse: only Playwright's types.
  */
-import type { ElementHandle, Locator, Page } from "playwright";
+import type { BrowserContext, ElementHandle, Locator, Page } from "playwright";
 import { chance, drawMs, type Random } from "./draw.js";
 import {
   aimPoint,
@@ -159,6 +159,35 @@ export function brisk(p: Pace, k: number): Pace {
 const brisker = brisk(CALM_PACE, 2);
 /** Key holds stay a fast typist's (60–90 ms); halved they read as a machine. */
 export const HUMAN_PACE: Pace = { ...brisker, typing: { ...brisker.typing, hold: [65, 95] } };
+
+/** The speeds a person may set a run to from the hub (WA-1503). */
+export const PACE_STEPS = [0.5, 1, 2, 4] as const;
+const PACE_MIN = 0.5;
+const PACE_MAX = 4;
+// per context: a run's tabs share one speed; the seed and the scroll device stay
+const paces = new WeakMap<BrowserContext, number>();
+
+/** Set how fast this context's hands go: 2 is twice as fast; null or 1 is the base pace. Clamped to ½×..4×. */
+export function setPace(context: BrowserContext, k: number | null): void {
+  if (k == null || !Number.isFinite(k) || k === 1) paces.delete(context);
+  else paces.set(context, Math.min(PACE_MAX, Math.max(PACE_MIN, k)));
+}
+
+/** The speed factor set on this page's context; 1 when none. */
+export function paceOf(page: Page): number {
+  try {
+    return paces.get(page.context()) ?? 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** `base` at speed `k`; key holds never go under the base's (shorter reads as a machine). */
+export function paced(base: Pace, k: number): Pace {
+  if (k === 1) return base;
+  const p = brisk(base, k);
+  return k > 1 ? { ...p, typing: { ...p.typing, hold: base.typing.hold } } : p;
+}
 
 /**
  * For a film: the pace of a demo. No slips, no stalls, no wander while
@@ -454,15 +483,25 @@ async function wheelTo(
 }
 
 export function handsFor(
-  pace: Pace | null,
+  base: Pace | null,
   random: Random = Math.random,
   log: HandsLog = unlogged,
   hidden: (text: string) => boolean = () => false,
 ): Hands {
-  if (!pace) return instantHands;
+  if (!base) return instantHands;
   const key = (page: Page, k: string) => log(page, { kind: "key", t: Date.now(), key: k });
   // one device a session: a person does not switch between a mouse and a trackpad mid-read
-  const device: ScrollDevice = chance(pace.scroll.trackpad, random) ? "trackpad" : "wheel";
+  const device: ScrollDevice = chance(base.scroll.trackpad, random) ? "trackpad" : "wheel";
+  // read per act: the hub can change a run's speed mid-run (WA-1503)
+  const byK = new Map<number, Pace>();
+  const paceAt = (page: Page): Pace => {
+    const k = paceOf(page);
+    const had = byK.get(k);
+    if (had) return had;
+    const p = paced(base, k);
+    byK.set(k, p);
+    return p;
+  };
 
   /**
    * A point a person could press: one the control itself shows, not a badge over it (the
@@ -479,6 +518,7 @@ export function handsFor(
   /** Wheel to the control, glide onto it, rest: null when it has no box (no pointer path). */
   const pointAt = async (target: Locator, o: ActTimeout, at?: Point) => {
     const page = target.page();
+    const pace = paceAt(page);
     await wheelTo(target, o, pace, random, log, device).catch(() => undefined);
     const box = await target
       .scrollIntoViewIfNeeded(o)
@@ -501,6 +541,7 @@ export function handsFor(
     if (!pointed) return target.click({ ...o, ...(at ? { position: at } : {}) });
     const { box, aim } = pointed;
     const page = target.page();
+    const pace = paceAt(page);
     // Playwright's click at that spot: it checks the control is still there and uncovered,
     // finds the pointer already on it, and holds the button for `delay`.
     const delay = drawMs(pace.mouse.hold, random);
@@ -513,6 +554,7 @@ export function handsFor(
 
   return {
     async think(page) {
+      const pace = paceAt(page);
       const ms = drawMs(pace.think, random);
       const view = chance(pace.drift, random) ? await viewOf(page) : null;
       if (view) {
@@ -545,6 +587,7 @@ export function handsFor(
     },
     async drag(target, from, to, o) {
       const page = target.page();
+      const pace = paceAt(page);
       const box = await boxOf(target, o);
       const size = Math.min(box.width, box.height);
       const start = { x: box.x + from.x, y: box.y + from.y };
@@ -560,9 +603,10 @@ export function handsFor(
       log(page, { kind: "up", t: Date.now(), ...end });
     },
     scroll: (page, dy, so) =>
-      wheel(page, dy, pace, random, log, { device, reading: true, over: so?.over }),
+      wheel(page, dy, paceAt(page), random, log, { device, reading: true, over: so?.over }),
     async type(target, text, o) {
       const page = isPage(target) ? target : target.page();
+      const pace = paceAt(page);
       // a secret lands in the field found or nowhere (WA-1349)
       let el: ElementHandle | null = null;
       if (!isPage(target)) {
@@ -608,6 +652,7 @@ export function handsFor(
       };
     },
     async paste(target, text, o) {
+      const pace = paceAt(target.page());
       if (await chosen(target, text, o, (l) => click(l, o))) return;
       await target.waitFor({ state: "visible", timeout: o.timeout });
       // The field as found: the value lands in this element or nowhere (WA-1349).
@@ -637,7 +682,7 @@ export function handsFor(
       await el.fill(text, o);
     },
     press: (target, k, o) => {
-      const delay = drawMs(pace.typing.hold, random);
+      const delay = drawMs(paceAt(isPage(target) ? target : target.page()).typing.hold, random);
       key(isPage(target) ? target : target.page(), k);
       return isPage(target)
         ? target.keyboard.press(k, { delay })

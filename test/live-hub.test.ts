@@ -139,6 +139,83 @@ describe("hub page: the run's type", () => {
   }, 30_000);
 });
 
+describe("hub page: a run's speed (WA-1503)", () => {
+  it("the row's speed button steps ½× 1× 2× 4×; the menu sets all runs; the app's word wins", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript(() => {
+        const w = window as unknown as { sent: unknown[]; webkit: unknown };
+        w.sent = [];
+        w.webkit = {
+          messageHandlers: { ipc: { postMessage: (m: string) => w.sent.push(JSON.parse(m)) } },
+        };
+      });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const sent = (t: string) =>
+        page.evaluate(
+          (t) => (window as unknown as { sent: { t: string }[] }).sent.filter((m) => m.t === t),
+          t,
+        );
+      const row = (id: string, pace?: number) => ({
+        ...ADD,
+        id,
+        site: `${id}.test`,
+        url: `about:blank#${id}`,
+        since: Date.now() - 5_000,
+        state: { title: id, agent: true, ...(pace ? { pace } : {}) },
+      });
+      await send({ t: "all", visible: true, rows: [row("a"), row("b")] });
+      const sp = (id: string) => page.locator(`.row[data-id="${id}"] .rb.sp`);
+      await expect.poll(() => sp("a").textContent()).toBe("1×");
+      expect(await sp("a").getAttribute("class")).toContain("base");
+      await page.hover(`.row[data-id="a"]`);
+      await sp("a").click();
+      expect((await sent("pace")).at(-1)).toEqual({ t: "pace", id: "a", k: 2 });
+      await expect.poll(() => sp("a").textContent()).toBe("2×");
+      expect(await sp("a").getAttribute("class")).not.toContain("base");
+      // 4×, then ½×, then back to the base pace (null)
+      await sp("a").click();
+      await sp("a").click();
+      await expect.poll(() => sp("a").textContent()).toBe("½×");
+      await sp("a").click();
+      expect((await sent("pace")).at(-1)).toEqual({ t: "pace", id: "a", k: null });
+      // the run's own state wins
+      await send({ t: "row", row: row("b", 0.5) });
+      await expect.poll(() => sp("b").textContent()).toBe("½×");
+      // a headless run (lazy, not pausable) has hands too: speed beside Watch
+      await send({ t: "row", row: { ...row("h"), lazy: true, pausable: false, url: "" } });
+      await expect.poll(() => sp("h").textContent()).toBe("1×");
+      expect(await page.locator('.row[data-id="h"] [data-a=watch]').count()).toBe(1);
+      // the menu: Speed, all runs
+      await page.click("#more");
+      const radio = (l: string) => page.locator(`#menu [role=menuitemradio][data-a="pace:${l}"]`);
+      expect(await radio("1").getAttribute("aria-checked")).toBe("true");
+      await radio("4").click();
+      expect((await sent("pace-all")).at(-1)).toEqual({ t: "pace-all", k: 4 });
+      await expect.poll(() => sp("a").textContent()).toBe("4×");
+      await expect.poll(() => sp("b").textContent()).toBe("4×");
+      await expect.poll(() => sp("h").textContent()).toBe("4×");
+      await page.click("#more");
+      expect(await radio("4").getAttribute("aria-checked")).toBe("true");
+      await page.keyboard.press("Escape");
+      // the app says all runs went back
+      await send({ t: "pace", k: null });
+      await page.click("#more");
+      expect(await radio("1").getAttribute("aria-checked")).toBe("true");
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: runs open by themselves", () => {
   it("watches lazy runs into free panes, on screen or not; never takes the current pane or focus", async () => {
     const browser = await chromium.launch();

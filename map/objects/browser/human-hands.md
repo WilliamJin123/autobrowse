@@ -23,6 +23,7 @@ Robustness lives in one place: a pause to read, a curved reach, typing in runs w
 - The wait after a scroll and what it did (`moved`, `loaded`): `scrollAndSettle` — `src/browser/page-scroll.ts`; which recorded scrolls a compile keeps: `src/compiler/scrolls.ts`
 - An optional `HandsLog` sink hears each act (move, down, up, key, scroll, focus): [[film]]
 - Chosen from settings: `paceFor` — `src/app/services-signin.ts:293`
+- A run's speed: `setPace(context, k)`, `paceOf(page)`, `paced(base, k)`; the hands read it on each act (WA-1503; the hub sets it, `designs/2026-11-25-live-view.md` §Run speed)
 
 ## Connected to
 
