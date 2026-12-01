@@ -21,7 +21,7 @@ The RL view (`steps`) is a second pure pass over the same acts. It points at fil
 
 ## Shape
 
-- Bucket `<prefix>-track-<account>`, Glacier IR after 30 days — `deploy/terraform/track.tf`; `TRACK_BUCKET` — `src/app/config.ts:234`
+- Bucket `<prefix>-track-<account>`, screen blobs (>1 MB) to Deep Archive after 14 days (restore ~12 h before import) — `deploy/terraform/track.tf`; `TRACK_BUCKET` — `src/app/config.ts:234`
 - Key layout `<device>/<session>/session.json`, `…/<segment>/events.jsonl.gz`, `…/frames/<n>.jpg`, `…/trees/<n>.json.gz|.txt.gz`, `…/crops/<n>.jpg` (raw), `…/ocr/<n>.json.gz` and `ocr/c<n>.json.gz` (a crop's), `…/stats.json.gz` — `parseKey`, `listSessions`, `s3TrackStore` — `src/autotrack/store.ts:107`, `:146`, `:32`. Also `labels/<device>/<session>.json` (labels), `steps/<device>/<session>.jsonl.gz` and `….quality.json` (RL view and its score); `labels` and `steps` are reserved device names (`RESERVED_DEVICES`, `src/autotrack/code.ts:17`); only William's user writes them (`TrackWriter.put`)
 - `Event` (with `level`, `shot` and the act fields `settle`, `settled`, `path`, `crop`), `SessionMeta`, `Stats` (equal to `autotrack src/events.ts`) — `src/autotrack/types.ts:105`, `:224`, `:252`; `OcrFile`, `Labels`, `ActSignals`, `EpisodeOutcome` (autobrowse's own) — `src/autotrack/types.ts:284`, `:301`, `:289`, `:286`
 - Install code `{ v:1, bucket, region, device, keyId, secret }`, base64url JSON — `encodeCode`, `decodeCode`, `installCommands` — `src/autotrack/code.ts:31-54`; `autotrack src/config.ts` must accept the same
