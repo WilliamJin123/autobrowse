@@ -419,7 +419,7 @@ describe("live hub link", () => {
 });
 
 describe("hub page: pane edges", () => {
-  it("keeps every gap at 6 px at odd stage sizes (WA-1491)", async () => {
+  it("keeps every gap at 10 px at odd stage sizes (WA-1491, WA-1493)", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1201, height: 733 } });
@@ -477,9 +477,61 @@ describe("hub page: pane edges", () => {
           await page.setViewportSize({ width: w, height: h });
           await expect
             .poll(async () => [...new Set(await gaps())], { message: `${layout} ${w}x${h}` })
-            .toEqual([6]);
+            .toEqual([10]);
         }
       }
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
+describe("hub page: windows", () => {
+  it("frames each run in Grid as a window over the desk; Focus stays full-bleed (WA-1493)", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const row = (id: string) => ({
+        id,
+        site: `${id}.test`,
+        kind: "flow",
+        since: Date.now() - 5_000,
+        state: { title: "t" },
+        lazy: false,
+        url: `about:blank#${id}`,
+      });
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const look = async () => {
+        await page.waitForSelector(".pane.in:not(.off)");
+        return page.evaluate(() => {
+          const pane = document.querySelector(".pane.in:not(.off)") as HTMLElement;
+          const s = getComputedStyle(pane);
+          return {
+            radius: s.borderTopLeftRadius,
+            framed: s.boxShadow !== "none",
+            bar: getComputedStyle(pane.querySelector(".ph") as HTMLElement).backgroundColor,
+            desk: getComputedStyle(document.getElementById("stage") as HTMLElement).backgroundColor,
+          };
+        });
+      };
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "grid", hubMotion: false },
+        rows: [row("a"), row("b")],
+      });
+      const grid = await look();
+      expect(grid).toMatchObject({ radius: "10px", framed: true });
+      expect(grid.bar).not.toBe(grid.desk);
+      await send({ t: "prefs", prefs: { hubLayout: "focus", hubMotion: false } });
+      expect((await look()).radius).toBe("0px");
     } finally {
       await browser.close();
     }
@@ -524,8 +576,15 @@ describe("hub page: motion", () => {
           }
           return [...out].sort();
         });
-      // paint-only tweens (colors, shadows) stay; anything else would lay out each frame. visibility: a fade-out holds it
-      const PAINT = ["background-color", "color", "box-shadow", "filter", "visibility"];
+      // paint-only tweens (colors, shadows, a window's corners) stay; anything else would lay out each frame. visibility: a fade-out holds it
+      const PAINT = [
+        "background-color",
+        "color",
+        "box-shadow",
+        "filter",
+        "visibility",
+        "borderRadius",
+      ];
       const layoutTweens = (ks: string[]) =>
         ks.filter((k) => k !== "transform" && k !== "opacity" && !PAINT.includes(k));
       await send({

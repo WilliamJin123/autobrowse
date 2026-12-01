@@ -6,8 +6,8 @@
 <!-- The live hub's page (designs/2026-11-25-live-view.md §Hub), served by `overlay-host hub` at abhub://localhost/.
      A sidebar of sessions and panes; each pane is an iframe of its session's viewer. Talks only to the app (ipc). -->
 <style>
-:root{color-scheme:light;--accent:#6a5a93;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(14 14 14/.04),0 4px 14px -6px rgb(40 30 70/.10);--bg:#ecebe8;--bar:#e3e2de;--side:#e7e6e2;--fg:#1d1d1b;--mut:#65635e;--rowh:color-mix(in srgb,var(--side),#000 5%);--rowon:color-mix(in srgb,var(--side),#000 8%);--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:rgba(0,0,0,.06);--btnh:rgba(0,0,0,.1);--seg:rgba(0,0,0,.06);--segon:#fbfbfa;--pane:#dcdbd7;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.3);--lift:0 12px 40px rgba(0,0,0,.25)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#a596d6;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--bg:#1c1c1b;--bar:#1f1f1e;--side:#212120;--fg:#ecebe6;--mut:#9b998f;--rowh:color-mix(in srgb,var(--side),#fff 5%);--rowon:color-mix(in srgb,var(--side),#fff 8%);--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:rgba(255,255,255,.07);--btnh:rgba(255,255,255,.12);--seg:rgba(255,255,255,.06);--segon:#3a3a38;--pane:#161615;--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55)}
+:root{color-scheme:light;--accent:#6a5a93;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(14 14 14/.04),0 4px 14px -6px rgb(40 30 70/.10);--bg:#ecebe8;--bar:#e3e2de;--side:#e7e6e2;--fg:#1d1d1b;--mut:#65635e;--rowh:color-mix(in srgb,var(--side),#000 5%);--rowon:color-mix(in srgb,var(--side),#000 8%);--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:rgba(0,0,0,.06);--btnh:rgba(0,0,0,.1);--seg:rgba(0,0,0,.06);--segon:#fbfbfa;--pane:#dcdbd7;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.3);--lift:0 12px 40px rgba(0,0,0,.25);--tbar:#f7f6f3;--frame:0 0 0 1px rgba(0,0,0,.13),0 1px 2px rgba(0,0,0,.06),0 8px 22px -10px rgb(40 30 70/.22)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#a596d6;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--bg:#1c1c1b;--bar:#1f1f1e;--side:#212120;--fg:#ecebe6;--mut:#9b998f;--rowh:color-mix(in srgb,var(--side),#fff 5%);--rowon:color-mix(in srgb,var(--side),#fff 8%);--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:rgba(255,255,255,.07);--btnh:rgba(255,255,255,.12);--seg:rgba(255,255,255,.06);--segon:#3a3a38;--pane:#161615;--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--tbar:#2a2a28;--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
@@ -155,13 +155,15 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .pin{display:flex;flex-direction:column;width:100%;height:100%;transform-origin:0 0}
 .pane.in{opacity:1}
 .pane.off{visibility:hidden;pointer-events:none}
-.grid .pane{border-radius:8px;box-shadow:var(--raise)}
+/* §Hub windows: each run in Grid or Split is a window: frame, shadow, a raised title bar over the darker desk */
+.grid .pane{border-radius:10px;box-shadow:var(--frame)}
 .pane::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px var(--ring);pointer-events:none;opacity:0;transition:opacity .15s}
 .pane.cur::after{opacity:1}
 .single .pane.cur::after{display:none}
 .pane.drop::before{content:"";position:absolute;inset:0;background:var(--drop);z-index:2;pointer-events:none}
 .ph{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--bar);font-size:12px}
 .single .ph{display:none}
+.grid .ph{background:var(--tbar);box-shadow:inset 0 -1px 0 var(--line)}
 .ph .nm{font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
 .ph .sw{flex:none;color:var(--mut);white-space:nowrap}
 .ph .nm.cut{-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)}
@@ -507,16 +509,21 @@ function sweep(p, o, n) {
   stopSweep(p);
   const sx = o.width / n.width, sy = o.height / n.height, dx = o.left - n.left, dy = o.top - n.top;
   if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && Math.abs(sx - 1) < .002 && Math.abs(sy - 1) < .002) return;
-  const box = [], pin = [];
+  const box = [], pin = [], r = parseFloat(getComputedStyle(p.el).borderTopLeftRadius) || 0;
   SWEEP_AT.forEach((offset, k) => {
     const e = k / KF, x = sx + (1 - sx) * e, y = sy + (1 - sy) * e;
-    box.push({ offset, transform: `translate(${dx * (1 - e)}px,${dy * (1 - e)}px) scale(${x},${y})` });
+    const f = { offset, transform: `translate(${dx * (1 - e)}px,${dy * (1 - e)}px) scale(${x},${y})` };
+    // the window's corners stay round mid-scale
+    if (r) f.borderRadius = `${r / x}px / ${r / y}px`;
+    box.push(f);
     pin.push({ offset, transform: `scale(${1 / x},${1 / y})` });
   });
   const t = { duration: SWEEP_MS, easing: 'linear' };
   p.sweep = [p.el.animate(box, t), p.el.firstChild.animate(pin, t)];
   p.sweep[0].onfinish = () => { p.sweep = null; };
 }
+/** desk between windows (§Hub windows) */
+const GAP = 10;
 /** a cell in px: each edge rounds once, so neighbours share it and every gap is exactly `gap` */
 function boxOf([x, y, w, h], W, H, gap) {
   const l = Math.round(x * W), t = Math.round(y * H), r = Math.round((x + w) * W), b = Math.round((y + h) * H);
@@ -630,7 +637,7 @@ function render() {
   $('pauseall').title = `${allHeld ? 'Resume' : 'Pause'} every agent (⌘⇧P)`;
   renderRows();
   // panes
-  const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : 6;
+  const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : GAP;
   const R = rects(cells.length);
   // a window resize or a grip drag tracks the hand: no sweep; a sidebar mode change sweeps
   const resized = `${W}x${H}` !== stageWH; stageWH = `${W}x${H}`;
