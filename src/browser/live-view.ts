@@ -91,8 +91,20 @@ export interface LiveViewOptions {
   readOnly?: boolean | undefined;
   /** No viewer for `ms` (none came, or the last one left): a watched run goes back to lazy. */
   onIdle?: { ms: number; fn: () => void } | undefined;
+  /** The stored accounts of the provider whose sign-in page `url` is; null off one (`auth/sign-in-via.ts`). */
+  accounts?: ((url: string) => Promise<SignInChoices | null>) | undefined;
   log?: (line: string) => void;
 }
+
+/** A provider's sign-in page: its stored accounts, names only (designs/2026-11-25-live-view.md §Logins by account). */
+export interface SignInChoices {
+  provider: string;
+  /** The store key (`google@wren`) and its username; `own`: the session's own account, first. */
+  accounts: readonly { key: string; user: string; own?: boolean }[];
+}
+
+/** The run that owns the session signs in on `page` as stored `account`: `signed-in`, `busy` or why not. */
+export type SignInBy = (page: Page, provider: string, account: string) => Promise<string>;
 
 /** A compiled workflow in a session: the hub row's step line. */
 export interface LiveFlow {
@@ -128,6 +140,8 @@ export interface LiveView {
   person(why: string | null): void;
   /** The flow, workflow or repair step running in the session; null when none runs. */
   flow(f: LiveFlow | null): void;
+  /** The account button's sign-in: the run that holds the session sets it; null when it lets go. */
+  signInBy(fn: SignInBy | null): void;
   /** The overlay's host: the panel draws in the viewer, over the stream. */
   overlayHost(why: (reason: string) => void): Promise<OverlayHost | null>;
   /** The overlay's geometry: the viewport is the window. */
@@ -163,6 +177,8 @@ interface Tab {
   iconSeq: number;
   /** The tab whose page opened this one (a popup); the hub lists it right after. */
   opener: number | null;
+  /** On a provider's sign-in page: its stored accounts (the account button). */
+  choices: SignInChoices | null;
 }
 
 /** The image type from the bytes; the server's Content-Type is often wrong for icons. */
@@ -194,6 +210,8 @@ interface View {
 }
 
 /** Input a watched run drops: the person watches, the run drives. */
+const BUSY = "A sign-in already runs in this session";
+
 const INPUT = new Set([
   "mouse",
   "wheel",
@@ -211,6 +229,7 @@ const INPUT = new Set([
   "reload",
   "window",
   "pause",
+  "signin",
 ]);
 
 const byContext = new WeakMap<BrowserContext, LiveView>();
@@ -433,10 +452,59 @@ export async function startLiveView(
           t: "tabs",
           tabs: list.map((x) => ({ ...x, on: x.id === on?.id })),
           overlay: !!on && on.page === followed,
+          accounts: on?.choices ?? null,
         }),
       );
     }
     hub();
+  };
+  // --- the account button (§Logins by account) ------------------------------
+  let signer: SignInBy | null = null;
+  /** The username a sign-in from the button runs as now. */
+  let signingAs: string | null = null;
+  /** A tab's stored accounts, asked again on each main-frame load. */
+  const rechoose = (t: Tab) => {
+    if (opts.readOnly || !opts.accounts) return;
+    const url = t.page.url();
+    void opts
+      .accounts(url)
+      .catch(() => null)
+      .then((c) => {
+        // a later load asks again
+        if (t.page.url() !== url || !tabs.includes(t)) return;
+        if (JSON.stringify(c) === JSON.stringify(t.choices)) return;
+        t.choices = c;
+        tabList();
+      });
+  };
+  const signInAs = async (t: Tab, provider: string, a: { key: string; user: string }) => {
+    if (!signer) return send({ t: "note", text: "No run owns this view: sign in by hand" });
+    if (signingAs) return send({ t: "note", text: BUSY });
+    // the page may have moved on since the list went out
+    const now = await opts.accounts?.(t.page.url()).catch(() => null);
+    if (now?.provider !== provider || !now.accounts.some((x) => x.key === a.key)) return;
+    signingAs = a.user;
+    send({ t: "signing", as: a.user });
+    try {
+      const got = await signer(t.page, provider, a.key);
+      send({
+        t: "note",
+        text:
+          got === "signed-in"
+            ? `Signed in as ${a.user}`
+            : got === "busy"
+              ? BUSY
+              : `Not signed in: ${got}`,
+      });
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      // the reason, then the way out (fresh-eye review 11-30)
+      const reason = why.slice(0, 240).replace(/[.\s]+$/, "");
+      send({ t: "note", text: `Could not sign in as ${a.user}: ${reason}. Sign in by hand.` });
+    } finally {
+      signingAs = null;
+      send({ t: "signing", as: null });
+    }
   };
   /** The hub row's tab lines; one copy of each icon (a session's tabs share a site). */
   const hubTabs = () => {
@@ -813,6 +881,7 @@ export async function startLiveView(
       icon: "",
       iconSeq: 0,
       opener: null,
+      choices: null,
     };
     page.off("request", navStart);
     tabs.push(t);
@@ -872,7 +941,9 @@ export async function startLiveView(
       retitle();
     });
     page.on("framenavigated", (fr) => {
-      if (fr === page.mainFrame()) retitle();
+      if (fr !== page.mainFrame()) return;
+      retitle();
+      rechoose(t);
     });
     retitle();
     if (cdp) await attachCdp(t, cdp);
@@ -885,6 +956,7 @@ export async function startLiveView(
     });
     // a watched run gets no page script until the person looks (select menus, cursor)
     if (!opts.readOnly) void worldOf(t);
+    rechoose(t);
     // a tab that loaded before we came (a watched run, the first page): its icon now
     void reicon(t);
     page.on("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
@@ -1048,6 +1120,15 @@ export async function startLiveView(
           ...(typeof m.text === "string" ? { text: m.text } : {}),
         });
         return;
+      // the account button: a key from the list this tab was sent, never a secret
+      case "signin": {
+        const c = t?.choices;
+        const a = c?.accounts.find((x) => x.key === str(m.account));
+        if (!t || !c || !a || c.provider !== str(m.provider)) return;
+        personAt = Date.now();
+        void signInAs(t, c.provider, a);
+        return;
+      }
       case "tab": {
         const x = tabs.find((y) => y.id === num(m.id));
         if (x) void (v.own ? showIn(v, x) : show(x));
@@ -1275,6 +1356,7 @@ export async function startLiveView(
           needs,
           window: !!opts.onWindow && !opts.readOnly,
           readOnly: !!opts.readOnly,
+          signing: signingAs,
         }),
       );
       if (ov.html) {
@@ -1331,6 +1413,9 @@ export async function startLiveView(
     flow(f) {
       flowNow = f;
       hub();
+    },
+    signInBy(fn) {
+      signer = fn;
     },
     async geometry(page) {
       followed = page;

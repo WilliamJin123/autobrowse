@@ -909,6 +909,27 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             if (reach) reach.reached = true;
           };
           if (reach) session.context.on("response", onResponse);
+          // the live view's account button: this run signs in, never a second driver beside it
+          const login = runner.login;
+          if (live && login && mode !== "read")
+            live.signInBy(async (page, provider, account) => {
+              if (signingIn) return "busy";
+              signingIn = true;
+              const was = active;
+              active = page;
+              try {
+                const got = await stepped(
+                  { kind: "sign-in", goal: `sign in to ${provider} as ${account}` },
+                  () => login(fp, provider, account),
+                );
+                if (got === "signed-in") signedIn = true;
+                return got;
+              } finally {
+                // a popup that closed on hand-back leaves the run's own page
+                active = was.isClosed() ? active : was;
+                signingIn = false;
+              }
+            });
           const run = tallied(async () => {
             try {
               return await flow.run(fp, await settleKeeps(flow.keeps?.(input) ?? [], input));
@@ -1062,6 +1083,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             throw new FlowFailed(`${flow.site}/${flow.name}`, err, artifacts);
           } finally {
             live?.flow(null);
+            live?.signInBy(null);
             // a worker runs flows for days: collect between them
             collectWhenIdle();
             runs?.record(

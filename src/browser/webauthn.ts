@@ -27,6 +27,8 @@ export interface PasskeyRecord {
   userHandle?: string | undefined;
   signCount: number;
   isResidentCredential: boolean;
+  /** In memory only: the store key it was read from (`google@wren`). Never sent, never stored. */
+  owner?: string;
 }
 
 export interface Passkeys {
@@ -57,7 +59,10 @@ export function loadedCount(stored: number, now = Date.now()): number {
 export function virtualAuthenticator(
   context: BrowserContext,
   stored: readonly PasskeyRecord[] = [],
+  /** Each signature a loaded key gave (a sign-in). A key enrolled in the session is not told. */
+  onAssert?: (key: PasskeyRecord) => void,
 ): Passkeys {
+  const loaded = new Map(stored.map((c) => [c.credentialId, c]));
   const attached = new Map<Page, Attached>();
   const attach = async (page: Page): Promise<void> => {
     try {
@@ -68,8 +73,13 @@ export function virtualAuthenticator(
       const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
         options: OPTIONS,
       });
+      if (onAssert)
+        cdp.on("WebAuthn.credentialAsserted", (e) => {
+          const key = loaded.get(e.credential.credentialId);
+          if (key) onAssert(key);
+        });
       for (const c of stored) {
-        const { userHandle, ...rest } = c;
+        const { userHandle, owner: _owner, ...rest } = c;
         rest.signCount = loadedCount(c.signCount);
         await cdp.send("WebAuthn.addCredential", {
           authenticatorId,

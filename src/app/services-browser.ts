@@ -109,6 +109,7 @@ export function browserOptions(
     signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
   });
   const signIns = bridgeFor(settings, egress);
+  let unarmed: ReturnType<typeof credentialsFor> | undefined;
   return {
     // Read when a browser opens, so the switch applies to the next one.
     get headless() {
@@ -137,6 +138,23 @@ export function browserOptions(
       return (await store.keyOf(as.includes("@") ? as : name)) ?? name;
     },
     providerProfile: (site) => profileForSite(settings, site),
+    // the live view's account button: names only, the store unarmed
+    accountsAt: async (site, url) => {
+      const [{ signInChoices }, { PROVIDERS, providerOf }] = await Promise.all([
+        import("../auth/sign-in-via.js"),
+        import("../auth/providers.js"),
+      ]);
+      const providers = PROVIDERS.map(providerOf);
+      if (!providers.some((p) => p.host.test(url))) return null;
+      unarmed ??= credentialsFor(settings, { armed: false });
+      return signInChoices(providers, unarmed, credentialFor(SITE_LOGINS, site), url);
+    },
+    // a first "Continue with Google" by passkey: the site signs in via that account from now on
+    signedInWith: async (site, owner) => {
+      const { keepSignInVia } = await import("../auth/sign-in-via.js");
+      const said = await keepSignInVia(store, credentialFor(SITE_LOGINS, site), owner);
+      if (said) console.error(`autobrowse: ${said}`);
+    },
     tier: settings.browser,
     cdpUrl: settings.browserCdpUrl ?? null,
     own: ownBrowserOf(settings.ownBrowser, settings.ownBrowserSites),

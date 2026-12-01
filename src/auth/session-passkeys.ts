@@ -17,13 +17,14 @@ export async function sessionPasskeys(
   local: CredentialStore,
 ): Promise<PasskeyRecord[]> {
   const byId = new Map<string, PasskeyRecord>();
-  const add = (cred: { passkeys?: PasskeyRecord[] } | null) => {
+  // `owner`: which account a sign-in used (`sign-in-via.ts`)
+  const add = (owner: string, cred: { passkeys?: PasskeyRecord[] } | null) => {
     for (const p of cred?.passkeys ?? [])
-      if (!byId.has(p.credentialId)) byId.set(p.credentialId, p);
+      if (!byId.has(p.credentialId)) byId.set(p.credentialId, { ...p, owner });
   };
   // one unreadable entry never costs the session its other keys
-  add(await store.get(own).catch(() => null));
+  add(own, await store.get(own).catch(() => null));
   for (const key of await local.list().catch(() => [] as string[]))
-    if (key !== own) add(await local.get(key).catch(() => null));
+    if (key !== own) add(key, await local.get(key).catch(() => null));
   return [...byId.values()];
 }

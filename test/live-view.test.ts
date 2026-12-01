@@ -11,6 +11,7 @@ import { filmContext, missingNeeds } from "../src/browser/film.js";
 import {
   fitViewport,
   type LiveView,
+  type LiveViewOptions,
   liveViewOf,
   startLiveView,
   streamSize,
@@ -145,6 +146,7 @@ describe("live view session", () => {
       profileDir?: string;
       readOnly?: boolean;
       browser?: Browser;
+      accounts?: LiveViewOptions["accounts"];
     } = {},
   ) {
     context = await (o.browser ?? browser).newContext(o.touch ? { hasTouch: true } : {});
@@ -163,6 +165,7 @@ describe("live view session", () => {
       ...(onWindow ? { onWindow } : {}),
       ...(o.profileDir ? { profileDir: o.profileDir } : {}),
       ...(o.readOnly ? { readOnly: true } : {}),
+      ...(o.accounts ? { accounts: o.accounts } : {}),
       // tests never ask Google
       suggest: false,
       log: () => undefined,
@@ -907,6 +910,81 @@ describe("live view session", () => {
     expect(popup).toMatchObject({ opener: main.id, on: true });
     app.emit({ t: "tab", tab: main.id });
     await until(() => tabs()[0]?.on === true && tabs()[1]?.on === false, 5000);
+  });
+
+  it("offers the saved accounts on a provider's page; a click signs in through the run, a forged key does nothing", async () => {
+    const choices = {
+      provider: "google",
+      accounts: [
+        { key: "google@ops", user: "ops@example.com", own: true },
+        { key: "google", user: "me@example.com" },
+      ],
+    };
+    const lv = await start(undefined, {
+      accounts: async (url) => (url.startsWith("https://idp.test/") ? choices : null),
+    });
+    await context.route("https://**/*", (r) =>
+      r.fulfill({ contentType: "text/html", body: "<title>t</title>" }),
+    );
+    const v = await viewer(lv);
+    type M = { t: string; accounts?: unknown; text?: string; as?: string | null };
+    const last = () => v.msgs.filter((m) => m.t === "tabs").at(-1) as M | undefined;
+    await page.goto("https://idp.test/signin");
+    await v.until(() => last()?.accounts);
+    expect(last()?.accounts).toEqual(choices);
+    // no run holds the session: the person signs in by hand
+    v.send({ t: "signin", provider: "google", account: "google@ops" });
+    await v.until(() => v.msgs.find((m) => m.t === "note" && /by hand/.test(String(m.text))));
+    const calls: [Page, string, string][] = [];
+    lv.signInBy(async (p, provider, account) => {
+      calls.push([p, provider, account]);
+      return "signed-in";
+    });
+    // a key the tab was never sent, or another provider: refused
+    v.send({ t: "signin", provider: "google", account: "google@other" });
+    v.send({ t: "signin", provider: "github", account: "google@ops" });
+    v.send({ t: "signin", provider: "google", account: "google@ops" });
+    await v.until(() =>
+      v.msgs.find((m) => m.t === "note" && m.text === "Signed in as ops@example.com"),
+    );
+    expect(calls.map(([p, ...r]) => [p === page, ...r])).toEqual([[true, "google", "google@ops"]]);
+    expect(v.msgs.filter((m) => m.t === "signing").map((m) => (m as M).as)).toEqual([
+      "ops@example.com",
+      null,
+    ]);
+    // a failed sign-in: the reason, and the button free again
+    lv.signInBy(async () => {
+      throw new Error("google@ops: the password box stayed up");
+    });
+    v.send({ t: "signin", provider: "google", account: "google" });
+    await v.until(() => v.msgs.find((m) => m.t === "note" && /box stayed up/.test(String(m.text))));
+    // off the provider's pages: no accounts
+    await page.goto("https://app.test/");
+    await v.until(() => last()?.accounts === null);
+    v.ws.close();
+  });
+
+  it("a watched run gets no account button and refuses a sign-in", async () => {
+    const lv = await start(async () => "http://x", {
+      readOnly: true,
+      accounts: async () => ({ provider: "google", accounts: [{ key: "google", user: "a@b.c" }] }),
+    });
+    let called = false;
+    lv.signInBy(async () => {
+      called = true;
+      return "signed-in";
+    });
+    await context.route("https://**/*", (r) =>
+      r.fulfill({ contentType: "text/html", body: "<title>t</title>" }),
+    );
+    const v = await viewer(lv);
+    await page.goto("https://idp.test/signin");
+    await v.until(() => v.msgs.find((m) => m.t === "tabs" && m.tabs));
+    v.send({ t: "signin", provider: "google", account: "google" });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(called).toBe(false);
+    expect(v.msgs.filter((m) => m.t === "tabs").every((m) => m.accounts == null)).toBe(true);
+    v.ws.close();
   });
 
   it("streams and clicks with no CDP (Firefox, WebKit)", async () => {

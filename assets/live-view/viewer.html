@@ -153,7 +153,27 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 #sug .sr.h+.sr.s{margin-top:6px}
 #sug .sr.s>svg{margin-top:0}
 #sug .sr.s .sb{flex-direction:row;flex-wrap:wrap;column-gap:6px;align-items:baseline}
-@media (prefers-reduced-motion:reduce){#sug{transform:none}#sheet .s{transform:none;transition:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
+/* the account button: a provider's sign-in page; the saved accounts, one click (§Logins by account) */
+#acct{position:absolute;top:10px;right:16px;z-index:5;max-width:calc(100% - 32px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .16s cubic-bezier(.16,1,.3,1),transform .16s cubic-bezier(.16,1,.3,1)}
+#acct.on{opacity:1;transform:none}
+#acctb{min-height:30px;max-width:100%;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 10px;border-radius:15px;background:var(--sheet);box-shadow:var(--shadow);font-size:12px;font-weight:600;text-align:left;overflow-wrap:anywhere;transition:background-color .12s}
+#acctb:hover{background:color-mix(in srgb,var(--fg) 6%,var(--sheet))}
+#acct.on #acctb{pointer-events:auto}
+#acctb:focus-visible,#acctl .ar:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+#acctb .ic{flex:none;width:14px;height:14px}
+#acctb .asp{display:none;flex:none;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
+#acct.busy #acctb .asp{display:block}
+#acct.busy #acctb .ic{display:none}
+#acct.busy #acctb{color:var(--mut)}
+#acctl{width:min(300px,100%);padding:4px;border-radius:10px;background:var(--sheet);box-shadow:var(--shadow);transform-origin:top right;opacity:0;transform:scale(.96);visibility:hidden;transition:opacity .1s,transform .1s,visibility 0s .1s}
+#acct.open #acctl{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .14s cubic-bezier(.16,1,.3,1),transform .14s cubic-bezier(.16,1,.3,1)}
+#acctl .hd{padding:6px 8px 4px;color:var(--mut);font-size:11px;font-weight:600}
+#acctl .ar{width:100%;display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:6px;text-align:left}
+#acctl .ar:hover{background:var(--tabh)}
+#acctl .u{overflow-wrap:anywhere;font-weight:500}
+#acctl .kk{display:flex;flex-wrap:wrap;column-gap:6px;align-items:baseline;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+#acctl .own{color:var(--ring);font-size:11px;font-weight:600}
+@media (prefers-reduced-motion:reduce){#acct,#acct.on,#acctl,#acct.open #acctl{transform:none}#acctb .asp{animation:none}#sug{transform:none}#sheet .s{transform:none;transition:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
 @media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
 </style>
 </head>
@@ -180,6 +200,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
     <textarea id="sink" aria-label="Keys to the page" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
     <div id="cover" class="cover wait"><div class="cv"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg><div id="cvt">Connecting</div></div></div>
     <div id="notes"></div>
+    <div id="acct"><button type="button" id="acctb" aria-haspopup="menu" aria-expanded="false" aria-controls="acctl"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.9-5.9M11 5l1.8 1.8"/></svg><span class="asp" aria-hidden="true"></span><span id="acctt">Sign in</span></button><div id="acctl" role="menu" aria-label="Saved accounts"></div></div>
   </div>
 </div>
 <div id="sug" role="listbox" aria-label="Suggestions"></div>
@@ -307,8 +328,10 @@ function msg(m) {
       if (m.readOnly) watchOnly();
       fitOverlay();
       needs(m.needs);
+      signingAs(m.signing);
       return;
-    case 'tabs': return drawTabs(m.tabs, m.overlay);
+    case 'tabs': drawTabs(m.tabs, m.overlay); return accounts(m.accounts);
+    case 'signing': return signingAs(m.as);
     case 'needs': return needs(m.why);
     case 'cursor': c.style.cursor = m.c || 'default'; return;
     case 'select': return openMenu(m);
@@ -335,6 +358,7 @@ function watchOnly() {
 // nothing left to drive: the chrome goes quiet
 function ended() {
   document.body.classList.add('ended');
+  signingAs(null); accounts(null);
   for (const b of document.querySelectorAll('#nav button, #newtab, .tab .x')) b.disabled = true;
   urlEl.disabled = true;
 }
@@ -684,7 +708,67 @@ function hotkey(e) {
   }
   return false;
 }
+// --- the account button: a provider's sign-in page, the saved accounts (§Logins by account) --
+const acctEl = $('acct'), acctB = $('acctb'), acctL = $('acctl');
+let acct = null, signing = null;
+const acctShow = () => acctEl.classList.toggle('on', !!acct || !!signing);
+const acctIsOpen = () => acctEl.classList.contains('open');
+function accounts(a) {
+  acct = a && !readOnly && !gone && Array.isArray(a.accounts) && a.accounts.length ? a : null;
+  if (!acct) acctOpen(false);
+  else drawAccounts();
+  acctShow();
+}
+function drawAccounts() {
+  const hd = document.createElement('div');
+  hd.className = 'hd'; hd.textContent = 'Sign in with a saved account';
+  const rows = acct.accounts.map((a) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ar'; b.setAttribute('role', 'menuitem');
+    const u = document.createElement('span'); u.className = 'u'; u.textContent = a.user;
+    const kk = document.createElement('span'); kk.className = 'kk';
+    const key = document.createElement('span'); key.textContent = a.key;
+    kk.append(key);
+    if (a.own) { const o = document.createElement('span'); o.className = 'own'; o.textContent = 'This site'; kk.append(o); }
+    b.append(u, kk);
+    b.addEventListener('click', () => {
+      if (!acct || signing) return;
+      tx({ t: 'signin', provider: acct.provider, account: a.key });
+      acctOpen(false);
+      signingAs(a.user);
+    });
+    return b;
+  });
+  acctL.replaceChildren(hd, ...rows);
+}
+function acctOpen(on) {
+  if (on && (!acct || signing)) return;
+  if (on === acctIsOpen()) return;
+  acctEl.classList.toggle('open', on);
+  acctB.setAttribute('aria-expanded', String(on));
+  if (on) acctL.querySelector('.ar')?.focus({ preventScroll: true });
+}
+function signingAs(as) {
+  const was = signing;
+  signing = typeof as === 'string' && as ? as : null;
+  acctEl.classList.toggle('busy', !!signing);
+  if (signing) acctOpen(false);
+  const t = $('acctt');
+  t.textContent = signing ? `Signing in as ${signing}` : 'Sign in';
+  if (was !== signing && !matchMedia('(prefers-reduced-motion: reduce)').matches) t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  acctShow();
+}
+acctB.addEventListener('click', () => acctOpen(!acctIsOpen()));
+acctL.addEventListener('keydown', (e) => {
+  const rows = [...acctL.querySelectorAll('.ar')], i = rows.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    rows[(i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length]?.focus();
+    e.preventDefault();
+  }
+});
+addEventListener('pointerdown', (e) => { if (acctIsOpen() && !acctEl.contains(e.target)) acctOpen(false); }, true);
 window.addEventListener('keydown', (e) => {
+  if (acctIsOpen() && e.key === 'Escape') { acctOpen(false); acctB.focus(); e.preventDefault(); e.stopPropagation(); return; }
   if (menu) return menuKey(e);
   if (sheet) {
     if (e.key === 'Escape' || (e.metaKey && e.code === 'Slash')) closeSheet();

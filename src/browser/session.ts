@@ -46,7 +46,13 @@ import {
   recordCrash,
 } from "./launch-hygiene.js";
 import type { HubKind } from "./live-hub.js";
-import { type LiveView, type LiveViewTheme, startLiveView, watchRun } from "./live-view.js";
+import {
+  type LiveView,
+  type LiveViewTheme,
+  type SignInChoices,
+  startLiveView,
+  watchRun,
+} from "./live-view.js";
 import type { Hints } from "./locate.js";
 import { guardMemory, treeOf } from "./memory-guard.js";
 import { notReachable, type OwnBrowser, ownEndpoint, runsInOwn } from "./own.js";
@@ -211,6 +217,13 @@ export interface BrowserOptions {
   profileName?: (name: string) => Promise<string>;
   /** Where a site's sign-in provider holds its session (a flow's `profile: "provider"`); null = its own. */
   providerProfile?: (site: string) => Promise<string | null>;
+  /**
+   * A session for `site` signed in with another account's stored passkey (`owner`, its store key:
+   * a Google popup). Once per owner per session. `auth/sign-in-via.ts`.
+   */
+  signedInWith?: (site: string, owner: string) => Promise<void>;
+  /** The live view's account button: `site`'s session on `url`, a provider's sign-in page; null off one. */
+  accountsAt?: (site: string, url: string) => Promise<SignInChoices | null>;
   /** The person's own browser, for the sites they opted in (`browser/own`). */
   own?: OwnBrowser | null;
   /** Where each local profile leaves from (`browser/egress`); none = the machine's own line. */
@@ -450,7 +463,18 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
   const recording = local ? opts.har?.record : undefined;
   const dialogs = watchDialogs(context);
   const film = opts.film ? await filmContext(context, opts.film) : null;
-  const passkeys = virtualAuthenticator(context, stored);
+  const told = new Set<string>();
+  const passkeys = virtualAuthenticator(
+    context,
+    stored,
+    opts.signedInWith
+      ? ({ owner }) => {
+          if (!owner || told.has(owner)) return;
+          told.add(owner);
+          void opts.signedInWith?.(site, owner).catch(() => undefined);
+        }
+      : undefined,
+  );
   const hide =
     local &&
     opts.headless === false &&
@@ -471,6 +495,9 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
           ...(opts.hubKind ? { hub: { kind: opts.hubKind } } : {}),
           ...liveScreen(await deviceFor(engine)),
           main: page,
+          ...(opts.accountsAt
+            ? { accounts: (url: string) => opts.accountsAt?.(site, url) ?? Promise.resolve(null) }
+            : {}),
           // ⌘⇧O: the profile goes to a real window; this session ends. Chromium only: no focus
           // guard holds a Firefox or WebKit window back from the front
           ...(familyOf(engine) === "chromium"

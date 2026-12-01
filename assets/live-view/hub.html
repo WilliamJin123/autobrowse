@@ -107,7 +107,9 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .tab.gone{transition-duration:.1s;pointer-events:none}
 .row .tab .ti{position:relative;justify-self:center;width:14px;height:14px;margin-top:1px;border-radius:4px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair)}
 .row .tab .ti .lt{position:absolute;inset:0;display:grid;place-items:center;font-size:8.5px;font-weight:600;color:var(--mut)}
-.row .tab .ti img{position:absolute;inset:0;width:14px;height:14px;object-fit:contain}
+.row .tab .ti img{position:absolute;inset:0;width:14px;height:14px;object-fit:contain;filter:grayscale(1);opacity:.55;transition:filter .15s,opacity .15s}
+/* site icons grey at rest: colour only on the shown tab and on hover (William 11-30: too many coloured squares) */
+.row .tab.on .ti img,.row .tab:hover .ti img{filter:none;opacity:1}
 .row .tab .ti.has{background:transparent;box-shadow:none}
 .row .tab .ti.has .lt{display:none}
 .row .tab .tl{min-width:0;overflow-wrap:anywhere}
@@ -756,7 +758,7 @@ function tabOrder(tabs) {
 }
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
 /** past TAB_CAP tabs a row shows TAB_SOME and the shown tab, then "N more tabs" (Notion's More); per session, not stored */
-const TAB_CAP = 8, TAB_SOME = 6, allTabs = new Set();
+const TAB_CAP = 4, TAB_SOME = 3, allTabs = new Set();
 /** a row's tab lines, keyed by tab id: new lines fade in, closed ones fade out (rows below slide) */
 function fillTabs(box, tabs, icons, site, rid) {
   const order = tabOrder(tabs), cut = order.length > TAB_CAP && !allTabs.has(rid);
