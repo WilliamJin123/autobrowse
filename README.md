@@ -361,7 +361,7 @@ a row; it is work.
   and `login` take `--headed` when you want to watch one; `record` is always
   headed. On a Mac a headed browser runs Chrome headless and shows it in a
   background Mac app (`HEADED_VIEW=live`, the default; `window` for Chrome's
-  own window; a film, `--window` and `record` always get one): it never takes
+  own window; a headed film, `--window` and `record` always get one; a headless film needs none): it never takes
   the front, a person step asks with a toast, ⌘⇧O hands the profile to a
   plain Chrome window. `LIVE_VIEW_SCALE` sets the stream's sharpness
   (default 2, the Mac screen's own); `LIVE_VIEW_THEME` its look (`dark`, the default, `light` or

@@ -497,6 +497,8 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
             profileDir,
             suggest: false,
             ...liveScreen(await deviceFor(engine)),
+            // a film launches with no viewport: its page size is the film's
+            ...(opts.film ? { fixed: { w: opts.film.size.width, h: opts.film.size.height } } : {}),
             main: page,
           },
           { id: `${site}:${process.pid}:${++runRows}`, kind: opts.hubKind ?? "run" },

@@ -1030,4 +1030,57 @@ describe("a watched run", () => {
     await context.close();
     await hub.stop();
   });
+
+  it("a filmed run (no viewport) opens at the film's size", async () => {
+    dir = mkdtempSync(join(tmpdir(), "abw-"));
+    const sock = join(dir, "hub-1.sock");
+    const hub = fakeHub(sock);
+    await hub.up;
+    // a film launches with viewport null: the page has no size of its own
+    const context = await browser.newContext({ viewport: null });
+    const page = await context.newPage();
+    await page.setContent("<title>Film</title><body>a filmed run");
+    const logs: string[] = [];
+    const run = watchRun(
+      context,
+      {
+        site: "example",
+        scale: 1,
+        dpr: 1,
+        screen: SCREEN,
+        fixed: { w: 1280, h: 800 },
+        main: page,
+        suggest: false,
+        log: (l) => void logs.push(l),
+      },
+      { id: "f1", kind: "flow", idleMs: 400 },
+      { sock },
+    );
+    if (!run) throw new Error("no hub link");
+    try {
+      await until(() => hub.got.find((e) => e.t === "add"));
+      hub.say({ t: "watch" });
+      const url = await until(
+        () =>
+          hub.got.findLast((e) => e.t === "url" && typeof e.url === "string")?.url as
+            | string
+            | undefined,
+      );
+      const u = new URL(url);
+      const v = await viewer({
+        port: Number(u.port),
+        token: u.searchParams.get("k") ?? "",
+      } as LiveView);
+      expect(await v.until(() => v.msgs.find((m) => m.t === "hello"))).toMatchObject({
+        fixed: true,
+      });
+      expect(logs.some((l) => l.includes("cannot be watched"))).toBe(false);
+      v.ws.close();
+    } finally {
+      await run.close();
+    }
+    await until(() => hub.ended === 1);
+    await context.close();
+    await hub.stop();
+  });
 });
