@@ -6,15 +6,17 @@
 <!-- The live hub's page (designs/2026-11-25-live-view.md §Hub), served by `overlay-host hub` at abhub://localhost/.
      A sidebar of sessions and panes; each pane is an iframe of its session's viewer. Talks only to the app (ipc). -->
 <style>
-:root{color-scheme:light;--accent:#6a5a93;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(14 14 14/.04),0 4px 14px -6px rgb(40 30 70/.10);--bg:#ecebe8;--bar:#e3e2de;--side:#e7e6e2;--fg:#1d1d1b;--mut:#65635e;--rowh:color-mix(in srgb,var(--side),#000 5%);--rowon:color-mix(in srgb,var(--side),#000 8%);--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:rgba(0,0,0,.06);--btnh:rgba(0,0,0,.1);--seg:rgba(0,0,0,.06);--segon:#fbfbfa;--pane:#dcdbd7;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.3);--lift:0 12px 40px rgba(0,0,0,.25);--tbar:#f7f6f3;--frame:0 0 0 1px rgba(0,0,0,.13),0 1px 2px rgba(0,0,0,.06),0 8px 22px -10px rgb(40 30 70/.22)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#a596d6;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--bg:#1c1c1b;--bar:#1f1f1e;--side:#212120;--fg:#ecebe6;--mut:#9b998f;--rowh:color-mix(in srgb,var(--side),#fff 5%);--rowon:color-mix(in srgb,var(--side),#fff 8%);--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:rgba(255,255,255,.07);--btnh:rgba(255,255,255,.12);--seg:rgba(255,255,255,.06);--segon:#3a3a38;--pane:#161615;--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--tbar:#2a2a28;--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
+/* wren's workspace glass (wren packages/ui/src/theme.tsx: BASE + GLASS.light, night + GLASS.dark): wall on the desk, glass chrome, paper panes */
+:root{color-scheme:light;--accent:#2450c4;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(20 30 60/.06);--wall:linear-gradient(rgb(244 246 250/.55),rgb(244 246 250/.55)),radial-gradient(70% 90% at 8% 8%,#adc6f4 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#f4c4d8 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#bfe3c6 0,transparent 62%) #e2e6ef;--glass:rgb(255 255 255/.62);--blur:blur(36px) saturate(1.6);--frost:linear-gradient(var(--glass),var(--glass)),var(--wall);--paper:#fff;--bg:var(--paper);--side:var(--glass);--sidebg:#f3f5fa;--fg:#16161a;--mut:color-mix(in srgb,#55555e 68%,#16161a);--rowh:color-mix(in srgb,var(--fg) 5%,transparent);--rowon:color-mix(in srgb,var(--fg) 8%,transparent);--line:color-mix(in srgb,var(--fg) 8%,transparent);--needs:#f9edd3;--needsfg:#74490a;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:color-mix(in srgb,var(--fg) 6%,transparent);--btnh:color-mix(in srgb,var(--fg) 10%,transparent);--seg:color-mix(in srgb,var(--fg) 6%,transparent);--segon:#fff;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgb(20 24 40/.25);--lift:0 12px 40px rgb(40 50 90/.18);--tbar:var(--paper);--frame:0 0 0 1px rgb(20 30 60/.10),0 1px 2px rgb(0 0 0/.06),0 10px 30px -10px rgb(40 50 90/.24)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#7f9dff;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--wall:linear-gradient(rgb(6 6 8/.3),rgb(6 6 8/.3)),radial-gradient(70% 90% at 8% 8%,#283f86 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#5c2a55 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#17503a 0,transparent 62%) #08080a;--glass:rgb(20 20 23/.78);--paper:#1c1c20;--sidebg:#141418;--fg:#f2f2f2;--mut:color-mix(in srgb,#9a9aa2 68%,#f2f2f2);--needs:#3e3216;--needsfg:#f3dfa8;--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:color-mix(in srgb,var(--fg) 7%,transparent);--btnh:color-mix(in srgb,var(--fg) 12%,transparent);--segon:color-mix(in srgb,#fff 14%,transparent);--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
+@media (prefers-reduced-transparency:reduce){:root{--frost:linear-gradient(var(--sidebg),var(--sidebg))}}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
+html,body{margin:0;height:100%;overflow:clip;background:var(--wall);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
 button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ic.fill{fill:currentColor;stroke:none}
-#top{position:absolute;inset:0 0 auto 0;height:38px;display:flex;align-items:center;gap:6px;padding:0 10px 0 80px;background:var(--bar)}
+#top{position:absolute;inset:0 0 auto 0;height:38px;display:flex;align-items:center;gap:6px;padding:0 10px 0 80px;background:var(--frost);background-size:100vw 100vh}
 #top .sp{flex:1;align-self:stretch}
 .nb{height:26px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;color:var(--mut);transition:background-color .15s,color .15s}
 .nb:hover{background:var(--btnh);color:var(--fg)}
@@ -36,12 +38,11 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #list{position:relative;list-style:none;margin:0;flex:1;overflow-y:auto;padding:2px 6px 44px;scrollbar-width:thin}
 /* §Sidebar collapse: #side holds the room in the layout (full, rail or none); #sidein is the panel, --sidew wide, clipped to --vis. The flyout unclips it over the stage, so the stage never resizes.
    §Hub motion: the room takes its width at once (the panes sweep); the clip edge moves by two opposite translateXs, #sideclip and #sidein, so no layout and no clip repaint */
-#main{background:var(--pane)}
 #side{position:relative;z-index:3;flex:none;width:var(--sidew,248px)}
 .m-rail #side{width:52px}
 .m-hidden #side{width:0}
 #sideclip{--vis:var(--sidew,248px);position:absolute;inset:0 auto 0 0;width:calc(var(--sidew,248px) + 60px);overflow:hidden;transform:translateX(calc(var(--vis) - var(--sidew,248px) - 60px));transition:transform .2s cubic-bezier(.16,1,.3,1)}
-#sidein{position:absolute;inset:0 auto 0 0;width:var(--sidew,248px);display:flex;flex-direction:column;background:var(--side);overflow:hidden;transform:translateX(calc(var(--sidew,248px) + 60px - var(--vis)));transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
+#sidein{position:absolute;inset:0 auto 0 0;width:var(--sidew,248px);display:flex;flex-direction:column;background:var(--frost);background-size:100vw 100vh;background-position:0 -38px;overflow:hidden;transform:translateX(calc(var(--sidew,248px) + 60px - var(--vis)));transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
 .m-rail #sideclip{--vis:52px}
 .m-hidden #sideclip{--vis:0px}
 .m-hidden #sidein{pointer-events:none}
@@ -52,7 +53,8 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .unpeek #side :is(#sideclip,#sidein){transition-duration:.15s}
 /* a leaving row or label: out of the flow, fading, while the rest slide up */
 #list>.gone{position:absolute;left:6px;right:6px;opacity:0;pointer-events:none;transition:opacity .15s}
-.sec{position:sticky;top:0;z-index:1;background:var(--side);transition:opacity .15s,transform .2s cubic-bezier(.16,1,.3,1)}
+/* §Hub look: the glass is the wall at window size, offset to where each box sits, so a stuck head repaints the panel's own pixels and hides the rows under it; a head at rest stays clear */
+.sec{position:sticky;top:0;z-index:1;transition:opacity .15s,transform .2s cubic-bezier(.16,1,.3,1)}
 .sh{width:100%;display:flex;align-items:center;gap:6px;padding:12px 8px 4px;font-size:11px;font-weight:600;color:var(--mut);border-radius:6px;transition:color .15s}
 .sh .n{font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
 .sh .ic{width:12px;height:12px;margin-left:auto;opacity:0;transition:opacity .15s,transform .15s cubic-bezier(.16,1,.3,1)}
@@ -61,10 +63,11 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .sh:not([aria-expanded]){pointer-events:none}
 .sh[aria-expanded]:hover{color:var(--fg)}
 .row{position:relative;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 10px;padding:7px 8px;margin-bottom:1px;border-radius:9px;transition:background-color .2s,opacity .15s,transform .2s cubic-bezier(.16,1,.3,1)}
-.row{--rowbg:var(--side);background:var(--rowbg)}
-.row:hover{--rowbg:var(--rowh)}
-.row.on{--rowbg:var(--rowon)}
-.row.needs{--rowbg:var(--needs);color:var(--needsfg)}
+/* --rowfill tints the glass; --rowbg is the same colour opaque, for rings cut into the icon */
+.row{--rowfill:transparent;--rowbg:var(--sidebg);background:var(--rowfill)}
+.row:hover{--rowfill:var(--rowh);--rowbg:color-mix(in srgb,var(--fg) 5%,var(--sidebg))}
+.row.on{--rowfill:var(--rowon);--rowbg:color-mix(in srgb,var(--fg) 8%,var(--sidebg))}
+.row.needs{--rowfill:var(--needs);--rowbg:var(--needs);color:var(--needsfg)}
 .row.ended{opacity:.45}
 .row.out{opacity:0}
 /* marker column: the site icon over its letter tile, the state dot a badge on its corner; text on one edge */
@@ -83,11 +86,12 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 @keyframes breathe{50%{opacity:.35}}
 .ph .dot{margin-right:1px}
 .row .ico .dot{position:absolute;right:-3px;bottom:-3px;width:8px;height:8px;box-shadow:0 0 0 2px var(--rowbg);transition:box-shadow .2s,background-color .2s}
-.row .ico .dot.idle{opacity:1;background:color-mix(in srgb,var(--mut) 60%,var(--side))}
+.row .ico .dot.idle{opacity:1;background:color-mix(in srgb,var(--mut) 60%,var(--sidebg))}
 .row .meta .ic{width:12px;height:12px}
 /* the badge breathes by color: an opacity breath would thin its ring */
 .row .ico .dot.work{animation-name:breathe-badge}
 @keyframes breathe-badge{50%{background:color-mix(in srgb,var(--brand) 35%,var(--rowbg))}}
+.sec.stuck{background:var(--frost);background-size:100vw 100vh;background-position:-6px -40px}
 .sec:first-child .sh{padding-top:6px}
 .row .site{grid-column:2;font-weight:600;min-width:0;overflow-wrap:break-word;line-height:18px}
 .row .meta{grid-column:2/-1;color:var(--mut);font-size:12px;display:flex;flex-wrap:wrap;gap:0 5px;align-items:center;min-width:0;white-space:nowrap}
@@ -138,9 +142,9 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .tab.more[aria-expanded=false] .ti .ic{transform:rotate(-90deg)}
 .row.needs .rb{background:var(--needsbtn);color:inherit}
 /* Raycast's bottom bar: the Enter action of the row in focus, and the keys; the list runs under it */
-#bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);background:var(--side);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+#bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* rows fade out above the bar, never a hard cut */
-#bar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:18px;background:linear-gradient(transparent,var(--side));pointer-events:none}
+#list{mask-image:linear-gradient(to top,transparent 36px,#000 54px)}
 #barl{display:inline-flex;align-items:center;gap:6px}
 #bar.off{opacity:0;pointer-events:none}
 #bar .a{color:var(--fg);font-weight:500;white-space:nowrap}
@@ -149,7 +153,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #bar button:hover{background:var(--btnh);color:var(--fg)}
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:5px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);font:500 11px/1 -apple-system,system-ui,sans-serif;color:var(--fg);white-space:nowrap}
 .ks{display:inline-flex;gap:3px}
-#stage{position:relative;flex:1;min-width:0;background:var(--pane)}
+#stage{position:relative;flex:1;min-width:0}
 /* §Hub motion: the box sweeps by transform (sweep()); .pin counter-scales, so bar and page stay 1:1 */
 .pane{position:absolute;overflow:hidden;background:var(--bg);opacity:0;transform-origin:0 0;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 .pin{display:flex;flex-direction:column;width:100%;height:100%;transform-origin:0 0}
@@ -161,9 +165,9 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .pane.cur::after{opacity:1}
 .single .pane.cur::after{display:none}
 .pane.drop::before{content:"";position:absolute;inset:0;background:var(--drop);z-index:2;pointer-events:none}
-.ph{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--bar);font-size:12px}
+.ph{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--tbar);font-size:12px}
 .single .ph{display:none}
-.grid .ph{background:var(--tbar);box-shadow:inset 0 -1px 0 var(--line)}
+.grid .ph{box-shadow:inset 0 -1px 0 var(--line)}
 .ph .nm{font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
 .ph .sw{flex:none;color:var(--mut);white-space:nowrap}
 .ph .nm.cut{-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)}
@@ -179,7 +183,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 /* same sheet as the pane's (viewer.html #sheet) */
 #keys{position:absolute;inset:0;z-index:5;display:grid;grid-template-rows:minmax(0,1fr);place-items:start center;padding:56px 16px 16px;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .12s cubic-bezier(.16,1,.3,1)}
 #keys.on{opacity:1;pointer-events:auto;transition-duration:.16s}
-#keys .s{width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:18px 18px 16px;border-radius:14px;background:var(--side);box-shadow:var(--raise),var(--lift);font-size:13px;transform:scale(.97) translateY(-4px);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+#keys .s{width:min(460px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;padding:18px 18px 16px;border-radius:14px;background:var(--paper);box-shadow:var(--raise),var(--lift);font-size:13px;transform:scale(.97) translateY(-4px);transition:transform .2s cubic-bezier(.16,1,.3,1)}
 #keys.on .s{transform:none}
 #keys .hd{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:14px;font-weight:600}
 #keys .hd svg{width:22px;height:22px}
@@ -197,7 +201,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #bar #more{justify-content:center;width:26px;padding:0}
 #more[aria-expanded=true]{background:var(--btnh);color:var(--fg)}
 /* the sidebar's actions (Raycast's Actions): a native popover, grown from its button */
-#menu{position:fixed;inset:auto;margin:0;min-width:200px;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--side);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
+#menu{position:fixed;inset:auto;margin:0;min-width:200px;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--paper);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
 #menu:not(:popover-open){opacity:0;transform:scale(.97);transition-duration:.1s}
 @starting-style{#menu:popover-open{opacity:0;transform:scale(.97)}}
 #menu button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px 0 6px;border-radius:6px;text-align:left;white-space:nowrap;transition:background-color .15s}
@@ -274,6 +278,13 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 'use strict';
 const $ = (id) => document.getElementById(id);
 const list = $('list'), stage = $('stage');
+// a head pinned at the list top (the list's 2px top padding holds it at +2): clipped by the -3px margin, so under a full ratio
+const stuckIO = new IntersectionObserver((es) => {
+  for (const e of es) {
+    if (!e.target.isConnected) { stuckIO.unobserve(e.target); continue; }
+    e.target.classList.toggle('stuck', e.intersectionRatio < 1 && !!e.rootBounds && e.boundingClientRect.top <= e.rootBounds.top);
+  }
+}, { root: list, rootMargin: '-3px 0px 0px 0px', threshold: [1] });
 const app = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.stringify(m)); } catch {} };
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const CAP = { focus: 1, split: 2, grid: 9 };
@@ -834,6 +845,7 @@ function rowEl(id) {
 function secEl(sec, label) {
   const el = document.createElement('li');
   el.className = 'sec'; el.dataset.k = `sec:${sec}`;
+  stuckIO.observe(el);
   // Needs you never folds: a label, not a button
   el.innerHTML = sec === 'needs'
     ? `<div class="sh"><span class="l"></span><span class="n"></span></div>`
