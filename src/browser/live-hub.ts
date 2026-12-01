@@ -2,16 +2,22 @@
  * The session's link to the live hub (designs/2026-11-25-live-view.md §Hub): one app per Mac
  * user shows every session. JSON lines over a Unix socket; the hub never drives a page.
  *
- * out: add, url, state, attention, calm, clip, pick, front, moved
- * in:  hello {v,pid}, watch, visible, picked, opened, later, pause, back, closed
+ * out: add, url, state, attention, calm, clip, pick, front, moved; `autobrowse hub`: open
+ * in:  hello {v,pid,build}, watch, visible, picked, opened, later, pause, back, closed
  */
-import { spawn } from "node:child_process";
-import { copyFileSync, type FSWatcher, mkdirSync, renameSync, statSync, watch } from "node:fs";
+import { execFile, spawn } from "node:child_process";
+import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { type HostEvent, liveBinary, type OverlayHost } from "../explore/overlay-host.js";
+import { promisify } from "node:util";
+import {
+  type HostEvent,
+  liveApp,
+  liveBinary,
+  type OverlayHost,
+  stampOf,
+} from "../explore/overlay-host.js";
 import { jobOfEnv } from "./owner.js";
 
 /** The protocol version, in the socket's name: an older hub never serves a newer session. */
@@ -22,7 +28,6 @@ const SOCK_MAX = 103;
 const LINE_MAX = 1_000_000;
 /** A hub we started that never answers in this time is dead. */
 const START_MS = 15_000;
-const HUB_PAGE = fileURLToPath(new URL("../../assets/live-view/hub.html", import.meta.url));
 
 export type HubKind = "explore" | "flow" | "workflow" | "desk" | "run";
 
@@ -107,26 +112,15 @@ function ownFolder(sock: string): string | null {
 
 async function startApp(sock: string): Promise<void> {
   const exe = await liveBinary();
+  // <app>/Contents/MacOS/overlay-host → the bundle's own pages
+  const page = join(dirname(dirname(exe)), "Resources", "hub.html");
   // detached: the hub outlives the session that started it
   // cwd too: nothing of the hub's sits under ~/Documents
-  spawn(exe, ["hub", sock, hubPages(dirname(sock))], {
+  spawn(exe, ["hub", sock, page], {
     cwd: dirname(sock),
     detached: true,
     stdio: "ignore",
   }).unref();
-}
-
-/**
- * The hub's pages, copied beside its socket: the app never reads the repo, so macOS never asks
- * it for ~/Documents. Temp, then rename: a hub that starts meanwhile reads a whole file.
- */
-export function hubPages(dir: string): string {
-  for (const name of ["toast.html", "hub.html"]) {
-    const tmp = join(dir, `${name}.${process.pid}`);
-    copyFileSync(join(dirname(HUB_PAGE), name), tmp);
-    renameSync(tmp, join(dir, name));
-  }
-  return join(dir, "hub.html");
 }
 
 /** Lines in, one JSON event each; a line too long drops the link. */
@@ -153,17 +147,18 @@ function lines(sock: Socket, fn: (e: HostEvent) => void): void {
 function dial(
   path: string,
   onEvent: (e: HostEvent) => void,
-): Promise<{ s: Socket; pid: number } | null> {
+): Promise<{ s: Socket; pid: number; build: string } | null> {
   return new Promise((resolve) => {
     const s = createConnection(path);
     let done = false;
     let pid = 0;
+    let build = "";
     const end = (ok: boolean) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       if (!ok) s.destroy();
-      resolve(ok ? { s, pid } : null);
+      resolve(ok ? { s, pid, build } : null);
     };
     const timer = setTimeout(() => end(false), 2_000);
     timer.unref();
@@ -173,6 +168,7 @@ function dial(
       if (!done) {
         if (e.t === "hello" && e.v === HUB_VERSION) {
           pid = typeof e.pid === "number" ? e.pid : 0;
+          build = typeof e.build === "string" ? e.build : "";
           end(true);
         } else end(false);
         return;
@@ -355,4 +351,76 @@ function stripHtml(m: HostEvent): HostEvent {
   if (!("html" in m)) return m;
   const { html: _, ...rest } = m;
   return rest as HostEvent;
+}
+
+export interface HubOpened {
+  /** front: a hub was up and came front; started: none was up; restarted: an older build was replaced */
+  how: "front" | "started" | "restarted";
+  /** the hub up is from an older build (left up: no `restart`) */
+  stale: boolean;
+}
+
+/**
+ * A person's ask (`autobrowse hub`, designs/2026-11-25-live-view.md §Open by hand): the app comes
+ * front and stays while its window does. A hub up already is asked over its socket; with `restart`,
+ * one from an older build quits first (its lazy runs rejoin the new one; explore rows come back at
+ * their next ask).
+ */
+export async function openHub(
+  opts: {
+    restart?: boolean;
+    sock?: string;
+    /** puts the app in place, gives its stamp (tests: no bundle) */
+    install?: () => Promise<string>;
+    /** the app's own launch (tests: a fake hub) */
+    launch?: () => Promise<void>;
+  } = {},
+): Promise<HubOpened> {
+  if (process.platform !== "darwin" && !opts.sock)
+    throw new Error("the live hub runs on macOS only");
+  const install =
+    opts.install ??
+    (async () => {
+      await liveBinary();
+      return stampOf(liveApp());
+    });
+  const want = await install();
+  // LaunchServices: the app's own launch, as from Spotlight or the Dock. A hub up from this bundle
+  // gets a reopen; macOS grants the activation, which an app's own activate call may not get
+  const launch = opts.launch ?? (async () => void (await promisify(execFile)("open", [liveApp()])));
+  const path = opts.sock ?? hubSocket();
+  const no = ownFolder(path);
+  if (no) throw new Error(no);
+  const up = await dial(path, () => undefined);
+  const stale = !!up && up.build !== want;
+  if (up && !stale) {
+    up.s.destroy();
+    await launch();
+    return { how: "front", stale };
+  }
+  if (up && !opts.restart) {
+    // an older bundle: `open` would start a second app; the hub up is asked instead
+    up.s.end(`${JSON.stringify({ t: "open" })}\n`);
+    return { how: "front", stale };
+  }
+  if (up) {
+    up.s.destroy();
+    if (up.pid) {
+      process.kill(up.pid, "SIGTERM");
+      const end = Date.now() + 5_000;
+      while (Date.now() < end && alive(up.pid)) await new Promise((r) => setTimeout(r, 100));
+      if (alive(up.pid)) throw new Error(`the old hub (pid ${up.pid}) did not quit`);
+    }
+  }
+  await launch();
+  return { how: up ? "restarted" : "started", stale: false };
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }

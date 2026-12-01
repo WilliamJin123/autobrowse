@@ -14,7 +14,7 @@ mod os;
 #[path = "linux.rs"]
 mod os;
 
-/// `overlay-host hub <sock> <page>`: the live hub, one per Mac user (designs/2026-11-25-live-view.md §Hub)
+/// `overlay-host hub <sock> <page>`, or a launch by a person: the live hub, one per Mac user (designs/2026-11-25-live-view.md §Hub)
 #[cfg(target_os = "macos")]
 mod hub_mac;
 
@@ -23,6 +23,11 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         #[cfg(target_os = "macos")]
         Some("hub") => hub_mac::run(),
+        // LaunchServices (Spotlight, the Dock, `open`): launchd is the parent; a session's overlay has node
+        #[cfg(target_os = "macos")]
+        None if std::os::unix::process::parent_id() == 1 => hub_mac::open(),
+        #[cfg(target_os = "macos")]
+        Some(a) if a.starts_with("-psn_") => hub_mac::open(),
         None => os::run(),
         // an old binary must never answer `ready` to a mode it lacks
         Some(m) => {

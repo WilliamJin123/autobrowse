@@ -335,6 +335,22 @@ export function registerRecordCommands(
   };
 
   program
+    .command("hub")
+    .description(
+      "Open the live hub (Autobrowse Live, also in Spotlight and the Dock): every session on this Mac, headless runs as rows you open to watch. It stays while its window is open",
+    )
+    .option(
+      "--restart",
+      "replace a hub from an older build (explore rows come back at their next ask)",
+    )
+    .action(async (o: { restart?: boolean }) => {
+      const { openHub } = await import("../browser/live-hub.js");
+      const r = await openHub({ restart: o.restart === true });
+      if (r.stale)
+        console.log("the hub up is from an older build: `autobrowse hub --restart` replaces it");
+    });
+
+  program
     .command("bring-back <port>")
     .description(
       "An explore session the person moved to Chrome (⌘⇧O) comes back to the live view on its port: Chrome quits and saves its tabs, the session reopens them with its journal and sign-ins (the hub's Bring back runs this)",

@@ -1,9 +1,10 @@
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { afterEach, describe, expect, it } from "vitest";
-import { type HubAdd, hubJobOf, hubPages, joinHub } from "../src/browser/live-hub.js";
+import { type HubAdd, hubJobOf, joinHub, openHub } from "../src/browser/live-hub.js";
 import type { HostEvent } from "../src/explore/overlay-host.js";
 import { fakeHub, until } from "./hub-fixture.js";
 
@@ -41,7 +42,9 @@ describe("hub page: the run's type", () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
-      await page.goto(`file://${hubPages(dir)}`);
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
       const base = { url: "", since: Date.now() - 5_000, state: { title: "t" } };
       const send = (m: unknown) =>
         page.evaluate(
@@ -123,14 +126,28 @@ describe("live hub link", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("copies the hub's pages beside its socket, whole, and twice over", () => {
+  it("opens by hand: a hub up comes front; one from an older build says so; none up is launched", async () => {
     const sock = sockIn();
-    const page = hubPages(join(sock, ".."));
-    expect(page).toBe(join(dir, "hub.html"));
-    expect(hubPages(dir)).toBe(page);
-    // no temp file left; the app reads nothing from the repo
-    expect(readdirSync(dir).sort()).toEqual(["hub.html", "toast.html"]);
-    expect(readFileSync(page, "utf8")).toContain("HUB_KEYS");
+    const hub = fakeHub(sock, { t: "hello", v: 1, pid: 777, build: "aaa" });
+    hubs.push(hub);
+    await hub.up;
+    const install = async () => "aaa";
+    let launched = 0;
+    const launch = async () => void launched++;
+    // this build up: a reopen through LaunchServices, nothing on the socket
+    expect(await openHub({ sock, install, launch })).toEqual({ how: "front", stale: false });
+    expect(launched).toBe(1);
+    // an older build, no restart: asked over its socket, and stale
+    expect(await openHub({ sock, install: async () => "bbb", launch })).toEqual({
+      how: "front",
+      stale: true,
+    });
+    await until(() => hub.got.length >= 1);
+    expect(hub.got).toEqual([{ t: "open" }]);
+    expect(launched).toBe(1);
+    await hub.stop();
+    expect(await openHub({ sock, install, launch })).toEqual({ how: "started", stale: false });
+    expect(launched).toBe(2);
   });
 
   it("starts a hub when a person is needed, joins, and sends what the live view says", async () => {

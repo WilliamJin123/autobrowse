@@ -1,8 +1,10 @@
 //! The live hub (designs/2026-11-25-live-view.md §Hub): `overlay-host hub <sock> <page>`, one per Mac
 //! user. One window shows every session's viewer (iframes in the hub page); a session can tear off to
-//! its own window and dock back. It never activates itself; it never drives a page.
-//! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved
-//! hub → session: hello {v,pid}, watch, visible {on}, picked, opened, later, pause {held?}, back
+//! its own window and dock back. It never activates itself; it never drives a page. Opened by a
+//! person (Spotlight, the Dock, `autobrowse hub`: `open`) it comes front and stays while its window does.
+//! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
+//! any link: open
+//! hub → session: hello {v,pid,build}, watch, visible {on}, picked, opened, later, pause {held?}, back
 //! hub page ipc: ready, watch, pause, pause-all, tear, dock, back, drag, zoom
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
 //! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
@@ -25,7 +27,7 @@ use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -33,6 +35,8 @@ use wry::http::Response;
 use wry::{WebView, WebViewBuilder};
 
 const VERSION: u64 = 1;
+/// the bundle's stamp (Contents/Resources/stamp): `autobrowse hub` spots a hub from an older build
+static BUILD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// A line past this is not a session's: the link drops.
 const LINE_MAX: u64 = 1_000_000;
 /// The hub quits this long after it goes idle (`Hub::idle`).
@@ -99,6 +103,7 @@ define_class!(
             with(|h| {
                 if h.win_ptr() == ptr {
                     // the sessions live on: the window only hides
+                    h.opened = false;
                     h.win.orderOut(None);
                     h.visibility();
                 } else if let Some(id) = h.torn_of(ptr) {
@@ -117,6 +122,7 @@ define_class!(
         fn should_terminate(&self, _app: &AnyObject) -> usize {
             // Quit hides: sessions own their runs; the hub leaves on its own once they go
             with(|h| {
+                h.opened = false;
                 h.win.orderOut(None);
                 h.visibility();
             });
@@ -131,6 +137,12 @@ define_class!(
             if let Some(l) = LISTENER.with(|l| l.borrow_mut().take()) {
                 serve(l);
             }
+            // a person launched it: launch has ended, so coming front is theirs to ask
+            with(|h| {
+                if h.opened {
+                    h.front(None);
+                }
+            });
         }
 
         #[unsafe(method(applicationShouldHandleReopen:hasVisibleWindows:))]
@@ -186,6 +198,8 @@ struct Hub {
     hub_visible: bool,
     attention: isize,
     idle_since: Option<Instant>,
+    /// a person opened the hub: it stays while its window does, sessions or not
+    opened: bool,
     delegate: Retained<Delegate>,
 }
 
@@ -306,6 +320,7 @@ impl Hub {
             self.win.makeKeyAndOrderFront(None);
             let _ = self.web.focus();
             self.shown = true;
+            self.opened = true;
             if let Some(id) = id {
                 self.page(json!({"t": "show", "id": id}));
             }
@@ -429,6 +444,11 @@ impl Hub {
             }
             self.push_row(&id);
             self.visibility();
+            return;
+        }
+        if s("t") == "open" {
+            // a person's ask from outside (a second launch, `autobrowse hub`)
+            self.front(None);
             return;
         }
         let Some(id) = self.conns.get(&conn).cloned() else { return };
@@ -736,6 +756,9 @@ impl Hub {
     /// No session, or only unwatched lazy runs while nobody sees the hub: parked desk
     /// browsers never keep it up.
     fn idle(&self) -> bool {
+        if self.opened && (self.win.isVisible() || self.win.isMiniaturized()) {
+            return false;
+        }
         let unwatched = self.sessions.values().all(|s| {
             s.add.get("lazy").and_then(Value::as_bool) == Some(true) && s.url.is_none() && s.torn.is_none()
         });
@@ -865,7 +888,8 @@ fn serve(listener: UnixListener) {
             let Ok(mut stream) = stream else { continue };
             n += 1;
             let conn = n;
-            let hello = json!({"t": "hello", "v": VERSION, "pid": std::process::id()});
+            let build = BUILD.get().map_or("", String::as_str);
+            let hello = json!({"t": "hello", "v": VERSION, "pid": std::process::id(), "build": build});
             let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
             send(&mut stream, &hello);
             let Ok(out) = stream.try_clone() else { continue };
@@ -891,12 +915,45 @@ fn serve(listener: UnixListener) {
     });
 }
 
+/// `overlay-host hub <sock> <page>`: a session starts it, in the background.
 pub fn run() {
     let mut args = std::env::args().skip(2);
     let (Some(sock), Some(page_path)) = (args.next(), args.next()) else {
         eprintln!("usage: overlay-host hub <sock> <page>");
         std::process::exit(2)
     };
+    serve_hub(sock, page_path, false)
+}
+
+/// A person launched the app (Spotlight, the Dock, `open`): the socket in its fixed place, the pages
+/// from the bundle; a hub already up is asked to come front.
+pub fn open() {
+    let Some(home) = std::env::var_os("HOME") else {
+        eprintln!("the hub: HOME is unset");
+        std::process::exit(1)
+    };
+    let dir = std::path::Path::new(&home).join("Library/Caches/autobrowse/live");
+    let _ = std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir);
+    let sock = dir.join(format!("hub-{VERSION}.sock")).to_string_lossy().into_owned();
+    // <app>/Contents/MacOS/overlay-host → <app>/Contents/Resources/hub.html
+    let page = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent()?.parent().map(|c| c.join("Resources/hub.html")))
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    serve_hub(sock, page, true)
+}
+
+fn serve_hub(sock: String, page_path: String, opened: bool) {
+    if let Some(b) = std::path::Path::new(&page_path)
+        .parent()
+        .and_then(|d| std::fs::read_to_string(d.join("stamp")).ok())
+    {
+        let _ = BUILD.set(b.trim().to_string());
+    }
     // one hub per user: the lock lives as long as this process
     let lock = match std::fs::File::options()
         .create(true)
@@ -911,7 +968,10 @@ pub fn run() {
         }
     };
     if lock.try_lock().is_err() {
-        // another hub serves this socket
+        // another hub serves this socket: a person's launch asks it to come front
+        if opened && let Ok(mut s) = UnixStream::connect(&sock) {
+            let _ = s.write_all(b"{\"t\":\"open\"}\n");
+        }
         std::process::exit(0)
     }
     // a socket left by a dead hub; only the lock holder may remove it
@@ -1021,6 +1081,7 @@ pub fn run() {
             hub_visible: false,
             attention: 0,
             idle_since: Some(Instant::now()),
+            opened,
             delegate,
         })
     });

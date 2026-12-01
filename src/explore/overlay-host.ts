@@ -36,8 +36,9 @@ export interface OverlayHost {
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const EXE = process.platform === "win32" ? "overlay-host.exe" : "overlay-host";
 const CRATE = join(ROOT, "native", "overlay");
+const LIVE_DIR = join(ROOT, "assets", "live-view");
 /** the Dock icon: the autobrowse mark (assets/brand) on a macOS tile */
-const LIVE_ICON = join(ROOT, "assets", "live-view", "AppIcon.icns");
+const LIVE_ICON = join(LIVE_DIR, "AppIcon.icns");
 
 function cacheDir(): string {
   if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "autobrowse");
@@ -127,37 +128,88 @@ const LIVE_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 `;
 
+/** The hub's pages, in the bundle: the app never reads the repo, so macOS never asks it for ~/Documents. */
+const LIVE_PAGES = ["hub.html", "toast.html"];
+
+/** The app a person opens (Spotlight, the Dock, `autobrowse hub`): one fixed path and name, no hash. */
+export function liveApp(): string {
+  return join(homedir(), "Applications", "Autobrowse Live.app");
+}
+
+/** The build in the bundle: binary, plist, icon and pages. A change to any one is a new bundle. */
+function liveStamp(bin: string): string {
+  const h = createHash("sha256")
+    .update(readFileSync(bin))
+    .update(LIVE_PLIST)
+    .update(readFileSync(LIVE_ICON));
+  for (const p of LIVE_PAGES) h.update(p).update(readFileSync(join(LIVE_DIR, p)));
+  return h.digest("hex").slice(0, 12);
+}
+
+/** The stamp of the bundle at `app`; "" when there is none. */
+export function stampOf(app: string): string {
+  try {
+    return readFileSync(join(app, "Contents", "Resources", "stamp"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
+const LSREGISTER =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+
 /**
- * macOS: the host binary inside `Autobrowse Live-<hash>.app` (designs/2026-11-25-live-view.md).
- * The hash covers the binary, the plist and the icon: a shipped prebuilt has no crate to hash,
- * and a new icon needs a new bundle path (the Dock caches icons by path).
+ * macOS: the host binary inside `~/Applications/Autobrowse Live.app` (designs/2026-11-25-live-view.md
+ * §Open by hand). A new build (binary, pages, icon) replaces the bundle in place; a hub running from
+ * the old one keeps its binary until it quits.
  */
 export async function liveBinary(): Promise<string> {
   const bin = await hostBinary();
-  const hash = createHash("sha256")
-    .update(readFileSync(bin))
-    .update(LIVE_PLIST)
-    .update(readFileSync(LIVE_ICON))
-    .digest("hex")
-    .slice(0, 12);
-  const app = join(cacheDir(), `Autobrowse Live-${hash}.app`);
+  const stamp = liveStamp(bin);
+  const app = liveApp();
   const exe = join(app, "Contents", "MacOS", EXE);
-  if (existsSync(exe)) return exe;
+  if (stampOf(app) === stamp && existsSync(exe)) return exe;
   // per-pid temp, then rename: two sessions never see half a bundle
   const tmp = `${app}.${process.pid}`;
+  const res = join(tmp, "Contents", "Resources");
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(join(tmp, "Contents", "MacOS"), { recursive: true });
-  mkdirSync(join(tmp, "Contents", "Resources"), { recursive: true });
+  mkdirSync(res, { recursive: true });
   writeFileSync(join(tmp, "Contents", "Info.plist"), LIVE_PLIST);
-  copyFileSync(LIVE_ICON, join(tmp, "Contents", "Resources", "AppIcon.icns"));
+  copyFileSync(LIVE_ICON, join(res, "AppIcon.icns"));
+  for (const p of LIVE_PAGES) copyFileSync(join(LIVE_DIR, p), join(res, p));
   copyFileSync(bin, join(tmp, "Contents", "MacOS", EXE));
+  // last: a bundle with a stamp is whole
+  writeFileSync(join(res, "stamp"), `${stamp}\n`);
+  // the old bundle aside, then the new one in: rename never replaces a folder that has files
+  const old = `${app}.old-${process.pid}`;
+  try {
+    renameSync(app, old);
+  } catch {
+    // none yet, or another session moved it
+  }
   try {
     renameSync(tmp, app);
   } catch {
     // another session won the rename
     rmSync(tmp, { recursive: true, force: true });
   }
+  rmSync(old, { recursive: true, force: true });
+  // Spotlight and the Dock: the new bundle's name and icon now, not at the next index
+  execFile(LSREGISTER, ["-f", app], () => undefined).unref();
+  dropHashedBundles();
   return exe;
+}
+
+/** The bundles before 12-01 (`Autobrowse Live-<hash>.app` in the cache): the Dock showed the hash. */
+function dropHashedBundles(): void {
+  try {
+    for (const n of readdirSync(cacheDir()))
+      if (/^Autobrowse Live-[0-9a-f]{12}\.app$/.test(n))
+        rmSync(join(cacheDir(), n), { recursive: true, force: true });
+  } catch {
+    // no cache folder
+  }
 }
 
 /** A host that never says `ready` in this time is dead (a missing system library, no display). */
