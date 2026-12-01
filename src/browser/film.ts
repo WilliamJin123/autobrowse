@@ -16,6 +16,14 @@ import { accessSync, constants, existsSync } from "node:fs";
 import { mkdir, open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, delimiter, dirname, join } from "node:path";
 import type { BrowserContext, Page } from "playwright";
+import {
+  drawboxes,
+  type MaskRecord,
+  maskPlan,
+  maskTerms,
+  redactEvents,
+  startMaskSampler,
+} from "./film-mask.js";
 import type { HandEvent, HandsLog } from "./human/index.js";
 
 export interface FilmOptions {
@@ -23,6 +31,8 @@ export interface FilmOptions {
   dir: string;
   /** The page, CSS px. */
   size: { width: number; height: number };
+  /** Values boxed in the frames only (a phone, an email, an address): `browser/film-mask`. */
+  mask?: readonly string[];
 }
 
 /** Frames at this many device px per CSS px: a 1.8x zoom stays sharp. */
@@ -60,6 +70,8 @@ export interface Pane {
   events: PaneEvent[];
   /** Contact sheets beside the mp4: the first frame and each scene change, 4x4 a sheet. */
   sheets?: string[];
+  /** A masked pane: what it boxed. Absent: nothing was masked. */
+  mask?: MaskRecord;
 }
 
 /** A tool filming runs, and how to get it. */
@@ -224,9 +236,14 @@ export async function filmPage(
   dir: string,
   kind: Pane["kind"] = "web",
   size: FilmOptions["size"] = FILM_SIZE,
+  mask: readonly string[] = [],
 ): Promise<Recorder> {
   await mkdir(dir, { recursive: true });
   await fitWindow(page, size).catch(() => undefined);
+  const values = mask.filter((v) => v.trim());
+  const terms = values.length ? maskTerms(values) : null;
+  // before the claim: a mask that cannot read the page films nothing
+  const sampler = terms ? await startMaskSampler(page, terms, size) : null;
   const start = Date.now();
   const name = await claim(dir, kind, start);
   const framesDir = join(dir, `.${name}-frames`);
@@ -266,6 +283,7 @@ export async function filmPage(
         filming.delete(page);
         page.off("framenavigated", onNav);
         await page.screencast.stop().catch(() => undefined);
+        const samples = (await sampler?.stop()) ?? [];
         await Promise.all([...writes]);
         const kept = settledFrames(frames);
         const last = kept.frames.at(-1);
@@ -277,12 +295,33 @@ export async function filmPage(
         const file = `${name}.mp4`;
         const [w, h] = last.view;
         const px = kept.px ?? [w, h];
-        await encode(
-          cfrPlan(kept.frames, start, end),
-          (i) => join(framesDir, (kept.frames[i] as Frame).file),
-          px,
-          join(dir, file),
-        );
+        const plan = cfrPlan(kept.frames, start, end);
+        const masked =
+          terms &&
+          maskPlan({
+            samples,
+            // pane events keep ms from start; samples keep epoch ms
+            events: events.map((e) => ({ ...e, t: e.t + start })),
+            terms,
+            frames: kept.frames.map((f) => f.at),
+            runs: holds(plan),
+            start,
+            fps: FILM_FPS,
+            scale: px[0] / w,
+            size: [px[0] & ~1, px[1] & ~1],
+          });
+        try {
+          await encode(
+            plan,
+            (i) => join(framesDir, (kept.frames[i] as Frame).file),
+            px,
+            join(dir, file),
+            masked ? drawboxes(masked.segments) : "",
+          );
+        } finally {
+          // a masked pane's raw frames never outlive the encode
+          if (terms) await rm(framesDir, { recursive: true, force: true });
+        }
         // a failed sheet costs the sheet, never the take
         const sheets = await contactSheet(join(dir, file), join(dir, name)).catch(() => []);
         const pane: Pane = {
@@ -293,8 +332,9 @@ export async function filmPage(
           end,
           size: [w, h],
           scale: px[0] / w,
-          events,
+          events: terms ? redactEvents(events, terms) : events,
           ...(sheets.length ? { sheets } : {}),
+          ...(masked ? { mask: { values: values.length, ...masked.record } } : {}),
         };
         const tmp = join(dir, `.${name}.json`);
         await writeFile(tmp, `${JSON.stringify(pane)}\n`);
@@ -378,22 +418,27 @@ async function encode(
   fileOf: (i: number) => string,
   px: [number, number],
   out: string,
+  /** More filters after the fit (the mask's boxes). */
+  more = "",
 ) {
   const [w, h] = [px[0] & ~1, px[1] & ~1];
   const list = `${out}.ffconcat`;
+  const graph = `${out}.vf`;
   await writeFile(list, ffconcat(holds(plan), fileOf));
+  // a script file: hundreds of boxes outgrow one argument
+  await writeFile(graph, more ? `${fitInto(w, h)},${more}` : fitInto(w, h));
   await ffmpeg(
     [
       ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list],
       // Only the frames the page painted, each on its 1/60 s slot: a still page costs nothing.
-      ["-fps_mode", "vfr", "-vf", fitInto(w, h)],
+      ["-fps_mode", "vfr", "-filter_script:v", graph],
       // No B-frames: with them a held frame's dts runs ahead, and the mp4 comes out short.
       ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-bf", "0"],
       ["-video_track_timescale", "60000"],
       ["-movflags", "+faststart", out],
     ].flat(),
     out,
-  ).finally(() => rm(list, { force: true }));
+  ).finally(() => Promise.all([rm(list, { force: true }), rm(graph, { force: true })]));
 }
 
 async function ffmpeg(args: string[], out: string): Promise<void> {
@@ -448,7 +493,11 @@ export async function filmContext(
   assertNeeds(["ffmpeg"]);
   const recs: Promise<Recorder | null>[] = [];
   const add = (page: Page) => {
-    const rec = filmPage(page, film.dir, "web", film.size).catch(() => null);
+    const rec = filmPage(page, film.dir, "web", film.size, film.mask).catch((err: Error) => {
+      // a masked page that cannot be read is never filmed
+      console.error(`autobrowse film: ${err.message}`);
+      return null;
+    });
     recs.push(rec);
     return rec;
   };
