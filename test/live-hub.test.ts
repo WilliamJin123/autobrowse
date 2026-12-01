@@ -485,3 +485,80 @@ describe("hub page: pane edges", () => {
     }
   }, 30_000);
 });
+
+describe("hub page: motion", () => {
+  it("moves panes and the sidebar by transform and opacity only; motion off starts none (WA-1492)", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const row = (id: string) => ({
+        id,
+        site: `${id}.test`,
+        kind: "flow",
+        since: Date.now() - 5_000,
+        state: { title: "t" },
+        lazy: false,
+        url: `about:blank#${id}`,
+      });
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      // what animates on panes and the sidebar, right after a change
+      const moving = () =>
+        page.evaluate(() => {
+          const out = new Set<string>();
+          for (const a of document.getAnimations()) {
+            const el = (a.effect as KeyframeEffect).target as HTMLElement;
+            if (!el.closest(".pane,#side")) continue;
+            const css = (a as unknown as { transitionProperty?: string }).transitionProperty;
+            if (css) out.add(css);
+            else
+              for (const f of (a.effect as KeyframeEffect).getKeyframes())
+                for (const k of Object.keys(f))
+                  if (!["offset", "computedOffset", "easing", "composite"].includes(k)) out.add(k);
+          }
+          return [...out].sort();
+        });
+      // paint-only tweens (colors, shadows) stay; anything else would lay out each frame. visibility: a fade-out holds it
+      const PAINT = ["background-color", "color", "box-shadow", "filter", "visibility"];
+      const layoutTweens = (ks: string[]) =>
+        ks.filter((k) => k !== "transform" && k !== "opacity" && !PAINT.includes(k));
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "split" },
+        rows: [row("a"), row("b"), row("c")],
+      });
+      await page.waitForTimeout(500);
+      await send({ t: "prefs", prefs: { hubLayout: "grid" } });
+      const panes = await moving();
+      expect(panes).toContain("transform");
+      expect(layoutTweens(panes)).toEqual([]);
+      await page.waitForTimeout(400);
+      await page.keyboard.press("Meta+Backslash");
+      const side = await moving();
+      expect(side).toContain("transform");
+      expect(layoutTweens(side)).toEqual([]);
+      // the rail rows fade in after the clip closes (about 400 ms)
+      await page.waitForTimeout(700);
+      // focus: the panes that leave fade out, never blink
+      await send({ t: "prefs", prefs: { hubLayout: "focus" } });
+      const leaving = await page.evaluate(() =>
+        [...document.querySelectorAll(".pane.off")].map((e) => e.getAnimations().length),
+      );
+      expect(leaving).toEqual([1, 1]);
+      expect(layoutTweens(await moving())).toEqual([]);
+      await page.waitForTimeout(400);
+      // motion off: a layout change starts nothing
+      await send({ t: "prefs", prefs: { hubLayout: "split", hubMotion: false } });
+      expect(await moving()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});

@@ -22,8 +22,10 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #seg{display:flex;flex:none;margin:0;border:0;padding:2px;border-radius:8px;background:var(--seg)}
 #seg button{display:grid;place-items:center;width:30px;height:22px;padding:0;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
 #seg button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-#unmax{max-width:0;padding:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:500;pointer-events:none;transition:max-width .15s cubic-bezier(.16,1,.3,1),padding .15s cubic-bezier(.16,1,.3,1),opacity .1s,background-color .15s,color .15s}
-.maxed #unmax{max-width:120px;padding:0 8px 0 6px;opacity:1;pointer-events:auto;transition-duration:.2s,.2s,.15s,.15s,.15s}
+/* §Hub motion: Restore sits over the drag space left of the layout switch, so nothing moves; it fades and slides 6 px */
+#segs{position:relative;display:flex;flex:none}
+#unmax{position:absolute;right:calc(100% + 6px);top:0;padding:0 8px 0 6px;opacity:0;transform:translateX(6px);white-space:nowrap;font-size:12px;font-weight:500;pointer-events:none;transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),background-color .15s,color .15s}
+.maxed #unmax{opacity:1;transform:none;pointer-events:auto}
 #pauseall{flex-direction:column;gap:0;padding:0 10px;font-size:12px;font-weight:500;background:var(--btn);color:var(--fg)}
 /* sizer: the longer label, never seen */
 #pauseall::after{content:"Resume all";height:0;overflow:hidden;visibility:hidden}
@@ -32,16 +34,22 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 @media (max-width:759px){#top{gap:4px}#seg button{width:26px}#pauseall{padding:0 8px}}
 #main{position:absolute;inset:38px 0 0 0;display:flex}
 #list{position:relative;list-style:none;margin:0;flex:1;overflow-y:auto;padding:2px 6px 44px;scrollbar-width:thin}
-/* §Sidebar collapse: #side holds the room in the layout (full, rail or none); #sidein is the panel, --sidew wide, clipped to that room. The flyout unclips it over the stage, so the stage never resizes */
-#side{position:relative;z-index:3;flex:none;width:var(--sidew,248px);background:var(--side);transition:width .2s cubic-bezier(.16,1,.3,1)}
+/* §Sidebar collapse: #side holds the room in the layout (full, rail or none); #sidein is the panel, --sidew wide, clipped to --vis. The flyout unclips it over the stage, so the stage never resizes.
+   §Hub motion: the room takes its width at once (the panes sweep); the clip edge moves by two opposite translateXs, #sideclip and #sidein, so no layout and no clip repaint */
+#main{background:var(--pane)}
+#side{position:relative;z-index:3;flex:none;width:var(--sidew,248px)}
 .m-rail #side{width:52px}
 .m-hidden #side{width:0}
-#sidein{position:absolute;inset:0 auto 0 0;width:var(--sidew,248px);display:flex;flex-direction:column;background:var(--side);overflow:hidden;clip-path:inset(0 0 0 0);transition:clip-path .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
-.m-rail #sidein{clip-path:inset(0 calc(100% - 52px) 0 0)}
-.m-hidden #sidein{clip-path:inset(0 100% 0 0);pointer-events:none}
+#sideclip{--vis:var(--sidew,248px);position:absolute;inset:0 auto 0 0;width:calc(var(--sidew,248px) + 60px);overflow:hidden;transform:translateX(calc(var(--vis) - var(--sidew,248px) - 60px));transition:transform .2s cubic-bezier(.16,1,.3,1)}
+#sidein{position:absolute;inset:0 auto 0 0;width:var(--sidew,248px);display:flex;flex-direction:column;background:var(--side);overflow:hidden;transform:translateX(calc(var(--sidew,248px) + 60px - var(--vis)));transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
+.m-rail #sideclip{--vis:52px}
+.m-hidden #sideclip{--vis:0px}
+.m-hidden #sidein{pointer-events:none}
 /* the flyout: unclipped, room on the right for its shadow */
-.m-rail.peek #sidein{clip-path:inset(0 -60px 0 0);box-shadow:0 0 0 1px var(--hair),var(--lift);transition-duration:.18s}
-.unpeek #side #sidein{transition-duration:.15s}
+.m-rail.peek #sideclip{--vis:calc(var(--sidew,248px) + 60px)}
+.m-rail.peek #sidein{box-shadow:0 0 0 1px var(--hair),var(--lift)}
+.m-rail.peek :is(#sideclip,#sidein){transition-duration:.18s}
+.unpeek #side :is(#sideclip,#sidein){transition-duration:.15s}
 /* a leaving row or label: out of the flow, fading, while the rest slide up */
 #list>.gone{position:absolute;left:6px;right:6px;opacity:0;pointer-events:none;transition:opacity .15s}
 .sec{position:sticky;top:0;z-index:1;background:var(--side);transition:opacity .15s,transform .2s cubic-bezier(.16,1,.3,1)}
@@ -142,7 +150,9 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:5px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);font:500 11px/1 -apple-system,system-ui,sans-serif;color:var(--fg);white-space:nowrap}
 .ks{display:inline-flex;gap:3px}
 #stage{position:relative;flex:1;min-width:0;background:var(--pane)}
-.pane{position:absolute;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);opacity:0;transition:left .2s cubic-bezier(.16,1,.3,1),top .2s cubic-bezier(.16,1,.3,1),width .2s cubic-bezier(.16,1,.3,1),height .2s cubic-bezier(.16,1,.3,1),opacity .15s}
+/* §Hub motion: the box sweeps by transform (sweep()); .pin counter-scales, so bar and page stay 1:1 */
+.pane{position:absolute;overflow:hidden;background:var(--bg);opacity:0;transform-origin:0 0;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+.pin{display:flex;flex-direction:column;width:100%;height:100%;transform-origin:0 0}
 .pane.in{opacity:1}
 .pane.off{visibility:hidden;pointer-events:none}
 .grid .pane{border-radius:8px;box-shadow:var(--raise)}
@@ -221,11 +231,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .m-hidden #grip,.peek #grip,.narrow #grip{display:none}
 /* a drag: 1:1 with the pointer, so no tweens; frames take no pointer */
 .sizing,.sizing *{cursor:col-resize}
-.sizing #side,.sizing #side #sidein,.sizing #stage .pane{transition:none}
+.sizing #side :is(#sideclip,#sidein),.sizing #stage .pane{transition:none}
 .sizing iframe{pointer-events:none}
 /* a snap mid-drag (rail, hidden, back): the edge leaves the pointer, so it eases */
-.sizing.snap #side{transition:width .12s cubic-bezier(.16,1,.3,1)}
-.sizing.snap #side #sidein{transition:clip-path .12s cubic-bezier(.16,1,.3,1)}
+.sizing.snap #side :is(#sideclip,#sidein){transition:transform .12s cubic-bezier(.16,1,.3,1)}
 /* compact rows: one line; a needs-you reason stays */
 #list .row .meta,#list .row .title{transition:opacity .1s}
 .compacting .row :is(.meta,.job,.flow,.title,.tabs){opacity:0}
@@ -237,18 +246,19 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 <div id="top">
   <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Collapse or expand the sidebar (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
   <div class="sp" id="drag"></div>
+  <span id="segs">
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
     <button type="button" data-l="focus" title="Focus: one pane (⌃⌘1)" aria-label="Focus: one pane" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
     <button type="button" data-l="split" title="Split: two panes (⌃⌘2)" aria-label="Split: two panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10"/></svg></button>
     <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘3)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
-  </fieldset>
+  </fieldset></span>
   <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
 </div>
 <div id="main">
-  <nav id="side" aria-label="Sessions"><div id="sidein"><ul id="list"></ul>
-    <div id="bar" class="off"><span id="barl"></span><span class="sp"></span><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div>
+  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><ul id="list"></ul>
+    <div id="bar" class="off"><span id="barl"></span><span class="sp"></span><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div></div>
     <!-- biome-ignore lint/a11y/useSemanticElements: a focusable splitter (WAI-ARIA window splitter); <hr> is a static rule -->
     <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="0" aria-valuemax="420" aria-valuenow="248" title="Drag to resize; double-click to reset"></div>
   </nav>
@@ -465,6 +475,48 @@ function rects(n, W = stage.clientWidth, H = stage.clientHeight) {
   }
   return out;
 }
+// --- §Hub motion: FLIP --------------------------------------------------------------
+// a pane takes its new box at once (one layout, one page resize); a transform plays from the old box
+const SWEEP_MS = 200, KF = 20;
+/** keyframe times where cubic-bezier(.16,1,.3,1) reaches k/KF: even steps in scale, so .pin's counter-scale stays near exact between keyframes */
+const SWEEP_AT = (() => {
+  const bz = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return Array.from({ length: KF + 1 }, (_, k) => {
+    if (k === 0 || k === KF) return k / KF;
+    let lo = 0, hi = 1;
+    for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2; if (bz(1, 1, m) < k / KF) lo = m; else hi = m; }
+    return bz(.16, .3, (lo + hi) / 2);
+  });
+})();
+let stageWH = '', roomMoved = false, roomFrom = null, roomAt = 0;
+/** each shown pane's box on screen now (mid-sweep: where it is); a sidebar change captured it first */
+function sweepFrom() {
+  const pre = roomFrom && performance.now() - roomAt < 100 ? roomFrom : null;
+  roomFrom = null;
+  return pre ?? new Map([...panes].filter(([, p]) => p.el.classList.contains('in') && !p.el.classList.contains('off')).map(([k, p]) => [k, p.el.getBoundingClientRect()]));
+}
+const EASE = 'cubic-bezier(.16,1,.3,1)';
+/** a pane comes in (150 ms) or leaves (120 ms: exit faster); a later fade replaces it */
+function fade(p, show) {
+  p.fade?.cancel();
+  const v = 'visible';
+  p.fade = p.el.animate(show ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1, visibility: v }, { opacity: 0, visibility: v }], { duration: show ? 150 : 120, easing: EASE });
+}
+function stopSweep(p) { for (const a of p.sweep ?? []) a.cancel(); p.sweep = null; }
+function sweep(p, o, n) {
+  stopSweep(p);
+  const sx = o.width / n.width, sy = o.height / n.height, dx = o.left - n.left, dy = o.top - n.top;
+  if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && Math.abs(sx - 1) < .002 && Math.abs(sy - 1) < .002) return;
+  const box = [], pin = [];
+  SWEEP_AT.forEach((offset, k) => {
+    const e = k / KF, x = sx + (1 - sx) * e, y = sy + (1 - sy) * e;
+    box.push({ offset, transform: `translate(${dx * (1 - e)}px,${dy * (1 - e)}px) scale(${x},${y})` });
+    pin.push({ offset, transform: `scale(${1 / x},${1 / y})` });
+  });
+  const t = { duration: SWEEP_MS, easing: 'linear' };
+  p.sweep = [p.el.animate(box, t), p.el.firstChild.animate(pin, t)];
+  p.sweep[0].onfinish = () => { p.sweep = null; };
+}
 /** a cell in px: each edge rounds once, so neighbours share it and every gap is exactly `gap` */
 function boxOf([x, y, w, h], W, H, gap) {
   const l = Math.round(x * W), t = Math.round(y * H), r = Math.round((x + w) * W), b = Math.round((y + h) * H);
@@ -489,7 +541,7 @@ function pane(key) {
   if (p) return p;
   const el = document.createElement('div');
   el.className = 'pane';
-  el.innerHTML = `<div class="ph" draggable="true"><span class="dot idle"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div>`;
+  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><span class="dot idle"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div></div>`;
   const frame = document.createElement('iframe');
   // the viewer keeps its own token, Host and Origin checks: the frame's origin is the session's
   const u = new URL(r.url);
@@ -498,7 +550,7 @@ function pane(key) {
   frame.src = u.href;
   frame.title = r.site;
   frame.addEventListener('load', () => frame.contentWindow?.postMessage({ hub: embedOf(key) }, '*'));
-  el.append(frame);
+  el.firstChild.append(frame);
   el.querySelector('.ph').addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
     const i = cells.indexOf(key);
@@ -561,7 +613,9 @@ function target(e) {
 
 // --- render --------------------------------------------------------------------------
 function render() {
+  const was = sweepFrom();
   applySide();
+  roomFrom = null;
   for (const b of $('seg').children) b.setAttribute('aria-pressed', String(b.dataset.l === layout));
   const single = max || (cells.length <= 1 && layout === 'focus');
   stage.classList.toggle('single', single);
@@ -578,6 +632,12 @@ function render() {
   // panes
   const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : 6;
   const R = rects(cells.length);
+  // a window resize or a grip drag tracks the hand: no sweep; a sidebar mode change sweeps
+  const resized = `${W}x${H}` !== stageWH; stageWH = `${W}x${H}`;
+  // reduced motion: no sweep; a moved pane fades in at its new box
+  const morph = (!resized || roomMoved) && !sizing && booted && motionOn(), moves = morph && !reduceQ.matches;
+  roomMoved = false;
+  const at = moves ? stage.getBoundingClientRect() : null;
   cells.forEach((key, i) => {
     const p = pane(key);
     const r = rows.get(idOf(key));
@@ -592,15 +652,28 @@ function render() {
     p.el.querySelector('.ph').title = `${r.site || 'session'} · ${p.title || r.state?.title || ''}`;
     const nm = p.el.querySelector('.nm'); nm.classList.toggle('cut', nm.scrollWidth > nm.clientWidth);
     p.el.classList.toggle('cur', i === cur && cells.length > 1);
-    const hidden = max && i !== cur;
+    const off = p.el.classList.contains('off'), hidden = max && i !== cur, back = off && !hidden;
     p.el.classList.toggle('off', hidden);
+    if (morph && (back || (hidden && !off))) fade(p, back);
     p.el.querySelector('[data-a=max]').innerHTML = icon(max ? 'min' : 'max');
     const [left, top, width, height] = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
-    Object.assign(p.el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, zIndex: i === cur ? 1 : 0 });
+    p.el.style.zIndex = i === cur ? 1 : 0;
+    const box = `${left},${top},${width},${height}`;
+    if (p.box !== box) {
+      p.box = box;
+      Object.assign(p.el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      const o = moves && !hidden && !back ? was.get(key) : null;
+      if (o) sweep(p, o, { left: at.left + left, top: at.top + top, width, height });
+      else stopSweep(p);
+      if (morph && !moves && !hidden && !back && was.has(key)) fade(p, true);
+    }
   });
   // panes out of the layout: hidden and off screen, the oldest go
   const out = [...panes.entries()].filter(([k]) => !cells.includes(k)).sort((a, b) => b[1].at - a[1].at);
-  out.forEach(([k, p], i) => { if (i >= KEEP || !placeable(idOf(k))) drop(k); else p.el.classList.add('off'); });
+  out.forEach(([k, p], i) => {
+    if (i >= KEEP || !placeable(idOf(k))) drop(k);
+    else if (!p.el.classList.contains('off')) { p.el.classList.add('off'); if (morph) fade(p, false); }
+  });
   for (const [k, p] of panes) p.frame.contentWindow?.postMessage({ hub: embedOf(k) }, '*');
   $('empty').classList.toggle('on', cells.length === 0);
   $('empty').querySelector('.h').textContent = rows.size ? 'Pick a session' : 'No sessions';
@@ -1076,6 +1149,8 @@ function flipRows(change, ms) {
 }
 function applySide() {
   const m = sizing ? sizing.m : shownMode(), open = m === 'rail' && (peek || pin);
+  // the room changes width: the panes sweep from where they are now (§Hub motion)
+  if (!sizing && booted && !root.classList.contains(`m-${m}`)) { roomFrom = sweepFrom(); roomAt = performance.now(); roomMoved = true; }
   for (const k of ['full', 'rail', 'hidden']) root.classList.toggle(`m-${k}`, m === k);
   root.classList.toggle('narrow', narrowQ.matches);
   root.classList.toggle('peek', open);
