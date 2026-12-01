@@ -465,6 +465,11 @@ function rects(n, W = stage.clientWidth, H = stage.clientHeight) {
   }
   return out;
 }
+/** a cell in px: each edge rounds once, so neighbours share it and every gap is exactly `gap` */
+function boxOf([x, y, w, h], W, H, gap) {
+  const l = Math.round(x * W), t = Math.round(y * H), r = Math.round((x + w) * W), b = Math.round((y + h) * H);
+  return [l + gap, t + gap, r - l - gap * (x + w >= .999 ? 2 : 1), b - t - gap * (y + h >= .999 ? 2 : 1)];
+}
 /** what a pane's viewer needs: tiles scale frames; one full pane sets the viewport; a narrow first pane zooms out */
 function embedOf(key) {
   const i = cells.indexOf(key), single = max ? i === cur : cells.length === 1 && layout === 'focus';
@@ -590,12 +595,8 @@ function render() {
     const hidden = max && i !== cur;
     p.el.classList.toggle('off', hidden);
     p.el.querySelector('[data-a=max]').innerHTML = icon(max ? 'min' : 'max');
-    const [x, y, w, h] = max ? [0, 0, 1, 1] : R[i];
-    Object.assign(p.el.style, {
-      left: `${Math.round(x * W + gap)}px`, top: `${Math.round(y * H + gap)}px`,
-      width: `${Math.round(w * W - gap * (x + w >= .999 ? 2 : 1))}px`, height: `${Math.round(h * H - gap * (y + h >= .999 ? 2 : 1))}px`,
-      zIndex: i === cur ? 1 : 0,
-    });
+    const [left, top, width, height] = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
+    Object.assign(p.el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, zIndex: i === cur ? 1 : 0 });
   });
   // panes out of the layout: hidden and off screen, the oldest go
   const out = [...panes.entries()].filter(([k]) => !cells.includes(k)).sort((a, b) => b[1].at - a[1].at);

@@ -417,3 +417,71 @@ describe("live hub link", () => {
     expect(joinHub(ADD)).toBeNull();
   });
 });
+
+describe("hub page: pane edges", () => {
+  it("keeps every gap at 6 px at odd stage sizes (WA-1491)", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1201, height: 733 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const row = (id: string) => ({
+        id,
+        site: `${id}.test`,
+        kind: "flow",
+        since: Date.now() - 5_000,
+        state: { title: "t" },
+        lazy: false,
+        url: `about:blank#${id}`,
+      });
+      // every gap between neighbours and to the stage edge, in px
+      const gaps = () =>
+        page.evaluate(() => {
+          const st = document.getElementById("stage")?.getBoundingClientRect();
+          if (!st) return [];
+          const bs = [...document.querySelectorAll<HTMLElement>(".pane:not(.off)")].map((e) =>
+            e.getBoundingClientRect(),
+          );
+          const out: number[] = [];
+          for (const a of bs) {
+            if (st.right - a.right < 12) out.push(st.right - a.right);
+            if (st.bottom - a.bottom < 12) out.push(st.bottom - a.bottom);
+            for (const b of bs) {
+              const dx = b.left - a.right,
+                dy = b.top - a.bottom;
+              if (dx > 0 && dx < 12 && b.top < a.bottom && b.bottom > a.top) out.push(dx);
+              if (dy > 0 && dy < 12 && b.left < a.right && b.right > a.left) out.push(dy);
+            }
+          }
+          return out;
+        });
+      for (const [layout, n] of [
+        ["split", 2],
+        ["grid", 5],
+      ] as const) {
+        await page.evaluate(
+          (m) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(m),
+          {
+            t: "all",
+            visible: true,
+            prefs: { hubLayout: layout, hubMotion: false },
+            rows: Array.from({ length: n }, (_, i) => row(`r${i}`)),
+          },
+        );
+        for (const [w, h] of [
+          [1201, 733],
+          [977, 641],
+          [1333, 901],
+        ]) {
+          await page.setViewportSize({ width: w, height: h });
+          await expect
+            .poll(async () => [...new Set(await gaps())], { message: `${layout} ${w}x${h}` })
+            .toEqual([6]);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
