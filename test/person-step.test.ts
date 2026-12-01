@@ -1,10 +1,11 @@
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { personStep } from "../src/auth/login.js";
+import { missingNeeds } from "../src/browser/film.js";
 import { defineFlow, flowRunner, personRerun } from "../src/browser/flow.js";
 import { type BrowserOptions, NeedsHuman } from "../src/browser/session.js";
 
@@ -81,34 +82,40 @@ describe("a person's step in a flow", () => {
     expect(personRerun({ tier: "browserbase", film }, true)).toBeNull();
   });
 
-  it("a filmed run: the person's rerun runs without the film, the first try keeps it", async () => {
-    const base = await ready;
-    loads = 0;
-    told.length = 0;
-    const take = join(dir, "take");
-    const film = { dir: take, size: { width: 800, height: 600 } };
-    const reruns: BrowserOptions[] = [];
-    const runner = flowRunner(
-      { ...opts, film },
-      {
-        pace: null,
-        runs: null,
-        resume: false,
-        // the default rerun, still headless: no window in a test
-        person: (o) => {
-          const r = {
-            ...(personRerun({ tier: "local" }, true)?.(o) as BrowserOptions),
-            headless: true,
-          };
-          reruns.push(r);
-          return r;
+  it.skipIf(!!missingNeeds(["ffmpeg"]).length)(
+    "a filmed run: the person's rerun runs without the film, the first try keeps it",
+    async () => {
+      const base = await ready;
+      loads = 0;
+      told.length = 0;
+      const take = join(dir, "take");
+      const film = { dir: take, size: { width: 800, height: 600 } };
+      const reruns: BrowserOptions[] = [];
+      const runner = flowRunner(
+        { ...opts, film },
+        {
+          pace: null,
+          runs: null,
+          resume: false,
+          // the default rerun, still headless: no window in a test
+          person: (o) => {
+            const r = {
+              ...(personRerun({ tier: "local" }, true)?.(o) as BrowserOptions),
+              headless: true,
+            };
+            reruns.push(r);
+            return r;
+          },
         },
-      },
-    );
-    expect(await runner.run(check(base), undefined)).toBe(`${base}/in`);
-    expect(reruns.map((r) => r.film)).toEqual([null]);
-    expect(readdirSync(take).some((f) => f.endsWith(".json"))).toBe(true);
-  }, 90_000);
+      );
+      expect(await runner.run(check(base), undefined)).toBe(`${base}/in`);
+      expect(reruns.map((r) => r.film)).toEqual([null]);
+      // the first try's film finished: its mp4, its pane no longer filming
+      expect(readdirSync(take)).toContain("web-1.mp4");
+      expect(JSON.parse(readFileSync(join(take, "web-1.json"), "utf8")).filming).toBeUndefined();
+    },
+    90_000,
+  );
 
   it("with no window to open, it is a NeedsHuman marked as a person's", async () => {
     const base = await ready;
