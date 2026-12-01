@@ -879,6 +879,34 @@ describe("live view session", () => {
     await until(() => state() !== undefined && !("flow" in (state() ?? {})), 5000);
   });
 
+  it("lists the tabs in the hub row with each popup's opener; a tab line brings its tab to the front", async () => {
+    await start();
+    type T = { id: number; title: string; opener: number | null; on: boolean; ic: number };
+    const tabs = () => (app.sent.filter((m) => m.t === "state").at(-1)?.tabs ?? []) as T[];
+    await page.setContent("<title>main</title>");
+    await until(() => tabs()[0]?.title === "main", 5000);
+    const [pop] = await Promise.all([
+      context.waitForEvent("page"),
+      page.evaluate(() => void window.open("about:blank")),
+    ]);
+    await pop.setContent("<title>sign in</title>");
+    // the title, the opener and the switch reach the hub in separate states
+    await until(
+      () =>
+        tabs().length === 2 &&
+        tabs()[1]?.title === "sign in" &&
+        tabs()[1]?.on === true &&
+        tabs()[1]?.opener != null,
+      5000,
+    );
+    const [main, popup] = tabs() as [T, T];
+    expect(main).toMatchObject({ opener: null, on: false, ic: -1 });
+    // a page a page opened: shown at once, its opener named
+    expect(popup).toMatchObject({ opener: main.id, on: true });
+    app.emit({ t: "tab", tab: main.id });
+    await until(() => tabs()[0]?.on === true && tabs()[1]?.on === false, 5000);
+  });
+
   it("streams and clicks with no CDP (Firefox, WebKit)", async () => {
     const lv = await start(undefined, { noCdp: true });
     await page.setContent(

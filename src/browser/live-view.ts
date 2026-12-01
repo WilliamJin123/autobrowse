@@ -161,6 +161,8 @@ interface Tab {
   /** The site icon as a data URL; "" = none yet (the hub draws a letter tile). */
   icon: string;
   iconSeq: number;
+  /** The tab whose page opened this one (a popup); the hub lists it right after. */
+  opener: number | null;
 }
 
 /** The image type from the bytes; the server's Content-Type is often wrong for icons. */
@@ -356,6 +358,10 @@ export async function startLiveView(
       const fn = backFn;
       backFn = null;
       fn();
+    } else if (e.t === "tab" && typeof e.tab === "number") {
+      // a tab line in the hub's sidebar
+      const x = tabs.find((y) => y.id === e.tab);
+      if (x) void show(x);
     } else if (e.t === "exit") {
       hostDead = true;
       visible = false;
@@ -432,6 +438,23 @@ export async function startLiveView(
     }
     hub();
   };
+  /** The hub row's tab lines; one copy of each icon (a session's tabs share a site). */
+  const hubTabs = () => {
+    const icons: string[] = [];
+    const list = tabs.map((t) => {
+      let ic = t.icon ? icons.indexOf(t.icon) : -1;
+      if (t.icon && ic < 0) ic = icons.push(t.icon) - 1;
+      return {
+        id: t.id,
+        title: t.title,
+        url: t.page.url() === "about:blank" && t.going ? t.going : t.page.url(),
+        opener: t.opener,
+        on: t === shown,
+        ic,
+      };
+    });
+    return { tabs: list, icons };
+  };
   /** The hub's row: the front tab's title and address. */
   let rowKey = "";
   const hub = () => {
@@ -444,6 +467,7 @@ export async function startLiveView(
       held: ov.held,
       agent: !!ov.html,
       icon: shown?.icon ?? "",
+      ...hubTabs(),
       ...(flowNow ? { flow: flowNow } : {}),
     };
     const key = JSON.stringify(row);
@@ -717,7 +741,7 @@ export async function startLiveView(
     }
     if (seq !== t.iconSeq || closed || icon === t.icon) return;
     t.icon = icon;
-    if (t === shown) hub();
+    hub();
   };
 
   const onBinding = (t: Tab, payload: string) => {
@@ -788,6 +812,7 @@ export async function startLiveView(
       frame: "",
       icon: "",
       iconSeq: 0,
+      opener: null,
     };
     page.off("request", navStart);
     tabs.push(t);
@@ -867,6 +892,7 @@ export async function startLiveView(
     // the first tab, and what a page opened (an OAuth popup): shown at once. Our own
     // background tabs (read tabs, the held tab) join the strip without taking the view.
     const opener = await page.opener().catch(() => null);
+    t.opener = tabs.find((x) => x.page === opener)?.id ?? null;
     // a watched run: the tab the agent acts in comes first
     const front = opts.readOnly ? (tabFocusOf(context)?.active() ?? opts.main) : null;
     if (!shown || opener || page === front) await show(t);

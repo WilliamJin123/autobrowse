@@ -489,7 +489,7 @@ impl Hub {
             "state" => {
                 if let Some(sess) = self.sessions.get_mut(&id) {
                     let mut st = Map::new();
-                    for k in ["title", "url", "held", "agent", "icon", "flow"] {
+                    for k in ["title", "url", "held", "agent", "icon", "flow", "tabs", "icons"] {
                         if let Some(v) = o.get(k) {
                             st.insert(k.into(), v.clone());
                         }
@@ -595,6 +595,12 @@ impl Hub {
                 self.page(json!({"t": "all", "rows": rows, "visible": self.hub_visible}));
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
+            // a tab line in the sidebar: that tab to the front
+            "tab" => {
+                if let Some(n) = o.get("tab").and_then(Value::as_u64) {
+                    self.tell(&id, json!({"t": "tab", "tab": n}));
+                }
+            }
             "pause" => {
                 let mut m = json!({"t": "pause"});
                 if let Some(h) = o.get("held").and_then(Value::as_bool) {

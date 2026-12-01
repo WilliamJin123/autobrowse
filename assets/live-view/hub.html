@@ -6,8 +6,8 @@
 <!-- The live hub's page (designs/2026-11-25-live-view.md §Hub), served by `overlay-host hub` at abhub://localhost/.
      A sidebar of sessions and panes; each pane is an iframe of its session's viewer. Talks only to the app (ipc). -->
 <style>
-:root{color-scheme:light;--accent:#6a5a93;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(14 14 14/.04),0 4px 14px -6px rgb(40 30 70/.10);--bg:#ecebe8;--bar:#e3e2de;--side:#e7e6e2;--fg:#1d1d1b;--mut:#65635e;--rowh:color-mix(in srgb,var(--side),#000 5%);--rowon:color-mix(in srgb,var(--side),#000 8%);--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:rgba(0,0,0,.06);--btnh:rgba(0,0,0,.1);--seg:rgba(0,0,0,.06);--segon:#fbfbfa;--pane:#dcdbd7;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.3);--lift:0 12px 40px rgba(0,0,0,.25)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#a596d6;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--bg:#1c1c1b;--bar:#1f1f1e;--side:#212120;--fg:#ecebe6;--mut:#9b998f;--rowh:color-mix(in srgb,var(--side),#fff 5%);--rowon:color-mix(in srgb,var(--side),#fff 8%);--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--ring:var(--accent);--brand:var(--accent);--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:rgba(255,255,255,.07);--btnh:rgba(255,255,255,.12);--seg:rgba(255,255,255,.06);--segon:#3a3a38;--pane:#161615;--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55)}
+:root{color-scheme:light;--accent:#6a5a93;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(14 14 14/.04),0 4px 14px -6px rgb(40 30 70/.10);--bg:#ecebe8;--bar:#e3e2de;--side:#e7e6e2;--fg:#1d1d1b;--mut:#65635e;--rowh:color-mix(in srgb,var(--side),#000 5%);--rowon:color-mix(in srgb,var(--side),#000 8%);--line:rgba(0,0,0,.09);--needs:#fbefd2;--needsfg:#5c4307;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:rgba(0,0,0,.06);--btnh:rgba(0,0,0,.1);--seg:rgba(0,0,0,.06);--segon:#fbfbfa;--pane:#dcdbd7;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.3);--lift:0 12px 40px rgba(0,0,0,.25)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#a596d6;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--bg:#1c1c1b;--bar:#1f1f1e;--side:#212120;--fg:#ecebe6;--mut:#9b998f;--rowh:color-mix(in srgb,var(--side),#fff 5%);--rowon:color-mix(in srgb,var(--side),#fff 8%);--line:rgba(255,255,255,.08);--needs:#3e3216;--needsfg:#f3dfa8;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:rgba(255,255,255,.07);--btnh:rgba(255,255,255,.12);--seg:rgba(255,255,255,.06);--segon:#3a3a38;--pane:#161615;--mkf:#16161a;--mkt:#a996ff;--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg);font:13px/1.3 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;cursor:default}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
@@ -82,7 +82,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 @keyframes breathe-badge{50%{background:color-mix(in srgb,var(--brand) 35%,var(--rowbg))}}
 .sec:first-child .sh{padding-top:6px}
 .row .site{grid-column:2;font-weight:600;min-width:0;overflow-wrap:break-word;line-height:18px}
-.row .meta{grid-column:2/-1;color:var(--mut);font-size:12px;display:flex;gap:5px;align-items:center;min-width:0;white-space:nowrap}
+.row .meta{grid-column:2/-1;color:var(--mut);font-size:12px;display:flex;flex-wrap:wrap;gap:0 5px;align-items:center;min-width:0;white-space:nowrap}
 .row .meta .k{margin-left:auto;padding-left:8px;opacity:.75}
 .row.needs .meta{color:inherit;opacity:.8}
 .row .job,.row .flow{grid-column:2/-1;color:var(--mut);font-size:12px;min-width:0;overflow-wrap:anywhere;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
@@ -94,6 +94,27 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .why:empty{display:none}
 .row .title{grid-column:2/-1;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
 .row .title:empty{display:none}
+/* a session's tabs: icons in the marker column, titles on the site's edge; a popup follows its opener */
+.row .tabs{grid-column:1/-1;display:flex;flex-direction:column;gap:1px;margin:6px -4px 0}
+.row .tabs:empty{display:none}
+.row .tab{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 10px;align-items:start;width:100%;padding:3px 4px;border-radius:6px;font-size:12px;line-height:16px;text-align:left;color:var(--mut);transition:background-color .15s,color .15s,opacity .12s}
+.row .tab:hover{background:var(--btnh)}
+.row .tab.on{color:var(--fg);font-weight:500}
+.row.needs .tab{color:inherit;opacity:.8}
+.row.needs .tab.on{opacity:1}
+.row.needs .tab:hover{background:var(--needsbtn)}
+.row .tab.in,.row .tab.gone{opacity:0}
+.row .tab.gone{transition-duration:.1s;pointer-events:none}
+.row .tab .ti{position:relative;justify-self:center;width:14px;height:14px;margin-top:1px;border-radius:4px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair)}
+.row .tab .ti .lt{position:absolute;inset:0;display:grid;place-items:center;font-size:8.5px;font-weight:600;color:var(--mut)}
+.row .tab .ti img{position:absolute;inset:0;width:14px;height:14px;object-fit:contain}
+.row .tab .ti.has{background:transparent;box-shadow:none}
+.row .tab .ti.has .lt{display:none}
+.row .tab .tl{min-width:0;overflow-wrap:anywhere}
+.row .tab.more .ti{background:none;box-shadow:none}
+.row .tab.more{font-weight:500}
+.sh .nn{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:var(--needs);color:var(--needsfg);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.sh .nn:empty{display:none}
 /* beside the name, never over the meta line; the negative margin keeps the name line's height */
 .row .acts{grid-row:1;grid-column:3;align-self:start;display:flex;align-items:center;gap:2px;margin:-3px -2px -3px 0}
 .row .t{font-variant-numeric:tabular-nums}
@@ -102,9 +123,12 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .rb.ico{padding:0;width:24px;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mut)}
 .rb.ico:hover{background:var(--btnh);color:var(--fg)}
 .rb.ico .ic{width:14px;height:14px}
-.row.needs .rb{background:rgba(0,0,0,.08);color:inherit}
+.row .tab .ti .ic{position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;padding:1px;border-radius:3px;background:var(--rowbg);color:var(--fg)}
+.row .tab.more .ti .ic{position:static;width:12px;height:12px;padding:0;background:none;color:inherit;transition:transform .15s cubic-bezier(.16,1,.3,1)}
+.row .tab.more[aria-expanded=false] .ti .ic{transform:rotate(-90deg)}
+.row.needs .rb{background:var(--needsbtn);color:inherit}
 /* Raycast's bottom bar: the Enter action of the row in focus, and the keys; the list runs under it */
-#bar{position:absolute;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);background:var(--side);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+#bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);background:var(--side);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* rows fade out above the bar, never a hard cut */
 #bar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:18px;background:linear-gradient(transparent,var(--side));pointer-events:none}
 #barl{display:inline-flex;align-items:center;gap:6px}
@@ -167,6 +191,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #menu [aria-checked=true] .ck{opacity:1}
 #menu .ks{margin-left:auto;padding-left:16px}
 #menu hr{border:0;height:1px;margin:4px 6px;background:var(--line)}
+#menu .mh{padding:6px 8px 2px 28px;font-size:11px;font-weight:600;color:var(--mut)}
 /* the rail: one 40 px cell a row, the icon and its badge; the name stays for screen readers */
 .railrows #list{scrollbar-width:none}
 .railrows #list .row{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0}
@@ -176,7 +201,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .railrows #list .sec:first-child .sh{padding-top:4px}
 .railrows #list .sh::before{content:"";width:20px;height:1px;background:var(--line)}
 .railrows #list .sec:first-child .sh::before{background:transparent}
-.railrows #list .sh .n,.railrows #list .sh .ic{display:none}
+.railrows #list .sh .n,.railrows #list .sh .ic,.railrows #list .sh .nn{display:none}
 .railrows #list .sh[aria-expanded=true]{pointer-events:none}
 .railrows #list .sh[aria-expanded=false]::before{display:none}
 .railrows #list .sh[aria-expanded=false] .n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg);font-size:11px;opacity:1}
@@ -199,8 +224,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .sizing.snap #side #sidein{transition:clip-path .12s cubic-bezier(.16,1,.3,1)}
 /* compact rows: one line; a needs-you reason stays */
 #list .row .meta,#list .row .title{transition:opacity .1s}
-.compacting .row :is(.meta,.job,.flow,.title){opacity:0}
-.compact #list .row :is(.meta,.job,.flow,.title){display:none}
+.compacting .row :is(.meta,.job,.flow,.title,.tabs){opacity:0}
+.compact #list .row :is(.meta,.job,.flow,.title,.tabs){display:none}
 </style>
 </head>
 <body>
@@ -250,6 +275,8 @@ const ICON = {
   max: '<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>',
   min: '<path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/>',
   x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  // a page another page opened: a window over its opener
+  pop: '<rect x="5.25" y="2.25" width="8.5" height="7.5" rx="1.5"/><path d="M2.25 6.5v5.75c0 .83.67 1.5 1.5 1.5H9.5"/>',
   eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
 };
 const FILLED = new Set(['pause', 'play']);
@@ -564,10 +591,41 @@ function stateOf(r) {
 }
 /** sections, in list order; ⌘⌥1–9 count in this order */
 const SECS = [['needs', 'Needs you'], ['run', 'Running'], ['lazy', 'Not watched'], ['ended', 'Ended']];
-function secOf(r) {
+function stateSec(r) {
   if (r.ended) return 'ended';
   if (r.needs) return 'needs';
   return r.lazy && !r.url && !r.moved ? 'lazy' : 'run';
+}
+/** Group by (Linear's Display, PT-17): state sections, a task or an account; keys t:… a:… */
+const GROUPS = [['state', 'State'], ['task', 'Task'], ['account', 'Account']];
+let groupBy = store.get('hub.group', 'state');
+if (!GROUPS.some(([k]) => k === groupBy)) groupBy = 'state';
+/** the job, else the flow's label or name, else the kind */
+function taskOf(r) {
+  const f = r.state?.flow && typeof r.state.flow.name === 'string' ? r.state.flow : null;
+  const t = [r.job?.name, f?.label, f?.name, kindWord(r, null)].find((x) => typeof x === 'string' && x.trim());
+  return t ? t.trim() : 'Other';
+}
+/** the profile's part after @; a site's plain profile is its main account */
+const accountOf = (r) => typeof r.profile !== 'string' || !r.profile ? 'No profile' : r.profile.includes('@') ? r.profile.slice(r.profile.indexOf('@') + 1) : 'Main';
+function secOf(r) {
+  if (groupBy === 'task') return `t:${taskOf(r)}`;
+  if (groupBy === 'account') return `a:${accountOf(r)}`;
+  return stateSec(r);
+}
+/** groups in list order, each with its rows; in Task and Account, needs-you rows first and ended rows last */
+function groupList() {
+  const m = new Map(groupBy === 'state' ? SECS.map(([k, l]) => [k, { k, label: l, ids: [] }]) : []);
+  for (const id of order) {
+    const r = rows.get(id);
+    if (!r) continue;
+    const k = secOf(r);
+    if (!m.has(k)) m.set(k, { k, label: k.slice(2), ids: [] });
+    m.get(k).ids.push(id);
+  }
+  const rank = (id) => { const s = stateSec(rows.get(id)); return s === 'needs' ? 0 : s === 'ended' ? 2 : 1; };
+  if (groupBy !== 'state') for (const g of m.values()) g.ids.sort((a, b) => rank(a) - rank(b));
+  return [...m.values()].filter((g) => g.ids.length);
 }
 let fold = {};
 try { fold = JSON.parse(store.get('hub.fold', '{}')) || {}; } catch {}
@@ -580,7 +638,7 @@ function toggleFold(sec, n, all = false) {
 }
 /** an explicit open per section, so Not watched stays open past 8 rows */
 function foldAll(to) {
-  for (const [k] of SECS) if (k !== 'needs') fold[k] = to;
+  for (const g of groupList()) if (g.k !== 'needs') fold[g.k] = to;
   store.set('hub.fold', JSON.stringify(fold));
   renderRows();
 }
@@ -603,11 +661,16 @@ function enter(id) { const r = rows.get(id); if (enterOf(r) === 'Bring back') ac
 function rowEl(id) {
   const el = document.createElement('li');
   el.className = 'row'; el.dataset.k = id; el.dataset.id = id; el.tabIndex = 0; el.draggable = true;
-  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><div class="acts"></div><div class="meta"></div><div class="job" dir="auto"></div><div class="flow" dir="auto"></div><div class="why" dir="auto"></div><div class="title" dir="auto"></div>';
+  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><div class="acts"></div><div class="meta"></div><div class="job" dir="auto"></div><div class="flow" dir="auto"></div><div class="why" dir="auto"></div><div class="title" dir="auto"></div><div class="tabs"></div>';
   const img = el.querySelector('img');
   img.addEventListener('load', () => el.querySelector('.ico').classList.add('has'));
   img.addEventListener('error', () => el.querySelector('.ico').classList.remove('has'));
-  el.addEventListener('click', (e) => { const a = e.target.closest('button')?.dataset.a; if (a) act(id, a); else show(id); });
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b?.dataset.more) { if (allTabs.has(id)) allTabs.delete(id); else allTabs.add(id); renderRows(); return; }
+    if (b?.dataset.tab) { show(id); app({ t: 'tab', id, tab: Number(b.dataset.tab) }); return; }
+    if (b?.dataset.a) act(id, b.dataset.a); else show(id);
+  });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) enter(id); });
   el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', `row:${id}`); e.dataTransfer.effectAllowed = 'move'; });
   el.style.opacity = '0';
@@ -620,13 +683,13 @@ function secEl(sec, label) {
   // Needs you never folds: a label, not a button
   el.innerHTML = sec === 'needs'
     ? `<div class="sh"><span class="l"></span><span class="n"></span></div>`
-    : `<button type="button" class="sh" aria-expanded="true"><span class="l"></span><span class="n"></span>${icon('caret')}</button>`;
+    : `<button type="button" class="sh" aria-expanded="true"><span class="l"></span><span class="n"></span><span class="nn"></span>${icon('caret')}</button>`;
   el.querySelector('.l').textContent = label;
   el.querySelector('button')?.addEventListener('click', (e) => toggleFold(sec, Number(el.dataset.n), e.altKey));
   return el;
 }
 function fillRow(el, r, onIds) {
-  const [dot, word] = stateOf(r), sec = secOf(r);
+  const [dot, word] = stateOf(r), sec = stateSec(r);
   el.classList.toggle('needs', !!r.needs && !r.ended);
   el.classList.toggle('ended', !!r.ended);
   el.classList.toggle('on', onIds.has(r.id) && hubOn);
@@ -643,10 +706,10 @@ function fillRow(el, r, onIds) {
   }
   // a row's word never repeats its section; a part with no value drops out with its dot
   const since = Number(r.since) > 0 ? Number(r.since) : 0;
-  const w = r.torn ? 'Own window' : sec === 'run' ? word : '';
+  const w = r.torn ? 'Own window' : sec === 'run' || (groupBy !== 'state' && sec !== 'needs') ? word : '';
   // a flow, workflow or repair step in the session
   const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null;
-  const kw = kindWord(r, f);
+  const kw = groupBy === 'task' && taskOf(r) === kindWord(r, f) ? '' : kindWord(r, f);
   const meta = el.querySelector('.meta'), shape = `${r.torn ? 1 : 0}${w ? 1 : 0}${since ? 1 : 0}${kw ? 1 : 0}`;
   if (meta.dataset.s !== shape) {
     meta.dataset.s = shape;
@@ -668,7 +731,9 @@ function fillRow(el, r, onIds) {
   else lineTo(fl, f ? `${icon('flow')}<span class="n">${esc(f.name)}</span>${label ? `&nbsp;· <span class="l">${esc(label)}</span>` : ''} <span class="s">${esc(at)}</span>` : '');
   fl.dataset.k = fk;
   el.querySelector('.why').textContent = r.needs && !r.ended ? r.needs : '';
-  el.querySelector('.title').textContent = r.state?.title || '';
+  const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
+  el.querySelector('.title').textContent = tl.length ? '' : r.state?.title || '';
+  fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
   const acts = el.querySelector('.acts');
   let html = '';
   if (r.ended) html = '';
@@ -677,17 +742,81 @@ function fillRow(el, r, onIds) {
   else if (canPause(r)) html = `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
   if (acts.dataset.h !== html) { acts.innerHTML = html; acts.dataset.h = html; }
 }
+/** tab order, but a popup right after its opener (depth first); a popup whose opener closed stays put */
+function tabOrder(tabs) {
+  const ids = new Set(tabs.map((t) => t.id)), kids = new Map(), roots = [], out = [], seen = new Set();
+  for (const t of tabs) {
+    if (t.opener != null && t.opener !== t.id && ids.has(t.opener)) { if (!kids.has(t.opener)) kids.set(t.opener, []); kids.get(t.opener).push(t); }
+    else roots.push(t);
+  }
+  const walk = (t) => { if (seen.has(t.id)) return; seen.add(t.id); out.push(t); for (const k of kids.get(t.id) ?? []) walk(k); };
+  roots.forEach(walk);
+  for (const t of tabs) if (!seen.has(t.id)) out.push(t); // an opener loop
+  return out;
+}
+const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
+/** past TAB_CAP tabs a row shows TAB_SOME and the shown tab, then "N more tabs" (Notion's More); per session, not stored */
+const TAB_CAP = 8, TAB_SOME = 6, allTabs = new Set();
+/** a row's tab lines, keyed by tab id: new lines fade in, closed ones fade out (rows below slide) */
+function fillTabs(box, tabs, icons, site, rid) {
+  const order = tabOrder(tabs), cut = order.length > TAB_CAP && !allTabs.has(rid);
+  const want = cut ? order.filter((t, i) => i < TAB_SOME || t.on) : order;
+  const more = order.length > TAB_CAP ? (cut ? `${order.length - want.length} more tabs` : 'Show fewer') : '';
+  const have = new Map([...box.children].filter((b) => b.dataset.tab && !b.classList.contains('gone')).map((b) => [b.dataset.tab, b]));
+  const keep = new Set(want.map((t) => String(t.id)));
+  for (const [k, b] of have) {
+    if (keep.has(k)) continue;
+    b.classList.add('gone');
+    setTimeout(() => flipRows(() => b.remove(), 200), 100);
+  }
+  want.forEach((t, i) => {
+    let b = have.get(String(t.id));
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'tab in'; b.dataset.tab = String(t.id);
+      b.innerHTML = '<span class="ti"><span class="lt"></span><img alt=""></span><span class="tl" dir="auto"></span>';
+      const img = b.querySelector('img');
+      img.addEventListener('load', () => b.querySelector('.ti').classList.add('has'));
+      img.addEventListener('error', () => b.querySelector('.ti').classList.remove('has'));
+      requestAnimationFrame(() => b.classList.remove('in'));
+    }
+    const live = [...box.children].filter((x) => x.dataset.tab && !x.classList.contains('gone'));
+    if (live[i] !== b) box.insertBefore(b, live[i] ?? null);
+    const on = !!t.on, title = (typeof t.title === 'string' && t.title.trim()) || hostOf(t.url) || 'New tab';
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    const pop = t.opener != null, k = `${pop ? 1 : 0}\n${title}`;
+    if (b.dataset.k !== k) {
+      b.dataset.k = k; b.querySelector('.tl').textContent = title;
+      const ti = b.querySelector('.ti'), g = ti.querySelector('.ic');
+      if (pop && !g) ti.insertAdjacentHTML('beforeend', icon('pop')); else if (!pop) g?.remove();
+    }
+    b.title = pop ? `Popup: ${t.url || title}` : t.url || title;
+    b.querySelector('.lt').textContent = letterOf(hostOf(t.url) || site);
+    const img = b.querySelector('img'), src = Number.isInteger(t.ic) && typeof icons[t.ic] === 'string' ? icons[t.ic] : '';
+    if (!src) { b.querySelector('.ti').classList.remove('has'); img.removeAttribute('src'); }
+    else if (img.getAttribute('src') !== src) img.src = src;
+  });
+  let mb = box.querySelector(':scope>.more');
+  if (!more) { mb?.remove(); return; }
+  if (!mb) {
+    mb = document.createElement('button');
+    mb.type = 'button'; mb.className = 'tab more'; mb.dataset.more = '1';
+    mb.innerHTML = `<span class="ti">${icon('caret')}</span><span class="tl"></span>`;
+  }
+  box.append(mb);
+  mb.querySelector('.tl').textContent = more;
+  mb.setAttribute('aria-expanded', String(!cut));
+}
 /** the list's live items: rows and labels not on their way out */
 const live = () => [...list.children].filter((el) => !el.classList.contains('gone'));
 function renderRows() {
-  const groups = new Map(SECS.map(([k]) => [k, []]));
-  for (const id of order) { const r = rows.get(id); if (r) groups.get(secOf(r)).push(id); }
-  // the list as it should be: a label per non-empty section, then its rows unless folded
+  const gl = groupList(), groups = new Map(gl.map((g) => [g.k, g.ids]));
+  // the list as it should be: a label per non-empty group, then its rows unless folded
   const want = [];
-  for (const [sec, label] of SECS) {
-    const ids = groups.get(sec);
-    if (!ids.length) continue;
-    want.push({ k: `sec:${sec}`, sec, label, n: ids.length });
+  for (const { k: sec, label, ids } of gl) {
+    const nn = sec === 'needs' || groupBy === 'state' ? 0 : ids.filter((id) => stateSec(rows.get(id)) === 'needs').length;
+    want.push({ k: `sec:${sec}`, sec, label, n: ids.length, nn });
     if (!folded(sec, ids.length)) for (const id of ids) want.push({ k: id, id });
   }
   const keep = new Set(want.map((w) => w.k));
@@ -697,7 +826,7 @@ function renderRows() {
     if (keep.has(el.dataset.k)) continue;
     const r = rows.get(el.dataset.k);
     // a folded row, or one that already faded (ended): out at once; a label fades out of the flow
-    if (el.classList.contains('row') && (el.classList.contains('out') || (r && folded(secOf(r), groups.get(secOf(r)).length)))) { el.remove(); continue; }
+    if (el.classList.contains('row') && (el.classList.contains('out') || (r && folded(secOf(r), groups.get(secOf(r))?.length ?? 0)))) { el.remove(); continue; }
     const top = el.offsetTop;
     el.classList.add('gone'); el.style.top = `${top}px`;
     list.append(el);
@@ -712,6 +841,8 @@ function renderRows() {
     else {
       el.dataset.n = w.n;
       swapText(el.querySelector('.n'), String(w.n));
+      const nn = el.querySelector('.nn');
+      if (nn) nn.textContent = w.nn ? `${w.nn} need${w.nn > 1 ? '' : 's'} you` : '';
       el.querySelector('button')?.setAttribute('aria-expanded', String(!folded(w.sec, w.n)));
     }
   });
@@ -1034,14 +1165,16 @@ grip.addEventListener('keydown', (e) => {
 const CHECK = '<svg class="ic ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 const kbds = (ks) => `<span class="ks">${ks.map((k) => `<kbd>${k}</kbd>`).join('')}</span>`;
 function menuItems() {
-  const m = shownMode(), secs = SECS.filter(([k]) => k !== 'needs' && [...rows.values()].some((r) => secOf(r) === k));
-  const n = (k) => [...rows.values()].filter((r) => secOf(r) === k).length;
-  const allFolded = secs.length > 0 && secs.every(([k]) => folded(k, n(k))), anyFolded = secs.some(([k]) => folded(k, n(k)));
+  const m = shownMode(), secs = groupList().filter((g) => g.k !== 'needs');
+  const allFolded = secs.length > 0 && secs.every((g) => folded(g.k, g.ids.length)), anyFolded = secs.some((g) => folded(g.k, g.ids.length));
   const narrow = narrowQ.matches;
   const out = [
     { a: 'collapse', l: 'Collapse all', off: !secs.length || allFolded },
     { a: 'expand', l: 'Expand all', off: !anyFolded },
     { a: 'compact', l: 'Compact rows', check: compact },
+    null,
+    { h: 'Group by' },
+    ...GROUPS.map(([k, l]) => ({ a: `group:${k}`, l, radio: groupBy === k })),
     null,
   ];
   if (m === 'full') out.push({ a: 'rail', l: 'Icon rail', k: collapsedTo === 'rail' }, { a: 'hidden', l: 'Hide sidebar', k: collapsedTo === 'hidden' });
@@ -1050,8 +1183,8 @@ function menuItems() {
   return out.filter((x, i, a) => x || (i > 0 && a[i - 1]));
 }
 function fillMenu() {
-  menu.innerHTML = menuItems().map((x) => !x ? '<hr>'
-    : `<button type="button" role="${'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${x.a}"${'check' in x ? ` aria-checked="${x.check}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
+  menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
+    : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${x.a}"${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
 }
 // placed before the first paint: anchored by its bottom edge, so no measure is needed
 menu.addEventListener('beforetoggle', (e) => {
@@ -1082,6 +1215,7 @@ menu.addEventListener('click', (e) => {
   menu.hidePopover();
   if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
   else if (a === 'compact') setCompact(!compact);
+  else if (a.startsWith('group:')) { groupBy = a.slice(6); store.set('hub.group', groupBy); renderRows(); }
   else if (a === 'reset') { sidew = WDEF; store.set('hub.sidew', String(sidew)); setMode('full'); }
   else if (a === 'full' && narrowQ.matches) { pin = true; setPeek(true); }
   else setMode(a);
