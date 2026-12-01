@@ -13,6 +13,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -136,14 +137,62 @@ export function liveApp(): string {
   return join(homedir(), "Applications", "Autobrowse Live.app");
 }
 
-/** The build in the bundle: binary, plist, icon and pages. A change to any one is a new bundle. */
+/**
+ * The build in the bundle: binary, plist, icon and pages. A change to any one is a new bundle.
+ * `<hash> <tag>`: the tag ranks builds (`buildAbove`): `v<version>` from npm, `dev.<ms>` from a checkout.
+ */
 function liveStamp(bin: string): string {
   const h = createHash("sha256")
     .update(readFileSync(bin))
     .update(LIVE_PLIST)
     .update(readFileSync(LIVE_ICON));
   for (const p of LIVE_PAGES) h.update(p).update(readFileSync(join(LIVE_DIR, p)));
-  return h.digest("hex").slice(0, 12);
+  return `${h.digest("hex").slice(0, 12)} ${buildTag(bin)}`;
+}
+
+/** npm: the package's version; a checkout (no prebuilt binary): its newest input's mtime */
+function buildTag(bin: string): string {
+  const shipped = join(
+    ROOT,
+    "assets",
+    "overlay",
+    "bin",
+    `${process.platform}-${process.arch}`,
+    EXE,
+  );
+  if (bin === shipped) {
+    const v = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version?: string })
+      .version;
+    return `v${v ?? "0.0.0"}`;
+  }
+  const files = [bin, LIVE_ICON, ...LIVE_PAGES.map((p) => join(LIVE_DIR, p))];
+  return `dev.${Math.max(...files.map((f) => Math.floor(statSync(f).mtimeMs)))}`;
+}
+
+/** A tag's rank: none (before 12-01) < any npm version < a checkout's; then version, then mtime. */
+function rankOf(build: string): number[] {
+  const tag = build.trim().split(/\s+/)[1] ?? "";
+  const v = /^v(\d+)\.(\d+)\.(\d+)/.exec(tag);
+  if (v) return [1, Number(v[1]), Number(v[2]), Number(v[3])];
+  const d = /^dev\.(\d+)$/.exec(tag);
+  if (d) return [2, Number(d[1])];
+  return [0];
+}
+
+/** `mine` is a later build than `theirs`: strict, so two builds never replace each other in turn. */
+export function buildAbove(mine: string, theirs: string): boolean {
+  const a = rankOf(mine);
+  const b = rankOf(theirs);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+/** This package's hub build, with nothing installed: a run compares it with the hub's. */
+export async function liveBuild(): Promise<string> {
+  return liveStamp(await hostBinary());
 }
 
 /** The stamp of the bundle at `app`; "" when there is none. */

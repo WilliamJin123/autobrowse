@@ -41,6 +41,8 @@ export type {
 export { defineFlow, flowRunner, SITES } from "./browser/flow.js";
 /** The runner's `pace` (RunnerOptions.pace): `brisk(HUMAN_PACE, k)` runs k times faster. */
 export { brisk, FILM_PACE, HUMAN_PACE, type Pace } from "./browser/human/index.js";
+/** `BrowserOptions.hub`: `start` opens the live hub behind the front app when a headless run finds none. */
+export type { HubMode } from "./browser/live-hub.js";
 export { type Hints, type LocatorPlan, locate, planLocator } from "./browser/locate.js";
 export { PoolFull, ProfileGate, ProfilePool } from "./browser/profile-pool.js";
 export { type RecordsOp, type Row, records } from "./browser/records.js";
@@ -58,7 +60,7 @@ export {
   type Resumes,
 } from "./browser/resume.js";
 export { fileField, resolveFile } from "./browser/run-files.js";
-export { NeedsHuman } from "./browser/session.js";
+export { type BrowserOptions, NeedsHuman } from "./browser/session.js";
 export * from "./channels/index.js";
 export { httpClient } from "./clients/http.js";
 export {

@@ -3,17 +3,28 @@
  * user shows every session. JSON lines over a Unix socket; the hub never drives a page.
  *
  * out: add, url, state, attention, calm, clip, pick, front, moved; `autobrowse hub`: open
- * in:  hello {v,pid,build}, watch, visible, picked, opened, later, pause, back, closed
+ * in:  hello {v,pid,build,on,watched}, watch, visible, picked, opened, later, pause, back, closed
  */
-import { spawn } from "node:child_process";
-import { type FSWatcher, mkdirSync, statSync, watch } from "node:fs";
+import { execFile, spawn } from "node:child_process";
+import {
+  closeSync,
+  existsSync,
+  type FSWatcher,
+  mkdirSync,
+  openSync,
+  statSync,
+  unlinkSync,
+  watch,
+} from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
+  buildAbove,
   type HostEvent,
   liveApp,
   liveBinary,
+  liveBuild,
   type OverlayHost,
   stampOf,
 } from "../explore/overlay-host.js";
@@ -25,8 +36,14 @@ export const HUB_VERSION = 1;
 const SOCK_MAX = 103;
 /** One line past this is not a hub's: the link drops. */
 const LINE_MAX = 1_000_000;
-/** A hub we started that never answers in this time is dead. */
+/** A hub we started that never answers in this time is dead; a lazy run seeks a new one this long. */
 const START_MS = 15_000;
+/** A lazy run's dials while a hub launches (its socket is there before it answers). */
+const SEEK_EVERY_MS = 200;
+/** fs.watch can miss an event: a lazy run also tries a socket that is there this often. */
+const BACKSTOP_MS = 30_000;
+/** A run renews a stale hub at most this often (`renewStale`). */
+const RENEW_EVERY_MS = 10 * 60_000;
 
 export type HubKind = "explore" | "flow" | "workflow" | "desk" | "run";
 
@@ -69,11 +86,35 @@ export interface HubAdd {
   job?: HubJob | undefined;
 }
 
+/**
+ * What a run does with the hub (`BrowserOptions.hub`). `join` (default): a lazy row in a hub that
+ * runs, and none is started. `start`: no hub answers, so one starts behind the front app, the
+ * same as `autobrowse hub`; it never takes focus.
+ */
+export type HubMode = "join" | "start";
+
+/** The hub's first line. `on` and `watched` are absent from hubs before 12-01. */
+export interface HubHello {
+  pid: number;
+  build: string;
+  /** its window is on screen */
+  on?: boolean | undefined;
+  /** sessions that show a live view */
+  watched?: number | undefined;
+}
+
 export interface HubOptions {
   /** The socket; default `hubSocket()`. Tests pass a short temp path. */
   sock?: string | undefined;
   /** Start a hub on `sock`; default the app bundle's `overlay-host hub`. */
   start?: ((sock: string) => Promise<void>) | undefined;
+  /** A lazy run starts a hub when none answers (`HubMode` `start`). */
+  boot?: boolean | undefined;
+  /**
+   * A lazy run that joins a hub of an older build replaces it (`renewStale`). Default on for the
+   * person's hub; off with `sock` (tests pass their own).
+   */
+  renew?: ((hello: HubHello) => Promise<unknown>) | null | undefined;
   log?: ((line: string) => void) | undefined;
 }
 
@@ -143,22 +184,21 @@ function lines(sock: Socket, fn: (e: HostEvent) => void): void {
   });
 }
 
-/** One connection: resolves after the hub's `hello` (its pid), null when nobody answers. */
+/** One connection: resolves after the hub's `hello`, null when nobody answers. */
 function dial(
   path: string,
   onEvent: (e: HostEvent) => void,
-): Promise<{ s: Socket; pid: number; build: string } | null> {
+): Promise<({ s: Socket } & HubHello) | null> {
   return new Promise((resolve) => {
     const s = createConnection(path);
     let done = false;
-    let pid = 0;
-    let build = "";
+    let hello: HubHello = { pid: 0, build: "" };
     const end = (ok: boolean) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       if (!ok) s.destroy();
-      resolve(ok ? { s, pid, build } : null);
+      resolve(ok ? { s, ...hello } : null);
     };
     const timer = setTimeout(() => end(false), 2_000);
     timer.unref();
@@ -167,8 +207,12 @@ function dial(
     lines(s, (e) => {
       if (!done) {
         if (e.t === "hello" && e.v === HUB_VERSION) {
-          pid = typeof e.pid === "number" ? e.pid : 0;
-          build = typeof e.build === "string" ? e.build : "";
+          hello = {
+            pid: typeof e.pid === "number" ? e.pid : 0,
+            build: typeof e.build === "string" ? e.build : "",
+            ...(typeof e.on === "boolean" ? { on: e.on } : {}),
+            ...(typeof e.watched === "number" ? { watched: e.watched } : {}),
+          };
           end(true);
         } else end(false);
         return;
@@ -195,13 +239,23 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
     log(`live hub: ${no}`);
     return null;
   }
-  const start = opts.start ?? startApp;
+  // a run's start is a person's open: the window behind the front app, there to ⌘Tab to
+  const start = opts.start ?? ((p: string) => startApp(p, !!opts.boot));
+  const renew =
+    opts.renew === undefined
+      ? opts.sock
+        ? null
+        : (h: HubHello) => renewStale(h, { sock: path, log })
+      : opts.renew;
 
   let sock: Socket | null = null;
   let pid = 0;
   let closed = false;
   let dialing: Promise<boolean> | null = null;
   let watcher: FSWatcher | null = null;
+  let backstop: NodeJS.Timeout | null = null;
+  let seekUntil = 0;
+  let seeking = false;
   const always: Array<(e: HostEvent) => void> = [];
   /** This connection's listeners: the live view's, dropped with it. */
   let epoch: Array<(e: HostEvent) => void> = [];
@@ -248,6 +302,7 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
       }
       pid = got.pid;
       attach(got.s);
+      if (add.lazy && renew) void renew(got).catch((e: Error) => log(`live hub: ${e.message}`));
       return true;
     };
     if (await tryOnce()) return true;
@@ -277,25 +332,49 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
     return dialing.then((ok) => (ok || !boot || closed ? ok : ready(true)));
   };
 
+  /**
+   * A hub's socket appeared: dial until it answers. Its socket is there before it says hello
+   * (AppKit launches first), and a later event while a dial is out would be lost.
+   */
+  const seek = () => {
+    seekUntil = Date.now() + START_MS;
+    if (seeking) return;
+    seeking = true;
+    void (async () => {
+      while (!closed && !sock && Date.now() < seekUntil) {
+        if (await ready(false)) break;
+        await new Promise((r) => setTimeout(r, SEEK_EVERY_MS).unref());
+      }
+      seeking = false;
+    })();
+  };
   /** A lazy run: join when a hub's socket shows up. */
   const watchFor = () => {
     if (watcher || closed) return;
     try {
       watcher = watch(dirname(path), (_ev, name) => {
-        if (name === basename(path)) void ready(false);
+        if (name === basename(path)) seek();
       });
       watcher.unref();
     } catch (e) {
       log(`live hub: ${(e as Error).message}`);
     }
+    backstop = setInterval(() => {
+      if (!sock && existsSync(path)) void ready(false);
+    }, BACKSTOP_MS);
+    backstop.unref();
+    // a socket made before the watch began
+    if (existsSync(path)) seek();
   };
   const stopWatch = () => {
     watcher?.close();
     watcher = null;
+    if (backstop) clearInterval(backstop);
+    backstop = null;
   };
 
   if (add.lazy)
-    void ready(false).then((ok) => {
+    void ready(!!opts.boot).then((ok) => {
       if (!ok) watchFor();
     });
 
@@ -395,17 +474,117 @@ export async function openHub(
     up.s.end(`${JSON.stringify({ t: "open" })}\n`);
     return { how: "shown", stale };
   }
-  if (up) {
-    up.s.destroy();
-    if (up.pid) {
-      process.kill(up.pid, "SIGTERM");
-      const end = Date.now() + 5_000;
-      while (Date.now() < end && alive(up.pid)) await new Promise((r) => setTimeout(r, 100));
-      if (alive(up.pid)) throw new Error(`the old hub (pid ${up.pid}) did not quit`);
-    }
-  }
+  if (up) await quit(up);
   await start(path);
   return { how: up ? "restarted" : "started", stale: false };
+}
+
+/** The hub on the line quits (SIGTERM); its runs rejoin the next. */
+async function quit(up: { s: Socket; pid: number }): Promise<void> {
+  up.s.destroy();
+  if (!up.pid) return;
+  process.kill(up.pid, "SIGTERM");
+  const end = Date.now() + 5_000;
+  while (Date.now() < end && alive(up.pid)) await new Promise((r) => setTimeout(r, 100));
+  if (alive(up.pid)) throw new Error(`the old hub (pid ${up.pid}) did not quit`);
+}
+
+/** The front app's pid (`lsappinfo`); -1 when unknown. */
+function frontPid(): Promise<number> {
+  const ask = (args: string[]) =>
+    new Promise<string>((res) =>
+      execFile("lsappinfo", args, { timeout: 2_000 }, (e, out) => res(e ? "" : out)),
+    );
+  return ask(["front"]).then(async (asn) => {
+    const id = asn.trim();
+    if (!id) return -1;
+    const m = /"pid"=(\d+)/.exec(await ask(["info", "-only", "pid", id]));
+    return m ? Number(m[1]) : -1;
+  });
+}
+
+/** In use: on screen or showing a run; a hub before 12-01 says neither, so: the front app. */
+async function inUse(h: HubHello, front: () => Promise<number>): Promise<boolean> {
+  if (h.on !== undefined) return h.on || (h.watched ?? 0) > 0;
+  const pid = await front();
+  return pid < 0 || pid === h.pid;
+}
+
+let renewedAt = 0;
+
+/**
+ * A run of a later build (`buildAbove`) joined a stale hub: it restarts the hub behind the front
+ * app, and every run rejoins (careers 12-01: a hub from before auto-open ran for hours). Never
+ * while a person may look at it (`inUse`): then it logs. One run renews: a lock file, then a
+ * second look; and once per `RENEW_EVERY_MS` per process.
+ */
+export async function renewStale(
+  hello: HubHello,
+  o: {
+    sock?: string;
+    log?: (line: string) => void;
+    /** this package's build (tests: a stamp) */
+    build?: () => Promise<string>;
+    /** starts the new hub (tests: a fake) */
+    start?: (sock: string) => Promise<void>;
+    front?: () => Promise<number>;
+  } = {},
+): Promise<"renewed" | "current" | "in use" | "skipped"> {
+  if (Date.now() - renewedAt < RENEW_EVERY_MS) return "skipped";
+  const path = o.sock ?? hubSocket();
+  const log = o.log ?? (() => undefined);
+  const front = o.front ?? frontPid;
+  const mine = await (o.build ?? liveBuild)();
+  if (!buildAbove(mine, hello.build)) return "current";
+  renewedAt = Date.now();
+  if (await inUse(hello, front)) {
+    log(`live hub: pid ${hello.pid} runs an older build (${hello.build}); left up while in use`);
+    return "in use";
+  }
+  const lock = `${path}.renew`;
+  if (!takeLock(lock)) return "skipped";
+  try {
+    // another run may have renewed it, or a person opened it, since the first look
+    const up = await dial(path, () => undefined);
+    if (!up) return "skipped";
+    if (!buildAbove(mine, up.build) || (await inUse(up, front))) {
+      up.s.destroy();
+      return "skipped";
+    }
+    await quit(up);
+    await (o.start ?? ((p: string) => startApp(p, true)))(path);
+    log(`live hub: restarted pid ${up.pid} (${up.build}) on ${mine}`);
+    return "renewed";
+  } finally {
+    try {
+      unlinkSync(lock);
+    } catch {
+      // gone
+    }
+  }
+}
+
+/** One holder at a time; a lock left by a run that died ages out after a minute. */
+function takeLock(lock: string): boolean {
+  for (let i = 0; i < 2; i++) {
+    try {
+      closeSync(openSync(lock, "wx", 0o600));
+      return true;
+    } catch {
+      try {
+        if (Date.now() - statSync(lock).mtimeMs < 60_000) return false;
+        unlinkSync(lock);
+      } catch {
+        // gone since: try again
+      }
+    }
+  }
+  return false;
+}
+
+/** Tests: the next `renewStale` is not held back by the last one. */
+export function resetRenew(): void {
+  renewedAt = 0;
 }
 
 function alive(pid: number): boolean {

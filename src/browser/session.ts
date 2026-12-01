@@ -45,7 +45,7 @@ import {
   readyOrThrow,
   recordCrash,
 } from "./launch-hygiene.js";
-import type { HubKind } from "./live-hub.js";
+import type { HubKind, HubMode } from "./live-hub.js";
 import {
   type LiveView,
   type LiveViewTheme,
@@ -257,6 +257,11 @@ export interface BrowserOptions {
   liveViewSuggest?: boolean;
   /** The hub row kind (a flow, a workflow, a desk run); default `run`, or `explore` in the live view. */
   hubKind?: HubKind;
+  /**
+   * A headless run's hub row (`HubMode`): `join` (default) a hub that runs; `start` one when none
+   * answers, behind the front app, so a person can ⌘Tab to it and watch.
+   */
+  hub?: HubMode;
   /** Record the run's calls to a HAR (`AUTOBROWSE_HAR`, local only), or answer them from one (tests). */
   har?: HarOptions;
   /** Tests: a status, a delay or a dropped call on matching URLs (`browser/har`). */
@@ -529,6 +534,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
             main: page,
           },
           { id: `${site}:${process.pid}:${++runRows}`, kind: opts.hubKind ?? "run" },
+          opts.hub === "start" ? { boot: true } : {},
         )
       : null;
   session = {

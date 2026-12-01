@@ -1,14 +1,40 @@
+import { spawn } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { afterEach, describe, expect, it } from "vitest";
-import { type HubAdd, hubJobOf, joinHub, openHub } from "../src/browser/live-hub.js";
-import type { HostEvent } from "../src/explore/overlay-host.js";
+import {
+  type HubAdd,
+  hubJobOf,
+  joinHub,
+  openHub,
+  renewStale,
+  resetRenew,
+} from "../src/browser/live-hub.js";
+import { buildAbove, type HostEvent } from "../src/explore/overlay-host.js";
 import { fakeHub, until } from "./hub-fixture.js";
 
 const ADD: HubAdd = { id: "s1", site: "example", kind: "explore", lazy: false, pausable: true };
+
+describe("buildAbove", () => {
+  it("ranks a build: none < an npm version < a checkout; never two ways", () => {
+    expect(buildAbove("b v0.8.19", "a")).toBe(true);
+    expect(buildAbove("a", "b v0.8.19")).toBe(false);
+    expect(buildAbove("b v0.8.19", "a v0.8.18")).toBe(true);
+    expect(buildAbove("b v0.10.0", "a v0.9.9")).toBe(true);
+    expect(buildAbove("a v0.8.18", "b v0.8.19")).toBe(false);
+    // the same version: neither replaces the other
+    expect(buildAbove("b v0.8.19", "a v0.8.19")).toBe(false);
+    expect(buildAbove("a v0.8.19", "b v0.8.19")).toBe(false);
+    expect(buildAbove("d dev.200", "a v9.0.0")).toBe(true);
+    expect(buildAbove("a v9.0.0", "d dev.200")).toBe(false);
+    expect(buildAbove("d dev.200", "c dev.100")).toBe(true);
+    expect(buildAbove("c dev.100", "d dev.200")).toBe(false);
+  });
+});
 
 describe("hubJobOf", () => {
   it("names a runner job with its schedule; a launchd label or a shell is none", () => {
@@ -114,7 +140,7 @@ describe("hub page: the run's type", () => {
 });
 
 describe("hub page: runs open by themselves", () => {
-  it("with the hub on screen, watches lazy runs into free panes; never takes the current pane or focus", async () => {
+  it("watches lazy runs into free panes, on screen or not; never takes the current pane or focus", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -143,12 +169,10 @@ describe("hub page: runs open by themselves", () => {
         );
       const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
       const x = { ...base, id: "x", site: "x.test", lazy: false, url: "about:blank#x" };
-      // off screen: nothing opens
+      // off screen too (frames stay off until it shows): one watch per free pane, in row order
       await send({ t: "all", visible: false, rows: [x, lazy("a"), lazy("b")] });
-      expect(await watched()).toEqual([]);
-      // on screen: one watch per free pane, in row order
-      await send({ t: "visible", on: true });
       await expect.poll(watched).toEqual(["a"]);
+      await send({ t: "visible", on: true });
       // the run comes up: it takes the free pane, not the current one, and not focus
       await send({ t: "row", row: lazy("a", "about:blank#a") });
       const panes = () =>
@@ -358,6 +382,133 @@ describe("live hub link", () => {
     await until(() => hub.got.find((e) => e.t === "add" && e.lazy === true));
     expect(starts).toBe(0);
     link.close();
+  });
+
+  it("a lazy run rejoins a hub that answers late after a restart (its socket is there first, WA-1500)", async () => {
+    const sock = sockIn();
+    const first = fakeHub(sock);
+    hubs.push(first);
+    await first.up;
+    const link = joinHub({ ...ADD, lazy: true }, { sock });
+    if (!link) throw new Error("no link");
+    await until(() => link.connected);
+    await first.stop();
+    hubs.length = 0;
+    await until(() => !link.connected);
+    // the new hub binds now and says hello 2.5 s later (AppKit launches first): past one dial's 2 s
+    const got: HostEvent[] = [];
+    const conns: Socket[] = [];
+    const helloAt = Date.now() + 2_500;
+    const server = createServer((c) => {
+      conns.push(c);
+      c.on("error", () => undefined);
+      setTimeout(
+        () => c.writable && c.write(`${JSON.stringify({ t: "hello", v: 1, pid: 1 })}\n`),
+        Math.max(0, helloAt - Date.now()),
+      );
+      c.setEncoding("utf8");
+      c.on("data", (d: string) => {
+        for (const l of d.split("\n").filter(Boolean)) got.push(JSON.parse(l));
+      });
+    });
+    await new Promise<void>((ok) => server.listen(sock, ok));
+    try {
+      expect(await until(() => got.find((e) => e.t === "add"), 8_000)).toMatchObject({
+        lazy: true,
+      });
+      expect(link.connected).toBe(true);
+    } finally {
+      link.close();
+      for (const c of conns) c.destroy();
+      await new Promise<void>((ok) => server.close(() => ok()));
+    }
+  }, 15_000);
+
+  it("a run with hub start starts one when none answers, and joins it", async () => {
+    const sock = sockIn();
+    let starts = 0;
+    const link = joinHub(
+      { ...ADD, lazy: true },
+      {
+        sock,
+        boot: true,
+        start: async (p) => {
+          starts++;
+          const h = fakeHub(p);
+          hubs.push(h);
+          await h.up;
+        },
+      },
+    );
+    if (!link) throw new Error("no link");
+    const hub = await until(() => hubs[0]);
+    await until(() => hub.got.find((e) => e.t === "add" && e.lazy === true));
+    expect(starts).toBe(1);
+    link.close();
+  });
+
+  it("renews a hub of an older build only while nobody looks at it; one run does it", async () => {
+    const sock = sockIn();
+    // a process to stand for the old hub: renew ends it by pid
+    const old = () => spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
+    const start = async (p: string) => {
+      // the old hub's socket goes with it
+      for (const x of hubs.splice(0)) await x.stop();
+      const h = fakeHub(p, {
+        t: "hello",
+        v: 1,
+        pid: 2,
+        build: "bbb v0.9.0",
+        on: false,
+        watched: 0,
+      });
+      hubs.push(h);
+      await h.up;
+    };
+    const build = async () => "bbb v0.9.0";
+    const front = async () => 1;
+    const p1 = old();
+    const hello = { t: "hello", v: 1, pid: p1.pid, build: "aaa v0.8.18", on: false, watched: 0 };
+    hubs.push(fakeHub(sock, hello));
+    await hubs[0]?.up;
+    const h = { pid: p1.pid ?? 0, build: "aaa v0.8.18", on: false, watched: 0 };
+    try {
+      resetRenew();
+      // this build is not later: left alone
+      expect(await renewStale(h, { sock, build: async () => "ccc v0.8.2", start, front })).toBe(
+        "current",
+      );
+      resetRenew();
+      // on screen, or a run shown: left up, and said
+      const logs: string[] = [];
+      const log = (l: string) => logs.push(l);
+      expect(await renewStale({ ...h, on: true }, { sock, build, start, front, log })).toBe(
+        "in use",
+      );
+      expect(logs[0]).toMatch(/older build/);
+      resetRenew();
+      expect(await renewStale({ ...h, watched: 1 }, { sock, build, start, front })).toBe("in use");
+      resetRenew();
+      // a hub before 12-01 says neither: the front app's pid decides
+      const before = { pid: h.pid, build: "aaa" };
+      expect(await renewStale(before, { sock, build, start, front: async () => h.pid })).toBe(
+        "in use",
+      );
+      resetRenew();
+      // nobody looks: the old hub quits, a new one starts
+      await hubs[0]?.stop();
+      hubs.length = 0;
+      hubs.push(fakeHub(sock, hello));
+      await hubs[0]?.up;
+      expect(await renewStale(h, { sock, build, start, front })).toBe("renewed");
+      expect(p1.exitCode !== null || p1.signalCode !== null).toBe(true);
+      expect(hubs.length).toBe(1);
+      // once per process per 10 min
+      expect(await renewStale(h, { sock, build, start, front })).toBe("skipped");
+    } finally {
+      p1.kill();
+      resetRenew();
+    }
   });
 
   it("on a hub crash: the live view's host exits; the next ask starts a hub and replays the row", async () => {

@@ -4,7 +4,7 @@
 //! person (`autobrowse hub`, Spotlight) its window shows behind the front app's and stays while it is open.
 //! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
 //! any link: open
-//! hub → session: hello {v,pid,build}, watch, visible {on}, picked, opened, later, pause {held?}, back
+//! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, back
 //! hub page ipc: ready, watch, pause, pause-all, tear, dock, back, drag, zoom
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
 //! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
@@ -37,6 +37,10 @@ use wry::{WebView, WebViewBuilder};
 const VERSION: u64 = 1;
 /// the bundle's stamp (Contents/Resources/stamp): `autobrowse hub` spots a hub from an older build
 static BUILD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// For `hello` (the socket thread): the hub is on screen, and how many sessions show a live view.
+/// A newer run restarts a stale hub only when neither (live-hub.ts `renewStale`).
+static ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static WATCHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// A line past this is not a session's: the link drops.
 const LINE_MAX: u64 = 1_000_000;
 /// The hub quits this long after it goes idle (`Hub::idle`).
@@ -421,6 +425,7 @@ impl Hub {
     fn visibility(&mut self) {
         // NSWindowOcclusionStateVisible = 1 << 1
         let hub_on = self.shown && self.win.isVisible() && self.win.occlusionState().0 & 2 != 0;
+        ON.store(hub_on, std::sync::atomic::Ordering::Relaxed);
         if hub_on != self.hub_visible {
             self.hub_visible = hub_on;
             self.page(json!({"t": "visible", "on": hub_on}));
@@ -924,6 +929,12 @@ impl Hub {
 
     fn tick(&mut self) {
         self.reprefs();
+        let watched = self
+            .sessions
+            .values()
+            .filter(|s| s.url.is_some() || s.torn.is_some())
+            .count();
+        WATCHED.store(watched, std::sync::atomic::Ordering::Relaxed);
         if !self.idle() {
             self.idle_since = None;
             return;
@@ -1058,8 +1069,11 @@ fn serve(listener: UnixListener) {
             n += 1;
             let conn = n;
             let build = BUILD.get().map_or("", String::as_str);
-            let hello =
-                json!({"t": "hello", "v": VERSION, "pid": std::process::id(), "build": build});
+            let hello = json!({
+                "t": "hello", "v": VERSION, "pid": std::process::id(), "build": build,
+                "on": ON.load(std::sync::atomic::Ordering::Relaxed),
+                "watched": WATCHED.load(std::sync::atomic::Ordering::Relaxed),
+            });
             let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
             send(&mut stream, &hello);
             let Ok(out) = stream.try_clone() else {
