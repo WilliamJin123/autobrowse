@@ -200,6 +200,9 @@ struct Hub {
     idle_since: Option<Instant>,
     /// a person opened the hub: it stays while its window does, sessions or not
     opened: bool,
+    /// the hub fields of the person's settings.json, and the file's mtime when read
+    prefs: Value,
+    prefs_at: Option<std::time::SystemTime>,
     delegate: Retained<Delegate>,
 }
 
@@ -252,6 +255,37 @@ fn pasteboard_write(text: &str) {
 }
 
 /// JSON for a `<script>` or an evaluated call: `<` never closes the script.
+/// The person's autobrowse settings file: `SETTINGS_FILE`, else ~/.config/autobrowse/settings.json.
+fn settings_path() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    match std::env::var_os("SETTINGS_FILE") {
+        Some(f) => {
+            let f = f.to_string_lossy().into_owned();
+            match (f.strip_prefix("~/"), home) {
+                (Some(rest), Some(h)) => Some(h.join(rest)),
+                _ => Some(f.into()),
+            }
+        }
+        None => home.map(|h| h.join(".config/autobrowse/settings.json")),
+    }
+}
+
+/// The hub's fields only (`hubLayout`, `hubAutoOpen`, `hubMaxPanes`, `hubMotion`); the page checks
+/// each. A missing or bad file is no prefs.
+fn read_prefs(path: &std::path::Path) -> Value {
+    let Some(Value::Object(o)) = std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    else {
+        return json!({});
+    };
+    Value::Object(
+        o.into_iter()
+            .filter(|(k, _)| k.starts_with("hub"))
+            .collect(),
+    )
+}
+
 fn js(v: &Value) -> String {
     v.to_string().replace('<', "\\u003c")
 }
@@ -279,7 +313,9 @@ impl Hub {
     /// To the hub page; dropped before it says `ready` (it asks for the whole list then).
     fn page(&self, v: Value) {
         if self.ready {
-            let _ = self.web.evaluate_script(&format!("window.hub&&hub.recv({})", js(&v)));
+            let _ = self
+                .web
+                .evaluate_script(&format!("window.hub&&hub.recv({})", js(&v)));
         }
     }
 
@@ -322,7 +358,9 @@ impl Hub {
     fn front(&mut self, id: Option<&str>) {
         NSRunningApplication::currentApplication()
             .activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows);
-        let torn = id.and_then(|id| self.sessions.get(id)).and_then(|s| s.torn.as_ref());
+        let torn = id
+            .and_then(|id| self.sessions.get(id))
+            .and_then(|s| s.torn.as_ref());
         if let Some(t) = torn {
             t.win.makeKeyAndOrderFront(None);
             // keys reach the page only through a first-responder webview
@@ -415,7 +453,9 @@ impl Hub {
     fn line(&mut self, conn: u64, o: Map<String, Value>) {
         let s = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         if s("t") == "add" {
-            let Some(out) = self.fresh.remove(&conn) else { return };
+            let Some(out) = self.fresh.remove(&conn) else {
+                return;
+            };
             let id = s("id");
             if id.is_empty() || id.len() > 200 {
                 return;
@@ -425,7 +465,9 @@ impl Hub {
                 self.drop_session(&id);
             }
             let mut add = Map::new();
-            for k in ["id", "site", "kind", "profile", "lazy", "pausable", "back", "job"] {
+            for k in [
+                "id", "site", "kind", "profile", "lazy", "pausable", "back", "job",
+            ] {
                 if let Some(v) = o.get(k) {
                     add.insert(k.into(), v.clone());
                 }
@@ -462,7 +504,9 @@ impl Hub {
             self.show_back();
             return;
         }
-        let Some(id) = self.conns.get(&conn).cloned() else { return };
+        let Some(id) = self.conns.get(&conn).cloned() else {
+            return;
+        };
         match s("t").as_str() {
             "url" => {
                 let url = o
@@ -489,7 +533,9 @@ impl Hub {
             "state" => {
                 if let Some(sess) = self.sessions.get_mut(&id) {
                     let mut st = Map::new();
-                    for k in ["title", "url", "held", "agent", "icon", "flow", "tabs", "icons"] {
+                    for k in [
+                        "title", "url", "held", "agent", "icon", "flow", "tabs", "icons",
+                    ] {
                         if let Some(v) = o.get(k) {
                             st.insert(k.into(), v.clone());
                         }
@@ -565,7 +611,9 @@ impl Hub {
 
     fn from_toast(&mut self, s: String) {
         let o: Value = serde_json::from_str(&s).unwrap_or(Value::Null);
-        let Some(id) = self.toast_for.clone() else { return };
+        let Some(id) = self.toast_for.clone() else {
+            return;
+        };
         match o.get("t").and_then(Value::as_str) {
             Some("size") => {
                 let h = o.get("h").and_then(Value::as_f64).unwrap_or(TOAST_H);
@@ -586,13 +634,21 @@ impl Hub {
     }
 
     fn from_page(&mut self, s: String) {
-        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else { return };
-        let id = o.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else {
+            return;
+        };
+        let id = o
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         match o.get("t").and_then(Value::as_str).unwrap_or("") {
             "ready" => {
                 self.ready = true;
                 let rows: Vec<Value> = self.order.iter().filter_map(|id| self.row(id)).collect();
-                self.page(json!({"t": "all", "rows": rows, "visible": self.hub_visible}));
+                self.page(
+                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs}),
+                );
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
             // a tab line in the sidebar: that tab to the front
@@ -610,7 +666,8 @@ impl Hub {
             }
             // the page's canPause: an agent to hold, or a hold to lift; every one held → resume all
             "pause-all" => {
-                let flag = |s: &Session, k: &str| s.state.get(k).and_then(Value::as_bool) == Some(true);
+                let flag =
+                    |s: &Session, k: &str| s.state.get(k).and_then(Value::as_bool) == Some(true);
                 let hits: Vec<(String, bool)> = self
                     .sessions
                     .iter()
@@ -639,7 +696,9 @@ impl Hub {
 
     /// A pane's ask: its session is the one whose viewer has the frame's host and port.
     fn from_pane(&mut self, frame: &str, s: String) {
-        let Some(origin) = local_origin(frame) else { return };
+        let Some(origin) = local_origin(frame) else {
+            return;
+        };
         let Some(id) = self
             .sessions
             .iter()
@@ -648,7 +707,9 @@ impl Hub {
         else {
             return;
         };
-        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else { return };
+        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else {
+            return;
+        };
         match o.get("t").and_then(Value::as_str).unwrap_or("") {
             "clip-read" => self.page(json!({"t": "clip", "id": id, "text": pasteboard_read()})),
             "clip-write" => pasteboard_write(o.get("text").and_then(Value::as_str).unwrap_or("")),
@@ -657,16 +718,24 @@ impl Hub {
     }
 
     fn from_torn(&mut self, id: &str, s: String) {
-        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else { return };
-        let Some(t) = self.sessions.get(id).and_then(|x| x.torn.as_ref()) else { return };
+        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&s) else {
+            return;
+        };
+        let Some(t) = self.sessions.get(id).and_then(|x| x.torn.as_ref()) else {
+            return;
+        };
         match o.get("t").and_then(Value::as_str).unwrap_or("") {
             "clip-read" => {
                 let text = js(&json!(pasteboard_read()));
-                let _ = t.web.evaluate_script(&format!("window.live&&live.clip({text})"));
+                let _ = t
+                    .web
+                    .evaluate_script(&format!("window.live&&live.clip({text})"));
             }
             "clip-write" => pasteboard_write(o.get("text").and_then(Value::as_str).unwrap_or("")),
             "title" => t.win.setTitle(&NSString::from_str(
-                o.get("text").and_then(Value::as_str).unwrap_or("autobrowse"),
+                o.get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or("autobrowse"),
             )),
             "drag" => {
                 let app = NSApplication::sharedApplication(self.mtm);
@@ -692,7 +761,9 @@ impl Hub {
 
     /// A session's own window: its webview loads the viewer directly.
     fn tear(&mut self, id: &str) {
-        let Some(sess) = self.sessions.get(id) else { return };
+        let Some(sess) = self.sessions.get(id) else {
+            return;
+        };
         if sess.torn.is_some() {
             return self.front(Some(id));
         }
@@ -700,16 +771,21 @@ impl Hub {
         let rect = self.win.frame();
         let r = NSRect::new(
             NSPoint::new(rect.origin.x + 40.0, rect.origin.y - 40.0),
-            NSSize::new(rect.size.width.max(800.0) - 80.0, rect.size.height.max(600.0) - 40.0),
+            NSSize::new(
+                rect.size.width.max(800.0) - 80.0,
+                rect.size.height.max(600.0) - 40.0,
+            ),
         );
         let win = window(self.mtm, r);
         unsafe {
             let _: () = msg_send![&win, setDelegate: &*self.delegate];
         }
         let sid = id.to_string();
-        let web = match webview(&win.contentView().expect("content view"), false, move |b, _| {
-            Ev::Torn(sid.clone(), b)
-        }) {
+        let web = match webview(
+            &win.contentView().expect("content view"),
+            false,
+            move |b, _| Ev::Torn(sid.clone(), b),
+        ) {
             Ok(w) => w,
             Err(e) => {
                 eprintln!("the torn window's webview failed: {e}");
@@ -723,7 +799,11 @@ impl Hub {
         win.makeKeyAndOrderFront(None);
         let _ = web.focus();
         if let Some(sess) = self.sessions.get_mut(id) {
-            sess.torn = Some(Torn { win, web, visible: true });
+            sess.torn = Some(Torn {
+                win,
+                web,
+                visible: true,
+            });
             sess.seen = None;
         }
         self.push_row(id);
@@ -731,7 +811,9 @@ impl Hub {
     }
 
     fn dock(&mut self, id: &str) {
-        let Some(t) = self.sessions.get_mut(id).and_then(|s| s.torn.take()) else { return };
+        let Some(t) = self.sessions.get_mut(id).and_then(|s| s.torn.take()) else {
+            return;
+        };
         t.win.orderOut(None);
         if let Some(s) = self.sessions.get_mut(id) {
             s.seen = None;
@@ -777,12 +859,30 @@ impl Hub {
             return false;
         }
         let unwatched = self.sessions.values().all(|s| {
-            s.add.get("lazy").and_then(Value::as_bool) == Some(true) && s.url.is_none() && s.torn.is_none()
+            s.add.get("lazy").and_then(Value::as_bool) == Some(true)
+                && s.url.is_none()
+                && s.torn.is_none()
         });
         self.sessions.is_empty() || (unwatched && !self.hub_visible)
     }
 
+    /// settings.json changed: the page takes the new prefs (a stat a second)
+    fn reprefs(&mut self) {
+        let Some(path) = settings_path() else { return };
+        let at = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        if at == self.prefs_at {
+            return;
+        }
+        self.prefs_at = at;
+        let next = read_prefs(&path);
+        if next != self.prefs {
+            self.prefs = next;
+            self.page(json!({"t": "prefs", "prefs": self.prefs}));
+        }
+    }
+
     fn tick(&mut self) {
+        self.reprefs();
         if !self.idle() {
             self.idle_since = None;
             return;
@@ -800,7 +900,10 @@ impl Hub {
         let v = screen.visibleFrame();
         let (w, h) = (380.0, self.toast_h);
         let r = NSRect::new(
-            NSPoint::new(v.origin.x + v.size.width - w - 12.0, v.origin.y + v.size.height - h - 12.0),
+            NSPoint::new(
+                v.origin.x + v.size.width - w - 12.0,
+                v.origin.y + v.size.height - h - 12.0,
+            ),
             NSSize::new(w, h),
         );
         self.toast.setFrame_display(r, true);
@@ -823,7 +926,9 @@ fn menu_item(
         )
     };
     if shift {
-        it.setKeyEquivalentModifierMask(NSEventModifierFlags::Command | NSEventModifierFlags::Shift);
+        it.setKeyEquivalentModifierMask(
+            NSEventModifierFlags::Command | NSEventModifierFlags::Shift,
+        );
     }
     it
 }
@@ -843,7 +948,13 @@ fn menus(mtm: MainThreadMarker, app: &NSApplication) {
     };
     sub(
         "Autobrowse Live",
-        vec![menu_item(mtm, "Hide Autobrowse Live", sel!(hide:), "h", false)],
+        vec![menu_item(
+            mtm,
+            "Hide Autobrowse Live",
+            sel!(hide:),
+            "h",
+            false,
+        )],
     );
     sub(
         "Edit",
@@ -906,10 +1017,13 @@ fn serve(listener: UnixListener) {
             n += 1;
             let conn = n;
             let build = BUILD.get().map_or("", String::as_str);
-            let hello = json!({"t": "hello", "v": VERSION, "pid": std::process::id(), "build": build});
+            let hello =
+                json!({"t": "hello", "v": VERSION, "pid": std::process::id(), "build": build});
             let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
             send(&mut stream, &hello);
-            let Ok(out) = stream.try_clone() else { continue };
+            let Ok(out) = stream.try_clone() else {
+                continue;
+            };
             post(Ev::Join(conn, out));
             std::thread::spawn(move || {
                 let mut r = BufReader::new(stream);
@@ -955,7 +1069,10 @@ pub fn open() {
         .recursive(true)
         .mode(0o700)
         .create(&dir);
-    let sock = dir.join(format!("hub-{VERSION}.sock")).to_string_lossy().into_owned();
+    let sock = dir
+        .join(format!("hub-{VERSION}.sock"))
+        .to_string_lossy()
+        .into_owned();
     // <app>/Contents/MacOS/overlay-host → <app>/Contents/Resources/hub.html
     let page = std::env::current_exe()
         .ok()
@@ -1017,7 +1134,10 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
 
     let rect = NSScreen::mainScreen(mtm)
         .map(|s| s.visibleFrame())
-        .unwrap_or(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1280.0, 860.0)));
+        .unwrap_or(NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(1280.0, 860.0),
+        ));
     let win = window(mtm, rect);
 
     let toast: Retained<Toast> = unsafe {
@@ -1061,11 +1181,17 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
             let uri = req.uri().to_string();
             let body = req.into_body();
             // the hub page, or a pane: WebKit names the sending frame
-            post(if uri.starts_with("abhub://") { Ev::Page(body) } else { Ev::Pane(uri, body) })
+            post(if uri.starts_with("abhub://") {
+                Ev::Page(body)
+            } else {
+                Ev::Pane(uri, body)
+            })
         })
         .with_url("abhub://localhost/")
         .build(&handle);
-    let toast_web = webview(&toast.contentView().expect("toast view"), true, |b, _| Ev::Toast(b));
+    let toast_web = webview(&toast.contentView().expect("toast view"), true, |b, _| {
+        Ev::Toast(b)
+    });
     let (web, toast_web) = match (web, toast_web) {
         (Ok(a), Ok(b)) => (a, b),
         (Err(e), _) | (_, Err(e)) => {
@@ -1100,6 +1226,9 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
             attention: 0,
             idle_since: Some(Instant::now()),
             opened,
+            prefs: settings_path().map_or(json!({}), |p| read_prefs(&p)),
+            prefs_at: settings_path()
+                .and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()),
             delegate,
         })
     });

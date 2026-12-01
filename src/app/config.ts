@@ -122,6 +122,20 @@ const schema = z.object({
   headedView: z.enum(["window", "live"]).default("live"),
   /** The live view's stream scale over CSS px; the page's DPR stays the fingerprint's. */
   liveViewScale: z.coerce.number().min(0.5).max(3).default(2),
+  /** The hub's layout at launch; unset: the person's last pick (designs/2026-11-25-live-view.md §Hub settings). The hub app reads these four from settings.json itself. */
+  hubLayout: z.enum(["focus", "split", "grid"]).optional(),
+  /** Runs nobody watches open by themselves into free panes while the hub is on screen. */
+  hubAutoOpen: z
+    .string()
+    .default("true")
+    .transform((v) => !/^(false|0|no|off)$/i.test(v)),
+  /** Grid's most panes. */
+  hubMaxPanes: z.coerce.number().int().min(1).max(9).default(9),
+  /** The hub's transitions; off: changes are instant. */
+  hubMotion: z
+    .string()
+    .default("true")
+    .transform((v) => !/^(false|0|no|off)$/i.test(v)),
   /** The live view's look; `system` follows the Mac. */
   liveViewTheme: z.enum(["dark", "light", "system"]).default("dark"),
   /** The live view's address field asks Google for suggestions (what the person types goes to Google); history stays local. */
@@ -457,6 +471,10 @@ export const ENV_KEYS = {
   headedView: "HEADED_VIEW",
   liveViewScale: "LIVE_VIEW_SCALE",
   liveViewTheme: "LIVE_VIEW_THEME",
+  hubLayout: "HUB_LAYOUT",
+  hubAutoOpen: "HUB_AUTO_OPEN",
+  hubMaxPanes: "HUB_MAX_PANES",
+  hubMotion: "HUB_MOTION",
   liveViewSuggest: "LIVE_VIEW_SUGGEST",
   browserKeepMax: "BROWSER_KEEP_MAX",
   pace: "PACE",

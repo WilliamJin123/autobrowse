@@ -174,6 +174,62 @@ describe("hub page: runs open by themselves", () => {
   }, 30_000);
 });
 
+describe("hub page: the person's hub settings", () => {
+  it("takes layout, most panes, auto-open and motion from the app's prefs, and a change while open", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript(() => {
+        const w = window as unknown as { sent: unknown[]; webkit: unknown };
+        w.sent = [];
+        w.webkit = {
+          messageHandlers: { ipc: { postMessage: (m: string) => w.sent.push(JSON.parse(m)) } },
+        };
+      });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const row = (id: string, lazy = false) => ({
+        id,
+        site: `${id}.test`,
+        kind: "flow",
+        since: Date.now() - 5_000,
+        state: { title: "t" },
+        lazy,
+        url: lazy ? "" : `about:blank#${id}`,
+      });
+      const look = () =>
+        page.evaluate(() => ({
+          panes: document.querySelectorAll(".pane:not(.off)").length,
+          still: document.documentElement.classList.contains("still"),
+          watched: (window as unknown as { sent: { t: string }[] }).sent.filter(
+            (m) => m.t === "watch",
+          ).length,
+        }));
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "grid", hubMaxPanes: 3, hubAutoOpen: "false", hubMotion: false },
+        rows: [row("a"), row("b"), row("c"), row("d"), row("e", true)],
+      });
+      await expect.poll(look).toEqual({ panes: 3, still: true, watched: 0 });
+      // the file changes while the hub is open: two panes, motion back, auto-open on
+      await send({ t: "prefs", prefs: { hubLayout: "split" } });
+      await expect.poll(look).toEqual({ panes: 2, still: false, watched: 0 });
+      // back to Grid, 9 panes: the lazy run opens by itself
+      await send({ t: "prefs", prefs: { hubLayout: "grid" } });
+      await expect.poll(look).toEqual({ panes: 4, still: false, watched: 1 });
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("live hub link", () => {
   let dir = "";
   const hubs: Array<ReturnType<typeof fakeHub>> = [];

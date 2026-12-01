@@ -20,7 +20,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .nb:hover{background:var(--btnh);color:var(--fg)}
 .nb.on{color:var(--fg)}
 #seg{display:flex;flex:none;margin:0;border:0;padding:2px;border-radius:8px;background:var(--seg)}
-#seg button{height:22px;padding:0 9px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
+#seg button{display:grid;place-items:center;width:30px;height:22px;padding:0;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
 #seg button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 #unmax{max-width:0;padding:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:500;pointer-events:none;transition:max-width .15s cubic-bezier(.16,1,.3,1),padding .15s cubic-bezier(.16,1,.3,1),opacity .1s,background-color .15s,color .15s}
 .maxed #unmax{max-width:120px;padding:0 8px 0 6px;opacity:1;pointer-events:auto;transition-duration:.2s,.2s,.15s,.15s,.15s}
@@ -29,7 +29,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #pauseall::after{content:"Resume all";height:0;overflow:hidden;visibility:hidden}
 #pauseall:disabled{opacity:.4}
 /* 390: traffic lights + all controls fit */
-@media (max-width:759px){#top{gap:4px}#seg button{padding:0 7px}#pauseall{padding:0 8px}}
+@media (max-width:759px){#top{gap:4px}#seg button{width:26px}#pauseall{padding:0 8px}}
 #main{position:absolute;inset:38px 0 0 0;display:flex}
 #list{position:relative;list-style:none;margin:0;flex:1;overflow-y:auto;padding:2px 6px 44px;scrollbar-width:thin}
 /* §Sidebar collapse: #side holds the room in the layout (full, rail or none); #sidein is the panel, --sidew wide, clipped to that room. The flyout unclips it over the stage, so the stage never resizes */
@@ -179,6 +179,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #keys kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;font-size:12px}
 /* biome-ignore lint/complexity/noImportantStyles: reduced motion beats every rule; fades stay, moves go (MO-27) */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-property:opacity,background-color,color,box-shadow!important;animation:none!important}#keys .s{transform:none}}
+/* biome-ignore lint/complexity/noImportantStyles: hubMotion off beats every rule, fades too */
+.still *,.still *::before,.still *::after{transition:none!important;animation:none!important}
 /* §Sidebar collapse: overrides, after the base rules */
 #bar #more{justify-content:center;width:26px;padding:0}
 #more[aria-expanded=true]{background:var(--btnh);color:var(--fg)}
@@ -237,9 +239,9 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
   <div class="sp" id="drag"></div>
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
-    <button type="button" data-l="focus" title="Focus (⌃⌘1)" aria-pressed="true">Focus</button>
-    <button type="button" data-l="split" title="Split (⌃⌘2)" aria-pressed="false">Split</button>
-    <button type="button" data-l="grid" title="Grid (⌃⌘3)" aria-pressed="false">Grid</button>
+    <button type="button" data-l="focus" title="Focus: one pane (⌃⌘1)" aria-label="Focus: one pane" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
+    <button type="button" data-l="split" title="Split: two panes (⌃⌘2)" aria-label="Split: two panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10"/></svg></button>
+    <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘3)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
   </fieldset>
   <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
@@ -293,7 +295,25 @@ const SIZE_MIN = 480;
 const rows = new Map();
 /** the order rows came in; needs-you rows sort first */
 let order = [];
-let layout = CAP[store.get('hub.layout', 'focus')] ? store.get('hub.layout', 'focus') : 'focus';
+let layout = CAP[store.get('hub.layout', 'grid')] ? store.get('hub.layout', 'grid') : 'grid';
+/** the hub fields of the person's settings.json, from the app (§Hub settings) */
+let prefs = {};
+const isOff = (v) => v === false || /^(false|0|no|off)$/i.test(String(v ?? ''));
+const autoOn = () => !isOff(prefs.hubAutoOpen);
+const motionOn = () => !isOff(prefs.hubMotion);
+/** the file's layout wins at launch and when it changes; ⌃1–3 lasts until then */
+function takePrefs(p, first) {
+  const was = prefs.hubLayout;
+  prefs = p && typeof p === 'object' ? p : {};
+  const n = Math.round(Number(prefs.hubMaxPanes));
+  const most = n >= 1 && n <= 9 ? n : 9;
+  CAP.grid = most; CAP.split = Math.min(2, most);
+  const g = document.querySelector('#seg [data-l=grid]');
+  if (g) { g.title = `Grid: up to ${most} panes (⌃⌘3)`; g.setAttribute('aria-label', `Grid: up to ${most} panes`); }
+  document.documentElement.classList.toggle('still', !motionOn());
+  const l = prefs.hubLayout;
+  if (CAP[l] && (first || l !== was)) { layout = l; max = false; }
+}
 /** placed panes, by key (`id`, or `id#own` for a second view of one session) */
 let cells = [];
 let cur = 0, max = false, hubOn = false;
@@ -330,6 +350,7 @@ window.hub = {
   recv(m) {
     switch (m.t) {
       case 'all':
+        takePrefs(m.prefs, true);
         for (const r of m.rows) put(r);
         hubOn = !!m.visible;
         fill(); render();
@@ -338,6 +359,7 @@ window.hub = {
       case 'gone': end(m.id); break;
       case 'show': show(m.id); break;
       case 'visible': hubOn = !!m.on; fill(); render(); break;
+      case 'prefs': takePrefs(m.prefs, false); fill(); render(); break;
       case 'clip': {
         const p = panes.get(cells[cur]);
         if (p && idOf(cells[cur]) === m.id) p.frame.contentWindow?.postMessage({ hub: { t: 'clip', text: m.text } }, '*');
@@ -397,7 +419,7 @@ const autoFailed = new Set();
 const AUTO_MS = 20_000;
 /** hub on screen and a pane free: watch lazy runs, in row order, one per free pane */
 function autoOpen(cap) {
-  if (!hubOn) return;
+  if (!hubOn || !autoOn()) return;
   const asked = (id) => auto.has(id) || opening.has(id);
   let free = cap - cells.length - [...rows.keys()].filter((id) => asked(id) && !rows.get(id).url).length;
   for (const id of sorted()) {
@@ -1045,7 +1067,7 @@ const reduceQ = matchMedia('(prefers-reduced-motion: reduce)');
 function flipRows(change, ms) {
   const els = live(), t0 = new Map(els.map((el) => [el, el.getBoundingClientRect().top]));
   change();
-  if (reduceQ.matches) return;
+  if (reduceQ.matches || !motionOn()) return;
   for (const el of els) {
     const d = t0.get(el) - el.getBoundingClientRect().top;
     if (d) el.animate?.([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.16,1,.3,1)' });
@@ -1075,9 +1097,9 @@ function railRows(on) {
   const swap = () => {
     if (!root.classList.contains('m-rail') || root.classList.contains('peek')) return;
     root.classList.add('railrows');
-    if (!reduceQ.matches) list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+    if (!reduceQ.matches && motionOn()) list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
   };
-  if (reduceQ.matches) { swap(); return; }
+  if (reduceQ.matches || !motionOn()) { swap(); return; }
   railT = setTimeout(() => {
     railAnim = list.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'ease-in', fill: 'forwards' }) ?? null;
     if (!railAnim) { swap(); return; }
@@ -1101,7 +1123,7 @@ function setPeek(on) {
   if (!on) pin = false;
   if (peek === on) { applySide(); return; }
   // reduced motion: no clip sweep, a short fade
-  if (reduceQ.matches) sidein.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  if (reduceQ.matches && motionOn()) sidein.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
   peek = on;
   clearTimeout(unpeekT);
   root.classList.toggle('unpeek', !on);
