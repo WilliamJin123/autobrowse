@@ -3,7 +3,7 @@
  * user shows every session. JSON lines over a Unix socket; the hub never drives a page.
  *
  * out: add, url, state, attention, calm, clip, pick, front, moved; `autobrowse hub`: open
- * in:  hello {v,pid,build,on,watched}, watch, visible, picked, opened, later, pause, back, closed
+ * in:  hello {v,pid,build,on,attended}, watch, visible, picked, opened, later, pause, back, closed
  */
 import { execFile, spawn } from "node:child_process";
 import {
@@ -93,14 +93,14 @@ export interface HubAdd {
  */
 export type HubMode = "join" | "start";
 
-/** The hub's first line. `on` and `watched` are absent from hubs before 12-01. */
+/** The hub's first line. `on` and `attended` are absent from hubs before 12-01. */
 export interface HubHello {
   pid: number;
   build: string;
   /** its window is on screen */
   on?: boolean | undefined;
-  /** sessions that show a live view */
-  watched?: number | undefined;
+  /** sessions a person may work in: own windows, interactive sessions (an auto-opened run: none) */
+  attended?: number | undefined;
 }
 
 export interface HubOptions {
@@ -211,7 +211,7 @@ function dial(
             pid: typeof e.pid === "number" ? e.pid : 0,
             build: typeof e.build === "string" ? e.build : "",
             ...(typeof e.on === "boolean" ? { on: e.on } : {}),
-            ...(typeof e.watched === "number" ? { watched: e.watched } : {}),
+            ...(typeof e.attended === "number" ? { attended: e.attended } : {}),
           };
           end(true);
         } else end(false);
@@ -503,9 +503,9 @@ function frontPid(): Promise<number> {
   });
 }
 
-/** In use: on screen or showing a run; a hub before 12-01 says neither, so: the front app. */
+/** In use: on screen, or a person's session in it; a hub before 12-01 says neither, so: the front app. */
 async function inUse(h: HubHello, front: () => Promise<number>): Promise<boolean> {
-  if (h.on !== undefined) return h.on || (h.watched ?? 0) > 0;
+  if (h.on !== undefined) return h.on || (h.attended ?? 0) > 0;
   const pid = await front();
   return pid < 0 || pid === h.pid;
 }

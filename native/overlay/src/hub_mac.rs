@@ -37,10 +37,11 @@ use wry::{WebView, WebViewBuilder};
 const VERSION: u64 = 1;
 /// the bundle's stamp (Contents/Resources/stamp): `autobrowse hub` spots a hub from an older build
 static BUILD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-/// For `hello` (the socket thread): the hub is on screen, and how many sessions show a live view.
-/// A newer run restarts a stale hub only when neither (live-hub.ts `renewStale`).
+/// For `hello` (the socket thread): the hub is on screen, and how many sessions a person may work in
+/// (own windows, interactive sessions; an auto-opened run is none). A newer run restarts a stale hub
+/// only when neither (live-hub.ts `renewStale`).
 static ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static WATCHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ATTENDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// A line past this is not a session's: the link drops.
 const LINE_MAX: u64 = 1_000_000;
 /// The hub quits this long after it goes idle (`Hub::idle`).
@@ -929,12 +930,14 @@ impl Hub {
 
     fn tick(&mut self) {
         self.reprefs();
-        let watched = self
+        let attended = self
             .sessions
             .values()
-            .filter(|s| s.url.is_some() || s.torn.is_some())
+            .filter(|s| {
+                s.torn.is_some() || (s.url.is_some() && s.add.get("lazy") != Some(&json!(true)))
+            })
             .count();
-        WATCHED.store(watched, std::sync::atomic::Ordering::Relaxed);
+        ATTENDED.store(attended, std::sync::atomic::Ordering::Relaxed);
         if !self.idle() {
             self.idle_since = None;
             return;
@@ -1072,7 +1075,7 @@ fn serve(listener: UnixListener) {
             let hello = json!({
                 "t": "hello", "v": VERSION, "pid": std::process::id(), "build": build,
                 "on": ON.load(std::sync::atomic::Ordering::Relaxed),
-                "watched": WATCHED.load(std::sync::atomic::Ordering::Relaxed),
+                "attended": ATTENDED.load(std::sync::atomic::Ordering::Relaxed),
             });
             let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
             send(&mut stream, &hello);

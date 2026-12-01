@@ -460,7 +460,7 @@ describe("live hub link", () => {
         pid: 2,
         build: "bbb v0.9.0",
         on: false,
-        watched: 0,
+        attended: 0,
       });
       hubs.push(h);
       await h.up;
@@ -468,10 +468,10 @@ describe("live hub link", () => {
     const build = async () => "bbb v0.9.0";
     const front = async () => 1;
     const p1 = old();
-    const hello = { t: "hello", v: 1, pid: p1.pid, build: "aaa v0.8.18", on: false, watched: 0 };
+    const hello = { t: "hello", v: 1, pid: p1.pid, build: "aaa v0.8.18", on: false, attended: 0 };
     hubs.push(fakeHub(sock, hello));
     await hubs[0]?.up;
-    const h = { pid: p1.pid ?? 0, build: "aaa v0.8.18", on: false, watched: 0 };
+    const h = { pid: p1.pid ?? 0, build: "aaa v0.8.18", on: false, attended: 0 };
     try {
       resetRenew();
       // this build is not later: left alone
@@ -487,7 +487,7 @@ describe("live hub link", () => {
       );
       expect(logs[0]).toMatch(/older build/);
       resetRenew();
-      expect(await renewStale({ ...h, watched: 1 }, { sock, build, start, front })).toBe("in use");
+      expect(await renewStale({ ...h, attended: 1 }, { sock, build, start, front })).toBe("in use");
       resetRenew();
       // a hub before 12-01 says neither: the front app's pid decides
       const before = { pid: h.pid, build: "aaa" };
