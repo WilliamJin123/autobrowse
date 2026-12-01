@@ -13,12 +13,18 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0a09;
-    --fg: #e7e5e4;
-    --muted: #a8a29e;
-    --line: #292524;
-    --card: #1c1917;
+    --bg: #08080a;
+    --fg: #ececee;
+    --muted: #a1a1aa;
+    --line: rgb(255 255 255 / 0.08);
+    --card: rgb(20 20 23 / 0.78);
     --accent: #60a5fa;
+    /* Night: wren GLASS.dark wall (packages/ui/src/theme.tsx) */
+    --wall:
+      linear-gradient(rgb(6 6 8 / 0.3), rgb(6 6 8 / 0.3)),
+      radial-gradient(70% 90% at 8% 8%, #283f86 0, transparent 62%),
+      radial-gradient(60% 80% at 92% 18%, #5c2a55 0, transparent 60%),
+      radial-gradient(70% 70% at 58% 104%, #17503a 0, transparent 62%) #08080a;
   }
 }
 * {
@@ -26,7 +32,9 @@
 }
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background: var(--wall, var(--bg));
+  background-attachment: fixed;
   color: var(--fg);
   font:
     14px / 1.5 system-ui,
