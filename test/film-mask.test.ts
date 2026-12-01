@@ -195,6 +195,37 @@ describe("the film mask's plan", () => {
     expect(segments).toHaveLength(1);
   });
 
+  it("boxes a frame whole when its view is odd or its samples saw another view", () => {
+    const v: [number, number] = [500, 500];
+    const samples: MaskSample[] = [
+      { t: 0, els: [el("a", true)], gaps: [], view: v },
+      { t: 1000, els: [el("a", true)], gaps: [], view: v },
+      { t: 2000, els: [el("a", true)], gaps: [], view: [500, 2000] },
+      { t: 3000, els: [el("a", true)], gaps: [], view: [500, 2000] },
+      { t: 4000, els: [el("a", true)], gaps: [], view: v },
+      { t: 5000, els: [el("a", true)], gaps: [], view: v },
+    ];
+    const { segments } = maskPlan({
+      ...base,
+      samples,
+      events: [],
+      frames: [0, 1000, 2500, 3500, 5000],
+      view: v,
+      views: [v, null, v, v, [500.4, 500]],
+      runs: [0, 1, 2, 3, 4].map((i) => ({ i, n: 10 })),
+    });
+    const whole = { x: 0, y: 0, w: 1000, h: 1000 };
+    const field = { x: 8, y: 8, w: 224, h: 64 };
+    expect(segments).toEqual([
+      { ...field, t0: 0, t1: 1 },
+      // an odd frame (a full-page shot); one whose samples saw a taller view; one at 3.5 s, next to
+      // the tall sample at 3 s
+      { ...whole, t0: 1, t1: 4 },
+      // a view off by a fraction is the same view
+      { ...field, t0: 4, t1: 5 },
+    ]);
+  });
+
   it("typed keys with no field found keep their focus box until the next load", () => {
     const focus = { x: 20, y: 15, w: 50, h: 10 };
     const keys = [..."5550100100"].map((key, i) => ({ kind: "key", t: 1010 + i, key }));
@@ -339,6 +370,16 @@ describe.skipIf(!!missingNeeds(["ffmpeg"]).length)("a masked film, frame by fram
       })(),
     ]);
     await page.waitForTimeout(400);
+    // a headed full-page shot stretches the view: a few tall frames come last (WA-1489)
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 800,
+      height: 1800,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await page.mouse.wheel(0, 20);
+    await page.waitForTimeout(400);
     await film.stop();
     await context.close();
     return JSON.parse(readFileSync(join(take, "web-1.json"), "utf8"));
@@ -384,6 +425,7 @@ describe.skipIf(!!missingNeeds(["ffmpeg"]).length)("a masked film, frame by fram
     const take = join(dir, "masked");
     const pane = await run(take, [PHONE, EMAIL, STREET]);
     expect(pane.mask).toMatchObject({ values: 3, gaps: 0 });
+    expect(pane.size).toEqual([800, 600]);
     expect(pane.mask.flagged).toBeGreaterThanOrEqual(6);
     expect(
       pane.events.filter((e: { kind: string; key?: string }) => e.kind === "key" && e.key !== "•"),

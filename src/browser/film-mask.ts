@@ -44,6 +44,8 @@ export interface MaskSample {
   gaps: Box[];
   /** Frames it read, by key. */
   frames?: Record<string, MaskFrame>;
+  /** The main frame's CSS view then; its boxes fit only a video frame of this view. */
+  view?: [number, number];
 }
 
 /** What the pane JSON says of its mask; careers refuses a pane with none. */
@@ -298,7 +300,7 @@ export async function startMaskSampler(
       for (const e of scan.els)
         els.push({ ...e, x: e.x + off.x, y: e.y + off.y, clip: off, frame: key });
     }
-    return { t, els, gaps, frames };
+    return { t, els, gaps, frames, view: [view.w, view.h] };
   };
 
   let stopped = false;
@@ -422,6 +424,10 @@ export function maskPlan(o: {
   terms: MaskTerms;
   /** Each kept frame's paint time (epoch ms). */
   frames: readonly number[];
+  /** The take's CSS view, and each kept frame's; null: an odd frame. A frame off the take's view, or
+   * off its samples' view, is boxed whole. */
+  view?: [number, number];
+  views?: readonly ([number, number] | null)[];
   /** Frame `i` shown from slot `s` for `n` slots (`holds`). */
   runs: readonly { i: number; n: number }[];
   start: number;
@@ -451,8 +457,11 @@ export function maskPlan(o: {
     const nextLoad = o.events.find((e) => e.kind === "load" && e.t > run.t)?.t;
     if (!found) fixed.push({ t0: run.t, t1: nextLoad ?? Number.POSITIVE_INFINITY, box: run.box });
   }
+  const sameView = (a?: readonly [number, number] | null, b?: readonly [number, number] | null) =>
+    // a screencast view may carry a fraction
+    !a || !b || (Math.abs(a[0] - b[0]) <= 1 && Math.abs(a[1] - b[1]) <= 1);
   // each frame's boxes, CSS px
-  const boxesAt = (at: number): Box[] => {
+  const boxesAt = (at: number, view?: [number, number] | null): Box[] => {
     const near: MaskSample[] = [];
     let before: MaskSample | undefined;
     let after: MaskSample | undefined;
@@ -462,6 +471,15 @@ export function maskPlan(o: {
       if (Math.abs(s.t - at) <= MASK_NEAR_MS) near.push(s);
     }
     const use = new Set([...near, ...(before ? [before] : []), ...(after ? [after] : [])]);
+    // boxes in another view's px would miss: the whole frame instead
+    const whole = {
+      x: -MASK_PAD,
+      y: -MASK_PAD,
+      w: Number.MAX_SAFE_INTEGER,
+      h: Number.MAX_SAFE_INTEGER,
+    };
+    if (view === null || !sameView(view, o.view) || [...use].some((s) => !sameView(s.view, view)))
+      return [whole];
     const out: Box[] = [];
     // an element that moved (a scroll) is boxed over its whole path: the frame may paint between samples
     const path = new Map<string, { box: Box; clip?: Box }>();
@@ -501,7 +519,7 @@ export function maskPlan(o: {
     slot += r.n;
     const at = o.frames[r.i];
     const here = new Set<string>();
-    for (const b of at === undefined ? [] : boxesAt(at)) {
+    for (const b of at === undefined ? [] : boxesAt(at, o.views?.[r.i])) {
       const p = px(b);
       if (!p) continue;
       const key = `${p.x},${p.y},${p.w},${p.h}`;

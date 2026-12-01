@@ -48,6 +48,25 @@ describe("film", () => {
     const kept = settledFrames(frames);
     expect(kept.px).toEqual([3840, 2160]);
     expect(kept.frames.map((f) => f.file)).toEqual(["2.jpg", "3.jpg", "4.jpg"]);
+    expect(kept.odd).toEqual([false, true, false]);
+  });
+
+  it("takes the most common size, not the last frame's: a full-page shot at the end stays odd", () => {
+    const tall = (at: number, i: number): Frame => ({
+      file: `${i}.jpg`,
+      at,
+      px: [351, 1600],
+      view: [1280, 5832],
+    });
+    const frames = [frame(0, 0), frame(10, 1), frame(20, 2), tall(30, 3)];
+    const kept = settledFrames(frames);
+    expect(kept.px).toEqual([3840, 2160]);
+    expect(kept.view).toEqual([1920, 1080]);
+    expect(kept.frames).toHaveLength(4);
+    expect(kept.odd).toEqual([false, false, false, true]);
+    // a resize keeps the px but not the view
+    const wide = { ...frame(40, 4), view: [1920, 1200] as [number, number] };
+    expect(settledFrames([...frames, wide]).odd.at(-1)).toBe(true);
   });
 
   it("feeds ffmpeg each frame once, held its slots, the last slot its own entry", () => {

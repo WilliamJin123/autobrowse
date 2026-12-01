@@ -191,18 +191,41 @@ export interface Frame {
 }
 
 /**
- * The frames a pane keeps, and their size: the last frame's. Frames of another size before the
- * first frame of that size go: the window was still settling (`fitWindow`). A later odd one stays,
- * fitted into the size.
+ * The frames a pane keeps, and the take's size: the most common one (a full-page shot or a resize
+ * paints a few frames of another). Frames before the first of that size go: the window was still
+ * settling (`fitWindow`). A later odd one stays, fitted into the size; `odd` marks it.
  */
 export function settledFrames(frames: readonly Frame[]): {
   frames: Frame[];
   px: [number, number] | null;
+  view: [number, number] | null;
+  /** Per kept frame: its px or view is not the take's. */
+  odd: boolean[];
 } {
-  const px = frames.findLast((f) => f.px)?.px ?? null;
-  if (!px) return { frames: [...frames], px };
-  const same = (f: Frame) => f.px?.[0] === px[0] && f.px?.[1] === px[1];
-  return { frames: frames.slice(frames.findIndex(same)), px };
+  const key = (v: readonly [number, number]) => `${Math.round(v[0])}x${Math.round(v[1])}`;
+  const top = <T extends readonly [number, number]>(vs: T[]): T | null => {
+    const n = new Map<string, number>();
+    let best: T | null = null;
+    let most = 0;
+    // a tie goes to the later size
+    for (const v of vs) {
+      const c = (n.get(key(v)) ?? 0) + 1;
+      n.set(key(v), c);
+      if (c >= most) [best, most] = [v, c];
+    }
+    return best;
+  };
+  const px = top(frames.flatMap((f) => (f.px ? [f.px] : [])));
+  const sized = px ? frames.filter((f) => f.px && key(f.px) === key(px)) : frames;
+  const view = top(sized.map((f) => f.view));
+  const first = px ? frames.findIndex((f) => f.px && key(f.px) === key(px)) : 0;
+  const kept = frames.slice(Math.max(0, first));
+  const odd = kept.map(
+    (f) =>
+      (px !== null && f.px !== null && key(f.px) !== key(px)) ||
+      (view !== null && key(f.view) !== key(view)),
+  );
+  return { frames: kept, px, view, odd };
 }
 
 /**
@@ -293,7 +316,7 @@ export async function filmPage(
           return null;
         }
         const file = `${name}.mp4`;
-        const [w, h] = last.view;
+        const [w, h] = kept.view ?? last.view;
         const px = kept.px ?? [w, h];
         const plan = cfrPlan(kept.frames, start, end);
         const masked =
@@ -304,6 +327,8 @@ export async function filmPage(
             events: events.map((e) => ({ ...e, t: e.t + start })),
             terms,
             frames: kept.frames.map((f) => f.at),
+            view: [w, h],
+            views: kept.frames.map((f, i) => (kept.odd[i] ? null : f.view)),
             runs: holds(plan),
             start,
             fps: FILM_FPS,
