@@ -415,7 +415,9 @@ function put(r) {
   if (was && r.state && !('icons' in r.state)) r.state = { ...r.state, icon: was.state?.icon, icons: was.state?.icons };
   if (!was) order.push(r.id);
   rows.set(r.id, r);
-  if (r.url || r.ended) auto.delete(r.id);
+  // the run answered, ended, or joined again (a new link: an ask on the old one is lost)
+  if (r.url || r.ended || was?.ended) { auto.delete(r.id); askedAt.delete(r.id); }
+  if (was?.ended) opening.delete(r.id);
   // a lazy run's live view just came up because a person opened it: show it
   if (was && !was.url && r.url && opening.has(r.id)) { opening.delete(r.id); show(r.id); }
   // a session's viewer moved: its panes reload on the new address
@@ -433,7 +435,7 @@ function end(id) {
     el?.classList.add('out');
     setTimeout(() => {
       if (!rows.get(id)?.ended) return;
-      rows.delete(id); pageBy.delete(id); order = order.filter((x) => x !== id); auto.delete(id); autoFailed.delete(id);
+      rows.delete(id); pageBy.delete(id); order = order.filter((x) => x !== id); auto.delete(id); askedAt.delete(id);
       cells = cells.filter((k) => idOf(k) !== id);
       for (const k of [...panes.keys()]) if (idOf(k) === id) drop(k);
       fill(); render();
@@ -457,28 +459,29 @@ function fill() {
 }
 /** lazy runs asked to watch by themselves; on arrival fill places them, never taking cur or focus */
 const auto = new Set();
-/** asked, never came up: when to ask again (a busy page answers late; every run opens by itself) */
-const autoFailed = new Map();
+/** when each ask went out. An ask is asked once: the run holds it and answers with its `url` when its
+ *  view is up, however late (a busy page). No re-ask, no poll. */
+const askedAt = new Map();
+/** an ask this old stops holding a pane: the next run may take it (a silent run never starves Focus or Split) */
 const AUTO_MS = 20_000;
-const AUTO_RETRY_MS = 30_000;
+function ask(id) {
+  askedAt.set(id, Date.now());
+  app({ t: 'watch', id });
+  setTimeout(() => { if (rows.has(id) && !rows.get(id).url) { fill(); render(); } }, AUTO_MS + 50);
+}
+const asked = (id) => auto.has(id) || opening.has(id);
 /** a pane free: watch lazy runs, in row order, one per free pane. Off screen too: a run streams no frame
  *  while the hub is hidden, and a switch to the hub then shows it in ~0.3 s, not ~1.5 s (WA-1500) */
 function autoOpen(cap) {
   if (!autoOn()) return;
-  const asked = (id) => auto.has(id) || opening.has(id);
-  let free = cap - cells.length - [...rows.keys()].filter((id) => asked(id) && !rows.get(id).url).length;
+  const now = Date.now();
+  let free = cap - cells.length - [...rows.keys()].filter((id) => asked(id) && !rows.get(id).url && now - (askedAt.get(id) ?? 0) < AUTO_MS).length;
   for (const id of sorted()) {
     if (free <= 0) return;
     const r = rows.get(id);
-    if (!r.lazy || r.url || r.ended || r.torn || r.moved || asked(id) || (autoFailed.get(id) ?? 0) > Date.now()) continue;
-    autoFailed.delete(id);
+    if (!r.lazy || r.url || r.ended || r.torn || r.moved || asked(id)) continue;
     auto.add(id); free--;
-    app({ t: 'watch', id });
-    setTimeout(() => {
-      if (!auto.delete(id) || rows.get(id)?.url) return;
-      autoFailed.set(id, Date.now() + AUTO_RETRY_MS); fill(); render();
-      setTimeout(() => { if (rows.has(id)) { fill(); render(); } }, AUTO_RETRY_MS + 50);
-    }, AUTO_MS);
+    ask(id);
   }
 }
 function setLayout(l) {
@@ -1225,7 +1228,7 @@ function act(id, a, d = {}) {
     soon();
     return;
   }
-  if (a === 'watch') { opening.add(id); app({ t: 'watch', id }); }
+  if (a === 'watch') { opening.add(id); ask(id); }
   else if (a === 'pause') app({ t: 'pause', id, held: !r.state?.held });
   else if (a === 'back') app({ t: 'back', id });
 }

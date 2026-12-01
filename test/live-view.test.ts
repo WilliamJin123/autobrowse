@@ -1236,6 +1236,91 @@ describe("a watched run", () => {
     await hub.stop();
   }, 40_000);
 
+  it("holds the hub's ask: no page now, up on the run's next page with no second ask", async () => {
+    dir = mkdtempSync(join(tmpdir(), "abw-"));
+    const sock = join(dir, "hub-1.sock");
+    const hub = fakeHub(sock);
+    await hub.up;
+    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    const first = await context.newPage();
+    const run = watchRun(
+      context,
+      {
+        site: "example",
+        scale: 1,
+        dpr: 1,
+        screen: SCREEN,
+        main: first,
+        suggest: false,
+        log: () => undefined,
+      },
+      { id: "r3", kind: "run", idleMs: 5_000 },
+      { sock },
+    );
+    if (!run) throw new Error("no hub link");
+    try {
+      await until(() => hub.got.find((e) => e.t === "add"));
+      await first.close();
+      hub.say({ t: "watch" });
+      await new Promise((r) => setTimeout(r, 500));
+      expect(hub.got.some((e) => e.t === "url")).toBe(false);
+      // the run opens a page: its view comes up by itself
+      await context.newPage();
+      const url = await until(
+        () =>
+          hub.got.find((e) => e.t === "url" && typeof e.url === "string")?.url as
+            | string
+            | undefined,
+        8_000,
+      );
+      expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/);
+    } finally {
+      await run.close();
+    }
+    await context.close();
+    await hub.stop();
+  }, 30_000);
+
+  it("closes at once with an open in flight on a busy page", async () => {
+    dir = mkdtempSync(join(tmpdir(), "abw-"));
+    const sock = join(dir, "hub-1.sock");
+    const hub = fakeHub(sock);
+    await hub.up;
+    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    const page = await context.newPage();
+    await page.setContent("<title>Busy</title>");
+    const run = watchRun(
+      context,
+      {
+        site: "example",
+        scale: 1,
+        dpr: 1,
+        screen: SCREEN,
+        main: page,
+        suggest: false,
+        log: () => undefined,
+      },
+      { id: "r4", kind: "run" },
+      { sock },
+    );
+    if (!run) throw new Error("no hub link");
+    await until(() => hub.got.find((e) => e.t === "add"));
+    await page.evaluate(() => {
+      setTimeout(() => {
+        const e = Date.now() + 20_000;
+        while (Date.now() < e);
+      }, 0);
+    });
+    hub.say({ t: "watch" });
+    await new Promise((r) => setTimeout(r, 300));
+    const t0 = Date.now();
+    await run.close();
+    expect(Date.now() - t0).toBeLessThan(5_000);
+    await until(() => hub.ended === 1);
+    await context.close();
+    await hub.stop();
+  }, 40_000);
+
   it("a filmed run (no viewport) opens at the film's size", async () => {
     dir = mkdtempSync(join(tmpdir(), "abw-"));
     const sock = join(dir, "hub-1.sock");

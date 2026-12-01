@@ -275,14 +275,14 @@ describe("hub page: runs open by themselves", () => {
   }, 30_000);
 });
 
-describe("hub page: a run that never came up", () => {
-  it("is asked again after a while, never left Not watched for good", async () => {
+describe("hub page: a run that answers late", () => {
+  it("is asked once; its ask frees the pane after 20 s; a late answer is placed; a rejoin is asked again", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       await page.clock.install();
       await page.addInitScript(() => {
-        localStorage.setItem("hub.layout", "grid");
+        localStorage.setItem("hub.layout", "split");
         const w = window as unknown as { sent: unknown[]; webkit: unknown };
         w.sent = [];
         w.webkit = {
@@ -298,33 +298,32 @@ describe("hub page: a run that never came up", () => {
           m,
         );
       const watched = () =>
-        page.evaluate(
-          () =>
-            (window as unknown as { sent: { t: string; id?: string }[] }).sent.filter(
-              (m) => m.t === "watch",
-            ).length,
+        page.evaluate(() =>
+          (window as unknown as { sent: { t: string; id?: string }[] }).sent
+            .filter((m) => m.t === "watch")
+            .map((m) => m.id),
         );
-      const row = {
-        id: "a",
-        site: "a.test",
-        kind: "run",
-        lazy: true,
-        url: "",
-        since: Date.now(),
-        state: {},
-      };
-      await send({ t: "all", visible: true, rows: [row] });
-      expect(await watched()).toBe(1);
-      // its page was busy: no address in 20 s
+      const base = { kind: "run", since: Date.now(), state: {} };
+      const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
+      const x = { ...base, id: "x", site: "x.test", lazy: false, url: "about:blank#x" };
+      // Split: x has one pane, a is asked for the other; b waits
+      await send({ t: "all", visible: true, rows: [x, lazy("a"), lazy("b")] });
+      expect(await watched()).toEqual(["a"]);
+      // a is slow (a busy page): after 20 s its ask stops holding the pane, and b is asked
       await page.clock.runFor(21_000);
-      expect(await watched()).toBe(1);
-      await page.clock.runFor(31_000);
-      expect(await watched()).toBe(2);
-      // it comes up: placed, and asked no more
-      await send({ t: "row", row: { ...row, url: "about:blank#a" } });
-      await page.clock.runFor(60_000);
-      expect(await watched()).toBe(2);
-      expect(await page.locator(".pane:not(.off) .nm").allTextContents()).toEqual(["a.test"]);
+      expect(await watched()).toEqual(["a", "b"]);
+      // minutes on: nobody is asked again, no poll
+      await page.clock.runFor(5 * 60_000);
+      expect(await watched()).toEqual(["a", "b"]);
+      // a answers late: placed
+      await send({ t: "row", row: lazy("a", "about:blank#a") });
+      const panes = () => page.locator(".pane:not(.off) .nm").allTextContents();
+      await expect.poll(panes).toEqual(["x.test", "a.test"]);
+      // a's link dropped and it joined again: the old ask is lost, so it is asked anew
+      await send({ t: "gone", id: "a" });
+      await send({ t: "row", row: lazy("a") });
+      await page.clock.runFor(4_000);
+      expect((await watched()).filter((id) => id === "a")).toHaveLength(2);
     } finally {
       await browser.close();
     }

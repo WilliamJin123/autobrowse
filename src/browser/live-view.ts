@@ -1522,7 +1522,10 @@ export interface RunWatch {
  * DPR; without --force-device-scale-factor frames come at 1x (measured 11-28).
  */
 async function paintScale(context: BrowserContext, page: Page, fallback: number): Promise<number> {
-  const s = await context.newCDPSession(page).catch(() => null);
+  const s = await within(
+    context.newCDPSession(page).catch(() => null),
+    BUSY_MS,
+  );
   if (!s) return fallback;
   try {
     // a busy page answers when it frees: the launch's scale meanwhile
@@ -1565,7 +1568,28 @@ export function watchRun(
   let lv: LiveView | null = null;
   let opening: Promise<void> | null = null;
   let closed = false;
+  /**
+   * The hub asked and no view is up yet. The ask holds: an open that brings no view tries again
+   * on the run's own next page event (a page opens or loads), never on a timer, and never with a
+   * call into the page. The view's `url` is the run's answer to the hub.
+   */
+  let wanted = false;
+  let armed = false;
+  const retry = () => void tryOpen();
+  const arm = (on: boolean) => {
+    if (armed === on) return;
+    armed = on;
+    if (on) {
+      context.on("page", retry);
+      for (const p of context.pages()) p.on("load", retry);
+    } else {
+      context.off("page", retry);
+      for (const p of context.pages()) p.off("load", retry);
+    }
+  };
   const stop = async () => {
+    wanted = false;
+    arm(false);
     const v = lv;
     lv = null;
     await v?.close();
@@ -1577,7 +1601,11 @@ export function watchRun(
     const vp = main.viewportSize();
     const fixed = view.fixed ?? (vp ? { w: vp.width, h: vp.height } : null);
     // the run's size is the run's: a view with no fixed size would resize it
-    if (!fixed) return log(`${view.site}: a run with no viewport cannot be watched`);
+    if (!fixed) {
+      // for good: no page event changes it
+      wanted = false;
+      return log(`${view.site}: a run with no viewport cannot be watched`);
+    }
     const v = await startLiveView(context, {
       ...view,
       main,
@@ -1592,22 +1620,32 @@ export function watchRun(
     if (closed) await v.close();
     else lv = v;
   };
+  function tryOpen() {
+    if (!wanted || lv || opening || closed) return;
+    opening = open()
+      .catch((err: Error) => log(`${view.site}: ${err.message}`))
+      .finally(() => {
+        opening = null;
+        // no view: wait for the run's next page event
+        arm(wanted && !lv && !closed);
+      });
+  }
   link.on((e) => {
     // the hub's speed: the run's hands read it, watched or not (WA-1503)
     if (e.t === "pace") setPace(context, typeof e.k === "number" ? e.k : null);
-    else if (e.t === "watch" && !lv && !opening && !closed)
-      opening = open()
-        .catch((err: Error) => log(`${view.site}: ${err.message}`))
-        .finally(() => {
-          opening = null;
-        });
+    else if (e.t === "watch") {
+      wanted = true;
+      tryOpen();
+    }
     // the hub went away: its pane with it
     else if (e.t === "exit") void stop();
   });
   return {
     async close() {
       closed = true;
-      await opening;
+      arm(false);
+      // an open in flight never holds the run's close; it closes its own view when it lands
+      await within(opening ?? Promise.resolve(), BUSY_MS * 2);
       await stop();
       link.close();
     },
