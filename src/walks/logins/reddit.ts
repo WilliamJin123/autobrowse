@@ -15,6 +15,8 @@ const PASSWORD = { role: "textbox", name: "Password" };
 const LOG_IN = { role: "button", name: "/^log in$/i" };
 const LOG_IN_LINK = { role: "link", name: "/^log in$/i" };
 const CODE = { role: "textbox", name: "/code/i" };
+// bot check on a new profile (12-02): any URL, no Log In link; not signed in
+const CHALLENGE = { role: "heading", name: "/prove your humanity/i" };
 
 export default {
   site: "reddit",
@@ -27,7 +29,7 @@ export default {
       name: "signed-in",
       looks: "a Reddit page past the login, no Log In link",
       at: "/reddit\\.com\\/(?!login|account\\/login)/",
-      hides: [PASSWORD, LOG_IN_LINK],
+      hides: [PASSWORD, LOG_IN_LINK, CHALLENGE],
       goal: true,
     },
     {
