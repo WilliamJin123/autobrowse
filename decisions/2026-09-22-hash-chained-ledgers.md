@@ -20,7 +20,7 @@ The owner asked whether the agent loop is durable and traced, and whether creden
 
 ## Choice
 
-Append-only JSONL; each row carries the previous row's hash, and `autobrowse ledger verify` names the first bad row. Ledgers: audit (secret use), spend (gate decisions), agent steps, runs. Each explore session is one chained run file (commands, caller cost, acts with page), kept forever. The journal is resume state, deleted on close.
+Append-only JSONL; each row carries the previous row's hash ([hash chain](../how-it-works/hash-chain.md)), and `autobrowse ledger verify` names the first bad row. Ledgers: audit (secret use), spend (gate decisions), agent steps, runs. Each explore session is one chained run file (commands, caller cost, acts with page), kept forever. The journal is resume state, deleted on close.
 
 ## When to switch
 

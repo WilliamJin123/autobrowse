@@ -21,7 +21,7 @@ The accessibility tree misses controls a locator reaches: a clickable div with n
 
 ## Choice
 
-AX tree first, then the extras, listed last (their tree position is unknown). Last resort: set-of-marks numbered boxes on a screenshot; a mark resolves to locator hints and `nth`, never a coordinate, so it replays at any viewport. Canvas apps out of scope: pixel clicks break the no-coordinates rule.
+AX tree first, then the extras, listed last (their tree position is unknown). Last resort: [set-of-marks](../how-it-works/set-of-marks.md) numbered boxes on a screenshot; a mark resolves to locator hints and `nth`, never a coordinate, so it replays at any viewport. Canvas apps out of scope: pixel clicks break the no-coordinates rule.
 
 ## When to switch
 

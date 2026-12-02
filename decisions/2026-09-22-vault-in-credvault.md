@@ -19,7 +19,7 @@ autobrowse was both browser and secret store, with different change reasons and 
 
 ## Choice
 
-credvault: sealed file (key in Keychain), SSM env store (source of truth since 0.4.0), hash-chained audit ledger, TOTP, password generator. autobrowse keeps origin binding: a secret is typed only on its site's origins; every use, allowed or refused, is audited. Vault names (Keychain item, env prefix) are frozen; a rename strands stored data.
+credvault: sealed file (key in Keychain), SSM env store (source of truth since 0.4.0), [hash-chained](../how-it-works/hash-chain.md) audit ledger, TOTP, password generator. autobrowse keeps origin binding: a secret is typed only on its site's origins; every use, allowed or refused, is audited. Vault names (Keychain item, env prefix) are frozen; a rename strands stored data.
 
 ## When to switch
 

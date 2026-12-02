@@ -28,7 +28,7 @@ Capture:
 
 ## Choice
 
-A + 3 (owner, 11-25). After a signed-in run, storageState is sealed and versioned in S3; restore moves the existing folder aside as the local copy. Only the profile's holder may save, so sign-in never forks; a signed-out state never becomes newest. Imports only the session-cookie table from autobrowse, so it can leave as a package.
+A + 3 (owner, 11-25). After a signed-in run, storageState is sealed and versioned in S3 ([storage-state snapshots](../how-it-works/storage-state-snapshots.md)); restore moves the existing folder aside as the local copy. Only the profile's holder may save, so sign-in never forks; a signed-out state never becomes newest. Imports only the session-cookie table from autobrowse, so it can leave as a package.
 
 ## When to switch
 
