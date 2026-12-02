@@ -6,7 +6,7 @@ area: Live view
 replaces: []
 replaced_by: []
 covers: [native/overlay/src/hub_mac.rs, assets/live-view/hub.html, src/browser/live-hub.ts]
-verified: 94107fd
+verified: 0ca591f
 sources: [wren designs/2026-12-02-queue-feed.md, designs/2026-11-25-live-view.md]
 ---
 ## Problem
