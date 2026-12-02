@@ -17,6 +17,9 @@ files=$(git diff --name-only --diff-filter=ACMR "$base" "$head")
 # shellcheck disable=SC2086 # one path per word; repo paths have no spaces
 [ -z "$files" ] || pnpm -s biome check --error-on-warnings --no-errors-on-unmatched $files
 sh map/_meta/rebuild.sh --check
+# Types read the working tree, so a peer's unfinished file would block a docs-only push: skip
+# typecheck when the push changes no code or config.
+printf '%s\n' $files | grep -qE '\.(ts|tsx|mts|cts|js|mjs|json)$' || exit 0
 # Typecheck queues on the Mac's checks lock (one tsc at a time, as the gates do); CI and a run that
 # already holds the lock skip it.
 set --
