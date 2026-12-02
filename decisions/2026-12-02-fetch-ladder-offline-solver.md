@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/reach/ladder.ts, src/reach/solver.ts, scripts/build-solver.sh]
-verified: 11d5f60
+verified: 89aece4
 sources: [WA-1521, wren designs/2026-10-18-fetch-ladder.md, github.com/Belluxx/sharp-search (MIT)]
 ---
 ## Problem
