@@ -1,0 +1,111 @@
+# Sources
+
+Each design doc, with its cards or the reason it has none.
+
+- designs/2026-09-19-architecture.md → [](2026-09-19-restate-durable-runtime.md) [](2026-09-22-compile-to-typed-module.md)
+- designs/2026-09-19-deploy.md → [](2026-09-19-worker-on-aws-box.md)
+- designs/2026-09-19-domain-flow.md: no card, one workflow (a sending domain end to end); no system choice
+- designs/2026-09-20-boundary-review.md → [](2026-09-20-browser-legs-only-wren-owns-api-flows.md)
+- designs/2026-09-20-oauth-sign-in.md → [](2026-09-20-sign-in-through-provider-registry.md)
+- designs/2026-09-21-async-and-api.md: no card, a sweep of timeouts and async fixes
+- designs/2026-09-21-claude-code-driver.md → [](2026-09-21-one-llm-seam.md)
+- designs/2026-09-21-desktop-leg.md → [](2026-09-21-desktop-leg-over-system-events.md)
+- designs/2026-09-21-healing.md → [](2026-09-21-heal-at-the-break.md)
+- designs/2026-09-21-one-verb.md → [](2026-09-21-one-verb-do.md)
+- designs/2026-09-21-payment-gate.md → [](2026-09-21-payment-gate.md)
+- designs/2026-09-21-sdk-layers.md → [](2026-09-21-pure-pieces-env-in-composer.md)
+- designs/2026-09-21-site-apis.md → [](2026-09-21-site-facade-api-first-browser-fallback.md)
+- designs/2026-09-22-accounts.md: no card, account-making flows; features
+- designs/2026-09-22-browser-identity-and-frames.md → [](2026-09-29-real-chrome-no-stealth-shims.md)
+- designs/2026-09-22-human-hands.md → [](2026-09-22-human-hands-facade.md)
+- designs/2026-09-22-linkedin-and-youtube-posting.md: no card, two site routes; features
+- designs/2026-09-22-look-before-creating.md: no card, a step every sign-up runs; a flow rule, no system choice
+- designs/2026-09-22-observability.md → [](2026-09-19-restate-durable-runtime.md) [](2026-09-22-hash-chained-ledgers.md) [](2026-09-22-vault-in-credvault.md)
+- designs/2026-09-22-performance.md: no card, a sweep of speed and memory fixes
+- designs/2026-09-22-screenshots-bucket.md: no card, where screenshots ship; a store path inside one module
+- designs/2026-09-22-secrets-and-money-sandbox.md → [](2026-09-21-payment-gate.md)
+- designs/2026-09-22-self-finishing-compile.md → [](2026-09-22-compile-to-typed-module.md)
+- designs/2026-09-22-vault-split.md → [](2026-09-22-vault-in-credvault.md)
+- designs/2026-09-25-captcha.md → [](2026-09-25-captcha-model-eyes.md)
+- designs/2026-09-25-reach.md: no card, read, lead-list and enrichment features
+- designs/2026-09-25-wallet.md: no card, cards and charges; the guard is the payment-gate card
+- designs/2026-09-27-agent-access.md → [](2026-09-27-agent-keys.md)
+- designs/2026-09-27-own-browser.md: no card, an opt-in switch, no site uses it now
+- designs/2026-09-27-screens.md → [](2026-09-27-screens-determinism.md) [](2026-10-05-sign-in-code-per-site.md)
+- designs/2026-09-29-loom.md: no card, one site
+- designs/2026-09-29-realistic-browser.md → [](2026-09-19-worker-on-aws-box.md) [](2026-09-29-real-chrome-no-stealth-shims.md) [](2026-10-02-one-worker-on-the-mac.md)
+- designs/2026-09-29-reddit-desk.md → [](2026-09-19-worker-on-aws-box.md) [](2026-10-02-one-worker-on-the-mac.md)
+- designs/2026-09-29-web-search.md: no card, search sites; features
+- designs/2026-09-30-owner-keys.md → [](2026-09-30-one-process-per-owner.md)
+- designs/2026-09-30-runs-and-walks.md → [](2026-09-22-hash-chained-ledgers.md) [](2026-09-30-walks-are-data.md)
+- designs/2026-10-01-layout-text.md: no card, a page-text feature inside one module
+- designs/2026-10-02-account-roles.md → [](2026-10-02-account-roles.md)
+- designs/2026-10-02-discord.md: no card, one site
+- designs/2026-10-03-api-conventions.md → [](2026-10-03-http-api-conventions.md)
+- designs/2026-10-03-desk-deploy.md → [](2026-10-03-desk-deploy-by-poll.md)
+- designs/2026-10-03-inbox-fleet.md: no card, one workflow
+- designs/2026-10-03-workspace-inbox.md: no card, one workflow
+- designs/2026-10-04-egress.md → [](2026-10-04-named-exits-per-profile.md)
+- designs/2026-10-04-mods.md → [](2026-10-04-mods-on-npm.md)
+- designs/2026-10-05-flow-fallback-audit.md → [](2026-09-27-screens-determinism.md) [](2026-10-05-sign-in-code-per-site.md)
+- designs/2026-10-05-records-and-ai-steps.md → [](2026-10-05-ai-written-extractors-in-sandbox.md)
+- designs/2026-10-05-teach-mode.md → [](2026-09-30-walks-are-data.md) [](2026-10-04-mods-on-npm.md)
+- designs/2026-10-06-browser-lifecycle.md → [](2026-10-06-profile-lock-and-held-sessions.md)
+- designs/2026-10-06-network-capture.md: no card, an off-by-default switch
+- designs/2026-10-09-success-tracking.md → [](2026-10-09-success-from-each-ledger.md)
+- designs/2026-10-12-papers.md → [](2026-10-20-one-sealed-file-store.md)
+- designs/2026-10-12-watchers-and-arming.md: no card, tab watchers and armed replies; features
+- designs/2026-10-15-profile-wait.md → [](2026-10-15-busy-profile-queues-call.md)
+- designs/2026-10-16-refused-tokens.md → [](2026-10-16-refused-token-due-now.md)
+- designs/2026-10-16-send-verdicts.md → [](2026-10-16-send-verdicts.md)
+- designs/2026-10-19-api-keys-as-accounts.md → [](2026-10-19-api-keys-as-accounts.md)
+- designs/2026-10-20-batched-plans-and-resume.md → [](2026-10-20-code-ends-agent-batches.md) [](2026-10-20-resume-by-screen-and-call-key.md)
+- designs/2026-10-20-files.md → [](2026-10-20-one-sealed-file-store.md)
+- designs/2026-10-20-usage-stats.md: no card, a default (stats on)
+- designs/2026-10-23-cut-runs.md → [](2026-09-30-walks-are-data.md)
+- designs/2026-10-24-big-file-splits.md: no card, pure moves, no behavior change
+- designs/2026-10-24-film.md: no card, record a run as a take; a feature
+- designs/2026-10-24-operator-defaults.md → [](2026-10-24-plan-file-holds-operator-values.md)
+- designs/2026-10-24-shared-library.md → [](2026-10-24-shared-library-on-by-default.md)
+- designs/2026-10-24-trace-backup.md → [](2026-10-24-traces-to-glacier.md)
+- designs/2026-10-24-trace-secrets.md → [](2026-10-24-trace-secrets-scrubbed-at-save.md)
+- designs/2026-10-25-explore-marks.md → [](2026-10-27-page-read-tree-plus-extras.md)
+- designs/2026-10-26-metered-desk.md: no card, tuning for a metered network
+- designs/2026-10-26-run-observations.md: no card, a data-capture feature
+- designs/2026-10-26-settings-file.md → [](2026-10-26-settings-file-env-for-secrets.md)
+- designs/2026-10-27-bench.md: no card, benchmark scaffolding, no run
+- designs/2026-10-27-explore-gaps.md → [](2026-10-27-overlay-in-page.md) [](2026-10-27-page-read-tree-plus-extras.md)
+- designs/2026-10-28-signed-in-reads.md → [](2026-09-25-captcha-model-eyes.md) [](2026-10-28-access-codes-on-refusals.md)
+- designs/2026-10-29-cap-tries.md → [](2026-10-29-caps-per-bucket.md)
+- designs/2026-10-29-explore-flow.md → [](2026-10-29-one-workflow-system.md)
+- designs/2026-10-29-one-workflow-system.md → [](2026-10-29-one-workflow-system.md)
+- designs/2026-11-02-typed-inputs-files-undo.md → [](2026-10-16-send-verdicts.md) [](2026-11-02-file-inputs-as-s3-refs.md)
+- designs/2026-11-03-search-filters.md: no card, filters on search routes; features
+- designs/2026-11-04-disk-upkeep.md: no card, a disk cleanup
+- designs/2026-11-04-overlay-out-of-page.md → [](2026-11-04-native-binaries-in-package.md) [](2026-11-04-overlay-native-window.md)
+- designs/2026-11-04-provider-logins.md → [](2026-11-04-account-names-the-profile.md)
+- designs/2026-11-05-async-leverage.md: no card, a sweep: reads run together, acts stay serial
+- designs/2026-11-05-brand-probe.md: no card, one route
+- designs/2026-11-05-captcha-panel.md → [](2026-09-25-captcha-model-eyes.md)
+- designs/2026-11-05-cli-startup.md: no card, a speed fix
+- designs/2026-11-05-driver-memory.md → [](2026-11-09-browser-memory-cap.md)
+- designs/2026-11-05-explore-stop.md: no card, one command and a close on exit
+- designs/2026-11-05-path-standing.md → [](2026-11-05-route-states-its-standing.md)
+- designs/2026-11-07-warm-up-caps.md: no card, an age ramp on the caps, designed and deferred; the caps-per-bucket card names it
+- designs/2026-11-09-opencli-audit.md → [](2026-11-09-one-error-contract-mapper.md) [](2026-11-09-browser-rungs-inside-one-flow.md) [](2026-11-09-port-reads-by-hand-with-upstream-watch.md) [](2026-11-10-reads-share-a-profile-writes-alone.md)
+- designs/2026-11-10-person-step.md → [](2026-11-10-person-step-reruns-headed.md)
+- designs/2026-11-10-pinchtab-audit.md → [](2026-11-30-ambiguous-hint-acts-on-nothing.md)
+- designs/2026-11-11-cap-sources.md → [](2026-10-29-caps-per-bucket.md)
+- designs/2026-11-12-agent-browser-audit.md → [](2026-11-12-walk-request-tier.md)
+- designs/2026-11-12-call-cache-and-breaker.md → [](2026-11-12-kept-reads-and-breakers.md)
+- designs/2026-11-12-walk-request-tier.md → [](2026-11-12-walk-request-tier.md)
+- designs/2026-11-16-autocomp-desktop.md → [](2026-11-16-desktop-sessions-on-agent-desktop.md)
+- designs/2026-11-16-local-runner.md → [](2026-09-19-restate-durable-runtime.md) [](2026-11-09-desk-pulls-from-wren-door.md) [](2026-11-16-local-sqlite-runner.md)
+- designs/2026-11-25-authbridge.md → [](2026-11-25-authbridge-sealed-snapshots.md)
+- designs/2026-11-25-headed-focus.md → [](2026-11-25-headed-window-focus-guard.md)
+- designs/2026-11-25-live-view.md → [](2026-11-25-live-view-headless-stream.md) [](2026-11-28-live-view-hub.md)
+- designs/2026-11-26-branching-sign-ins.md → [](2026-10-05-sign-in-code-per-site.md) [](2026-11-26-sign-ins-as-branching-walks.md)
+- designs/2026-11-26-browser-engines.md → [](2026-11-26-playwright-browser-engines.md)
+- designs/2026-12-01-agent-task.md → [](2026-12-01-agent-task-command-job.md)
+- designs/README.md: no card, the index of design docs
+- designs/htn-2026-demo.md: no card, a demo script
