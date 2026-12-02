@@ -55,6 +55,8 @@ export function tmuxAt(bin: string): Tmux {
         `sh ${sq(script)}`,
       ]);
       if (r.status !== 0) throw new Error(`tmux new-session: ${r.stderr.trim()}`);
+      // the hub's panel and Ghostty show Claude only; the panel's header names the session
+      t(["set-option", "-t", `=${n}`, "status", "off"]);
     },
     kill: (n) => void t(["kill-session", "-t", `=${n}`]),
     capture: (n) => t(["capture-pane", "-p", "-t", `=${n}:`]).stdout ?? "",
@@ -99,6 +101,7 @@ async function openBrowser(
   site: string,
   t: Task,
   taskDir: string,
+  tmuxBin: string | null,
 ): Promise<TaskBrowser> {
   const { claimPort } = await import("../share/ports.js");
   const { tokenFileFor } = await import("../explore/server.js");
@@ -129,6 +132,7 @@ async function openBrowser(
   return {
     port: ex.port,
     humanAsk: () => ex.humanAsk(),
+    terminal: (name) => ex.terminal(name && tmuxBin ? { tmux: tmuxBin, name } : null),
     closed: () => closed,
     async close() {
       if (closed) return;
@@ -203,7 +207,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
           const mem = admit(await browsersNow(expandHome(settings.profilesDir)), memoryNow());
           return mem?.stop ? mem.text : null;
         },
-        open: ({ site, task, taskDir }) => openBrowser(w, site, task, taskDir),
+        open: ({ site, task, taskDir }) => openBrowser(w, site, task, taskDir, tmuxBin),
         busy: (err) => profileBusyOf(err) !== null,
         onStop(fn) {
           for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const)

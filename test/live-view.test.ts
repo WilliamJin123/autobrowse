@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer, request, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
@@ -120,6 +121,51 @@ function get(port: number, path: string, host = `127.0.0.1:${port}`) {
   });
 }
 
+const TMUX = "/opt/homebrew/bin/tmux";
+/** A private tmux server (`-L`) behind a wrapper script: never the person's sessions. */
+function tmuxFixture() {
+  const dir = mkdtempSync(join(tmpdir(), "ab-term-"));
+  const bin = join(dir, "tmux");
+  // its socket in dir: rmSync takes it too
+  writeFileSync(bin, `#!/bin/sh\nTMUX_TMPDIR=${dir} exec ${TMUX} -L ab-test "$@"\n`);
+  chmodSync(bin, 0o755);
+  const run = (...a: string[]) => execFileSync(bin, a, { encoding: "utf8" }).trim();
+  return {
+    bin,
+    run,
+    query: (f: string) => {
+      try {
+        return run("display-message", "-p", "-t", "=t1:", f);
+      } catch {
+        return "";
+      }
+    },
+    end() {
+      try {
+        run("kill-server");
+      } catch {
+        // gone already
+      }
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A panel's `/term` socket: its text output, its close code. */
+async function termSock(live: LiveView, origin = `http://127.0.0.1:${live.port}`) {
+  const ws = new WebSocket(`ws://127.0.0.1:${live.port}/term?k=${live.token}`, { origin });
+  let out = "";
+  ws.on("message", (d) => {
+    out += String(d);
+  });
+  const closed = new Promise<number>((ok) => ws.once("close", (code) => ok(code)));
+  await new Promise<void>((ok, fail) => {
+    ws.once("open", ok);
+    ws.once("error", fail);
+  });
+  return { ws, out: () => out, closed, send: (m: object) => ws.send(JSON.stringify(m)) };
+}
+
 describe("live view session", () => {
   let browser: Browser;
   let context: BrowserContext;
@@ -183,6 +229,7 @@ describe("live view session", () => {
     const ok = await get(lv.port, `/?k=${lv.token}`);
     expect(ok.status).toBe(200);
     expect(ok.csp).toContain(`connect-src ws://127.0.0.1:${lv.port}`);
+    expect(ok.csp).toContain("script-src 'self' 'unsafe-inline'");
     expect(liveViewOf(context)).toBe(lv);
   });
 
@@ -1076,6 +1123,64 @@ describe("live view session", () => {
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen.slice(0, 2)))
       .toEqual(["touchstart", "touchend"]);
+    v.ws.close();
+  });
+
+  it.runIf(existsSync(TMUX))(
+    "puts the task's Claude terminal beside the page: strip, pty, keys, scroll, copy (12-01)",
+    async () => {
+      const t = tmuxFixture();
+      try {
+        t.run("new-session", "-d", "-s", "t1", "-x", "80", "-y", "24", "cat");
+        t.run("send-keys", "-t", "=t1:", "hello strip", "Enter");
+        const lv = await start();
+        lv.terminal({ tmux: t.bin, name: "t1" });
+        const v = await viewer(lv);
+        const hello = await v.until(() => v.msgs.find((m) => m.t === "hello"));
+        expect(hello.term).toEqual({ name: "t1", ended: false });
+        expect(JSON.stringify(hello)).not.toContain(t.bin);
+        const line = await v.until(() => v.msgs.find((m) => m.t === "term-line"));
+        expect(line.lines).toEqual(["hello strip", "hello strip"]);
+        // the panel: tmux attach in a pty at its first size, keys echo back
+        const k = await termSock(lv);
+        k.send({ t: "size", c: 80, r: 24 });
+        await until(() => t.query("#{session_attached}") === "1");
+        k.send({ t: "in", d: "typed here\r" });
+        await until(() => k.out().includes("typed here"));
+        // wheel up: tmux copy mode; the next key leaves it, then reaches cat
+        k.send({ t: "scroll", n: -3 });
+        await until(() => t.query("#{pane_in_mode}") === "1");
+        k.send({ t: "in", d: "z" });
+        await until(() => t.query("#{pane_in_mode}") === "0");
+        // the copy goes to the app's clipboard
+        v.send({ t: "term-copy", text: "copied" });
+        await until(() => app.sent.find((m) => m.t === "clip" && m.text === "copied"));
+        k.ws.close();
+        await until(() => t.query("#{session_attached}") === "0");
+        // terminal(null) closes every panel and tells the viewer
+        const k2 = await termSock(lv);
+        lv.terminal(null);
+        expect(await k2.closed).toBe(4000);
+        await v.until(() => v.msgs.find((m) => m.t === "term" && m.term === null));
+        v.ws.close();
+      } finally {
+        t.end();
+      }
+    },
+  );
+
+  it("refuses a terminal socket from another origin, and any for a watched run", async () => {
+    const lv = await start();
+    lv.terminal({ tmux: TMUX, name: "none" });
+    await expect(termSock(lv, "https://evil.test")).rejects.toThrow(/403/);
+    await live?.close();
+    await context.close();
+    const ro = await start(undefined, { readOnly: true });
+    ro.terminal({ tmux: TMUX, name: "none" });
+    await expect(termSock(ro)).rejects.toThrow(/403/);
+    expect((await get(ro.port, `/x/xterm.js?k=${ro.token}`)).status).toBe(404);
+    const v = await viewer(ro);
+    expect((await v.until(() => v.msgs.find((m) => m.t === "hello"))).term).toBeNull();
     v.ws.close();
   });
 

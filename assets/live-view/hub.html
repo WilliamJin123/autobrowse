@@ -1281,6 +1281,8 @@ function key(k) {
   if (shift && !alt && !ctrl && code === 'Enter') { toggleMax(); return true; }
   if (shift && !alt && !ctrl && code === 'KeyT') { const id = cells[cur] && idOf(cells[cur]); if (id) app({ t: 'tear', id }); return true; }
   if (shift && !alt && !ctrl && code === 'KeyP') { app({ t: 'pause-all' }); return true; }
+  // ⌘J from the hub's own chrome: the current pane's Claude terminal
+  if (!shift && !alt && !ctrl && code === 'KeyJ') { const p = panes.get(cells[cur]); p?.frame.contentWindow?.postMessage({ hub: { t: 'term' } }, '*'); return !!p; }
   return false;
 }
 addEventListener('keydown', (e) => {

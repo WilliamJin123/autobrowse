@@ -291,6 +291,8 @@ export interface Tmux {
 export interface TaskBrowser {
   port: number;
   humanAsk(): { why: string; at: number } | null;
+  /** The hub's Claude terminal on this tmux session; null takes it away. */
+  terminal?(session: string | null): void;
   closed(): boolean;
   close(): Promise<void>;
 }
@@ -433,6 +435,7 @@ export async function runTask(
     );
     tmux.start(name, d.root, script);
     if (!tmux.has(name)) return fail("tmux session did not start");
+    browser.terminal?.(name);
     d.log(
       `task ${t.id}: claude in tmux session ${name} (tmux attach -t ${name}); browser on port ${browser.port}`,
     );
@@ -475,6 +478,7 @@ export async function runTask(
       return { id, end: { kind: "result", result: next } };
     }
   } finally {
+    browser.terminal?.(null);
     cleanup();
     await browser.close().catch(() => undefined);
   }

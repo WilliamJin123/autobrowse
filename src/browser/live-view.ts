@@ -25,6 +25,7 @@ import {
   hubJobOf,
   joinHub,
 } from "./live-hub.js";
+import { type LiveTerm, liveTerms, termAsset } from "./live-term.js";
 import type { RunType } from "./run-type.js";
 import { tabFocusOf } from "./tab-focus.js";
 
@@ -166,6 +167,8 @@ export interface LiveView {
   geometry(page: Page): Promise<LiveGeometry | null>;
   /** The hub's Pause: true holds the agent, false lets it go, none flips it. */
   pause(held?: boolean): void;
+  /** The task's Claude session beside the page (`browser/live-term`); null takes it away. A watched run has none. */
+  terminal(t: LiveTerm | null): void;
   close(): Promise<void>;
 }
 
@@ -250,6 +253,8 @@ const INPUT = new Set([
   "window",
   "pause",
   "signin",
+  "term-copy",
+  "ghostty",
 ]);
 
 const byContext = new WeakMap<BrowserContext, LiveView>();
@@ -376,6 +381,8 @@ export async function startLiveView(
 
   // --- the app -------------------------------------------------------------
   let host: OverlayHost | null = null;
+  /** The Claude terminal: its state, the strip, a pty per open panel. */
+  const terms = liveTerms({ send, clip: (text) => host?.send({ t: "clip", text }), log });
   let hostDead = false;
   let starting: Promise<OverlayHost | null> | null = null;
   const picks = new Map<number, (paths: string[]) => void>();
@@ -1082,6 +1089,14 @@ export async function startLiveView(
     const t = tabOf(v);
     const page = t?.page;
     switch (m.t) {
+      case "term-copy":
+        terms.copy(m.text);
+        return;
+      case "ghostty":
+        void terms.ghostty().then((r) => {
+          if (from.readyState === from.OPEN) from.send(JSON.stringify({ t: "ghostty", ...r }));
+        });
+        return;
       // a split pane: its own tab, the first one the front pane does not show
       case "own":
         v.own = true;
@@ -1356,12 +1371,20 @@ export async function startLiveView(
       res.end();
       return;
     }
-    res.setHeader("content-type", "text/html; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     res.setHeader("referrer-policy", "no-referrer");
+    const path = new URL(req.url ?? "/", `http://127.0.0.1:${port}`).pathname;
+    if (path.startsWith("/x/")) {
+      const a = opts.readOnly ? null : termAsset(path);
+      res.statusCode = a ? 200 : 404;
+      if (a) res.setHeader("content-type", a.type);
+      res.end(a?.body);
+      return;
+    }
+    res.setHeader("content-type", "text/html; charset=utf-8");
     res.setHeader(
       "content-security-policy",
-      `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ws://127.0.0.1:${port}; frame-src about:`,
+      `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ws://127.0.0.1:${port}; frame-src about:`,
     );
     res.end(viewerHtml);
   });
@@ -1376,15 +1399,26 @@ export async function startLiveView(
     idleT.unref();
   };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4_000_000 });
+  const termWss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
   server.on("upgrade", (req, socket, head) => {
     // a page in the person's own browser cannot connect: its Origin is not ours
     if (!allowed(req) || req.headers.origin !== `http://127.0.0.1:${port}`) {
       socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }
+    // a panel's pty: a shell on the task's tmux; never a watched run's, never counted as a viewer
+    if (new URL(req.url ?? "/", `http://127.0.0.1:${port}`).pathname === "/term") {
+      if (opts.readOnly || closed) {
+        socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+        return;
+      }
+      termWss.handleUpgrade(req, socket, head, (ws) => terms.accept(ws));
+      return;
+    }
     wss.handleUpgrade(req, socket, head, (ws) => {
       const v: View = { ws, own: false, tab: null, tile: null, on: true };
       views.set(ws, v);
+      terms.watchers(views.size);
       clearTimeout(idleT);
       ws.on("message", (d, binary) => {
         if (binary) return;
@@ -1396,6 +1430,7 @@ export async function startLiveView(
       });
       ws.on("close", () => {
         views.delete(ws);
+        terms.watchers(views.size);
         syncViewed();
         void stream();
         if (!views.size) idleSoon();
@@ -1411,6 +1446,7 @@ export async function startLiveView(
           window: !!opts.onWindow && !opts.readOnly,
           readOnly: !!opts.readOnly,
           signing: signingAs,
+          ...terms.hello(),
         }),
       );
       if (ov.html) {
@@ -1464,6 +1500,9 @@ export async function startLiveView(
     },
     overlayHost: () => overlayHost(),
     pause: (held) => hold(held),
+    terminal(t) {
+      if (!opts.readOnly && !closed) terms.set(t);
+    },
     flow(f) {
       flowNow = f;
       hub();
@@ -1495,7 +1534,9 @@ export async function startLiveView(
       askDialogsWith(context, null);
       for (const [, done] of dialogs) done(null);
       for (const v of views.values()) v.ws.close();
+      terms.close();
       wss.close();
+      termWss.close();
       server.close();
       // moved with Bring back: the row ("In Chrome") stays until the next close
       if (!rowKept) {

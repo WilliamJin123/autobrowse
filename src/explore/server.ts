@@ -63,6 +63,7 @@ import { ariaWithFrames, captchaInView, withFrame } from "../browser/frames.js";
 import { freshSeed, handsFor, seeded, type Typed } from "../browser/human/index.js";
 import { inPage } from "../browser/in-page.js";
 import { layoutText } from "../browser/layout.js";
+import type { LiveTerm } from "../browser/live-term.js";
 import { liveViewOf } from "../browser/live-view.js";
 import { type Hints, locate, locateAll, textOf } from "../browser/locate.js";
 import {
@@ -542,6 +543,8 @@ export interface Explorer {
   files: FileLine[];
   /** The driver's open `human` ask, till its next command; null when none. */
   humanAsk(): { why: string; at: number } | null;
+  /** The live view's Claude terminal (`browser/live-term`): a task's tmux session; null takes it away. No live view: nothing. */
+  terminal(t: LiveTerm | null): void;
   /** Sign-ins typed by hand nobody answered for yet (no overlay): where each would go. Never the value. */
   heldSignIns(): Promise<KeepPlan[]>;
   /** Store one of those, by its planned name (a person said yes at a terminal). */
@@ -3467,6 +3470,7 @@ async function serve(
     resumedFrom,
     runId: () => (history && !history.ended() ? history.id : null),
     humanAsk: () => humanAsk,
+    terminal: (t) => live?.terminal(t),
     heldSignIns: async () => {
       const store = opts.credentials;
       if (!store) return [];

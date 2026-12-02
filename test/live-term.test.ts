@@ -1,0 +1,302 @@
+import { EventEmitter } from "node:events";
+import { describe, expect, it } from "vitest";
+import type { WebSocket } from "ws";
+import {
+  ghosttyArgv,
+  liveTerms,
+  type Pty,
+  type PtySpawn,
+  ptyEnv,
+  stripLines,
+} from "../src/browser/live-term.js";
+
+const RULE = "─".repeat(100);
+/** Claude Code 2.x, idle: a real `tmux capture-pane -p` (12-01). */
+const IDLE = [
+  "❯ Reply in two short lines: first line 'Reading the page', second line 'Done.'",
+  "",
+  "⏺ Reading the page",
+  "  Done.",
+  "",
+  "✻ Crunched for 1s · done 8:08 PM",
+  ...Array(12).fill(""),
+  RULE,
+  "❯ ",
+  RULE,
+  "  Opus 5.5 · high · ctx 7k/240k (3%) · 7d 40%",
+  "  ⏵⏵ don't ask on (shift+tab to cycle)",
+].join("\n");
+
+describe("the strip", () => {
+  it("takes Claude's last 2 lines above the input box", () => {
+    expect(stripLines(IDLE)).toEqual(["Done.", "✻ Crunched for 1s · done 8:08 PM"]);
+  });
+  it("drops a right-aligned notice over the box", () => {
+    const s = IDLE.replace(RULE, `${" ".repeat(70)}● high · /effort\n${RULE}`);
+    expect(stripLines(s)).toEqual(["Done.", "✻ Crunched for 1s · done 8:08 PM"]);
+  });
+  it("shows the working line while Claude works", () => {
+    const s = [
+      "⏺ Opening the site",
+      "",
+      "✢ Reading… (3s · esc to interrupt)",
+      "",
+      RULE,
+      "❯ ",
+      RULE,
+    ].join("\n");
+    expect(stripLines(s)).toEqual(["⏺ Opening the site", "✢ Reading… (3s · esc to interrupt)"]);
+  });
+  it("reads the older ╭ box", () => {
+    const s = ["⏺ one", "⏺ two", `╭${"─".repeat(60)}╮`, "│ > ", `╰${"─".repeat(60)}╯`].join("\n");
+    expect(stripLines(s)).toEqual(["⏺ one", "⏺ two"]);
+  });
+  it("with no box: the screen's last 2 lines", () => {
+    expect(stripLines("$ ls\na\nb\n\n")).toEqual(["a", "b"]);
+    expect(stripLines("")).toEqual([]);
+  });
+});
+
+describe("terminal argv and env", () => {
+  it("opens Ghostty behind the front app on the same session", () => {
+    expect(ghosttyArgv({ tmux: "/opt/homebrew/bin/tmux", name: "task-1" })).toEqual([
+      "-g",
+      "-na",
+      "Ghostty",
+      "--args",
+      "-e",
+      "/opt/homebrew/bin/tmux",
+      "-u",
+      "attach-session",
+      "-t",
+      "=task-1",
+    ]);
+  });
+  it("drops TMUX, sets xterm and a UTF-8 locale", () => {
+    const e = ptyEnv({ TMUX: "/x,1,0", TMUX_PANE: "%1", PATH: "/bin", LANG: "C", X: undefined });
+    expect(e).toMatchObject({ PATH: "/bin", TERM: "xterm-256color", LANG: "en_US.UTF-8" });
+    expect(e).not.toHaveProperty("TMUX");
+    expect(e).not.toHaveProperty("TMUX_PANE");
+    expect(e).not.toHaveProperty("X");
+    expect(ptyEnv({ LC_ALL: "de_DE.UTF-8", LANG: "C" }).LANG).toBe("C");
+  });
+});
+
+/** A `/term` socket: records what the server sends and how it closed. */
+function fakeSock() {
+  const e = new EventEmitter();
+  const out: Array<string | Buffer> = [];
+  let closed: number | null = null;
+  const ws = Object.assign(e, {
+    OPEN: 1,
+    readyState: 1,
+    bufferedAmount: 0,
+    send: (d: string | Buffer) => void out.push(d),
+    close(code: number) {
+      closed = code;
+      ws.readyState = 3;
+      e.emit("close");
+    },
+  });
+  return {
+    ws: ws as unknown as WebSocket,
+    out,
+    closed: () => closed,
+    msg: (m: object) => e.emit("message", Buffer.from(JSON.stringify(m)), false),
+  };
+}
+
+function fakePty() {
+  const writes: string[] = [];
+  const sizes: number[][] = [];
+  let data: (d: string) => void = () => undefined;
+  let killed = false;
+  const spawned: string[][] = [];
+  const spawn: PtySpawn = (file, args, o) => {
+    spawned.push([file, ...args, `${o.cols}x${o.rows}`]);
+    const p: Pty = {
+      onData: (fn) => {
+        data = fn;
+      },
+      onExit: () => undefined,
+      write: (d) => void writes.push(d),
+      resize: (c, r) => void sizes.push([c, r]),
+      pause: () => undefined,
+      resume: () => undefined,
+      kill: () => {
+        killed = true;
+      },
+    };
+    return p;
+  };
+  return { spawn, spawned, writes, sizes, out: (d: string) => data(d), killed: () => killed };
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 20));
+
+describe("liveTerms", () => {
+  const T = { tmux: "/bin/tmux", name: "task-1" };
+  function setup(o: { capture?: string | null } = {}) {
+    const sent: Array<{ t: string; [k: string]: unknown }> = [];
+    const clips: string[] = [];
+    const runs: string[][] = [];
+    const pty = fakePty();
+    const terms = liveTerms({
+      send: (m) => void sent.push(m as never),
+      clip: (t) => void clips.push(t),
+      log: () => undefined,
+      spawn: async () => pty.spawn,
+      run: async (bin, args) => {
+        runs.push([bin, ...args]);
+        return null;
+      },
+      capture: async () => (o.capture === undefined ? IDLE : o.capture),
+      pollMs: 10,
+    });
+    return { terms, sent, clips, runs, pty };
+  }
+
+  it("tells viewers the terminal; no tmux path leaves the server", () => {
+    const { terms, sent } = setup();
+    expect(terms.hello()).toEqual({ term: null, termLines: [] });
+    terms.set(T);
+    expect(sent).toContainEqual({ t: "term", term: { name: "task-1", ended: false } });
+    expect(JSON.stringify(terms.hello())).not.toContain("/bin/tmux");
+    terms.close();
+  });
+
+  it("polls the strip only while a viewer looks; a lost pane ends it", async () => {
+    const s = setup();
+    s.terms.set(T);
+    await tick();
+    expect(s.sent.some((m) => m.t === "term-line" && (m.lines as string[]).length)).toBe(false);
+    s.terms.watchers(1);
+    await tick();
+    expect(s.sent).toContainEqual({
+      t: "term-line",
+      lines: ["Done.", "✻ Crunched for 1s · done 8:08 PM"],
+    });
+    s.terms.close();
+
+    const gone = setup({ capture: null });
+    gone.terms.set(T);
+    gone.terms.watchers(1);
+    await tick();
+    expect(gone.sent).toContainEqual({ t: "term", term: { name: "task-1", ended: true } });
+    gone.terms.close();
+  });
+
+  it("starts tmux attach at the first size; keys reach the pty; bytes reach the socket", async () => {
+    const s = setup();
+    s.terms.set(T);
+    const k = fakeSock();
+    s.terms.accept(k.ws);
+    k.msg({ t: "in", d: "early" });
+    k.msg({ t: "size", c: 9999, r: 30 });
+    await tick();
+    expect(s.pty.spawned).toEqual([
+      ["/bin/tmux", "-u", "attach-session", "-t", "=task-1", "500x30"],
+    ]);
+    k.msg({ t: "in", d: "hi" });
+    k.msg({ t: "size", c: 80, r: 24 });
+    await tick();
+    expect(s.pty.writes).toEqual(["hi"]);
+    expect(s.pty.sizes).toEqual([[80, 24]]);
+    s.pty.out("\x1b[1mok");
+    expect(k.out.at(-1)).toEqual(Buffer.from("\x1b[1mok"));
+    k.ws.close();
+    expect(s.pty.killed()).toBe(true);
+    s.terms.close();
+  });
+
+  it("scrolls in tmux copy mode; the next key leaves it first", async () => {
+    const s = setup();
+    s.terms.set(T);
+    const k = fakeSock();
+    s.terms.accept(k.ws);
+    k.msg({ t: "size", c: 80, r: 24 });
+    k.msg({ t: "scroll", n: 3 });
+    k.msg({ t: "scroll", n: -3 });
+    k.msg({ t: "scroll", n: 2 });
+    k.msg({ t: "in", d: "x" });
+    await tick();
+    expect(s.runs.map((r) => r.slice(1).join(" "))).toEqual([
+      "has-session -t =task-1",
+      "copy-mode -e -t =task-1: ; send-keys -t =task-1: -X -N 3 scroll-up",
+      "send-keys -t =task-1: -X -N 2 scroll-down",
+      "send-keys -t =task-1: -X cancel",
+    ]);
+    expect(s.pty.writes).toEqual(["x"]);
+    // copy mode outlives the client: a panel that closes while scrolled leaves it
+    k.msg({ t: "scroll", n: -1 });
+    k.ws.close();
+    await tick();
+    expect(s.runs.at(-1)?.slice(1).join(" ")).toBe("send-keys -t =task-1: -X cancel");
+    s.terms.close();
+  });
+
+  it("refuses a panel with no terminal; set(null) and close end every panel", () => {
+    const s = setup();
+    const k = fakeSock();
+    s.terms.accept(k.ws);
+    expect(k.closed()).toBe(4404);
+    s.terms.set(T);
+    const a = fakeSock();
+    s.terms.accept(a.ws);
+    s.terms.set(null);
+    expect(a.closed()).toBe(4000);
+    expect(s.sent.at(-2)).toEqual({ t: "term", term: null });
+  });
+
+  it("ends a panel on a gone session with no pty: no tmux error on screen", async () => {
+    const pty = fakePty();
+    const terms = liveTerms({
+      send: () => undefined,
+      clip: () => undefined,
+      log: () => undefined,
+      spawn: async () => pty.spawn,
+      run: async () => "can't find session: task-1",
+      capture: async () => null,
+    });
+    terms.set(T);
+    const k = fakeSock();
+    terms.accept(k.ws);
+    k.msg({ t: "size", c: 80, r: 24 });
+    await tick();
+    expect(k.closed()).toBe(4000);
+    expect(pty.spawned).toEqual([]);
+    terms.close();
+  });
+
+  it("reports a missing node-pty to the panel", async () => {
+    const k = fakeSock();
+    const terms = liveTerms({
+      send: () => undefined,
+      clip: () => undefined,
+      log: () => undefined,
+      spawn: async () => "node-pty did not load: x",
+      run: async () => null,
+      capture: async () => "",
+    });
+    terms.set(T);
+    terms.accept(k.ws);
+    k.msg({ t: "size", c: 80, r: 24 });
+    await tick();
+    expect(JSON.parse(String(k.out[0]))).toEqual({ t: "err", why: "node-pty did not load: x" });
+    expect(k.closed()).toBe(4500);
+    terms.close();
+  });
+
+  it("copies to the app's clipboard and opens Ghostty through open", async () => {
+    const s = setup();
+    s.terms.copy("x");
+    expect(await s.terms.ghostty()).toEqual({ ok: false, why: "no terminal" });
+    s.terms.set(T);
+    s.terms.copy("selected");
+    s.terms.copy(42);
+    expect(s.clips).toEqual(["selected"]);
+    expect(await s.terms.ghostty()).toEqual({ ok: true });
+    expect(s.runs.at(-1)).toEqual(["/usr/bin/open", ...ghosttyArgv(T)]);
+    s.terms.close();
+  });
+});

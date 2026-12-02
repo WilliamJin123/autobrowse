@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ws://127.0.0.1:*; frame-src about:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ws://127.0.0.1:*; frame-src about:">
 <title>autobrowse</title>
 <!-- The live view's page (designs/2026-11-25-live-view.md), in the `overlay-host live` window. Talks only to its session's socket. -->
 <script>
@@ -88,7 +88,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #ov{position:absolute;left:0;top:0;border:0;background:transparent;pointer-events:none;transform-origin:0 0;color-scheme:normal}
 #ov.off{display:none}
 #sink{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none;pointer-events:none}
-#app{height:100%;display:flex;flex-direction:column}
+#app{position:relative;height:100%;display:flex}
 .cover{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--bg);color:var(--mut);font-size:14px;transition:opacity .15s}
 .cv{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:0 24px}
 .mk{display:block;color:var(--mki)}
@@ -174,6 +174,58 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 #acctl .u{overflow-wrap:anywhere;font-weight:500}
 #acctl .kk{display:flex;flex-wrap:wrap;column-gap:6px;align-items:baseline;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
 #acctl .own{color:var(--ring);font-size:11px;font-weight:600}
+/* the Claude terminal (designs/2026-12-01-agent-task.md §The terminal in the hub): dark in both looks, as Claude Code's own theme */
+#web{flex:1;min-width:0;display:flex;flex-direction:column}
+#term{--tbg:#121215;--tfg:#f2f2f2;--tmut:#9a9aa2;--th:rgba(255,255,255,.07);--th2:rgba(255,255,255,.12);--tring:#7f9dff;--tdot:#8aa8ff;--tshadow:rgba(0,0,0,.28);color-scheme:dark;position:relative;display:none;flex-direction:column;min-width:0;background:var(--tbg);color:var(--tfg)}
+.term.tdock #term{display:flex;flex:none;width:var(--tw,40%);min-width:420px;max-width:calc(100% - 360px)}
+#tdiv{display:none;flex:none;position:relative;width:1px;height:auto;margin:0;border:0;background:var(--line);cursor:col-resize;touch-action:none;outline:none}
+#tdiv::before{content:"";position:absolute;inset:0 -4px;z-index:2}
+#tdiv::after{content:"";position:absolute;inset:0 -1px;background:var(--ring);opacity:0;transition:opacity .12s}
+#tdiv:hover::after,#tdiv:focus-visible::after,.tdrag #tdiv::after{opacity:1}
+.term.tdock #tdiv{display:block}
+#thd{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;font-size:13px}
+#thd .tl{font-weight:600}
+#tname{flex:1;min-width:0;color:var(--tmut);font:12px/1 "SF Mono",ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb{flex:none;height:28px;min-width:28px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border-radius:7px;color:var(--tmut);font-size:12px;font-weight:500;white-space:nowrap;transition:background-color .12s,color .12s}
+.tb:hover{background:var(--th);color:var(--tfg)}
+.tb:disabled{background:none;color:var(--tmut);cursor:default;opacity:.35;pointer-events:none}
+.tb:focus-visible,#tstrip:focus-visible{outline:2px solid var(--tring);outline-offset:-2px}
+.tic{width:14px;height:14px}
+#tgho .gl{transition:opacity .12s}
+#tbody{position:relative;flex:1;min-height:0;padding:2px 0 6px 12px}
+#xt{position:absolute;inset:2px 4px 6px 12px}
+#xt .xterm{height:100%}
+/* xterm.css paints the viewport #000: the row remainder showed as a black band */
+#xt .xterm-viewport{scrollbar-width:none;background-color:var(--tbg)}
+#tcov{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:var(--tbg);color:var(--tmut);text-align:center;padding:0 24px;transition:opacity .15s}
+#tcov.hide{opacity:0;pointer-events:none}
+#tcov .cv{gap:12px}
+#tcov.wait #tct{animation:breathe 1.6s ease-in-out infinite}
+#tcov.ended{background:color-mix(in srgb,var(--tbg) 82%,transparent)}
+#tcov .btn{background:var(--th);color:var(--tfg)}
+#tcov .btn:hover{background:var(--th2)}
+.tdrag,.tdrag *{cursor:col-resize}
+.tdrag #stage,.tdrag #tbody{pointer-events:none}
+/* Split, Grid, a narrow pane: the strip under the stream; the drawer over the pane */
+#tstrip{display:none;flex:none;height:46px;align-items:center;gap:12px;padding:0 12px;background:var(--on);border-top:1px solid var(--line);text-align:left;transition:background-color .12s}
+#tstrip:hover{background:color-mix(in srgb,var(--fg) 4%,var(--on))}
+.term.tdrawer #tstrip{display:flex}
+#tstrip .tl{flex:none;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600}
+.tdot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.tend .tdot{background:var(--mut)}
+#term .tdot{background:var(--tdot)}
+#term.tend .tdot,#term.tfail .tdot{background:var(--tmut)}
+#tlines{flex:1;min-width:0;display:flex;flex-direction:column;font:12px/16px "SF Mono",ui-monospace,Menlo,monospace}
+#tlines span{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+#tlines span:first-child:not(:last-child){color:var(--mut)}
+.tkey{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--kbd);color:var(--mut);font:500 12px/22px -apple-system,system-ui,sans-serif;text-align:center}
+.term.tdrawer #term{display:flex;position:absolute;z-index:10;top:0;right:0;bottom:0;width:min(560px,calc(100% - 40px));box-shadow:-12px 0 40px var(--tshadow);transform:translateX(calc(100% + 40px));visibility:hidden;transition:transform .16s cubic-bezier(.4,0,1,1),visibility 0s .16s}
+.term.tdrawer.topen #term{transform:none;visibility:visible;transition:transform .2s cubic-bezier(.16,1,.3,1)}
+#tscrim{display:none;position:absolute;inset:0;z-index:9;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .16s}
+.term.tdrawer #tscrim{display:block}
+.term.tdrawer.topen #tscrim{opacity:1;pointer-events:auto;transition-duration:.2s}
+.nb[aria-pressed=true]{background:var(--tabh);color:var(--fg)}
+@media (prefers-reduced-motion:reduce){.term.tdrawer #term,.term.tdrawer.topen #term{transform:none;opacity:0;transition:opacity .15s,visibility 0s .15s}.term.tdrawer.topen #term{opacity:1;transition:opacity .15s}#tcov.wait #tct{animation:none}}
 @media (prefers-reduced-motion:reduce){#acct,#acct.on,#acctl,#acct.open #acctl{transform:none}#acctb .asp{animation:none}#sug{transform:none}#sheet .s{transform:none;transition:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
 @media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
 </style>
@@ -181,6 +233,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 100 100"><g stroke-linecap="round" stroke-linejoin="round"><path d="M27.0 3.2C28.3 3.0 30.0 3.1 31.5 3.0C33.0 2.9 34.5 2.8 36.0 2.7C37.5 2.6 39.0 2.5 40.5 2.4C42.0 2.3 43.5 2.2 45.0 2.2C46.5 2.1 48.0 2.2 49.5 2.2C51.0 2.2 52.5 2.3 54.0 2.4C55.5 2.5 57.0 2.6 58.5 2.7C60.0 2.8 61.5 3.0 63.0 3.1C64.5 3.1 66.0 3.2 67.5 3.3C69.0 3.3 70.5 3.3 72.0 3.3C73.5 3.3 75.0 3.3 76.5 3.2C78.0 3.2 79.7 3.1 81.0 3.2C82.3 3.3 83.3 3.4 84.4 3.9C85.4 4.3 86.4 5.1 87.1 5.9C87.8 6.7 88.4 7.7 88.8 8.8C89.2 9.8 89.2 10.9 89.3 12.1C89.4 13.2 89.3 14.5 89.4 15.7C89.4 16.9 89.5 18.1 89.6 19.3C89.8 20.6 89.9 21.8 90.0 23.0C90.2 24.2 90.3 25.4 90.4 26.7C90.5 27.9 90.6 29.1 90.7 30.3C90.7 31.6 90.7 32.8 90.7 34.0C90.7 35.2 90.6 36.4 90.6 37.7C90.5 38.9 90.4 40.1 90.4 41.3C90.3 42.6 90.4 43.8 90.2 45.0C90.1 46.2 89.9 47.4 89.5 48.5C89.0 49.6 88.3 50.7 87.5 51.5C86.7 52.3 85.6 53.1 84.5 53.5C83.5 54.0 82.4 54.1 81.0 54.2C79.7 54.3 78.0 54.1 76.5 54.0C75.0 53.9 73.5 53.8 72.0 53.7C70.5 53.6 69.0 53.5 67.5 53.4C66.0 53.3 64.5 53.2 63.0 53.2C61.5 53.1 60.0 53.2 58.5 53.2C57.0 53.2 55.5 53.3 54.0 53.4C52.5 53.5 51.0 53.6 49.5 53.7C48.0 53.8 46.5 54.0 45.0 54.1C43.5 54.1 42.0 54.2 40.5 54.3C39.0 54.3 37.5 54.3 36.0 54.3C34.5 54.3 33.0 54.3 31.5 54.2C30.0 54.2 28.3 54.3 27.0 54.2C25.6 54.1 24.6 54.0 23.5 53.5C22.4 53.1 21.3 52.4 20.4 51.6C19.5 50.8 18.7 49.8 18.2 48.7C17.7 47.6 17.5 46.3 17.3 45.1C17.2 43.8 17.3 42.6 17.4 41.3C17.4 40.1 17.5 38.9 17.6 37.7C17.8 36.4 17.9 35.2 18.0 34.0C18.2 32.8 18.3 31.6 18.4 30.3C18.5 29.1 18.6 27.9 18.7 26.7C18.7 25.4 18.7 24.2 18.7 23.0C18.7 21.8 18.6 20.6 18.6 19.3C18.5 18.1 18.4 16.9 18.4 15.7C18.3 14.4 18.1 13.2 18.2 12.0C18.3 10.8 18.4 9.7 18.8 8.6C19.3 7.6 20.0 6.6 20.8 5.8C21.6 5.0 22.6 4.3 23.6 3.9C24.7 3.5 25.7 3.3 27.0 3.2Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="3.62"/><path d="M18.1 12.8C19.4 12.7 20.9 12.8 22.3 12.8C23.8 12.8 25.2 12.7 26.7 12.6C28.1 12.6 29.6 12.5 31.0 12.4C32.4 12.3 33.9 12.3 35.3 12.2C36.8 12.2 38.2 12.2 39.7 12.2C41.1 12.2 42.6 12.2 44.0 12.3C45.4 12.3 46.9 12.3 48.3 12.3C49.8 12.3 51.2 12.3 52.7 12.2C54.1 12.2 55.6 12.1 57.0 12.0C58.4 11.9 59.9 11.7 61.3 11.6C62.8 11.5 64.2 11.3 65.7 11.2C67.1 11.1 68.7 10.9 70.1 11.0C71.5 11.1 72.9 11.3 74.2 11.9C75.4 12.5 76.7 13.4 77.5 14.5C78.4 15.5 79.1 16.8 79.5 18.1C79.9 19.3 79.9 20.6 79.9 22.0C80.0 23.4 79.8 25.0 79.7 26.4C79.7 27.9 79.7 29.4 79.7 30.9C79.7 32.4 79.7 33.9 79.7 35.3C79.8 36.8 79.8 38.3 79.8 39.8C79.8 41.3 79.8 42.7 79.7 44.2C79.7 45.7 79.6 47.2 79.5 48.7C79.5 50.1 79.4 51.6 79.3 53.1C79.3 54.6 79.2 56.1 79.2 57.6C79.2 59.0 79.3 60.6 79.3 61.9C79.2 63.3 79.2 64.5 78.9 65.7C78.5 66.9 77.9 68.1 77.1 69.1C76.3 70.1 75.2 71.1 74.0 71.7C72.8 72.3 71.5 72.6 70.1 72.8C68.7 72.9 67.1 72.8 65.7 72.8C64.2 72.8 62.8 72.7 61.3 72.6C59.9 72.6 58.4 72.5 57.0 72.4C55.6 72.3 54.1 72.3 52.7 72.2C51.2 72.2 49.8 72.2 48.3 72.2C46.9 72.2 45.4 72.2 44.0 72.3C42.6 72.3 41.1 72.3 39.7 72.3C38.2 72.3 36.8 72.3 35.3 72.2C33.9 72.2 32.4 72.1 31.0 72.0C29.6 71.9 28.1 71.7 26.7 71.6C25.2 71.5 23.8 71.3 22.3 71.2C20.9 71.1 19.4 71.2 18.1 71.0C16.8 70.9 15.6 70.8 14.5 70.4C13.4 70.0 12.3 69.4 11.4 68.6C10.5 67.8 9.6 66.8 9.0 65.7C8.4 64.6 8.1 63.4 7.9 62.0C7.7 60.6 7.8 59.0 7.7 57.6C7.7 56.1 7.7 54.6 7.7 53.1C7.7 51.6 7.7 50.1 7.7 48.7C7.8 47.2 7.8 45.7 7.8 44.2C7.8 42.7 7.8 41.3 7.7 39.8C7.7 38.3 7.6 36.8 7.5 35.3C7.5 33.9 7.4 32.4 7.3 30.9C7.3 29.4 7.2 27.9 7.2 26.4C7.2 25.0 7.1 23.3 7.3 21.9C7.5 20.5 7.8 19.2 8.4 18.0C9.0 16.9 10.0 15.8 11.0 15.0C12.0 14.2 13.2 13.6 14.4 13.2C15.5 12.9 16.7 12.8 18.1 12.8Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.7"/><circle cx="18.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="25.5" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><circle cx="33.0" cy="21" r="2.6" style="fill:none" stroke="currentColor" stroke-width="2.4"/><path d="M40.0 21.2C41.2 21.1 45.0 20.7 47.5 20.8C50.0 20.8 52.5 21.2 55.0 21.2C57.5 21.2 60.0 21.0 62.5 20.9C65.0 20.9 68.8 20.9 70.0 20.9" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M8.0 29.1C9.2 29.0 12.8 28.6 15.2 28.6C17.6 28.6 20.0 29.0 22.4 29.1C24.8 29.2 27.2 29.2 29.6 29.2C32.0 29.2 34.4 29.1 36.8 29.0C39.2 28.9 41.6 28.8 44.0 28.8C46.4 28.8 48.8 28.8 51.2 28.9C53.6 29.0 56.0 29.4 58.4 29.4C60.8 29.4 63.2 29.0 65.6 28.9C68.0 28.7 70.4 28.5 72.8 28.6C75.2 28.7 78.8 29.3 80.0 29.4" style="fill:none" stroke="currentColor" stroke-width="3.38"/><path d="M45 50H37M47.6 43.6L41.6 37.6M54 41V35" style="fill:none;stroke:var(--mkt)" stroke-width="4.5" /><path d="M54.0 50.0Q53.3 70.0 54.0 90.0Q58.4 85.3 63.3 81.3Q66.3 89.0 70.3 96.3Q73.9 94.4 77.7 93.1Q74.7 85.7 70.7 78.7Q76.8 78.4 83.0 79.0Q69.0 64.0 54.0 50.0Z" style="fill:var(--mkf)" stroke="currentColor" stroke-width="4.2"/></g></symbol></svg>
 <div id="app">
+  <div id="web">
   <div id="top">
     <div id="strip"><div id="tabs" role="tablist"></div><button type="button" id="newtab" title="New tab (⌘T)" aria-label="New tab (⌘T)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button></div>
     <div id="nav">
@@ -190,6 +243,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
       <div id="field"><span id="lock" aria-hidden="true"></span><input id="url" spellcheck="false" autocomplete="off" aria-label="Address" placeholder="Search or enter an address" role="combobox" aria-autocomplete="both" aria-controls="sug" aria-expanded="false"><span id="disp" aria-hidden="true"></span><span id="prog"></span></div>
       <span id="ro" hidden title="A run you watch: it keeps its own size and input"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>View only</span>
       <button type="button" id="agent" aria-label="Pause the agent (⌃⌥P)" title="Pause the agent (⌃⌥P)"><span class="dot"></span><span class="lbl">Agent working</span><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></svg></button>
+      <button type="button" class="nb" id="tbtn" hidden aria-pressed="false" title="Claude terminal (⌘J)" aria-label="Claude terminal (⌘J)" aria-controls="term"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button>
       <button type="button" class="nb" id="win" title="Open in a window (⌘⇧O)" aria-label="Open in a window (⌘⇧O)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></button>
       <button type="button" class="nb" id="keys" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts (⌘/)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
     </div>
@@ -203,6 +257,14 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
     <div id="notes"></div>
     <div id="acct"><button type="button" id="acctb" aria-haspopup="menu" aria-expanded="false" aria-controls="acctl"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.9-5.9M11 5l1.8 1.8"/></svg><span class="asp" aria-hidden="true"></span><span id="acctt">Sign in</span></button><div id="acctl" role="menu" aria-label="Saved accounts"></div></div>
   </div>
+  <button type="button" id="tstrip" aria-controls="term" aria-expanded="false" title="Open the Claude terminal (⌘J)"><span class="tl"><span class="tdot"></span>Claude</span><span id="tlines"></span><span class="tkey" aria-hidden="true">⌘J</span></button>
+  </div>
+  <hr id="tdiv" aria-orientation="vertical" aria-label="Terminal width" aria-controls="term" aria-valuenow="0" aria-valuemin="420" aria-valuemax="4000" tabindex="0">
+  <div id="tscrim"></div>
+  <aside id="term" aria-label="Claude terminal">
+    <div id="thd"><span class="tdot"></span><span class="tl">Claude</span><span id="tname"></span><button type="button" class="tb" id="tgho" title="Attach this session in a Ghostty window"><svg class="ic tic" aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg><span class="gl">Open in Ghostty</span></button><button type="button" class="tb" id="thide" title="Hide (⌘J)" aria-label="Hide the terminal (⌘J)"><svg class="ic tic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button></div>
+    <div id="tbody"><div id="xt"></div><div id="tcov" class="wait"><div class="cv"><span id="tct">Connecting</span><button type="button" class="btn" id="tretry" hidden>Retry</button></div></div></div>
+  </aside>
 </div>
 <div id="sug" role="listbox" aria-label="Suggestions"></div>
 <script>
@@ -232,7 +294,7 @@ function connect() {
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => { if (own) tx({ t: 'own' }); if (placed) { size(true); seen(true); } };
   ws.onmessage = (e) => (typeof e.data === 'string' ? msg(JSON.parse(e.data)) : frame(e.data));
-  ws.onclose = () => { gone = true; closeSheet(); agentState({ off: true }); $('field').classList.remove('loading'); cover('The session ended', 'ended'); ended(); };
+  ws.onclose = () => { gone = true; if (T.st) termState({ ...T.st, ended: true }); closeSheet(); agentState({ off: true }); $('field').classList.remove('loading'); cover('The session ended', 'ended'); ended(); };
 }
 
 // --- frames: one decode at a time, a newer frame replaces a waiting one ----------
@@ -292,7 +354,7 @@ let pageSent = '';
 function pageOut() {
   // before the hub's embed the bars are a full viewer's: the pane would size twice
   if (!embed || !placed || !view.w || !view.h) return;
-  const chrome = Math.max(0, $('app').clientHeight - stage.clientHeight);
+  const chrome = Math.max(0, $('web').clientHeight - stage.clientHeight);
   const m = { t: 'page', w: view.w, h: view.h, fixed, chrome };
   const j = JSON.stringify(m);
   if (j !== pageSent) { pageSent = j; hub(m); }
@@ -330,6 +392,7 @@ window.addEventListener('message', (e) => {
     if (Array.isArray(m.keys)) hubKeys = m.keys;
     document.documentElement.classList.toggle('tile', tile);
     document.documentElement.classList.toggle('bare', inPane);
+    termLayout();
     if (!inPane && wantUrl) { wantUrl = false; requestAnimationFrame(() => urlEl.focus()); }
     // a tile change mid-animation: wait for the pane to settle, so the run reflows once
     if (!placed || wasTile !== tile || wasZoom !== zoomW) { const first = !placed; placed = true; if (wasTile && !tile) tx({ t: 'cap', off: true }); size(first); }
@@ -337,6 +400,7 @@ window.addEventListener('message', (e) => {
   } else if (m.t === 'clip') live.clip(m.text);
   else if (m.t === 'focus') focusPage();
   else if (m.t === 'keys') toggleSheet();
+  else if (m.t === 'term') toggleTerm();
 });
 // the hub marks the pane the person works in
 addEventListener('pointerdown', () => hub({ t: 'focus' }), true);
@@ -351,7 +415,11 @@ function msg(m) {
       pageOut();
       needs(m.needs);
       signingAs(m.signing);
+      termState(m.term, m.termLines);
       return;
+    case 'term': return termState(m.term);
+    case 'term-line': T.lines = Array.isArray(m.lines) ? m.lines : []; return stripDraw();
+    case 'ghostty': return ghosttySaid(m);
     case 'tabs': drawTabs(m.tabs, m.overlay); return accounts(m.accounts);
     case 'signing': return signingAs(m.as);
     case 'needs': return needs(m.why);
@@ -510,7 +578,7 @@ $('agent').onclick = () => { pauseAgent(); focusPage(); };
 const KEYS = [
   ['Tabs', [['New tab', ['⌘', 'T']], ['Close tab', ['⌘', 'W']], ['Next tab', ['⌘', '⇧', ']'], ['⌃', 'Tab']], ['Previous tab', ['⌘', '⇧', '['], ['⌃', '⇧', 'Tab']], ['Tab 1 to 8', ['⌘', '1–8']], ['Last tab', ['⌘', '9']]]],
   ['Page', [['Address bar', ['⌘', 'L']], ['Back', ['⌘', '[']], ['Forward', ['⌘', ']']], ['Reload', ['⌘', 'R']]]],
-  ['Session', [['Pause or resume the agent', ['⌃', '⌥', 'P']], ['Open in a window', ['⌘', '⇧', 'O'], 'win'], ['Hide this view', ['⌘', '⇧', 'W']], ['Shortcuts', ['⌘', '/']]]],
+  ['Session', [['Pause or resume the agent', ['⌃', '⌥', 'P']], ['Open in a window', ['⌘', '⇧', 'O'], 'win'], ['Claude terminal: show or hide', ['⌘', 'J'], 'term'], ['Hide this view', ['⌘', '⇧', 'W']], ['Shortcuts', ['⌘', '/']]]],
 ];
 let sheet = null;
 function openSheet() {
@@ -527,6 +595,7 @@ function openSheet() {
     const g = document.createElement('div'); g.className = 'g'; g.textContent = group; grp.append(g);
     for (const [label, ...keys] of rows) {
       if (keys.at(-1) === 'win') { if (!canWindow) continue; keys.pop(); }
+      if (keys.at(-1) === 'term') { if (!T.st) continue; keys.pop(); }
       const r = document.createElement('div'); r.className = 'r';
       const l = document.createElement('span'); l.textContent = label;
       const k = document.createElement('span'); k.className = 'k';
@@ -709,6 +778,7 @@ function hotkey(e) {
   if (e.ctrlKey && !e.altKey && !e.metaKey && e.code === 'Tab') { stepTab(e.shiftKey ? -1 : 1); return true; }
   if (!cmd) return false;
   if (e.code === 'Slash') { toggleSheet(); return true; }
+  if (e.code === 'KeyJ' && !e.shiftKey) { toggleTerm(); return !!T.st; }
   if (e.shiftKey) {
     if (e.code === 'BracketRight') { stepTab(1); return true; }
     if (e.code === 'BracketLeft') { stepTab(-1); return true; }
@@ -798,11 +868,15 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (dlg) { if (e.key === 'Escape') { answer(false); e.preventDefault(); } return; }
+  if (termEl.contains(e.target) && termKey(e)) return;
   if (hotkey(e)) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 
 // --- input to the page ------------------------------------------------------------
-const focusPage = () => { if (!gone && !readOnly) sink.focus({ preventScroll: true }); };
+const focusPage = () => {
+  if (keysTo === 'term' && termOn() && T.live) { T.x.focus(); return; }
+  if (!gone && !readOnly) sink.focus({ preventScroll: true });
+};
 const pos = (e) => {
   const r = c.getBoundingClientRect(), z = zs();
   const vw = view.w || r.width, vh = view.h || r.height;
@@ -814,6 +888,7 @@ let moveRaf = 0, moveAt = null, down = 0;
 c.addEventListener('mousedown', (e) => {
   if (readOnly) return;
   closeMenu(-1);
+  keysTo = 'page';
   focusPage();
   down |= 1 << e.button;
   tx({ t: 'mouse', type: 'down', ...pos(e), button: BTN[e.button], clickCount: e.detail || 1 });
@@ -864,7 +939,7 @@ sink.addEventListener('paste', (e) => {
   e.preventDefault();
 });
 // a click on the stage that lands on nothing focusable gives the keys to the page
-stage.addEventListener('mousedown', (e) => { if (e.target === stage) focusPage(); });
+stage.addEventListener('mousedown', (e) => { if (e.target === stage) { keysTo = 'page'; focusPage(); } });
 window.addEventListener('focus', () => { if (!dlg && !sheet && document.activeElement !== urlEl && document.activeElement !== ov) focusPage(); });
 
 // --- <select>: headless paints no popup, so the page script sends the options --------
@@ -1020,6 +1095,189 @@ window.addEventListener('message', (e) => {
   tx({ t: 'overlay', m });
 });
 ov.addEventListener('blur', () => { ovKey = false; });
+
+// --- the Claude terminal (designs/2026-12-01-agent-task.md §The terminal in the hub) --------
+// Focus: a dock on the right; a bare pane or one under 900 px: the strip and a drawer. A pty only while it shows.
+const termEl = $('term'), xtEl = $('xt');
+const T = { st: null, lines: [], want: true, open: false, drawer: false, ws: null, going: false, x: null, fit: null, lib: null, sent: '', live: false, err: '', ghoT: 0 };
+/** where keys go: the page or the terminal; a click picks it, every focus path keeps it */
+let keysTo = 'page';
+const termOn = () => !!T.st && !readOnly && (T.drawer ? T.open : T.want);
+const ttx = (m) => { if (T.ws && T.ws.readyState === 1) T.ws.send(JSON.stringify(m)); };
+function termLib() {
+  T.lib ??= new Promise((ok, no) => {
+    const at = (f) => `/x/${f}?k=${encodeURIComponent(k)}`;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = at('xterm.css'); document.head.append(css);
+    const js = (f) => new Promise((y, n) => { const el = document.createElement('script'); el.src = at(f); el.onload = y; el.onerror = () => n(new Error(f)); document.head.append(el); });
+    js('xterm.js').then(() => js('fit.js')).then(ok, (e) => { T.lib = null; no(e); });
+  });
+  return T.lib;
+}
+function termState(st, lines) {
+  T.st = st && typeof st === 'object' && !readOnly ? st : null;
+  if (Array.isArray(lines)) T.lines = lines;
+  if (!T.st) { T.open = false; T.err = ''; }
+  termLayout();
+}
+function termLayout() {
+  const has = !!T.st, root = document.documentElement;
+  T.drawer = inPane || innerWidth < 900;
+  if (!T.drawer) T.open = false;
+  root.classList.toggle('term', has);
+  root.classList.toggle('tdrawer', has && T.drawer);
+  root.classList.toggle('tdock', has && !T.drawer && T.want);
+  root.classList.toggle('topen', has && T.drawer && T.open);
+  const ended = has && !!T.st.ended;
+  termEl.classList.toggle('tend', ended); $('tstrip').classList.toggle('tend', ended);
+  // no session to attach
+  $('tgho').disabled = ended;
+  $('tbtn').hidden = !has || T.drawer;
+  $('tbtn').setAttribute('aria-pressed', String(has && !T.drawer && T.want));
+  $('tstrip').setAttribute('aria-expanded', String(T.open));
+  $('tname').textContent = has ? T.st.name : '';
+  termEl.inert = !termOn();
+  if (termOn() && !ended) termConnect();
+  else { termDrop(); if (ended && termOn()) termCover('Claude ended', 'ended'); }
+  if (!termOn() && keysTo === 'term') { keysTo = 'page'; if (termEl.contains(document.activeElement)) focusPage(); }
+  stripDraw();
+}
+function stripDraw() {
+  const box = $('tlines');
+  const lines = T.st?.ended ? ['Claude ended'] : T.lines.length ? T.lines : ['Starting'];
+  box.replaceChildren(...lines.map((l) => { const el = document.createElement('span'); el.textContent = l; return el; }));
+  $('tstrip').title = `${lines.join('\n')}\n\nOpen the Claude terminal (⌘J)`;
+}
+function termCover(text, look) {
+  const el = $('tcov');
+  if (!text) { el.classList.add('hide'); termEl.classList.remove('tfail'); return; }
+  $('tct').textContent = text;
+  el.className = look || '';
+  termEl.classList.toggle('tfail', look === 'fail' || look === 'gone');
+  $('tretry').hidden = look !== 'fail';
+}
+function termMake() {
+  const x = new Terminal({
+    fontFamily: '"SF Mono", ui-monospace, Menlo, monospace', fontSize: 12, lineHeight: 1.2, cursorBlink: false,
+    macOptionIsMeta: true, scrollback: 0, drawBoldTextInBrightColors: false,
+    theme: { background: '#121215', foreground: '#e8e8ea', cursor: '#e8e8ea', cursorAccent: '#121215', selectionBackground: 'rgba(127,157,255,.35)' },
+  });
+  const fit = new FitAddon.FitAddon();
+  x.loadAddon(fit);
+  x.open(xtEl);
+  x.onData((d) => ttx({ t: 'in', d }));
+  // the wheel scrolls tmux's history (copy mode); xterm would send ↑↓ to Claude's input
+  let acc = 0, raf = 0;
+  x.attachCustomWheelEventHandler((e) => {
+    acc += e.deltaMode === 1 ? e.deltaY : e.deltaY / 18;
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; const n = Math.trunc(acc); if (n) { acc -= n; ttx({ t: 'scroll', n }); } });
+    e.preventDefault();
+    return false;
+  });
+  T.x = x; T.fit = fit;
+  new ResizeObserver(() => termFit()).observe(xtEl);
+}
+/** only a panel on screen sizes the pty: a hidden one would shrink the window Ghostty shows too */
+function termFit() {
+  if (!T.x || !termOn() || xtEl.clientWidth < 40 || xtEl.clientHeight < 20) return;
+  const d = T.fit.proposeDimensions();
+  if (!d || !(d.cols > 0) || !(d.rows > 0)) return;
+  if (d.cols !== T.x.cols || d.rows !== T.x.rows) T.x.resize(d.cols, d.rows);
+  const s = `${d.cols}x${d.rows}`;
+  if (s !== T.sent && T.ws && T.ws.readyState === 1) { T.sent = s; ttx({ t: 'size', c: d.cols, r: d.rows }); }
+}
+async function termConnect() {
+  if (T.ws || T.going || gone) return;
+  T.going = true; T.err = '';
+  termCover('Connecting', 'wait');
+  try { await termLib(); } catch { T.going = false; termCover('The terminal could not load: its files are missing from this install. Open in Ghostty still works.', 'gone'); return; }
+  T.going = false;
+  if (T.ws || !termOn() || gone) return;
+  if (!T.x) termMake(); else T.x.reset();
+  T.sent = ''; T.live = false;
+  const ws = new WebSocket(`ws://${location.host}/term?k=${encodeURIComponent(k)}`);
+  T.ws = ws;
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { if (T.ws === ws) termFit(); };
+  ws.onmessage = (e) => {
+    if (T.ws !== ws) return;
+    if (typeof e.data !== 'string') {
+      T.x.write(new Uint8Array(e.data));
+      if (!T.live) { T.live = true; termCover(null); if (keysTo === 'term') T.x.focus(); }
+      return;
+    }
+    try { const m = JSON.parse(e.data); if (m.t === 'err') T.err = String(m.why || ''); } catch {}
+  };
+  ws.onclose = () => {
+    if (T.ws !== ws) return;
+    T.ws = null;
+    if (T.err) termCover(`The terminal could not open: ${T.err}`, 'fail');
+    else termCover('Claude ended', 'ended');
+  };
+}
+function termDrop() { const ws = T.ws; T.ws = null; ws?.close(); }
+function toggleTerm(on) {
+  if (!T.st) return;
+  if (T.drawer) T.open = on ?? !T.open; else T.want = on ?? !T.want;
+  keysTo = termOn() ? 'term' : 'page';
+  termLayout();
+  if (termOn()) { if (T.live) T.x.focus(); } else focusPage();
+}
+// Open in Ghostty: the same session, a window behind the front app; the server opens it
+function ghosttySaid(m) {
+  const el = $('tgho').querySelector('.gl');
+  clearTimeout(T.ghoT);
+  const say = (t) => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = t; return; } el.style.opacity = '0'; setTimeout(() => { el.textContent = t; el.style.opacity = ''; }, 120); };
+  say(m.ok ? 'Opened in Ghostty' : 'Ghostty did not open');
+  if (!m.ok && m.why) $('tgho').title = m.why;
+  T.ghoT = setTimeout(() => { say('Open in Ghostty'); $('tgho').title = 'Attach this session in a Ghostty window'; }, 2000);
+}
+$('tgho').onclick = () => tx({ t: 'ghostty' });
+$('thide').onclick = () => toggleTerm(false);
+$('tbtn').onclick = () => toggleTerm();
+$('tstrip').onclick = () => toggleTerm(true);
+$('tscrim').addEventListener('mousedown', (e) => { e.preventDefault(); toggleTerm(false); });
+$('tretry').onclick = () => { T.err = ''; termDrop(); termConnect(); };
+termEl.addEventListener('mousedown', () => { keysTo = 'term'; });
+termEl.addEventListener('focusin', () => { keysTo = 'term'; });
+addEventListener('resize', () => termLayout());
+/** a key in the terminal: Claude's, but the hub's keys and ⌘J; ⌘C also sends the selection to the app's clipboard */
+function termKey(e) {
+  if (hubKey(e) || (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.code === 'KeyJ')) return false;
+  if (e.metaKey && e.code === 'KeyC' && T.x?.hasSelection()) tx({ t: 'term-copy', text: T.x.getSelection() });
+  return true;
+}
+// the divider: drag or ←→; the width is this viewer's own (localStorage)
+{
+  const div = $('tdiv'), app = $('app');
+  const setW = (w) => {
+    const max = app.clientWidth - 360, px = Math.round(Math.max(420, Math.min(max, w)));
+    termEl.style.setProperty('--tw', `${px}px`);
+    div.setAttribute('aria-valuenow', String(px));
+    return px;
+  };
+  try { const f = Number(localStorage.getItem('autobrowse.termW')); if (f > 0 && f < 1) termEl.style.setProperty('--tw', `${(f * 100).toFixed(2)}%`); } catch {}
+  const keep = (px) => { try { localStorage.setItem('autobrowse.termW', String(px / app.clientWidth)); } catch {} };
+  div.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    div.setPointerCapture(e.pointerId);
+    document.documentElement.classList.add('tdrag');
+    const right = app.getBoundingClientRect().right;
+    let px = 0;
+    const move = (ev) => { px = setW(right - ev.clientX); };
+    const up = () => {
+      div.removeEventListener('pointermove', move); div.removeEventListener('pointerup', up); div.removeEventListener('pointercancel', up);
+      document.documentElement.classList.remove('tdrag');
+      if (px) keep(px);
+    };
+    div.addEventListener('pointermove', move); div.addEventListener('pointerup', up); div.addEventListener('pointercancel', up);
+    e.preventDefault();
+  });
+  div.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    keep(setW(termEl.offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24)));
+    e.preventDefault(); e.stopPropagation();
+  });
+}
 
 // --- the app's clipboard answer (live_mac: clip-read) ------------------------------------
 window.live = { clip: (text) => { if (text) tx({ t: 'text', text }); } };

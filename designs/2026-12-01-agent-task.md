@@ -46,14 +46,35 @@ William, 12-01: "a task requires a browser and a claude session ... headed sessi
 
 ## The terminal in the hub
 
-- **Bridge.** The task child runs `tmux attach -t task-<id>` in a pty (`node-pty`, the pty that VS Code uses). It sends bytes to the hub over the run's existing hub link and takes keys back. A second attach (Ghostty) shares the same session.
-- **Render.** `@xterm/xterm` in `assets/live-view/hub.html` (the terminal VS Code and most web IDEs use). Vendored into the bundle, as the hub's other pages are.
-- **Focus layout.** The terminal docks on the right of the Chrome pane: 40% of the width, at least 420 px. A drag on the divider resizes it. ⌘J hides or shows it.
-- **Split and Grid.** Each pane shows a 2-line strip under the Chrome view: Claude's last line. A click opens the full terminal as a right drawer over that pane.
-- **Keys.** While the terminal has focus, every key goes to Claude, except the hub keys (⌘\\, ⌃⌘1–3, ⌘⌥ arrows, ⌘J).
+- **Bridge.** The live view's own server (`src/browser/live-term.ts`, on `src/browser/live-view.ts`) takes a `/term` WebSocket, with the viewer's secret, Host and Origin checks. Each open panel gets its own `tmux -u attach -t =task-<id>` in a pty (`node-pty`, the pty that VS Code uses). Bytes go out as binary frames; keys, size, scroll and copy come back as JSON. A second attach (Ghostty) shares the same session.
+- **Render.** `@xterm/xterm` and `@xterm/addon-fit` in `assets/live-view/viewer.html`: the page in each hub pane. The server serves both files from `node_modules`, and loads them only when the session has a terminal.
+- **Focus layout.** The terminal docks on the right of the Chrome view: 40% of the width, at least 420 px. A drag on the divider resizes it. ⌘J hides or shows it.
+- **Split and Grid.** Each pane shows a 2-line strip under the Chrome view: Claude's last lines, from `tmux capture-pane` on the server (no pty for a strip). A click or ⌘J opens the full terminal as a right drawer over that pane. A Focus pane under 900 px wide does the same.
+- **Keys.** While the terminal has focus, every key goes to Claude, except the hub keys (⌘\\, ⌃⌘1–3, ⌘⌥ arrows, ⌘⇧↩, ⌘⇧T, ⌘⇧P) and ⌘J. ⌘C with a selection copies it.
+- **Scroll.** The wheel scrolls tmux's history (copy mode), never Claude's input history. The next key leaves copy mode first.
+- **Size.** Only a panel on screen sends its size. A hidden panel closes its pty, so it never shrinks the window that Ghostty also shows.
+- **Look.** The panel stays dark in both looks: Claude Code's default theme is dark. tmux's status line is off for the task session.
 - **Demo.** The film records the Chrome pane and the terminal side by side.
 
-The hub UI goes through the `ui-design` skill when it is built: a shot per state, light and dark.
+Precedent: PT-22, Cursor's agent panel to the right of the work.
+
+### States: the terminal panel
+
+| State | What shows | Enters on | Next states | Motion out |
+|---|---|---|---|---|
+| No terminal | the viewer as today; no nav button, no strip | a session with no task; a watched run (read-only) | connecting | instant: nothing to leave |
+| Connecting | dock or drawer frame, header, "Connecting" in the body | the server's `term` message; the panel opens | live, failed | the cover fades out, 150 ms |
+| Live | Claude's screen; header: Claude, `task-<id>`, Open in Ghostty, Hide | the first bytes | hidden, ended, failed, scrolled | instant |
+| Scrolled | tmux history with its line count, top right | a wheel up | live (a key or a wheel to the bottom) | instant: tmux draws it |
+| Hidden (Focus) | no dock; the nav button off | ⌘J, Hide, the nav button | connecting | instant: a width change animated would resize Chrome's page each frame (MO-4) |
+| Strip (Split, Grid, under 900 px) | 2 lines under the stream: a dot, "Claude", the last lines | the pane becomes bare or narrow | drawer, no terminal | instant: text changes about once a second (MV-1) |
+| Drawer | the panel over the right of the pane, a scrim on the rest | a click on the strip; ⌘J | strip (⌘J, the scrim, Hide) | slides in from the right, 200 ms out-expo; out 160 ms |
+| Dragging | the divider in the ring color; the panel follows the pointer | a press on the divider | live | instant: follows the pointer |
+| Failed | "The terminal could not open" and the reason, with Open in Ghostty | node-pty missing; tmux refused | connecting (Retry) | fades, 150 ms |
+| Ended | "Claude ended" on a dimmed screen; Open in Ghostty disabled | the pty exits; the tmux session is gone | no terminal | fades in, 150 ms |
+| Ghostty asked | the button reads "Opened in Ghostty" for 2 s | a click on Open in Ghostty | live | text cross-fade, 120 ms |
+
+Controls (SV-5): the nav button, Hide and Open in Ghostty use the viewer's `.nb` states (hover fill, focus ring, disabled at .35). The divider: hover and drag show the ring color. The strip: hover fill, focus ring.
 
 ## The task
 
@@ -117,7 +138,7 @@ Recommend A. B is cheaper and guards the act, but its runs skip the pool counts 
 autobrowse:
 1. `autobrowse task`: zod on stdin, the start mark, the explore session with the live view, the tmux session with Claude, the budget timer, the result file, the exit table, `wren:result` last.
 2. `autobrowse cmd finish {status, output}` and `autobrowse cmd human "<reason>"` (the toast and the hub's Needs you row).
-3. The hub terminal: the pty bridge on the run's hub link (`node-pty`), `@xterm/xterm` in `hub.html`, the Focus dock, the Split and Grid strip, ⌘J, "Open in Ghostty".
+3. The hub terminal: the pty bridge on the live view's socket (`node-pty`), `@xterm/xterm` in `viewer.html`, the Focus dock, the Split and Grid strip, ⌘J, "Open in Ghostty".
 4. `ProfileBusy` → exit 75.
 
 wren:
@@ -195,3 +216,14 @@ None. Pool size 1 and a Claude Code session in tmux are decided.
   - tmux 3.8 is on this Mac.
   - The CLI loads autobrowse's env file, which holds an Anthropic API key; Claude Code then asks "use this API key?" and waits. The run script unsets every `ANTHROPIC_*` name, so William's login runs the task.
   - Smoke, 2026-12-01: site `scratch-smoke`, example.com, "read the page title and finish with it": `done`, output `{"title":"Example Domain"}`, exit 0, in about 40 s. A retry of the first run (`JOB_ATTEMPT=2`, mark on disk) ended `needs-human` and opened no Chrome. After each: no tmux session, no browser, no explore token.
+- 2026-12-01: build step 2 (the hub terminal). What the doc had wrong, and the fix:
+  - The bridge rides the live view's own server (`/term` upgrade, same secret, Host and Origin checks), not the hub link: the hub only frames each viewer, and the viewer already owns the session's socket.
+  - The terminal renders in `viewer.html`, not `hub.html`: each hub pane is a viewer. `hub.html` only forwards ⌘J to the current pane.
+  - xterm sends the wheel as ↑↓ to Claude's input. The wheel now drives tmux copy mode (`copy-mode -e`, `scroll-up`); the next key, or closing the panel, leaves it.
+  - The Split strip reads `tmux capture-pane` once a second, only while a viewer looks: no pty per strip.
+  - `node-pty` is an optionalDependency. Its prebuilt `spawn-helper` ships with no exec bit ("posix_spawnp failed"); `loadPty` sets it on first use. With no node-pty, the panel shows the reason and Open in Ghostty still works.
+  - A watched run (read-only) gets no terminal: `/term` answers 403 and `/x/*` 404.
+  - Ended: Open in Ghostty is disabled (no session to attach).
+  - A gone session: the server checks `has-session` before attach, so tmux's "can't find session" never lands on the panel.
+  - Fresh-eye review: 11 findings. Fixed: the tmux error under the Ended cover, the blue dot on Failed, the black row band (xterm.css paints its viewport #000), Retry on missing files. Kept: 44 px touch targets and a chevron in place of ⌘J (the hub is a desktop app; 390 is a narrow pane, not a phone), the 1 px ring-colored divider while dragging (a splitter, not a side stripe), one Hide icon in dock and drawer (one action), the strip in the viewer's look, Connecting as one word (under a second).
+  - Proof: headless Chromium shots per state at 390 and 1280, light and dark, on a real live view and a real Claude Code session; a WebKit pass typed into Claude, toggled ⌘J and copied a selection to the app's clipboard. Not proven: that Ghostty opens behind the front app (`open -g`); the test never launches it. The film (Demo) is not built.
