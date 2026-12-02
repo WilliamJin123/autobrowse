@@ -218,6 +218,7 @@ describe("recordBrowser", () => {
     expect(clicks[0]?.screenshot).toMatch(/^screenshots\/\d{4}\.png$/);
     expect(kinds.indexOf("pause")).toBeLessThan(kinds.indexOf("resume"));
     expect(await readFile(join(dir, clicks[0]?.screenshot ?? ""))).toBeTruthy();
-    expect(rec.trace).toBe("trace.zip");
+    // no trace on Chrome: it breaks passkeys there (src/browser/doc-scripts.ts)
+    expect(rec.trace).toBeNull();
   });
 });

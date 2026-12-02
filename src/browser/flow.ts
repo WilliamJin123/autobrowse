@@ -29,6 +29,7 @@ import { currentCall, currentReach, markBanned, markReached, markSubmitted } fro
 import { banHit } from "./ban-signals.js";
 import { type CaptchaOutcome, solveCaptcha } from "./captcha/index.js";
 import { cardMask } from "./card-mask.js";
+import { startTrace } from "./doc-scripts.js";
 import { collectWhenIdle } from "./driver-memory.js";
 import { filmStep, handsLog } from "./film.js";
 import { flowKey } from "./fixes.js";
@@ -320,16 +321,13 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           // Tracing is best effort: a CDP-attached context may refuse it. Never
           // in the person's own browser: it would film their other tabs. A filmed
           // session's frames are the film's: Playwright has one screencast per page, its first client sets the size.
-          // One trace per context: a joined read records none.
+          // One trace per context: a joined read records none. None on Chrome: it breaks passkeys (doc-scripts.ts).
           const tracing =
             lease.owner &&
             flow.trace !== false &&
             !flow.secret &&
             !session.shared &&
-            (await session.context.tracing
-              .start({ screenshots: !session.filmed, snapshots: true })
-              .then(() => true)
-              .catch(() => false));
+            (await startTrace(session.context, { screenshots: !session.filmed, snapshots: true }));
           let signingIn = false;
           // a sign-in that worked in this run: authbridge saves the profile when the run ends ok
           let signedIn = false;

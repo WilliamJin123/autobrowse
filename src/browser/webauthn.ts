@@ -88,8 +88,11 @@ export function virtualAuthenticator(
       }
       attached.set(page, { cdp, authenticatorId });
       page.once("close", () => attached.delete(page));
-    } catch {
+    } catch (err) {
       // Not Chromium, or the page went away: the native path stays.
+      const why = err instanceof Error ? err.message.split("\n")[0] : String(err);
+      if (!/only available in Chromium|closed/i.test(why ?? ""))
+        console.error(`autobrowse: passkey device not attached: ${why}`);
     }
   };
   for (const page of context.pages()) void attach(page);

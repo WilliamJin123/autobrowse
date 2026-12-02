@@ -1276,6 +1276,7 @@ const pidOf = (ctx: BrowserContext): Promise<number> => {
       const r = (await s.send("SystemInfo.getProcessInfo")) as {
         processInfo: Array<{ type: string; id: number }>;
       };
+      // biome-ignore lint/plugin: a browser session, not a page session
       await s.detach().catch(() => undefined);
       return r.processInfo.find((x) => x.type === "browser")?.id ?? 0;
     })().catch(() => 0);

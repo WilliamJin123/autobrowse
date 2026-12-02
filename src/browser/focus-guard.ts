@@ -222,5 +222,6 @@ export async function markNewTargets(
     if (e.targetInfo.type === "page" && e.targetInfo.openerId) mark();
   });
   await s.send("Target.setDiscoverTargets", { discover: true });
+  // biome-ignore lint/plugin: a browser session, not a page session
   return () => s.detach().catch(() => undefined);
 }

@@ -5,6 +5,7 @@
  * after a navigation and under Trusted Types.
  */
 import type { BrowserContext, ElementHandle, Frame, Locator, Page } from "playwright";
+import { runInEveryDocument } from "./doc-scripts.js";
 import { PAGE_FNS, type PageFns } from "./page-world.gen.js";
 
 type Key = keyof PageFns;
@@ -105,13 +106,14 @@ export function pageScript<K extends On<"page">>(key: K, ...rest: Rest<K>): stri
   return `(${PAGE_FNS[key].src})(${arg === undefined ? "" : JSON.stringify(arg)})`;
 }
 
-/** Run page function `key` in every document the page or context loads from now on. */
+/** Run page function `key` in the open document and every one the page or context loads after it. */
 export function pageInit<K extends On<"page">>(
   target: Page | BrowserContext,
   key: K,
   ...rest: Rest<K>
-): ReturnType<Page["addInitScript"]> {
-  return target.addInitScript(pageScript(key, ...rest));
+): Promise<void> {
+  // never addInitScript: patchright then rewrites every document (WA-1525, doc-scripts.ts)
+  return runInEveryDocument(target, { isolated: `${pageScript(key, ...rest)};` });
 }
 
 /**

@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserContext, CDPSession, Page } from "playwright";
+import { pageCdp } from "./page-cdp.js";
 import { tabFocusOf } from "./tab-focus.js";
 
 export interface OwnTab {
@@ -95,16 +96,13 @@ export async function reapTabs(
  * same moment never hands us its page. A context without CDP gets a plain tab, `from` kept in front.
  */
 export async function backgroundPage(context: BrowserContext, from: Page): Promise<Page> {
-  let cdp: CDPSession | null = null;
   let page: Page;
   try {
-    cdp = await context.newCDPSession(from);
+    const cdp = await pageCdp(from);
     page = (await backgroundTab(context, cdp, 16_000, { sameWindow: true })).page;
   } catch {
     page = await context.newPage();
     await from.bringToFront().catch(() => undefined);
-  } finally {
-    await cdp?.detach().catch(() => undefined);
   }
   // a read tab: visible to its page, and its acts leave the agent's tab in front
   await tabFocusOf(context)?.worker(page);
@@ -151,10 +149,6 @@ export async function backgroundTab(
 }
 
 async function targetOf(page: Page): Promise<string> {
-  const s = await page.context().newCDPSession(page);
-  try {
-    return (await s.send("Target.getTargetInfo")).targetInfo.targetId;
-  } finally {
-    await s.detach().catch(() => undefined);
-  }
+  const s = await pageCdp(page);
+  return (await s.send("Target.getTargetInfo")).targetInfo.targetId;
 }

@@ -3,10 +3,10 @@
  * person can see where a site moved (a new bot check, a renamed button)
  * without running it again. Per step: what it meant to do, where it was, how
  * it went, a screenshot with every field masked, and the redacted aria tree.
- * The run's Playwright trace is kept too, success or not:
- * `npx playwright show-trace <dir>/trace.zip` replays each click. The trace
- * holds what was typed, so it stays on the machine (`shots push` skips it);
- * the shots and steps ship.
+ * Firefox and WebKit also keep the Playwright trace (`trace.zip`, replay with
+ * `npx playwright show-trace`); Chrome keeps none: it breaks passkeys
+ * (doc-scripts.ts). The trace holds what was typed, so it stays on the
+ * machine (`shots push` skips it); the shots and steps ship.
  *
  * On for the flows `WATCH_FLOWS` names: `all`, a site (`cloudflare`), or one
  * flow (`cloudflare/login`), comma separated. Off by default: a screenshot

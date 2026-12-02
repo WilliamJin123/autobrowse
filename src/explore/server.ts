@@ -40,6 +40,7 @@ import { cardMask, cardShown } from "../browser/card-mask.js";
 import { cleanStrings } from "../browser/clean-text.js";
 import { CodeFailed, type CodeStore, planScope, runCode } from "../browser/code.js";
 import { dialogsOf, watchDialogs } from "../browser/dialogs.js";
+import { runInEveryDocument } from "../browser/doc-scripts.js";
 import { fetchFile } from "../browser/download.js";
 import { watchDownloads } from "../browser/downloads.js";
 import { collectWhenIdle, holdCollect } from "../browser/driver-memory.js";
@@ -184,7 +185,7 @@ import {
   RECURRING,
 } from "../money/wallet.js";
 import { type RawAction, redactRaw } from "../recorder/browser.js";
-import { BINDING, OBSERVER_SCRIPT } from "../recorder/observer.js";
+import { OBSERVER_SCRIPT, PAGE_ERRORS_SCRIPT } from "../recorder/observer.js";
 import {
   looksLikeSecretField,
   looksLikeSecretValue,
@@ -1186,10 +1187,12 @@ async function serve(
   // While paused, the page reports what a person does (the recorder's
   // observer), so hand-done steps sit in the same journal as the
   // commands. Un-paused, commands journal themselves and the DOM is quiet.
-  await page
-    .context()
-    .exposeBinding(BINDING, (src, raw: RawAction) => {
-      if (raw.kind === "pageerror") return pageErrors.push(raw, src.page.url());
+  await runInEveryDocument(page.context(), {
+    isolated: OBSERVER_SCRIPT,
+    main: PAGE_ERRORS_SCRIPT,
+    onReport: (value, from) => {
+      const raw = value as RawAction;
+      if (raw.kind === "pageerror") return pageErrors.push(raw, from.url());
       if (!byHand()) return;
       // the agent's own late events (a fill's change) are not the person's
       if (steer.paused()) {
@@ -1197,16 +1200,10 @@ async function serve(
       } else helpedActs++;
       runHandActs++;
       // before the redaction: the held value goes nowhere but the store
-      heldFrom(raw, src.page);
+      heldFrom(raw, from);
       journal(redactRaw(raw));
-    })
-    .catch(() => undefined);
-  await page
-    .context()
-    .addInitScript(OBSERVER_SCRIPT)
-    .catch(() => undefined);
-  // The document already open predates the init script: hook it once, here.
-  await inPage(page, OBSERVER_SCRIPT).catch(() => undefined);
+    },
+  }).catch(() => undefined);
   // A load between commands is a person's only when they also acted (a slow redirect is not).
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;

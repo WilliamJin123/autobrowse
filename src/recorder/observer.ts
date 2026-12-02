@@ -1,8 +1,8 @@
 /**
- * Runs inside the page. Reports clicks, inputs, selects, Enter presses and
- * submits to Node through `window.__autobrowse(action)`, each with locator
- * hints computed from the DOM at that moment. Plain JS in a string: it is
- * injected with `addInitScript` and must not depend on this bundle.
+ * Runs inside the page, in a world of its own (`runInEveryDocument`). Reports clicks,
+ * inputs, selects, Enter presses and submits to Node through `report(action)`, each with
+ * locator hints computed from the DOM at that moment. Plain JS in a string: it must not
+ * depend on this bundle.
  *
  * An event from inside a shadow root reaches the document retargeted to its
  * host, so the element is the composed path's first. `change` never leaves a
@@ -10,8 +10,6 @@
  * are kept from `input` and recorded when the field loses focus or Enter is
  * pressed in it.
  */
-export const BINDING = "__autobrowse";
-
 /**
  * The locator hints of one element, as plain JS in a string: the observer
  * and explore's `marks` both run it, so a mark replays as a recorded act does.
@@ -48,12 +46,11 @@ export const HINTS_JS = `
 `;
 
 export const OBSERVER_SCRIPT = `
-// No guard global: a page can read any name on window (WA-1141). Callers run it once per document.
 (() => {
   ${HINTS_JS}
   const at = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
   const interactive = (el) => el.closest('button, a, input, select, textarea, [role], [onclick], label, summary') || el;
-  const send = (a) => { try { window.${BINDING}(a); } catch (e) {} };
+  const send = (a) => { try { report(a); } catch (e) {} };
   let typing = null;
   const flush = () => {
     if (!typing) return;
@@ -106,12 +103,20 @@ export const OBSERVER_SCRIPT = `
     if (!(el instanceof Element)) return;
     send({ kind: 'submit', target: hints(el) });
   }, true);
-  // Uncaught errors (bubble phase: script errors only, not failed images). Patchright keeps
-  // CDP Runtime off, so Playwright's pageerror never fires; a listener is invisible to the page.
+})();
+`;
+
+/**
+ * The page's uncaught errors: they fire only in the page's own world, so this part runs
+ * there (`runInEveryDocument`'s `main`). Bubble phase: script errors only, not failed images.
+ * Patchright keeps CDP Runtime off, so Playwright's pageerror never fires.
+ */
+export const PAGE_ERRORS_SCRIPT = `
+(() => {
   const thrown = (message, stack) =>
-    send({ kind: 'pageerror', message: String(message).slice(0, 500), stack: String(stack || '').split('\\n').slice(1, 5).map((l) => l.trim()).join('\\n') });
-  window.addEventListener('error', (e) => thrown(e.error ? (e.error.name + ': ' + e.error.message) : e.message, e.error && e.error.stack));
-  window.addEventListener('unhandledrejection', (e) => {
+    report({ kind: 'pageerror', message: String(message).slice(0, 500), stack: String(stack || '').split('\\n').slice(1, 5).map((l) => l.trim()).join('\\n') });
+  addEventListener('error', (e) => thrown(e.error ? (e.error.name + ': ' + e.error.message) : e.message, e.error && e.error.stack));
+  addEventListener('unhandledrejection', (e) => {
     const r = e.reason;
     thrown('unhandled rejection: ' + (r && r.message ? (r.name + ': ' + r.message) : String(r)), r && r.stack);
   });

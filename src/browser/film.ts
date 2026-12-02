@@ -25,6 +25,7 @@ import {
   startMaskSampler,
 } from "./film-mask.js";
 import type { HandEvent, HandsLog } from "./human/index.js";
+import { pageCdp } from "./page-cdp.js";
 
 export interface FilmOptions {
   /** The take folder. */
@@ -415,19 +416,15 @@ const innerSize = (page: Page) => page.evaluate<[number, number]>("[innerWidth, 
 async function fitWindow(page: Page, size: FilmOptions["size"]): Promise<void> {
   const [w, h] = await innerSize(page);
   if (w === size.width && h === size.height) return;
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget");
-    await cdp.send("Browser.setWindowBounds", {
-      windowId,
-      bounds: {
-        width: (bounds.width ?? w) + size.width - w,
-        height: (bounds.height ?? h) + size.height - h,
-      },
-    });
-  } finally {
-    await cdp.detach().catch(() => undefined);
-  }
+  const cdp = await pageCdp(page);
+  const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget");
+  await cdp.send("Browser.setWindowBounds", {
+    windowId,
+    bounds: {
+      width: (bounds.width ?? w) + size.width - w,
+      height: (bounds.height ?? h) + size.height - h,
+    },
+  });
   for (let i = 0; i < 20; i++) {
     const [w2, h2] = await innerSize(page);
     if (w2 === size.width && h2 === size.height) return;

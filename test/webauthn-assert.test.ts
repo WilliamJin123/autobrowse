@@ -3,7 +3,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startTrace } from "../src/browser/doc-scripts.js";
+import { pageCdp } from "../src/browser/page-cdp.js";
 import { type PasskeyRecord, virtualAuthenticator } from "../src/browser/webauthn.js";
+import { windowBounds } from "../src/browser/window-bounds.js";
 
 /** A P-256 passkey for `rpId`, as CDP takes it. */
 const passkey = (rpId: string, owner: string): PasskeyRecord => {
@@ -22,6 +25,15 @@ const passkey = (rpId: string, owner: string): PasskeyRecord => {
     owner,
   };
 };
+
+/** Whether the page's stored key still signs. */
+const signs = (page: import("playwright").Page) =>
+  page.evaluate(async () => {
+    const c = await navigator.credentials
+      .get({ publicKey: { challenge: new Uint8Array(32), rpId: "localhost", timeout: 2_000 } })
+      .catch((e: Error) => e.name);
+    return typeof c === "string" ? c : "ok";
+  });
 
 describe("the stand-in passkey device", () => {
   let browser: Browser;
@@ -66,6 +78,23 @@ describe("the stand-in passkey device", () => {
     await expect.poll(signed, { timeout: 5_000 }).toBe("ok");
     await expect.poll(() => told.length).toBeGreaterThan(0);
     expect(told[0]).toMatchObject({ credentialId: key.credentialId, owner: "google@ops" });
+    await context.close();
+  });
+
+  it("keeps its keys through page CDP use; a page session's detach would drop them (WA-1525)", async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    virtualAuthenticator(context, [passkey("localhost", "npm")]);
+    await page.goto(url);
+    await expect.poll(() => signs(page), { timeout: 5_000 }).toBe("ok");
+    await windowBounds(page);
+    await (await pageCdp(page)).send("Page.getLayoutMetrics");
+    expect(await startTrace(context, { screenshots: false, snapshots: false })).toBe(false);
+    await page.reload();
+    expect(await signs(page)).toBe("ok");
+    // the control: what page-cdp.ts exists to stop
+    await (await context.newCDPSession(page)).detach();
+    expect(await signs(page)).not.toBe("ok");
     await context.close();
   });
 });

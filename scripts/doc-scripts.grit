@@ -1,0 +1,24 @@
+// Guard (WA-1525): patchright rewrites every document once a context holds its init script,
+// binding or trace, and Chrome then refuses passkeys. Only src/browser/doc-scripts.ts installs them;
+// src/browser/live-view.ts keeps its own raw CDP world (it evaluates in it by context id).
+language js
+
+or {
+  `$obj.$m($args)` where {
+    $m <: r"^(?:addInitScript|exposeBinding|exposeFunction)$",
+    register_diagnostic(span=$m, message="Scripts in every document go through runInEveryDocument (src/browser/doc-scripts.ts).", severity="error")
+  },
+  `$obj.tracing.start($args)` as $t where {
+    register_diagnostic(span=$t, message="Traces go through startTrace (src/browser/doc-scripts.ts): none on Chrome.", severity="error")
+  },
+  or {
+    `$obj.send($method, $args)`,
+    `$obj?.send($method, $args)`
+  } where {
+    $method <: or {
+      `"Runtime.addBinding"`,
+      `"Page.addScriptToEvaluateOnNewDocument"`
+    },
+    register_diagnostic(span=$method, message="Scripts in every document go through runInEveryDocument (src/browser/doc-scripts.ts).", severity="error")
+  }
+}

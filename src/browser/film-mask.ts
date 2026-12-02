@@ -5,6 +5,7 @@
  * is boxed whole. Design: designs/2026-10-24-film.md §Film mask.
  */
 import type { CDPSession, ElementHandle, Frame, Page } from "playwright";
+import { pageCdp } from "./page-cdp.js";
 
 export interface MaskTerms {
   /** Lower case, one space: matched inside a value or a text. */
@@ -187,7 +188,7 @@ export async function startMaskSampler(
   everyMs = MASK_EVERY_MS,
 ): Promise<{ stop(): Promise<MaskSample[]> }> {
   const context = page.context();
-  const main = await context.newCDPSession(page);
+  const main = await pageCdp(page);
   const expression = scanSource(terms);
   const own = new Map<Frame, CDPSession | null>();
   const frameKeys = new WeakMap<Frame, string>();
@@ -310,6 +311,7 @@ export async function startMaskSampler(
       ?.dispose()
       .catch(() => undefined);
     owners.delete(f);
+    // biome-ignore lint/plugin: out-of-process frame sessions, not a page session
     void own
       .get(f)
       ?.detach()
@@ -342,8 +344,8 @@ export async function startMaskSampler(
         samples.push(await sample().catch(() => ({ t: Date.now(), els: [], gaps: [] })));
       page.off("framedetached", onDetach);
       await Promise.all([...owners.values()].map((h) => h?.dispose().catch(() => undefined)));
+      // biome-ignore lint/plugin: out-of-process frame sessions, not a page session
       await Promise.all([...own.values()].map((s) => s?.detach().catch(() => undefined)));
-      await main.detach().catch(() => undefined);
       return samples;
     },
   };

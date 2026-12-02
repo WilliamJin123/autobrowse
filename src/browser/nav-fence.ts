@@ -20,6 +20,7 @@
 import type { BrowserContext, CDPSession, Page } from "playwright";
 import { NetRefused } from "../reach/net-guard.js";
 import type { FenceHops } from "./engines.js";
+import { pageCdp } from "./page-cdp.js";
 
 export type HostRule = (host: string) => boolean;
 
@@ -66,8 +67,8 @@ export async function fenceNavigations(
   const first = context.pages()[0];
   if (
     first &&
-    !(await context.newCDPSession(first).then(
-      (c) => c.detach().then(() => true),
+    !(await pageCdp(first).then(
+      () => true,
       () => false,
     ))
   ) {
@@ -159,9 +160,8 @@ async function fenceBrowser(
   const browser = context.browser();
   const first = context.pages()[0];
   if (!browser || !first) return false;
-  const own = await context.newCDPSession(first);
+  const own = await pageCdp(first);
   const { targetInfo } = await own.send("Target.getTargetInfo");
-  await own.detach().catch(() => undefined);
   const scope = targetInfo.browserContextId;
   const cdp = await browser.newBrowserCDPSession();
   // page targets: ours = judged; another context's = passed; not a page target = an iframe
@@ -183,6 +183,7 @@ async function fenceBrowser(
   });
   await refresh();
   await cdp.send("Fetch.enable", DOCUMENTS);
+  // biome-ignore lint/plugin: a browser session, not a page session
   context.on("close", () => void cdp.detach().catch(() => undefined));
   return true;
 }

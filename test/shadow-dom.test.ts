@@ -1,7 +1,8 @@
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
+import { runInEveryDocument } from "../src/browser/doc-scripts.js";
 import { snapshotPage } from "../src/browser/repair.js";
-import { BINDING, OBSERVER_SCRIPT } from "../src/recorder/observer.js";
+import { OBSERVER_SCRIPT } from "../src/recorder/observer.js";
 
 /** A web component's controls in an open shadow root, a composer div, and a plain button. */
 const PAGE = `<button>Light</button><x-card></x-card>
@@ -32,10 +33,10 @@ describe("shadow roots and editable divs", () => {
     try {
       const page = await browser.newPage();
       const seen: Array<{ kind: string; target: { name: string | null }; value?: string }> = [];
-      await page.exposeBinding(BINDING, (_s, a) => {
-        seen.push(a);
+      await runInEveryDocument(page, {
+        isolated: OBSERVER_SCRIPT,
+        onReport: (a) => seen.push(a as (typeof seen)[number]),
       });
-      await page.addInitScript(OBSERVER_SCRIPT);
       await page.goto(`data:text/html,${encodeURIComponent(PAGE)}`);
       await page.getByRole("button", { name: "Shadow Save" }).click();
       await page.getByPlaceholder("Shadow field").fill("abc");

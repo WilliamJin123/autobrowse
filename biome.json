@@ -69,6 +69,7 @@
         "src/**",
         "!src/page/**",
         "!src/browser/page-world.ts",
+        "!src/browser/doc-scripts.ts",
         "!src/**/*.test.ts",
         "!src/authbridge/snapshot.ts",
         "!src/browser/article.ts",
@@ -129,6 +130,19 @@
         "!src/workflows/signup-reddit/index.ts"
       ],
       "plugins": ["./scripts/page-world.grit"]
+    },
+    {
+      "includes": [
+        "src/**",
+        "!src/browser/doc-scripts.ts",
+        "!src/browser/live-view.ts",
+        "!src/**/*.test.ts"
+      ],
+      "plugins": ["./scripts/doc-scripts.grit"]
+    },
+    {
+      "includes": ["src/**", "!src/page/**", "!src/**/*.test.ts"],
+      "plugins": ["./scripts/cdp-detach.grit"]
     }
   ]
 }

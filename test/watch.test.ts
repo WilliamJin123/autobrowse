@@ -44,7 +44,7 @@ describe("watched flows", () => {
     { pace: null },
   );
 
-  it("writes every step with a masked shot and aria, and keeps the trace when it works", async () => {
+  it("writes every step with a masked shot and aria, and no trace on Chrome", async () => {
     const url = await ready;
     const pay = defineFlow<undefined, void>({
       site: "scratch",
@@ -75,7 +75,8 @@ describe("watched flows", () => {
       "4242",
     );
     expect(existsSync(join(run as string, steps[2]?.shot as string))).toBe(true);
-    expect(existsSync(join(run as string, "trace.zip"))).toBe(true);
+    // no trace on Chrome: it breaks passkeys there (src/browser/doc-scripts.ts)
+    expect(existsSync(join(run as string, "trace.zip"))).toBe(false);
   }, 60_000);
 
   it("marks the step that broke, and the failure points at the steps", async () => {

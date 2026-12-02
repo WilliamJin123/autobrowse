@@ -4,7 +4,7 @@ import { chromium as patchright } from "patchright";
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGE_FNS } from "../src/browser/page-world.gen.js";
-import { pageCall, pageRunData, pageScript } from "../src/browser/page-world.js";
+import { pageCall, pageInit, pageRunData } from "../src/browser/page-world.js";
 
 const CSP = "script-src 'none'; require-trusted-types-for 'script'; trusted-types none";
 const HTML = `<!doctype html><input id=a name=user maxlength=6><div id=host></div><div id=pad style="height:3000px"></div>`;
@@ -94,11 +94,15 @@ for (const [name, lib] of [
       await p.close();
     });
 
-    it("pageScript runs as an init script", async () => {
+    it("pageInit runs in the open document and each new one, once, unseen by the page", async () => {
       const p = await b.newPage();
-      await p.addInitScript(pageScript("hands.pointerDot"));
       await p.goto(url);
-      expect(await p.locator("div[style*='2147483647']").count()).toBe(1);
+      await pageInit(p, "hands.pointerDot");
+      const dots = () => p.locator("div[style*='2147483647']").count();
+      expect(await dots()).toBe(1);
+      await p.goto(url);
+      expect(await dots()).toBe(1);
+      expect(await p.evaluate("typeof window.__handsDot")).toBe("undefined");
       await p.close();
     });
   });

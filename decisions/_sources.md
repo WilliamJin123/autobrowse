@@ -108,6 +108,7 @@ Each design doc, with its cards or the reason it has none.
 - designs/2026-11-26-browser-engines.md → [](2026-11-26-playwright-browser-engines.md)
 - designs/2026-12-01-agent-task.md → [](2026-12-01-agent-task-command-job.md)
 - designs/2026-12-02-page-world.md → [](2026-12-02-page-code-own-project.md)
+- WA-1525 (no design doc; how-it-works/document-scripts.md) → [](2026-12-02-no-patchright-document-hooks.md)
 - designs/README.md: no card, the index of design docs
 - designs/htn-2026-demo.md: no card, a demo script
 - WA-1521 (no design doc in autobrowse; wren designs/2026-10-18-fetch-ladder.md) → [](2026-12-02-fetch-ladder-offline-solver.md)

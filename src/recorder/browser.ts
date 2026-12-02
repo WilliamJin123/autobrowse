@@ -7,13 +7,13 @@
 import { mkdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { cardMask } from "../browser/card-mask.js";
-import { inPage } from "../browser/in-page.js";
+import { runInEveryDocument, startTrace } from "../browser/doc-scripts.js";
 import { secret as holdSecret } from "../browser/secrets.js";
 import type { Session } from "../browser/session.js";
 import { scrubSecretsFile } from "../browser/trace-secrets.js";
 import { checkUrl } from "../reach/net-guard.js";
 import type { DistributiveOmit } from "../types.js";
-import { BINDING, OBSERVER_SCRIPT } from "./observer.js";
+import { OBSERVER_SCRIPT } from "./observer.js";
 import { looksLikeSecretField, looksLikeSecretValue, REDACTED } from "./redact.js";
 import type { Action, LocatorHints } from "./types.js";
 
@@ -134,18 +134,26 @@ export async function startBrowserRecording(opts: {
     }
   };
 
-  const tracing = await session.context.tracing
-    .start({ screenshots: true, snapshots: true })
-    .then(() => true)
-    .catch(() => false);
+  // none on Chrome: a trace breaks passkeys there (doc-scripts.ts)
+  const tracing = await startTrace(session.context, { screenshots: true, snapshots: true });
 
-  await session.context.exposeBinding(BINDING, async (_src, raw: RawAction) => {
-    if (raw.kind === "pageerror") return;
-    await markers();
-    if (control.paused) return;
-    await push(redactRaw(raw));
+  // one at a time, in the order the page sent them
+  let order = Promise.resolve();
+  // runs in the open document too, so a recording with no start URL starts here
+  await runInEveryDocument(session.context, {
+    isolated: OBSERVER_SCRIPT,
+    onReport: (value) => {
+      // paused as of arrival, not after the queue ahead drains
+      const paused = control.paused;
+      order = order
+        .then(async () => {
+          await markers();
+          if (paused) return;
+          await push(redactRaw(value as Exclude<RawAction, { kind: "pageerror" }>));
+        })
+        .catch(() => undefined);
+    },
   });
-  await session.context.addInitScript(OBSERVER_SCRIPT);
   session.page.on("framenavigated", (frame) => {
     if (frame !== session.page.mainFrame()) return;
     void markers().then(() => (control.paused ? undefined : push({ kind: "navigate" }, false)));
@@ -155,7 +163,6 @@ export async function startBrowserRecording(opts: {
   };
 
   if (opts.startUrl) await session.page.goto(opts.startUrl).catch(() => undefined);
-  else await inPage(session.page, OBSERVER_SCRIPT).catch(() => undefined);
 
   const finished = (async (): Promise<BrowserRecording> => {
     await new Promise<void>((resolve) => {

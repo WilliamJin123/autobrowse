@@ -337,8 +337,8 @@ const shown = new WeakSet<Page>();
 async function showOn(page: Page) {
   if (shown.has(page)) return;
   shown.add(page);
+  // runs in the open document too: no second call (its flag is per world: two dots)
   await pageInit(page, "hands.pointerDot").catch(() => undefined);
-  await pageCall(page, "hands.pointerDot").catch(() => undefined);
 }
 
 async function play(

@@ -26,6 +26,7 @@ import {
   joinHub,
 } from "./live-hub.js";
 import { type LiveTerm, liveTerms, termAsset } from "./live-term.js";
+import { pageCdp } from "./page-cdp.js";
 import type { RunType } from "./run-type.js";
 import { tabFocusOf } from "./tab-focus.js";
 
@@ -779,8 +780,11 @@ export async function startLiveView(
       .catch(() => undefined);
   };
 
+  /** Main-frame documents per tab: a world made for an older one is dropped. */
+  const docs = new WeakMap<Tab, number>();
   const worldOf = async (t: Tab): Promise<number | null> => {
     if (t.world) return t.world;
+    const doc = docs.get(t) ?? 0;
     const cdp = t.cdp;
     if (!cdp) return null;
     const tree = await cdp.send("Page.getFrameTree").catch(() => null);
@@ -790,9 +794,15 @@ export async function startLiveView(
       .send("Page.createIsolatedWorld", { frameId: t.frame, worldName: WORLD })
       .catch(() => null);
     if (!w) return null;
+    // a binding per context reports with Runtime off (Runtime.enable is a bot tell)
+    await cdp
+      .send("Runtime.addBinding", { name: BINDING, executionContextId: w.executionContextId })
+      .catch(() => undefined);
     await cdp
       .send("Runtime.evaluate", { expression: PAGE_SCRIPT, contextId: w.executionContextId })
       .catch(() => undefined);
+    // a navigation meanwhile: this world is gone with its document
+    if ((docs.get(t) ?? 0) !== doc) return null;
     t.world = w.executionContextId;
     return t.world;
   };
@@ -893,25 +903,22 @@ export async function startLiveView(
     cdp.on("Runtime.bindingCalled", (b) => {
       if (b.name === BINDING) onBinding(t, b.payload);
     });
-    cdp.on("Runtime.executionContextCreated", ({ context: c }) => {
-      const aux = c.auxData as { isDefault?: boolean; frameId?: string } | undefined;
-      if (c.name === WORLD && aux?.isDefault === false && aux.frameId === t.frame) t.world = c.id;
-    });
-    cdp.on("Runtime.executionContextsCleared", () => {
-      t.world = null;
-    });
+    // a new document is a new world: bind it again (the script ran there at its start)
     cdp.on("Page.frameNavigated", ({ frame: f }) => {
-      if (!f.parentId) t.frame = f.id;
+      if (f.parentId) return;
+      t.frame = f.id;
+      t.world = null;
+      docs.set(t, (docs.get(t) ?? 0) + 1);
+      if (!opts.readOnly) void worldOf(t);
     });
     await Promise.all([
       cdp.send("Page.enable"),
-      cdp.send("Runtime.enable"),
-      cdp.send("Runtime.addBinding", { name: BINDING, executionContextName: WORLD }),
       cdp.send("Page.addScriptToEvaluateOnNewDocument", {
         source: PAGE_SCRIPT,
         worldName: WORLD,
       }),
     ]).catch((e: Error) => log(`tab setup: ${e.message.split("\n")[0]}`));
+    if (!opts.readOnly) void worldOf(t);
   };
 
   /** A tab is set up after an await: `new` waits on this to show it. */
@@ -1562,9 +1569,10 @@ export interface RunWatch {
  * The scale headless really paints at: device px over CSS px. devicePixelRatio says the emulated
  * DPR; without --force-device-scale-factor frames come at 1x (measured 11-28).
  */
-async function paintScale(context: BrowserContext, page: Page, fallback: number): Promise<number> {
+async function paintScale(page: Page, fallback: number): Promise<number> {
+  // shared, never detached: a page session's detach turns off its passkeys (page-cdp.ts)
   const s = await within(
-    context.newCDPSession(page).catch(() => null),
+    pageCdp(page).catch(() => null),
     BUSY_MS,
   );
   if (!s) return fallback;
@@ -1575,8 +1583,6 @@ async function paintScale(context: BrowserContext, page: Page, fallback: number)
     return m && css > 0 ? m.visualViewport.clientWidth / css : fallback;
   } catch {
     return fallback;
-  } finally {
-    void s.detach().catch(() => {});
   }
 }
 
@@ -1650,7 +1656,7 @@ export function watchRun(
     const v = await startLiveView(context, {
       ...view,
       main,
-      dpr: await paintScale(context, main, view.dpr),
+      dpr: await paintScale(main, view.dpr),
       fixed,
       readOnly: true,
       hub: { id: row.id, kind: row.kind, pausable: false },

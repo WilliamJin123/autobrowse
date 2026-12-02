@@ -1,0 +1,12 @@
+// Guard (WA-1525): Chrome turns off a page's virtual authenticator when any page-level CDP
+// session on it detaches, so stored passkeys vanish mid-run. Page sessions come from pageCdp
+// (src/browser/page-cdp.ts) and stay. A browser-level or out-of-process-frame session may
+// detach: mark that line with a biome-ignore that says which.
+language js
+
+or {
+  `$obj.detach()`,
+  `$obj?.detach()`
+} as $d where {
+  register_diagnostic(span=$d, message="Never detach a page's CDP session: it turns off the page's passkeys. Use pageCdp (src/browser/page-cdp.ts); a browser or frame session takes a biome-ignore.", severity="error")
+}
