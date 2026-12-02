@@ -6,7 +6,7 @@ area: Workflows
 replaces: []
 replaced_by: []
 covers: [src/workflows/toolkit.ts, src/workflows/legs.ts, src/browser/code.ts]
-verified: b16131a
+verified: 9926e04
 sources: [designs/2026-10-29-one-workflow-system.md, designs/2026-10-29-explore-flow.md, WA-959]
 ---
 ## Problem
@@ -28,7 +28,7 @@ Durability:
 
 ## Choice
 
-One system; old flows became workflows with no compat path. The page's host scopes the toolkit (on Cloudflare, the agent sees Cloudflare workflows). The agent's `code` is inline generated code beside the acts. Acts in `code` are at-most-once: a started-but-unfinished act halts the run until the agent answers `ran` or `redo`.
+One system; old flows became workflows with no compat path. The page's host scopes the toolkit (on Cloudflare, the agent sees Cloudflare workflows). The agent's `code` is inline generated code beside the acts. Acts in `code` are at-most-once ([act journal](../how-it-works/act-journal.md)): a started-but-unfinished act halts the run until the agent answers `ran` or `redo`.
 
 ## When to switch
 

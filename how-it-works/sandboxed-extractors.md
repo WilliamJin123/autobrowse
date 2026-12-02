@@ -42,4 +42,5 @@ Generate-and-test codegen: the model writes code, a harness runs it, a check jud
 
 <!-- used-by: made by record.mjs --write; do not edit -->
 - [LLM-generated list extractors, run in a network-isolated sandbox](../decisions/2026-10-05-ai-written-extractors-in-sandbox.md)
+- [Act journal: replay of agent code, at-most-once acts, a halt on an unclear act](act-journal.md) (note)
 <!-- /used-by -->

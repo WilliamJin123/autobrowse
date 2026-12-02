@@ -201,7 +201,7 @@ export function fileDoneActs(dir: string, now: () => number = Date.now): DoneAct
 }
 
 /**
- * `code`'s saved calls and act marks per durable call (`browser/code.ts`): a Restate retry of the
+ * `code`'s saved calls and act marks per durable call (`browser/code.ts`): a durable retry of the
  * step skips the reads and acts the last try finished. One jsonl per call and scope, appended
  * at each set, so `started` is on disk before the act; aged out like `fileDoneActs`.
  */
