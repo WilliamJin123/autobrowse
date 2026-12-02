@@ -65,6 +65,19 @@ describe("place guard", () => {
     await page.close();
   });
 
+  it("a secret types into a field inside a shadow root (Reddit's login, 12-02)", async () => {
+    const page = await browser.newPage();
+    // document.activeElement is the host; the focus sits in the shadow root
+    await page.setContent(`<form action="/login"><pw-box></pw-box></form>
+      <script>customElements.define('pw-box', class extends HTMLElement {
+        connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<input name="password" type="password">'; }
+      });</script>`);
+    const typing = handsFor(HUMAN_PACE, seeded(7), undefined, (t) => t === "s3cret");
+    await typing.type(page.locator("input[name=password]"), "s3cret", { timeout: 5_000 });
+    expect(await page.locator("input[name=password]").inputValue()).toBe("s3cret");
+    await page.close();
+  });
+
   it("refuses when the hints now find another element", async () => {
     const page = await browser.newPage();
     // the first match moves down; a new field takes its place at the top

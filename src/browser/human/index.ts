@@ -743,11 +743,22 @@ async function sameField(target: Locator, el: ElementHandle, was: string): Promi
 }
 
 /** Whether the control (or something inside it) has focus; unknown counts as yes. */
+// focus inside a shadow root: document.activeElement is only the host (Reddit's login, 12-02)
 const hasFocus = (target: Locator): Promise<boolean> =>
   target
-    .evaluate(
-      (el) => el === el.ownerDocument.activeElement || el.contains(el.ownerDocument.activeElement),
-    )
+    .evaluate((el) => {
+      // no DOM lib here: the few fields the walk reads
+      type Hop = {
+        parentNode: Hop | null;
+        host?: Hop;
+        shadowRoot?: { activeElement: Hop | null } | null;
+      };
+      let at = el.ownerDocument.activeElement as unknown as Hop | null;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      for (let n = at; n; n = n.parentNode ?? n.host ?? null)
+        if ((n as unknown) === el) return true;
+      return false;
+    })
     .catch(() => true);
 
 /**
