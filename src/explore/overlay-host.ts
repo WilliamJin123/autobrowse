@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -48,20 +48,26 @@ function cacheDir(): string {
   return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "autobrowse");
 }
 
-/** Every file cargo reads for the binary: an edit is a new hash, so a new build. */
-function crateHash(): string {
-  const h = createHash("sha256");
+/** Every file cargo reads for the binary, in a fixed order. */
+function crateFiles(): string[] {
+  const out = ["Cargo.toml", "Cargo.lock"].map((f) => join(CRATE, f));
   const walk = (dir: string): void => {
     for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),
     )) {
       const p = join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else h.update(e.name).update(readFileSync(p));
+      else out.push(p);
     }
   };
-  for (const f of ["Cargo.toml", "Cargo.lock"]) h.update(f).update(readFileSync(join(CRATE, f)));
   walk(join(CRATE, "src"));
+  return out;
+}
+
+/** an edit is a new hash, so a new build */
+function crateHash(): string {
+  const h = createHash("sha256");
+  for (const p of crateFiles()) h.update(basename(p)).update(readFileSync(p));
   return h.digest("hex").slice(0, 12);
 }
 
@@ -150,7 +156,11 @@ function liveStamp(bin: string): string {
   return `${h.digest("hex").slice(0, 12)} ${buildTag(bin)}`;
 }
 
-/** npm: the package's version; a checkout (no prebuilt binary): its newest input's mtime */
+/**
+ * npm: the package's version; a checkout (no prebuilt binary): its newest source's mtime.
+ * Sources only, never the built binary: a fresh cargo build of an old snapshot (git archive keeps
+ * commit times) must not outrank main (12-02: a bisect at 9adbe5d swapped the hub page back).
+ */
 function buildTag(bin: string): string {
   const shipped = join(
     ROOT,
@@ -165,7 +175,7 @@ function buildTag(bin: string): string {
       .version;
     return `v${v ?? "0.0.0"}`;
   }
-  const files = [bin, LIVE_ICON, ...LIVE_PAGES.map((p) => join(LIVE_DIR, p))];
+  const files = [...crateFiles(), LIVE_ICON, ...LIVE_PAGES.map((p) => join(LIVE_DIR, p))];
   return `dev.${Math.max(...files.map((f) => Math.floor(statSync(f).mtimeMs)))}`;
 }
 
