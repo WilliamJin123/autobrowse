@@ -19,7 +19,7 @@ Calls learned on UI runs (A), reads only (W1): picked. Legs first stored in the 
 
 ## Choice
 
-A UI run records network calls; on goal, each output is traced to the call whose JSON holds it. Start-page calls are captured on load; act-triggered calls are replayed in-page via `fetch`. The walk answers from those legs and clicks only when one breaks. Legs are per profile, stored beside the walk.
+A UI run records network calls ([learned request replay](../how-it-works/learned-request-replay.md)); on goal, each output is traced to the call whose JSON holds it. Start-page calls are captured on load; act-triggered calls are replayed in-page via `fetch`. The walk answers from those legs and clicks only when one breaks. Legs are per profile, stored beside the walk.
 
 ## When to switch
 
