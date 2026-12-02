@@ -279,7 +279,7 @@ const host = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.s
 const hub = (m) => { if (embed) parent.postMessage({ ab: m }, '*'); };
 let ws = null, view = { w: 0, h: 0 }, fixed = false, tabs = [], shownTab = null, canWindow = false, gone = false, readOnly = false;
 // a pane waits for the hub's first word: tile or not, on screen or not
-let tile = false, floor = null, zoomed = false, onScreen = !embed, placed = !embed, inPane = false, wantUrl = false, hubKeys = [];
+let tile = false, floor = null, zoomed = false, onScreen = !embed, placed = !embed, inPane = false, wantUrl = false;
 if (embed) document.documentElement.classList.add('embed');
 // the page sits 1:1 in CSS px, top left; a fixed device viewport is centred; a hub tile scales it down to fit
 // a run's fixed viewport scales down too: never cropped; so does a page held at the floor (`zoomed`)
@@ -402,7 +402,6 @@ window.addEventListener('message', (e) => {
     const wasTile = tile, wasFloor = JSON.stringify(floor);
     // the floor a pane that sizes its page keeps: {w, h} CSS px
     tile = !!m.tile; floor = !tile && m.zoom && m.zoom.w > 0 ? { w: Number(m.zoom.w), h: Number(m.zoom.h) || 0 } : null; onScreen = !!m.on; inPane = !!m.bare;
-    if (Array.isArray(m.keys)) hubKeys = m.keys;
     document.documentElement.classList.toggle('tile', tile);
     document.documentElement.classList.toggle('bare', inPane);
     termLayout();
@@ -593,6 +592,14 @@ const KEYS = [
   ['Page', [['Address bar', ['⌘', 'L']], ['Back', ['⌘', '[']], ['Forward', ['⌘', ']']], ['Reload', ['⌘', 'R']]]],
   ['Session', [['Pause or resume the agent', ['⌃', '⌥', 'P']], ['Open in a window', ['⌘', '⇧', 'O'], 'win'], ['Claude terminal: show or hide', ['⌘', 'J'], 'term'], ['Hide this view', ['⌘', '⇧', 'W']], ['Shortcuts', ['⌘', '/']]]],
 ];
+/** the groups this view has now: [group, [[label, combo, combo…]]]; Open in a window and the terminal only where they work */
+function keyGroups() {
+  return KEYS.map(([group, rows]) => [group, rows.flatMap(([label, ...keys]) => {
+    if (keys.at(-1) === 'win') { if (!canWindow) return []; keys.pop(); }
+    if (keys.at(-1) === 'term') { if (!T.st) return []; keys.pop(); }
+    return [[label, ...keys]];
+  })]);
+}
 let sheet = null;
 function openSheet() {
   if (sheet || gone) return;
@@ -602,13 +609,11 @@ function openSheet() {
   s.innerHTML = '<div class="hd"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div>';
   s.querySelector('.cl').addEventListener('click', closeSheet);
   const body = document.createElement('div'); body.className = 'b'; s.append(body);
-  for (const [group, rows] of embed && hubKeys.length ? [...KEYS, ['Hub', hubKeys]] : KEYS) {
+  for (const [group, rows] of keyGroups()) {
     // a group never splits across the two columns
     const grp = document.createElement('div'); grp.className = 'grp'; body.append(grp);
     const g = document.createElement('div'); g.className = 'g'; g.textContent = group; grp.append(g);
     for (const [label, ...keys] of rows) {
-      if (keys.at(-1) === 'win') { if (!canWindow) continue; keys.pop(); }
-      if (keys.at(-1) === 'term') { if (!T.st) continue; keys.pop(); }
       const r = document.createElement('div'); r.className = 'r';
       const l = document.createElement('span'); l.textContent = label;
       const k = document.createElement('span'); k.className = 'k';
@@ -640,7 +645,8 @@ function closeSheet() {
   setTimeout(() => el.remove(), 160);
   focusPage();
 }
-const toggleSheet = () => (sheet ? closeSheet() : openSheet());
+// in the hub, one sheet for the whole window: the hub draws it, with this pane's groups and its own
+const toggleSheet = () => (embed ? hub({ t: 'keys', groups: keyGroups() }) : sheet ? closeSheet() : openSheet());
 $('keys').onclick = toggleSheet;
 function stepTab(d) {
   if (!tabs.length) return;

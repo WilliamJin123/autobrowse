@@ -5,7 +5,7 @@ date: 2026-12-02
 area: Live view
 replaces: []
 replaced_by: []
-covers: [native/overlay/src/hub_mac.rs, assets/live-view/hub.html]
+covers: [native/overlay/src/hub_mac.rs, assets/live-view/hub.html, src/browser/live-hub.ts]
 verified: 9b694e4
 sources: [wren designs/2026-12-02-queue-feed.md, designs/2026-11-25-live-view.md]
 ---
@@ -31,6 +31,8 @@ Hub lifetime while the host is paused (the owner's pick, 2026-12-02):
 ## Choice
 
 A and b. `tick` stats the feeds folder once a second, as it does `settings.json`. Only on a folder mtime change does it stat each file and read the ones that changed; a removed file goes to the page as null. The page renders feeds by shape (a status line, counts, a queue), never by name, and computes stale on its own clock. A feed with an unknown `v` shows one line. The hub stays up behind the front app while the host is paused; it never raises or takes focus.
+
+WA-1520 (12-02): the sidebar shows the next 5 jobs that can start; the full queue opens in a window sheet. A run names its job with `JOB_REF` (sent as `HubJob.ref`), so a job a run took leaves the queue; the match is by id, and autobrowse still learns no careers words. A job's `url` opens in the default browser through `open-url` (http and https only). That is the page's one way out; it changes no queue.
 
 ## When to switch
 

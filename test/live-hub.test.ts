@@ -57,6 +57,13 @@ describe("hubJobOf", () => {
     expect(
       hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", JOB_EVERY: "every 5m", WREN_JOB_EVERY: "old" }),
     ).toEqual({ name: "capture", every: "every 5m" });
+    // a queue item's key rides along (careers apply-one: the feed item id)
+    expect(
+      hubJobOf({ AUTOBROWSE_JOB: "job:CareersApply/7", JOB_REF: " greenhouse:8052083 " }),
+    ).toEqual({
+      name: "CareersApply",
+      ref: "greenhouse:8052083",
+    });
     expect(hubJobOf({ XPC_SERVICE_NAME: "com.wren.internships" })).toBeNull();
     expect(hubJobOf({})).toBeNull();
   });

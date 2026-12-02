@@ -1,4 +1,4 @@
-// hub.html Queues section (wren designs/2026-12-02-queue-feed.md §4): feeds by push, stale by the page's own clock
+// hub.html Queues section (wren designs/2026-12-02-queue-feed.md §4; WA-1520): feeds by push, the next 5 jobs, the full queue in a sheet, stale by the page's own clock
 import { fileURLToPath } from "node:url";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -44,16 +44,18 @@ afterAll(async () => {
   await browser?.close();
 });
 
-async function open(feeds: Record<string, unknown>): Promise<Page> {
+async function open(feeds: Record<string, unknown>, rows: unknown[] = []): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   await page.clock.install({ time: T0 });
   await page.addInitScript(() => {
-    (window as unknown as { webkit: unknown }).webkit = {
-      messageHandlers: { ipc: { postMessage: () => {} } },
+    const w = window as unknown as { webkit: unknown; sent: unknown[] };
+    w.sent = [];
+    w.webkit = {
+      messageHandlers: { ipc: { postMessage: (s: string) => w.sent.push(JSON.parse(s)) } },
     };
   });
   await page.goto(HUB);
-  await send(page, { t: "all", visible: true, prefs: { hubMotion: false }, rows: [], feeds });
+  await send(page, { t: "all", visible: true, prefs: { hubMotion: false }, rows, feeds });
   return page;
 }
 const send = (page: Page, m: unknown) =>
@@ -62,11 +64,24 @@ const text = (page: Page, sel: string) =>
   page.$$eval(sel, (els) =>
     els.filter((e) => !(e as HTMLElement).closest("[hidden]")).map((e) => e.textContent?.trim()),
   );
+const sent = (page: Page) =>
+  page.evaluate(() => (window as unknown as { sent: { t: string }[] }).sent);
+const row = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  site: `${id}.example`,
+  kind: "flow",
+  since: T0 - 60_000,
+  state: { title: `${id} apply`, agent: true },
+  lazy: false,
+  pausable: true,
+  url: `about:blank#${id}`,
+  ...over,
+});
 
 describe("hub page: Queues", () => {
   it("shows no section with no feed", async () => {
     const page = await open({});
-    expect(await page.$(".q")).toBeNull();
+    expect(await page.$("#list .q")).toBeNull();
     await page.close();
   });
 
@@ -75,31 +90,53 @@ describe("hub page: Queues", () => {
     expect(await page.$$eval(".qf", (els) => els.map((e) => (e as HTMLElement).dataset.f))).toEqual(
       ["host", "careers"],
     );
-    expect(await text(page, ".qf[data-f=host] .qw")).toEqual(["Paused"]);
+    // the header capsule: a status line's state, a queue's size
+    expect(await text(page, ".qf[data-f=host] .qhd .cap")).toEqual(["Paused"]);
+    expect(await text(page, ".qf[data-f=careers] .qhd .cap")).toEqual(["8"]);
     expect(await text(page, ".qf[data-f=host] .qy")).toEqual(["Mac busy: load 38 (limit 20)"]);
-    // zero counts drop; runs count too
-    expect(await text(page, ".qf[data-f=careers] .qc span")).toEqual(["12 gated", "4 held"]);
-    expect(await text(page, ".qf[data-f=host] .qc span")).toEqual(["3 CareersApply"]);
+    // counts: word, then number; zero drops; runs count too
+    expect(await text(page, ".qf[data-f=careers] .qc dt")).toEqual(["Gated", "Held"]);
+    expect(await text(page, ".qf[data-f=careers] .qc dd")).toEqual(["12", "4"]);
+    expect(await text(page, ".qf[data-f=host] .qc dt")).toEqual(["CareersApply"]);
+    expect(await text(page, ".qf[data-f=host] .qc dd")).toEqual(["3"]);
     // a change: only the changed feed comes; the other stays
     await send(page, {
       t: "feeds",
       feeds: { host: host({ status: { state: "running", why: null } }) },
     });
     await page.clock.runFor(1_000); // the state word swaps with a short fade
-    expect(await text(page, ".qf[data-f=host] .qw")).toEqual(["Running"]);
+    expect(await text(page, ".qf[data-f=host] .qhd .cap")).toEqual(["Running"]);
+    expect(await page.$eval(".qf[data-f=host] .qhd .cap", (e) => e.classList.contains("run"))).toBe(
+      true,
+    );
     expect(await text(page, ".qf[data-f=host] .qy")).toEqual([]);
     expect(await page.$$(".qf[data-f=careers]")).toHaveLength(1);
     // null: the file went
     await send(page, { t: "feeds", feeds: { careers: null } });
     expect(await page.$$(".qf")).toHaveLength(1);
     await send(page, { t: "feeds", feeds: { host: null } });
-    expect(await page.$(".q")).toBeNull();
+    expect(await page.$("#list .q")).toBeNull();
+    await page.close();
+  });
+
+  it("names counts with the feed's labels, else the key", async () => {
+    const page = await open({
+      careers: careers({
+        status: { gated: 9, sent: 40 },
+        labels: { gated: "waiting for approval" },
+      }),
+    });
+    expect(await text(page, ".qf[data-f=careers] .qc dt")).toEqual([
+      "Waiting for approval",
+      "Sent",
+    ]);
+    expect(await text(page, ".qf[data-f=careers] .qc dd")).toEqual(["9", "40"]);
     await page.close();
   });
 
   it("a paused host with no reason says so, muted", async () => {
     const page = await open({ host: host({ status: { state: "paused", why: null } }) });
-    expect(await text(page, ".qf[data-f=host] .qw")).toEqual(["Paused"]);
+    expect(await text(page, ".qf[data-f=host] .qhd .cap")).toEqual(["Paused"]);
     expect(await text(page, ".qf[data-f=host] .qy")).toEqual(["No reason given"]);
     expect(await page.$eval(".qf[data-f=host] .qy", (e) => e.classList.contains("mut"))).toBe(true);
     await page.close();
@@ -109,7 +146,7 @@ describe("hub page: Queues", () => {
     const page = await open({ careers: careers({ v: 2 }), bad: { error: "not JSON" } });
     expect(await text(page, ".qf[data-f=careers] .qy")).toEqual(["feed v2: update autobrowse"]);
     expect(await text(page, ".qf[data-f=careers] .qr")).toEqual([]);
-    expect(await text(page, ".qf[data-f=careers] .qc span")).toEqual([]);
+    expect(await text(page, ".qf[data-f=careers] .qc dt")).toEqual([]);
     expect(await text(page, ".qf[data-f=bad] .qy")).toEqual(["Unreadable feed file (not JSON)"]);
     await page.close();
   });
@@ -122,7 +159,7 @@ describe("hub page: Queues", () => {
     expect(
       await page.$$eval(".qf.old", (els) => els.map((e) => (e as HTMLElement).dataset.f)),
     ).toEqual(["host"]);
-    expect((await text(page, ".qf[data-f=host] .qst"))[0]).toMatch(/^stale since \d\d:\d\d$/);
+    expect((await text(page, ".qf[data-f=host] .qst"))[0]).toMatch(/^Stale since \d\d:\d\d$/);
     await page.clock.runFor(60_000);
     expect(await page.$$(".qf.old")).toHaveLength(2);
     // a fresh write clears it
@@ -133,38 +170,130 @@ describe("hub page: Queues", () => {
     await page.close();
   });
 
-  it("counts down to hold.until each second; until null shows no countdown", async () => {
-    const list = items(3);
+  it("the sidebar shows the next 5 that can start: no held job, no job a run took", async () => {
+    const list = items(9);
+    list[1] = {
+      ...list[1],
+      state: "held",
+      hold: { why: "Waiting for approval", until: null },
+    } as never;
+    const page = await open({ careers: careers({ items: list }) }, [
+      row("s1", { job: { name: "CareersApply", ref: "gh:0" } }),
+    ]);
+    expect(
+      await page.$$eval("#list .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)),
+    ).toEqual(["gh:2", "gh:3", "gh:4", "gh:5", "gh:6"]);
+    expect(await text(page, "#list .qsub")).toEqual(["Next 5"]);
+    expect(await text(page, "#list .qm")).toEqual(["View full queue"]);
+    // the run ends: its job comes back while the feed still lists it
+    await send(page, {
+      t: "row",
+      row: row("s1", { job: { name: "CareersApply", ref: "gh:0" }, ended: true }),
+    });
+    await page.clock.runFor(500);
+    expect(
+      (await page.$$eval("#list .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)))[0],
+    ).toBe("gh:0");
+    await page.close();
+  });
+
+  it("all held: says no job can start", async () => {
+    const list = items(2).map((x) => ({
+      ...x,
+      state: "held",
+      hold: { why: "Ashby board wait", until: null },
+    }));
+    const page = await open({ careers: careers({ items: list }) });
+    expect(await text(page, "#list .qsub")).toEqual(["No job can start now"]);
+    expect(await page.$$("#list .qr")).toHaveLength(0);
+    expect(await text(page, "#list .qm")).toEqual(["View full queue"]);
+    await page.close();
+  });
+
+  it("View full queue: a sheet with every job, its hold and countdown, a filter, Esc to close", async () => {
+    const list = items(724);
     list[0] = {
       ...list[0],
       state: "held",
       hold: { why: "Ashby board wait", until: iso(T0 + 125_000) },
     } as never;
-    list[1] = { ...list[1], state: "held", hold: { why: "waits for Go", until: null } } as never;
-    const page = await open({ careers: careers({ items: list }) });
-    expect(await text(page, ".qr .qh")).toEqual([
-      expect.stringMatching(/^Ashby board wait, /),
-      "waits for Go",
+    list[1] = {
+      ...list[1],
+      state: "held",
+      hold: { why: "Waiting for approval", until: null },
+    } as never;
+    const page = await open({ careers: careers({ items: list }) }, [
+      row("s1", { job: { name: "CareersApply", ref: "gh:2" } }),
     ]);
-    const first = (await text(page, ".qr .cd"))[0];
+    expect(await page.$eval("#qsheet", (e) => e.classList.contains("on"))).toBe(false);
+    await page.click("#list .qm");
+    expect(await page.$eval("#qsheet", (e) => e.classList.contains("on"))).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("qfilter");
+    expect(await text(page, "#qsheetn")).toEqual(["Careers queue"]);
+    expect((await text(page, "#qsheet .hd .sub"))[0]).toMatch(/^724 jobs, updated /);
+    expect(await page.$$("#qsheet .qr")).toHaveLength(724);
+    expect(await text(page, "#qsheet .qr .qh")).toEqual([
+      expect.stringMatching(/^Ashby board wait, /),
+      "Waiting for approval",
+    ]);
+    expect(await text(page, "#qsheet .qr[data-k='gh:2'] .cap")).toEqual(["Running"]);
+    const first = (await text(page, "#qsheet .qr .cd"))[0];
     await page.clock.runFor(61_000);
-    expect((await text(page, ".qr .cd"))[0]).not.toBe(first);
+    expect((await text(page, "#qsheet .qr .cd"))[0]).not.toBe(first);
+    // the filter: title, role, reason
+    await page.fill("#qfilter", "Co 72");
+    expect(
+      await page.$$eval("#qsheet .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)),
+    ).toEqual(["gh:72", "gh:720", "gh:721", "gh:722", "gh:723"]);
+    await page.fill("#qfilter", "approval");
+    expect(
+      await page.$$eval("#qsheet .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)),
+    ).toEqual(["gh:1"]);
+    await page.fill("#qfilter", "zzz");
+    expect(await text(page, "#qsheet .none")).toEqual(["No job matches “zzz”"]);
+    // Esc: shut, focus back on the button that opened it
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    expect(await page.$eval("#qsheet", (e) => e.classList.contains("on"))).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("qm"))).toBe(true);
+    // the sidebar keeps its 5
+    expect(await page.$$("#list .qr")).toHaveLength(5);
     await page.close();
   });
 
-  it("shows the next 5; Show all builds the rest only on expand and keeps row nodes", async () => {
-    const page = await open({ careers: careers({ items: items(724) }) });
-    expect(await page.$$(".qr")).toHaveLength(5);
-    expect(await text(page, ".qm")).toEqual(["Show all (724)"]);
-    const keep = await page.$(".qr[data-k='gh:0']");
-    await page.click(".qm");
-    expect(await page.$$(".qr")).toHaveLength(724);
-    expect(await page.$eval(".qi", (e) => e.classList.contains("qall"))).toBe(true);
-    expect(await text(page, ".qm")).toEqual(["Show first 5"]);
-    // the same node: rows are keyed, never rebuilt
-    expect(await keep?.evaluate((e) => e.isConnected)).toBe(true);
-    await page.click(".qm");
-    expect(await page.$$(".qr")).toHaveLength(5);
+  it("a job with a link opens it; a job without one is not a button", async () => {
+    const list = items(2);
+    list[0] = { ...list[0], url: "https://boards.greenhouse.io/x/jobs/1" } as never;
+    list[1] = { ...list[1], url: "javascript:alert(1)" } as never;
+    const page = await open({ careers: careers({ items: list }) });
+    expect(
+      await page.$$eval("#list .qr", (els) => els.map((e) => e.classList.contains("go"))),
+    ).toEqual([true, false]);
+    await page.click("#list .qr[data-k='gh:0']");
+    await page.click("#list .qr[data-k='gh:1']");
+    expect((await sent(page)).filter((m) => m.t === "open-url")).toEqual([
+      { t: "open-url", url: "https://boards.greenhouse.io/x/jobs/1" },
+    ]);
+    await page.close();
+  });
+
+  it("each feed folds on its own and stays folded", async () => {
+    const page = await open({ host: host(), careers: careers() });
+    await page.click(".qf[data-f=careers] .qhd");
+    expect(
+      await page.$eval(".qf[data-f=careers] .qhd", (e) => e.getAttribute("aria-expanded")),
+    ).toBe("false");
+    expect(await page.$eval(".qf[data-f=careers] .qbw", (e) => e.classList.contains("shut"))).toBe(
+      true,
+    );
+    expect(await page.$eval(".qf[data-f=host] .qbw", (e) => e.classList.contains("shut"))).toBe(
+      false,
+    );
+    expect(await page.evaluate(() => localStorage.getItem("hub.qfold"))).toBe('{"careers":true}');
+    await page.click(".qf[data-f=careers] .qhd");
+    expect(await page.$eval(".qf[data-f=careers] .qbw", (e) => e.classList.contains("shut"))).toBe(
+      false,
+    );
     await page.close();
   });
 
@@ -177,18 +306,7 @@ describe("hub page: Queues", () => {
 
   it("sessions that join and leave after the feeds keep the section last, open and out of the keys", async () => {
     const page = await open({ host: host(), careers: careers({ items: items(40) }) });
-    await page.click(".qf[data-f=careers] .qm");
     const q = await page.$("#list > .q");
-    const row = (id: string) => ({
-      id,
-      site: `${id}.example`,
-      kind: "flow",
-      since: T0 - 60_000,
-      state: { title: `${id} apply`, agent: true },
-      lazy: false,
-      pausable: true,
-      url: `about:blank#${id}`,
-    });
     const lastIsQ = () =>
       page.$eval("#list", (l) => {
         const kids = [...l.children].filter((e) => !e.classList.contains("gone"));
@@ -200,7 +318,7 @@ describe("hub page: Queues", () => {
     expect(await page.$$("#list > .row")).toHaveLength(2);
     expect(await lastIsQ()).toBe(true);
     expect(await q?.evaluate((e) => e.isConnected)).toBe(true);
-    expect(await page.$$(".qr")).toHaveLength(40);
+    expect(await page.$$("#list .qr")).toHaveLength(5);
     // arrows walk the session rows only
     await page.focus("#list > .row");
     await page.keyboard.press("ArrowDown");
@@ -213,14 +331,14 @@ describe("hub page: Queues", () => {
     expect(await lastIsQ()).toBe(true);
     expect(await page.$("#list > .q")).not.toBeNull();
     expect(await q?.evaluate((e) => e.isConnected)).toBe(true);
-    expect(await page.$$(".qr")).toHaveLength(40);
+    expect(await page.$$("#list .qr")).toHaveLength(5);
     await page.close();
   });
 
   it("an empty queue says so", async () => {
     const page = await open({ careers: careers({ items: [], status: {} }) });
     expect(await text(page, ".qf[data-f=careers] .qsub")).toEqual(["The queue is empty"]);
-    expect(await text(page, ".qm")).toEqual([]);
+    expect(await text(page, "#list .qm")).toEqual([]);
     await page.close();
   });
 });

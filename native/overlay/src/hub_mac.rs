@@ -951,6 +951,23 @@ impl Hub {
                 }
             }
             "zoom" => self.win.zoom(None),
+            // a queue job's posting: the default browser; web links only (no file:, no app schemes)
+            "open-url" => {
+                let url = o.get("url").and_then(Value::as_str).unwrap_or("");
+                let lower = url.to_ascii_lowercase();
+                if url.len() <= 4096
+                    && (lower.starts_with("https://") || lower.starts_with("http://"))
+                    && !url.chars().any(char::is_control)
+                {
+                    // reaped off the main thread: no zombie per click
+                    let url = url.to_string();
+                    std::thread::spawn(move || {
+                        let _ = std::process::Command::new("/usr/bin/open")
+                            .arg(url)
+                            .status();
+                    });
+                }
+            }
             _ => {}
         }
     }

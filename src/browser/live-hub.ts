@@ -54,6 +54,8 @@ export interface HubJob {
   every?: string | undefined;
   /** The next tick, ISO. */
   next?: string | undefined;
+  /** The caller's item key (`JOB_REF`): the hub moves the queue item with this id into the run's row. */
+  ref?: string | undefined;
 }
 
 /** The runner's job (`job:<name>/<run>` in `AUTOBROWSE_JOB`), with its schedule; null for anything else. */
@@ -63,10 +65,12 @@ export function hubJobOf(env: NodeJS.ProcessEnv = process.env): HubJob | null {
   // JOB_*: wren's host agent; WREN_JOB_*: command-run.mjs until the swap
   const every = (env.JOB_EVERY ?? env.WREN_JOB_EVERY)?.trim();
   const next = (env.JOB_NEXT ?? env.WREN_JOB_NEXT)?.trim();
+  const ref = env.JOB_REF?.trim();
   return {
     name,
     ...(every ? { every } : {}),
     ...(next && !Number.isNaN(Date.parse(next)) ? { next } : {}),
+    ...(ref ? { ref } : {}),
   };
 }
 
