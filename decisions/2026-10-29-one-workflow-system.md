@@ -1,5 +1,5 @@
 ---
-title: "Unified workflow system; agent-written loops with keyed exactly-once acts"
+title: "Unified workflow system; agent-written loops with keyed at-most-once acts"
 status: current
 date: 2026-10-29
 area: Workflows

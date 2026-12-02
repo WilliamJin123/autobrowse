@@ -27,12 +27,13 @@ Generate-and-test codegen: the model writes code, a harness runs it, a check jud
    - `page.route("**/*")` aborts each HTTP request (fetch, XHR, images, beacons);
    - a proxy on dead port 9, loopback included, stops WebSockets;
    - `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` stops WebRTC UDP;
+   - `--host-resolver-rules=MAP * ~NOTFOUND` fails every name lookup, so no DNS query carries data out;
    - a 15 s timer closes the browser: a loop that never ends throws "ran past 15s".
 7. **Feeds.** With `max`, `scrollCollect` scrolls the real page and re-snapshots. Each read runs in a new sandbox; rows are deduped by the key field.
 
 ## Edge cases
 
-- **Leaks found 12-02.** `page.route` alone let a WebSocket and STUN packets out. Model code that a page's text steers could have sent the signed-in markup out. The dead proxy and the flag close both; `test/records.test.ts` checks it. `routeWebSocket` did not hold after `setContent`.
+- **Leaks found 12-02.** `page.route` alone let a WebSocket and STUN packets out. Model code that a page's text steers could have sent the signed-in markup out. The dead proxy and the WebRTC flag close both; `test/records.test.ts` checks it. The DNS rule closes name lookups, which that IP-only test did not cover. `routeWebSocket` did not hold after `setContent`.
 - **Not a full boundary.** The sandbox is a Chromium renderer on the desk Mac, not a VM. A Chromium exploit escapes it.
 - **CSP.** `evaluate` takes a string, so a page's CSP that bans `eval` does not apply.
 - **Content only in the live page.** A canvas, a closed shadow root or state held in JS is not in `page.content()`, so the extractor cannot read it.

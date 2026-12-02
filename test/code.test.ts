@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -248,6 +248,27 @@ if (!plan.fixed) throw new Error("fix me");`;
       await runCode(on(fileCodeStores(dir)), { code });
       await runCode(on(fileCodeStores(dir)), { code });
       expect(calls).toEqual(["act click post"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a line torn by a crash costs only itself: marks before and after it stand", () => {
+    const dir = mkdtempSync(join(tmpdir(), "code-calls-"));
+    try {
+      const open = () => fileCodeStores(dir)("inv-1 step", "s");
+      open().set("a", 1);
+      const file = join(dir, readdirSync(dir)[0] as string);
+      appendFileSync(file, '{"key":"torn","val');
+      open().set("b", { state: "done" });
+      open().set("c", 3);
+      const store = open();
+      expect([store.get("a"), store.get("b"), store.get("c"), store.get("torn")]).toEqual([
+        { value: 1 },
+        { value: { state: "done" } },
+        { value: 3 },
+        undefined,
+      ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -39,7 +39,11 @@ export async function inSandbox<T>(html: string, expr: string): Promise<T> {
   const browser = await chromium.launch({
     headless: true,
     proxy: { server: "http://127.0.0.1:9", bypass: "<-loopback>" },
-    args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+    // no name lookups either: a DNS query can carry data out in its labels
+    args: [
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+    ],
   });
   const timer = setTimeout(() => void browser.close().catch(() => undefined), SANDBOX_MS);
   try {

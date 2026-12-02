@@ -26,7 +26,7 @@ Durable execution by replay: deterministic code re-runs, and each side effect is
 
 ## Edge cases
 
-- **Torn line.** A crash mid-append leaves a partial last line. Reading stops there, and the lines before it stand.
+- **Torn line.** A crash mid-append leaves a partial last line. Only that line is lost: each line parses on its own, and the next mark starts a new line. Before 12-02 the next mark merged into the torn line and every later line was dropped, so a lost `done` ran an act twice.
 - **Changed code.** An edit to an act's args, or to the URL it runs on, gives it a new key. It runs again, even if it was `done` under the old key.
 - **Changed page.** A saved read replays even if the site changed since. Reads are fresh only on a new call key.
 - **`vm` is not a security boundary.** The agent writes this code; model code from a page goes to the [extractor sandbox](sandboxed-extractors.md) instead.
@@ -36,5 +36,5 @@ Durable execution by replay: deterministic code re-runs, and each side effect is
 ## Used by
 
 <!-- used-by: made by record.mjs --write; do not edit -->
-- [Unified workflow system; agent-written loops with keyed exactly-once acts](../decisions/2026-10-29-one-workflow-system.md)
+- [Unified workflow system; agent-written loops with keyed at-most-once acts](../decisions/2026-10-29-one-workflow-system.md)
 <!-- /used-by -->

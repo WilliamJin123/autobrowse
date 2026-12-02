@@ -17,12 +17,12 @@ Fixed-window quota: a counter per key that resets at a set time; over it, refuse
 2. **Limits.** `effective()` in `src/sites/limits.ts`: the site's code defaults, with `limits.json` over them bucket by bucket. Account caps match the credential name, or else its address. `capsPerKey` buckets scale with the live API keys in the ring.
 3. **Order in `facade.ts`.** Each step refuses with 429 and seconds:
    - account hold (`ACCOUNT_HOLD "*"`) set: refuse every call for the account;
-   - pace slot (browser calls only), before the count, so a paced refusal spends no quota;
+   - pace slot (browser calls only), before the count, so a paced refusal spends no quota. An API call that falls back to the browser takes its slot then;
    - `take()`: all buckets or none.
 4. **Two counters.** `take()` adds `n` to `used` and to `tried`:
    - `used` must stay at or under the cap;
    - `tried` must stay under cap + max(1, ⌈cap × buffer⌉);
-   - buffer (`RETRY_BUFFER`): 0.25 for acts, 0.5 for reads. A route or `limits.json` can set its own.
+   - buffer (`RETRY_BUFFER`): 0.25 for acts, 0.5 for reads. A site (`SiteApi.retryBuffer`) or `limits.json` can set its own.
    - Refusal `retryAfter`: seconds to UTC midnight. Cap 0 means the bucket is off.
 5. **Settle.**
    - Worked: counts stay. If `r.used()` says the call used less (no invite offered), give back and take the real count.
@@ -36,7 +36,7 @@ Fixed-window quota: a counter per key that resets at a set time; over it, refuse
 ## Edge cases
 
 - **Missing vs corrupt file.** Missing means a fresh day. Corrupt throws: fail closed, never reset counts or holds.
-- **One writer.** Read-modify-write has no cross-process lock. It is safe only because one process owns the file ([one process per owner](../decisions/2026-09-30-one-process-per-owner.md)).
+- **Lost update.** The desk worker and a local CLI both open the caps file. Each op is a sync read-modify-write with no cross-process lock, so two ops at the same instant can drop one count.
 - **Bad `limits.json`.** Re-read on mtime change. A file that does not parse keeps the last good limits and logs once to stderr. Each `edit` appends before/after to `limits-changes.jsonl`.
 - **Two credentials, one address.** Their account caps cannot be told apart: 500 until the call names the credential.
 - **No durable retry.** A failure that reached the site ends the call. The caller decides; the buffer holds its retries. Cause: six reads ate 40 tries on 2026-10-01.

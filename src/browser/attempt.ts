@@ -212,15 +212,23 @@ export function fileCodeStores(
   return (call, scope) => {
     const file = callFile(dir, `${call} ${scope}`).replace(/\.json$/, ".jsonl");
     const saved = new Map<string, { value: unknown }>();
+    let text = "";
     try {
-      for (const line of readFileSync(file, "utf8").split("\n")) {
-        if (!line) continue;
+      text = readFileSync(file, "utf8");
+    } catch {
+      // none yet
+    }
+    for (const line of text.split("\n")) {
+      if (!line) continue;
+      try {
         const row = JSON.parse(line) as { key: string; value: unknown };
         saved.set(row.key, { value: row.value });
+      } catch {
+        // cut mid line by a crash: only that line is lost
       }
-    } catch {
-      // none yet, or cut mid line by a crash: what was read stands
     }
+    // a torn last line: the next mark starts its own line, never glued onto it
+    let lead = text && !text.endsWith("\n") ? "\n" : "";
     let ready = false;
     return {
       get: (key) => saved.get(key),
@@ -231,7 +239,8 @@ export function fileCodeStores(
           ready = true;
         }
         saved.set(key, { value });
-        appendFileSync(file, `${JSON.stringify({ key, value })}\n`, { mode: 0o600 });
+        appendFileSync(file, `${lead}${JSON.stringify({ key, value })}\n`, { mode: 0o600 });
+        lead = "";
       },
     };
   };
