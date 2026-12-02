@@ -5,8 +5,8 @@ date: 2026-10-05
 area: Workflows
 replaces: []
 replaced_by: []
-covers: [src/agent/records.ts]
-verified: b16131a
+covers: [src/agent/records.ts, src/browser/records.ts]
+verified: 622b100
 sources: [designs/2026-10-05-records-and-ai-steps.md]
 ---
 ## Problem
@@ -21,7 +21,7 @@ Row extraction (search results, an ad library) must run with no model on later r
 
 ## Choice
 
-The LLM reads the rows visually, then writes an extractor from a DOM skeleton. The page's markup is loaded into a headless browser that blocks all requests: no signed-in page, no cookies, no network. The code is kept only if its rows pass the check and include the rows the model saw. Heal lives in the walk runner: swapping the code is the whole fix.
+The LLM reads the rows visually, then writes an extractor from a DOM skeleton. The page's markup is loaded into a headless browser with no egress: no signed-in page, no cookies, no network ([sandboxed extractors](../how-it-works/sandboxed-extractors.md)). The code is kept only if its rows pass the check and include the rows the model saw. Heal lives in the walk runner: swapping the code is the whole fix.
 
 ## When to switch
 

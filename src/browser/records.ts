@@ -34,7 +34,13 @@ export async function snapshot(page: Page): Promise<string> {
  */
 export async function inSandbox<T>(html: string, expr: string): Promise<T> {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true });
+  // page.route misses WebSockets and WebRTC (both leaked in a test, 12-02): dead proxy stops
+  // sockets, the flag stops UDP; routeWebSocket did not hold after setContent
+  const browser = await chromium.launch({
+    headless: true,
+    proxy: { server: "http://127.0.0.1:9", bypass: "<-loopback>" },
+    args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+  });
   const timer = setTimeout(() => void browser.close().catch(() => undefined), SANDBOX_MS);
   try {
     const page = await browser.newPage();

@@ -1,9 +1,11 @@
+import dgram from "node:dgram";
+import http from "node:http";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { missedSample, writeRecords } from "../src/agent/records.js";
 import { fieldsOf, metaSignedIn } from "../src/app/cli-runs.js";
 import type { FlowPage } from "../src/browser/flow.js";
-import { checkRows, runExtractor, snapshot } from "../src/browser/records.js";
+import { checkRows, inSandbox, runExtractor, snapshot } from "../src/browser/records.js";
 import { fakeLlm } from "../src/llm/fake.js";
 
 const PAGE = `<html><head><title>Ads</title><script>document.title = "ran"</script></head><body>
@@ -52,6 +54,35 @@ describe("the records sandbox", () => {
     await expect(runExtractor(html, { code: "return 3;", fields })).rejects.toThrow(
       /returned number/,
     );
+  });
+
+  it("lets no WebSocket or WebRTC packet out", async () => {
+    const hits: string[] = [];
+    const web = http.createServer((_q, r) => r.end());
+    web.on("upgrade", (q, sock) => {
+      hits.push(`ws ${q.url}`);
+      sock.destroy();
+    });
+    const udp = dgram.createSocket("udp4").on("message", () => hits.push("udp"));
+    await new Promise<void>((r) => web.listen(0, "127.0.0.1", r));
+    await new Promise<void>((r) => udp.bind(0, "127.0.0.1", r));
+    const tcp = (web.address() as { port: number }).port;
+    try {
+      await inSandbox(
+        "<p>x</p>",
+        `(async () => {
+          new WebSocket("ws://127.0.0.1:${tcp}/leak");
+          const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:${udp.address().port}" }] });
+          pc.createDataChannel("x");
+          await pc.setLocalDescription(await pc.createOffer());
+          await new Promise((r) => setTimeout(r, 1500));
+        })()`,
+      );
+      expect(hits).toEqual([]);
+    } finally {
+      web.close();
+      udp.close();
+    }
   });
 
   it("calls a whole function or arrow sent in place of a body", async () => {
