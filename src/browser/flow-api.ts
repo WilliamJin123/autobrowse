@@ -62,6 +62,8 @@ export interface ActOptions {
   /** Never repaired: a miss goes to a person. */
   irreversible?: boolean;
   timeoutMs?: number;
+  /** false: a miss throws as is, no repair: the caller reads the page again. */
+  repair?: false;
 }
 
 /** What a flow body gets: the page, plus the things every flow does. */

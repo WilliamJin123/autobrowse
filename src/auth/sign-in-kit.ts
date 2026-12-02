@@ -32,6 +32,8 @@ export interface SignInState {
   note: string | null;
   /** Times on a list of second steps: a third is a loop, a person's. */
   listed: number;
+  /** A list left unanswered (its view moved on under the click): not counted in `listed`, once a try. */
+  slipped: boolean;
   /** The previous password went in, once, after a rejection. */
   typedPrevious: boolean;
   /** The username went in on a page of its own. */
@@ -51,6 +53,7 @@ export const signInState = (site: string): SignInState => ({
   passkeyTried: false,
   note: null,
   listed: 0,
+  slipped: false,
   typedPrevious: false,
   typedUsername: false,
   codeAsked: null,
@@ -310,6 +313,22 @@ const noted = (st: SignInState, why: string) => (st.note ? `${why}; ${st.note}` 
 /** How long a person gets to approve on their phone. */
 const PUSH_MS = 180_000;
 
+/** A choice that will not hold still this long: the list moved (an item animating in, a view swapped after `has`). */
+const CHOICE_MS = 4_000;
+/** Clicks on a choice that keeps moving; the last miss fails the try. */
+const CHOICE_LOOKS = 3;
+
+/** Null when clicked; the timeout when the choice would not hold still. Never repaired. */
+async function clickChoice(fp: FlowPage, hints: Hints, goal: string): Promise<Error | null> {
+  try {
+    await fp.act({ kind: "click" }, hints, { goal, timeoutMs: CHOICE_MS, repair: false });
+    return null;
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") return e;
+    throw e;
+  }
+}
+
 /**
  * A list of second steps: the first way this credential can answer whose choice
  * shows. A code way sends and types under the inbox lock (`enterCode`); push
@@ -345,24 +364,51 @@ export async function secondStep(
     return choice ? [{ w, choice }] : [];
   });
   // the list renders late: each answerable way gets looked for until one shows
-  let taken: Open | undefined;
-  for (let t = 0; !taken && open.length && t < RENDER_MS; t += 500) {
-    for (const o of open)
-      if (!o.choice || (await fp.has(o.choice, 0))) {
-        taken = o;
-        break;
+  const look = async (): Promise<Open | undefined> => {
+    for (let t = 0; open.length && t < RENDER_MS; t += 500) {
+      for (const o of open) if (!o.choice || (await fp.has(o.choice, 0))) return o;
+      await fp.wait(500);
+    }
+    return undefined;
+  };
+  for (let n = 1; ; n++) {
+    const taken = await look();
+    // the list moved on under a click (Google swapped in its phone prompt): the walk reads the
+    // page again; its way back here (Try another way) is not a loop, once
+    if (!taken && n > 1) {
+      if (!st.slipped) {
+        st.slipped = true;
+        st.listed--;
       }
-    if (!taken) await fp.wait(500);
-  }
-  if (!taken)
-    failSignIn(
-      st,
-      noted(
+      return;
+    }
+    if (!taken)
+      failSignIn(
         st,
-        "wants a second step and none is set up: enroll TOTP, link a phone, or configure Twilio",
-      ),
-    );
-  const { w, choice } = taken as Open;
+        noted(
+          st,
+          "wants a second step and none is set up: enroll TOTP, link a phone, or configure Twilio",
+        ),
+      );
+    const { w, choice } = taken as Open;
+    if (choice && w.way !== "sms" && w.way !== "email") {
+      const goal = w.way === "push" ? "ask the phone" : `second step: ${w.way}`;
+      const miss = await clickChoice(fp, choice, goal);
+      if (miss && n >= CHOICE_LOOKS) throw miss;
+      if (miss) continue;
+    }
+    return answer(st, ctx, w, choice);
+  }
+}
+
+/** The chosen way, its choice clicked (a code way's send is its own). */
+async function answer(
+  st: SignInState,
+  ctx: SignInContext,
+  w: SecondWay,
+  choice: Hints | null,
+): Promise<void> {
+  const { fp, cred } = ctx;
   st.submitted = true;
   if (w.way === "sms" || w.way === "email")
     return enterCode(st, ctx, {
@@ -373,8 +419,7 @@ export async function secondStep(
       hint: w.hint,
       phone: w.phone as CodeBox["phone"],
     });
-  if (w.way !== "push") return click(fp, choice as Hints, `second step: ${w.way}`);
-  if (choice) await click(fp, choice, "ask the phone");
+  if (w.way !== "push") return;
   await fp.wait(1_500);
   const extra = w.note ? (await fp.text()).match(regexOf(w.note))?.[1] : undefined;
   await ctx.notify?.(

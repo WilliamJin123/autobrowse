@@ -266,7 +266,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
   <span id="segs">
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
-    <button type="button" data-l="focus" title="Focus: one run; ⌘-click rows for more (⌃⌘1)" aria-label="Focus: one run, ⌘-click rows for more" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
+    <button type="button" data-l="focus" title="Focus: one run, or the panes you pick; ⇧-click rows or pane bars for more (⌃⌘1)" aria-label="Focus: one run, or the panes you pick; ⇧-click rows or pane bars for more" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
     <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘2)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
   </fieldset></span>
   <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
@@ -320,7 +320,7 @@ const ICON = {
 const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
-const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Focus one more run, or one fewer', ['⌘', 'click']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
+const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Focus one more run, or one fewer', ['⇧', 'click']], ['Pick panes for Focus', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
 /** the smallest page a pane sizes, CSS px: under it on either side the page keeps this, in the pane's shape, scaled down */
 const SIZE_MIN = { w: 480, h: 600 };
 
@@ -355,9 +355,14 @@ function takePrefs(p, first) {
 }
 /** into a layout; Focus from Grid keeps the pane in front, alone */
 function switchLayout(l) {
-  if (l === 'focus' && layout !== 'focus' && cells[cur]) { cells = [cells[cur]]; cur = 0; }
+  if (l === 'focus' && layout !== 'focus' && cells[cur]) {
+    const keep = picked?.size ? cells.filter((k) => picked.has(k)) : [cells[cur]];
+    cur = Math.max(0, keep.indexOf(cells[cur])); cells = keep; picked = null;
+  }
   layout = l;
 }
+/** ringed panes: null follows `cur`; a set is the person's pick (⇧/⌘-click a bar; a click on the desk clears it); Focus keeps it */
+let picked = null;
 /** placed panes, by key (`id`, or `id#own` for a second view of one session) */
 let cells = [];
 let cur = 0, max = false, hubOn = false;
@@ -707,8 +712,13 @@ function pane(key) {
   el.firstChild.append(frame);
   el.querySelector('.ph').addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
-    const i = cells.indexOf(key);
+    const i = cells.indexOf(key), ringed = cells[cur];
     if (i >= 0) cur = i;
+    // a pick starts from the pane ringed now
+    if (!a && (e.shiftKey || e.metaKey)) {
+      picked ??= new Set(ringed && ringed !== key ? [ringed] : []);
+      if (picked.has(key)) picked.delete(key); else picked.add(key);
+    } else picked = null;
     if (a === 'max') toggleMax();
     else if (a === 'tear') app({ t: 'tear', id: idOf(key) });
     else if (a === 'x') { cells = cells.filter((k) => k !== key); render(); }
@@ -733,6 +743,11 @@ function dragPane(el, key) {
   const ph = el.querySelector('.ph');
   ph.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'move'; });
 }
+// the desk between panes: no pane ringed
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.target.closest('.pane') || picked?.size === 0) return;
+  picked = new Set(); render();
+});
 stage.addEventListener('dragover', (e) => {
   const t = target(e);
   for (const p of panes.values()) p.el.classList.toggle('drop', p.el === t?.el);
@@ -779,6 +794,7 @@ function render() {
   if (renderRaf) { cancelAnimationFrame(renderRaf); renderRaf = 0; }
   // reads first: after a frame, layout is clean and they cost nothing
   const was = sweepFrom(), rowsWas = rowTops();
+  if (picked) for (const k of picked) if (!cells.includes(k)) picked.delete(k);
   applySide();
   roomFrom = null;
   for (const b of $('seg').children) attr(b, 'aria-pressed', String(b.dataset.l === layout));
@@ -821,7 +837,7 @@ function render() {
     txt(p.el.querySelector('.tt'), p.title || r.state?.title || '');
     // the bar is one line: the whole name and title on hover
     attr(p.el.querySelector('.ph'), 'title', `${r.site || 'session'} · ${p.title || r.state?.title || ''}`);
-    p.el.classList.toggle('cur', i === cur && cells.length > 1);
+    p.el.classList.toggle('cur', (picked ? picked.has(cells[i]) : i === cur) && cells.length > 1);
     const off = p.el.classList.contains('off'), hidden = max && i !== cur, back = off && !hidden;
     p.el.classList.toggle('off', hidden);
     if (morph && (back || (hidden && !off))) fade(p, back);
@@ -1259,6 +1275,7 @@ function show(id, more = false) {
   } else if (at >= 0) cur = at;
   else if (cells.length < CAP[layout]) { cells.push(id); cur = cells.length - 1; }
   else cells[cur] = id;
+  picked = null;
   if (max) max = cells[cur] === id;
   render();
   focusPane();
@@ -1282,7 +1299,7 @@ function move(code) {
     if (ok && d < bd) { bd = d; best = i; }
   });
   if (best < 0) return;
-  cur = best;
+  cur = best; picked = null;
   if (max) render();
   render(); focusPane();
 }
@@ -1316,7 +1333,7 @@ addEventListener('message', (e) => {
   const hit = [...panes.entries()].find(([, p]) => p.frame.contentWindow === e.source);
   if (!hit) return;
   const [k, p] = hit;
-  if (m.t === 'focus') { closeFlyout(); const i = cells.indexOf(k); if (i >= 0 && i !== cur) { cur = i; render(); } }
+  if (m.t === 'focus') { closeFlyout(); const i = cells.indexOf(k); if (i >= 0 && (i !== cur || picked)) { cur = i; picked = null; render(); } }
   else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; const ph = p.el.querySelector('.ph'); ph.title = `${ph.title.split(' · ')[0]} · ${m.text}`; }
   else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
   else if (m.t === 'page' && m.w > 0 && m.h > 0) {

@@ -688,7 +688,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           ): Promise<"ok" | "repaired"> {
             const timeout = a.timeoutMs ?? ACT_TIMEOUT_MS;
             const page = active;
-            const mayRepair = !a.irreversible || runner.repairIrreversible;
+            const mayRepair = a.repair !== false && (!a.irreversible || runner.repairIrreversible);
             // A kept fix first: the source's hints are known stale, so no wait on them and no model.
             const key = flowKey(flow.site, flow.name);
             const fix = mayRepair ? (runner.fixes?.find(key, a.goal, hints) ?? null) : null;
@@ -707,6 +707,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               await doOp(page, hints, op, await clearWay(hints, op, a.goal, timeout), hands);
               return "ok";
             } catch (err) {
+              if (a.repair === false) throw err;
               if (!mayRepair)
                 throw new NeedsHuman(`${flow.site}: ${a.goal} (irreversible, not repaired)`);
               // Something on top that came late: handled, then the op once more.

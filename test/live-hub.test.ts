@@ -348,6 +348,74 @@ describe("hub page: Focus picks (WA-1511)", () => {
   }, 30_000);
 });
 
+describe("hub page: pane ring and picks (WA-1513)", () => {
+  it("a click on the desk rings no pane; ⇧-click on bars picks panes; Focus keeps the picked ones", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const base = { since: Date.now() - 5_000, state: { title: "t" }, kind: "flow", lazy: false };
+      const run = (id: string) => ({ ...base, id, site: `${id}.test`, url: `about:blank#${id}` });
+      await page.evaluate(
+        (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+        {
+          t: "all",
+          visible: true,
+          prefs: { hubLayout: "grid", hubMotion: false },
+          rows: [run("a"), run("b"), run("c")],
+        },
+      );
+      const ringed = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".pane.cur:not(.off) .nm")]
+            .map((el) => el.textContent)
+            .sort(),
+        );
+      const bar = (id: string) =>
+        page
+          .locator(".pane:not(.off)", { has: page.locator(".nm", { hasText: `${id}.test` }) })
+          .locator(".tt");
+      await expect.poll(ringed).toHaveLength(1);
+      // the desk: a gap at the stage's left edge
+      const desk = async () => {
+        const r = await page.locator("#stage").boundingBox();
+        if (!r) throw new Error("no stage");
+        await page.mouse.click(r.x + 4, r.y + r.height / 2);
+      };
+      await desk();
+      await expect.poll(ringed).toEqual([]);
+      await bar("a").click();
+      await expect.poll(ringed).toEqual(["a.test"]);
+      await bar("c").click({ modifiers: ["Shift"] });
+      await expect.poll(ringed).toEqual(["a.test", "c.test"]);
+      await bar("a").click({ modifiers: ["Shift"] });
+      await expect.poll(ringed).toEqual(["c.test"]);
+      await bar("b").click({ modifiers: ["Shift"] });
+      await expect.poll(ringed).toEqual(["b.test", "c.test"]);
+      await page.click("#seg [data-l=focus]");
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll<HTMLElement>(".pane:not(.off) .nm")]
+              .map((el) => el.textContent)
+              .sort(),
+          ),
+        )
+        .toEqual(["b.test", "c.test"]);
+      // no Split button left: Focus and Grid
+      expect(
+        await page
+          .locator("#seg button")
+          .evaluateAll((b) => b.map((x) => (x as HTMLElement).dataset.l)),
+      ).toEqual(["focus", "grid"]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: a run that answers late", () => {
   it("is asked once; its ask frees the pane after 20 s; a late answer is placed; a rejoin is asked again", async () => {
     const browser = await chromium.launch();
