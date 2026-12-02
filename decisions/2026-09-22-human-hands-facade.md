@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/human/index.ts]
-verified: 4f128a6
+verified: 588bea8
 sources: [designs/2026-09-22-human-hands.md, commit 388fd4a]
 ---
 ## Problem

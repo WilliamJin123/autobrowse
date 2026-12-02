@@ -11,7 +11,7 @@ sources: [WA-1521, wren designs/2026-10-18-fetch-ladder.md, github.com/Belluxx/s
 ---
 ## Problem
 
-`GET /fetch` went from `impersonate` straight to a stealth browser. Many walls are only a JavaScript check or let link-preview bots through, so a 0.8–2.7 GB browser ran where a fetch would do. Running a wall's scripts means running untrusted code.
+`GET /fetch` jumped from `impersonate` to a 0.8–2.7 GB stealth browser, though many walls are only a JavaScript check or let link-preview bots through. Running a wall's scripts runs untrusted code.
 
 ## Options
 

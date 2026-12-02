@@ -1,7 +1,7 @@
 ---
 title: "Document scripts: our code at each document start, with a channel back to Node"
 covers: [src/browser/doc-scripts.ts]
-verified: 4f128a6
+verified: 588bea8
 ---
 ## In one line
 
@@ -34,4 +34,5 @@ Callers: `pageInit` (page-world.ts), the explore observer and page errors (explo
 ## Used by
 
 <!-- used-by: made by record.mjs --write; do not edit -->
+- [Raw CDP document scripts on Chrome: passkeys work; no trace there](../decisions/2026-12-02-no-patchright-document-hooks.md)
 <!-- /used-by -->

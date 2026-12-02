@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/fingerprint.ts, src/browser/session.ts]
-verified: b16131a
+verified: 588bea8
 sources: [designs/2026-09-29-realistic-browser.md, designs/2026-09-22-browser-identity-and-frames.md]
 ---
 ## Problem

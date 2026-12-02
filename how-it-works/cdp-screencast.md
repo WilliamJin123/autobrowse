@@ -1,7 +1,7 @@
 ---
 title: "CDP screencast: streams headless Chrome to the live view as JPEG frames"
 covers: [src/browser/live-view.ts, assets/live-view/viewer.html]
-verified: 94107fd
+verified: 588bea8
 ---
 ## In one line
 

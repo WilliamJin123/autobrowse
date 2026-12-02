@@ -1,34 +1,29 @@
 ---
-title: "Document scripts and bindings by raw CDP on Chrome; no Playwright trace there"
+title: "Raw CDP document scripts on Chrome: passkeys work; no trace there"
 status: current
 date: 2026-12-02
 area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/doc-scripts.ts, src/browser/page-cdp.ts, src/browser/live-view.ts]
-verified: 4f128a6
+verified: 588bea8
 sources: [how-it-works/document-scripts.md]
 ---
 ## Problem
 
-Passkey sign-ins failed on every site: "WebAuthn is not supported on sites with TLS certificate errors" (WA-1525). Cause: once a context holds a patchright init script, binding or trace, patchright serves every document through `Fetch.fulfillRequest`. A fulfilled document has no TLS state (`nextHopProtocol` is empty), so Chrome refuses WebAuthn. Explore, the recorder, page-world `pageInit` and flow traces all set one off.
-
-A second cause hid behind it: Chrome turns off a page's virtual authenticator, for every session, when any page-level CDP session on that page detaches. Eight short helpers opened a page session and detached it. The live view's `paintScale` runs each time the hub opens a run, so the stored keys vanished on the run's next navigation.
+Passkeys failed on every site (WA-1525): any patchright init script, binding or trace makes it serve documents by `Fetch.fulfillRequest`, which drops TLS state, so Chrome refuses WebAuthn. Also, detaching any page-level CDP session turns off the page's virtual authenticator, and eight helpers (the live view's `paintScale` among them) did.
 
 ## Options
 
 - A. Keep patchright hooks; passkeys stay broken in any run with an observer or trace.
-- B. Raw CDP on Chrome: `Page.addScriptToEvaluateOnNewDocument` into our own isolated world, a binding per execution context, per page and per out-of-process frame. Plain Playwright on Firefox and WebKit, which rewrite nothing: picked.
+- B. Raw CDP on Chrome: our own isolated world and a binding per context; plain Playwright on Firefox and WebKit. (picked)
 - C. Patch or fork patchright so it does not fulfill documents: a fork to keep on every release; its fulfill path is how it hides init scripts.
 - D. Plain Playwright on Chrome: loses patchright's hidden `Runtime.enable`, a known bot tell.
 
-Traces: any Playwright trace on Chrome turns the rewrite on, even with no screenshots or snapshots. No option keeps both.
 
 ## Choice
 
-B. `runInEveryDocument(target, {isolated, main?, onReport})` in `src/browser/doc-scripts.ts` is the only door. No `Runtime.enable`: a binding reports only when added to one context id, so it is added at each new context, at `frameNavigated` and at load, with a page-side queue that flushes. A `main` part runs in the page's world (page errors fire only there) and reports through a DOM event to the isolated part. `startTrace` returns false on Chrome: watched flows and recordings keep steps and shots, not `trace.zip`. A GritQL guard bans `addInitScript` and `exposeBinding` outside this file and `live-view.ts`.
-
-Page sessions for plain commands come from `pageCdp(page)` in `src/browser/page-cdp.ts`: one per page, never detached. `scripts/cdp-detach.grit` bans `.detach()`; a browser-level or out-of-process-frame session (safe, probed) takes a `biome-ignore` that names which.
+B. `runInEveryDocument(target, {isolated, main?, onReport})` in `src/browser/doc-scripts.ts` is the only door ([document scripts](../how-it-works/document-scripts.md)): an isolated world per document, a binding per context, no `Runtime.enable`. `startTrace` returns false on Chrome, since any trace turns the rewrite on: flows keep steps and shots, not `trace.zip`. `pageCdp(page)` in `src/browser/page-cdp.ts` gives one session per page, never detached. GritQL guards ban `addInitScript`, `exposeBinding` and `.detach()` elsewhere.
 
 ## When to switch
 

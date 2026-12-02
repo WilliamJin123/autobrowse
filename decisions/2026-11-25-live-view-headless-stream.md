@@ -6,7 +6,7 @@ area: Live view
 replaces: [2026-11-25-headed-window-focus-guard]
 replaced_by: []
 covers: [src/browser/live-view.ts, assets/live-view/viewer.html]
-verified: 4a7f54f
+verified: 588bea8
 sources: [designs/2026-11-25-live-view.md, WA-1449]
 ---
 ## Problem

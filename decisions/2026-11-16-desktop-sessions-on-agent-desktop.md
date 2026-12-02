@@ -21,10 +21,10 @@ Engine:
 - agent-desktop as engine inside autobrowse: picked (owner: "A. is fine").
 
 Session shape:
-- A. Page optional in explore.
+- A. Page optional in explore: 251 `page` uses need guards; high regression risk.
 - B. Shared steering, own server: picked.
-- C. Own server, copied steering.
-- D. Explore plus a blank browser.
+- C. Own server, copied steering: two copies drift; a fix lands in one.
+- D. Explore plus a blank browser: a 1-2 GB browser for nothing; page commands make no sense.
 
 ## Choice
 
