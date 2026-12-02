@@ -6,7 +6,7 @@ area: Run and change
 replaces: []
 replaced_by: []
 covers: [package.json, src/sites/wire.ts, src/do/wire.ts]
-verified: b16131a
+verified: 4f128a6
 sources: [designs/2026-09-21-sdk-layers.md]
 ---
 ## Problem

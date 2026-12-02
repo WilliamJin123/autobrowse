@@ -6,7 +6,7 @@ area: Live view
 replaces: []
 replaced_by: []
 covers: [.github/workflows/overlay.yml, package.json]
-verified: b16131a
+verified: 4f128a6
 sources: [designs/2026-11-04-overlay-out-of-page.md, WA-1042, 56e770d]
 ---
 ## Problem

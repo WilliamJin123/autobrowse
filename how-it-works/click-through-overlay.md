@@ -1,7 +1,7 @@
 ---
 title: "Click-through overlay: a native panel glued above Chrome's viewport, out of the page"
 covers: [native/overlay/src/core.rs, native/overlay/src/mac.rs, src/explore/overlay-host.ts]
-verified: f0915aa
+verified: 4f128a6
 ---
 ## In one line
 

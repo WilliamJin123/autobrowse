@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/page-world.ts, scripts/gen-page-world.ts, scripts/page-world.grit]
-verified: 84d3460
+verified: 4f128a6
 sources: [designs/2026-12-02-page-world.md]
 ---
 ## Problem

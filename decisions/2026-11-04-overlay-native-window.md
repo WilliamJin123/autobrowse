@@ -6,7 +6,7 @@ area: Live view
 replaces: [2026-10-27-overlay-in-page]
 replaced_by: []
 covers: [native/overlay/src/main.rs, native/overlay/src/mac.rs, src/explore/overlay-host.ts]
-verified: f0915aa
+verified: 4f128a6
 sources: [designs/2026-11-04-overlay-out-of-page.md, WA-1042, 56e770d]
 ---
 ## Problem
