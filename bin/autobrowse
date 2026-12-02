@@ -5,7 +5,8 @@
 # `cmd` and `stop` skip the CLI's imports (bin/explore-cmd.mjs, src/explore/stop.ts): ~0.1 s, not ~0.5 s.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-if [ "${1:-}" = "cmd" ]; then
+# `cmd finish` and `cmd human` (a task's verbs) need the CLI
+if [ "${1:-}" = "cmd" ] && [ "${2:-}" != "finish" ] && [ "${2:-}" != "human" ]; then
   shift
   exec node "$ROOT/bin/explore-cmd.mjs" "$@"
 fi

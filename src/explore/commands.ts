@@ -301,6 +301,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     cmd: z.literal("waitNote"),
     timeoutS: z.number().int().min(1).max(600).optional(),
   }),
+  /** A step only the person can do (`autobrowse cmd human`): the toast and the hub's Needs you row, till the next command. Not journaled. */
+  z.object({ cmd: z.literal("human"), why: z.string().min(1).max(300) }),
   /** The goal is met, or cannot be: ends this run in the history. The session stays open; the next command starts a new run. */
   z.object({
     cmd: z.literal("done"),
@@ -450,6 +452,7 @@ export const LOOK_ONLY = new Set<Command["cmd"]>([
   "overlay",
   "window",
   "waitNote",
+  "human",
   "batch",
 ]);
 /** Commands that neither change nor read the page: after only these, `open` to the start URL loads nothing (a look then a reopen is a re-read). */

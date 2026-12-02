@@ -95,7 +95,9 @@ async function main(argv) {
   }
   let port;
   try {
-    port = at < 0 ? minePort() : Number(argv[at + 1]);
+    // in a task: its session (`autobrowse task` sets it)
+    const task = process.env.AUTOBROWSE_TASK_PORT;
+    port = at >= 0 ? Number(argv[at + 1]) : task ? Number(task) : minePort();
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);

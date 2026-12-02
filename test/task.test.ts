@@ -1,0 +1,482 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  acceptTrust,
+  claudeArgv,
+  claudeEnvNames,
+  exitOf,
+  finishTask,
+  MARK_ACT,
+  onceEnds,
+  readResult,
+  runTask,
+  STOP_GRACE_MS,
+  type TaskBrowser,
+  type TaskDeps,
+  type Tmux,
+  taskSchema,
+  tick,
+} from "../src/app/task.js";
+import { fileDoneActs } from "../src/browser/attempt.js";
+import { startExplore } from "../src/explore/server.js";
+
+const MIN = 60_000;
+const task = (o: Record<string, unknown> = {}) =>
+  JSON.stringify({ id: "t1", goal: "read the title", ...o });
+
+describe("the task (zod)", () => {
+  it("fills the defaults", () => {
+    const t = taskSchema(60).parse({ id: "a-1_B", goal: "g" });
+    expect(t).toEqual({
+      id: "a-1_B",
+      goal: "g",
+      inputs: {},
+      budget: { min: 30 },
+      tools: { signIn: true, codes: null, allowDomains: [] },
+      retry: "once",
+      humanWaitMin: 15,
+    });
+  });
+  it("holds budget.min + humanWaitMin to timeoutMin - 5", () => {
+    expect(
+      taskSchema(60).safeParse({ id: "a", goal: "g", budget: { min: 40 }, humanWaitMin: 15 })
+        .success,
+    ).toBe(true);
+    expect(
+      taskSchema(60).safeParse({ id: "a", goal: "g", budget: { min: 41 }, humanWaitMin: 15 })
+        .success,
+    ).toBe(false);
+    // the defaults (30 + 15) need timeoutMin 50
+    expect(taskSchema(49).safeParse({ id: "a", goal: "g" }).success).toBe(false);
+    expect(taskSchema(50).safeParse({ id: "a", goal: "g" }).success).toBe(true);
+  });
+  it("refuses an id that is no dir or tmux name, unknown fields, a bad inbox", () => {
+    for (const id of ["a.b", "a:b", "a/b", "", "x".repeat(65)])
+      expect(taskSchema(60).safeParse({ id, goal: "g" }).success).toBe(false);
+    expect(taskSchema(60).safeParse({ id: "a", goal: "g", site: "x" }).success).toBe(false);
+    expect(taskSchema(60).safeParse({ id: "a", goal: "g", tools: { codes: "nope" } }).success).toBe(
+      false,
+    );
+    expect(taskSchema(60).safeParse({ id: "a", goal: "g", retry: "always" }).success).toBe(false);
+  });
+});
+
+describe("the exit table", () => {
+  it("known ends exit 0 with wren:result last", () => {
+    for (const status of ["done", "failed", "needs-human", "budget"] as const) {
+      const { code, lines } = exitOf(
+        { kind: "result", result: { status, output: { title: "x" }, run: "r1" } },
+        "t1",
+      );
+      expect(code).toBe(0);
+      const last = lines.at(-1) as string;
+      expect(last.startsWith("wren:result ")).toBe(true);
+      const got = JSON.parse(last.slice("wren:result ".length));
+      expect(got).toEqual({ id: "t1", status, output: { title: "x" } });
+    }
+  });
+  it("a glitch exits 75 with a retry-after; any other failure 1 with a fingerprint", () => {
+    expect(exitOf({ kind: "glitch", why: "profile busy: x" }, "t1")).toEqual({
+      code: 75,
+      lines: ["profile busy: x", "wren:retry-after 120"],
+    });
+    expect(
+      exitOf({ kind: "fail", fingerprint: "tmux missing", why: "brew install tmux" }, "t1"),
+    ).toEqual({
+      code: 1,
+      lines: ["brew install tmux", "wren:fingerprint tmux missing"],
+    });
+  });
+  it("cuts a long output under the host's tail", () => {
+    const { lines } = exitOf(
+      { kind: "result", result: { status: "done", output: "x".repeat(9_000) } },
+      "t1",
+    );
+    expect((lines.at(-1) as string).length).toBeLessThan(4_000);
+  });
+});
+
+describe("the once rule", () => {
+  it("only a later try of a once task that finds the mark", () => {
+    expect(onceEnds({ attempt: 2, retry: "once", marked: true })?.status).toBe("needs-human");
+    expect(onceEnds({ attempt: 1, retry: "once", marked: true })).toBeNull();
+    expect(onceEnds({ attempt: 2, retry: "safe", marked: true })).toBeNull();
+    expect(onceEnds({ attempt: 2, retry: "once", marked: false })).toBeNull();
+  });
+});
+
+describe("cmd finish", () => {
+  const dir = mkdtempSync(join(tmpdir(), "task-finish-"));
+  const env = { AUTOBROWSE_TASK_DIR: dir, AUTOBROWSE_TASK_RUN: "r9" };
+  it("writes the result file with the run", () => {
+    finishTask(env, '{"status":"done","output":{"title":"Example Domain"}}');
+    expect(readResult(dir)).toEqual({
+      status: "done",
+      output: { title: "Example Domain" },
+      run: "r9",
+    });
+  });
+  it("refuses outside a task, a bad status, extra fields, a big output, no JSON", () => {
+    expect(() => finishTask({}, '{"status":"done"}')).toThrow(/only inside an autobrowse task/);
+    expect(() => finishTask(env, '{"status":"budget"}')).toThrow(/finish:/);
+    expect(() => finishTask(env, '{"status":"done","x":1}')).toThrow(/finish:/);
+    expect(() =>
+      finishTask(env, JSON.stringify({ status: "done", output: "x".repeat(3_001) })),
+    ).toThrow(/3000 at most/);
+    expect(() => finishTask(env, "done")).toThrow(/one JSON object/);
+  });
+});
+
+describe("the clocks", () => {
+  const base = {
+    startedAt: 0,
+    waitedMs: 0,
+    ask: null,
+    budgetMin: 30,
+    humanWaitMin: 15,
+    timeoutMin: 60,
+    noteAt: null,
+  };
+  it("the budget counts work only; the stop note, then the end 2 min later", () => {
+    expect(tick({ ...base, now: 29 * MIN })).toBe("go");
+    expect(tick({ ...base, now: 30 * MIN })).toBe("note");
+    // 10 min of person wait: the budget runs 10 min later
+    expect(tick({ ...base, now: 35 * MIN, waitedMs: 10 * MIN })).toBe("go");
+    expect(tick({ ...base, now: 35 * MIN, ask: { why: "w", at: 25 * MIN } })).toBe("go");
+    expect(tick({ ...base, now: 31 * MIN, noteAt: 30 * MIN })).toBe("go");
+    expect(tick({ ...base, now: 30 * MIN + STOP_GRACE_MS, noteAt: 30 * MIN })).toMatchObject({
+      status: "budget",
+      budget: "budget.min",
+    });
+  });
+  it("no answer in humanWaitMin ends needs-human; the whole run ends before the host's kill", () => {
+    expect(tick({ ...base, now: 20 * MIN, ask: { why: "a code", at: 5 * MIN } })).toEqual({
+      status: "needs-human",
+      why: "a code",
+    });
+    expect(tick({ ...base, now: 57 * MIN, waitedMs: 50 * MIN })).toMatchObject({
+      status: "budget",
+      budget: "timeoutMin",
+    });
+  });
+});
+
+describe("Claude's session", () => {
+  it("drives the browser only: dontAsk, Bash and Read, the cmd prefix, no MCP", () => {
+    const a = claudeArgv("/bin/claude", "/x/prompt.md", "t1");
+    expect(a[1]).toMatch(/^Read \/x\/prompt\.md/);
+    expect(a.slice(2)).toEqual([
+      "--name",
+      "task-t1",
+      "--permission-mode",
+      "dontAsk",
+      "--tools",
+      "Bash,Read",
+      "--allowedTools",
+      "Bash(autobrowse cmd:*),Read",
+      "--strict-mcp-config",
+    ]);
+    expect(
+      claudeEnvNames({
+        CLAUDECODE: "1",
+        CLAUDE_CODE_SESSION_ID: "s",
+        CLAUDE_CONFIG_DIR: "d",
+        HOME: "h",
+        AI_AGENT: "x",
+        ANTHROPIC_BASE_URL: "u",
+      }),
+    ).toEqual(["CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AI_AGENT", "ANTHROPIC_BASE_URL"]);
+  });
+  it("answers the folder trust prompt yes (its default is No)", () => {
+    const sent: string[][] = [];
+    let pane = " ❯ No, exit\n   Yes, I trust this folder\n";
+    const tmux = {
+      capture: () => pane,
+      keys: (_n: string, k: string[]) => sent.push(k),
+    } as unknown as Tmux;
+    expect(acceptTrust(tmux, "task-t1")).toBe(false);
+    pane = "   No, exit\n ❯ Yes, I trust this folder\n";
+    expect(acceptTrust(tmux, "task-t1")).toBe(false);
+    expect(sent).toEqual([["Down"], ["Enter"]]);
+    pane = "❯ Read /x/prompt.md and do the task in it.";
+    expect(acceptTrust(tmux, "task-t1")).toBe(true);
+  });
+});
+
+/** A fake tmux, browser and clock: one step of `sleep` is one poll. */
+function rig(o: { env?: Record<string, string>; script?: (r: Rig) => void } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "task-run-"));
+  const r: Rig = {
+    root,
+    now: 0,
+    sessions: new Set<string>(),
+    keys: [],
+    opened: 0,
+    closed: false,
+    ask: null,
+    order: [],
+    marks: fileDoneActs(join(root, "marks")),
+    script: o.script ?? (() => undefined),
+  };
+  const tmux: Tmux = {
+    has: (n) => r.sessions.has(n),
+    start: (n) => {
+      r.order.push("claude");
+      r.sessions.add(n);
+    },
+    kill: (n) => void r.sessions.delete(n),
+    capture: () => "❯ ",
+    keys: (_n, k) => void r.keys.push(k.join(" ")),
+  };
+  const browser: TaskBrowser = {
+    port: 9555,
+    humanAsk: () => r.ask,
+    closed: () => r.closed,
+    close: async () => {
+      r.closed = true;
+    },
+  };
+  const deps: TaskDeps = {
+    env: o.env ?? {},
+    root,
+    marks: {
+      has: (c, a) => r.marks.has(c, a),
+      add: (c, a) => {
+        r.order.push("mark");
+        r.marks.add(c, a);
+      },
+    },
+    tmux,
+    claude: "/bin/claude",
+    timeoutMin: 60,
+    site: null,
+    cli: { node: "/bin/node", args: ["cli.js"], cwd: "/w" },
+    skill: "/s/explore.md",
+    now: () => r.now,
+    sleep: async () => {
+      r.now += 10_000;
+      r.script(r);
+    },
+    memoryStop: async () => null,
+    open: async () => {
+      r.order.push("chrome");
+      r.opened++;
+      return browser;
+    },
+    busy: (err) => err instanceof Error && err.name === "ProfileBusy",
+    log: () => undefined,
+  };
+  return { r, deps };
+}
+interface Rig {
+  root: string;
+  now: number;
+  sessions: Set<string>;
+  keys: string[];
+  opened: number;
+  closed: boolean;
+  ask: { why: string; at: number } | null;
+  order: string[];
+  marks: ReturnType<typeof fileDoneActs>;
+  script: (r: Rig) => void;
+}
+
+describe("a task run", () => {
+  it("Chrome, the mark, then Claude; finish ends it; tmux and Chrome close", async () => {
+    const { r, deps } = rig({
+      env: { JOB_RUN: "run1", JOB_ATTEMPT: "1" },
+      script: (r) => {
+        if (r.now === 30_000)
+          finishTask(
+            { AUTOBROWSE_TASK_DIR: join(r.root, "t1"), AUTOBROWSE_TASK_RUN: "run1" },
+            '{"status":"done","output":"Example Domain"}',
+          );
+      },
+    });
+    const { id, end } = await runTask(task(), deps);
+    expect(id).toBe("t1");
+    expect(end).toEqual({
+      kind: "result",
+      result: { status: "done", output: "Example Domain", run: "run1" },
+    });
+    expect(r.order).toEqual(["chrome", "mark", "claude"]);
+    expect(r.sessions.size).toBe(0);
+    expect(r.closed).toBe(true);
+    const run = readFileSync(join(r.root, "t1", "run.sh"), "utf8");
+    expect(run).toMatch(/export AUTOBROWSE_TASK_PORT='9555'/);
+    expect(run).toMatch(/--permission-mode' 'dontAsk'/);
+    expect(readFileSync(join(r.root, "t1", "prompt.md"), "utf8")).toMatch(/Goal: read the title/);
+    expect(readFileSync(join(r.root, "t1", "bin", "autobrowse"), "utf8")).toMatch(
+      /exec '\/bin\/node' 'cli.js' "\$@"/,
+    );
+  });
+
+  it("once: a retry that finds the mark ends needs-human and opens no Chrome", async () => {
+    const { r, deps } = rig({ env: { JOB_RUN: "run2", JOB_ATTEMPT: "2" } });
+    r.marks.add("run2", MARK_ACT);
+    r.sessions.add("task-t1"); // the killed try's session
+    const { end } = await runTask(task(), deps);
+    expect(end).toMatchObject({ kind: "result", result: { status: "needs-human" } });
+    expect(r.opened).toBe(0);
+    expect(r.sessions.size).toBe(0);
+  });
+
+  it("safe: the same retry runs", async () => {
+    const { r, deps } = rig({
+      env: { JOB_RUN: "run3", JOB_ATTEMPT: "2" },
+      script: (r) => r.sessions.clear(),
+    });
+    r.marks.add("run3", MARK_ACT);
+    const { end } = await runTask(task({ retry: "safe" }), deps);
+    expect(r.opened).toBe(1);
+    expect(end).toEqual({
+      kind: "fail",
+      fingerprint: "claude ended without finish",
+      why: "claude ended without finish",
+    });
+  });
+
+  it("a result this run wrote before a crash stands; another run's is dropped", async () => {
+    const { r, deps } = rig({ env: { JOB_RUN: "run4", JOB_ATTEMPT: "2" } });
+    mkdirSync(join(r.root, "t1"), { recursive: true });
+    finishTask(
+      { AUTOBROWSE_TASK_DIR: join(r.root, "t1"), AUTOBROWSE_TASK_RUN: "run4" },
+      '{"status":"failed","why":"no form"}',
+    );
+    expect((await runTask(task(), deps)).end).toMatchObject({
+      result: { status: "failed", run: "run4" },
+    });
+    expect(r.opened).toBe(0);
+    const other = rig({ env: { JOB_RUN: "run5" }, script: (r) => r.sessions.clear() });
+    const dir = join(other.r.root, "t1");
+    mkdirSync(dir, { recursive: true });
+    finishTask({ AUTOBROWSE_TASK_DIR: dir, AUTOBROWSE_TASK_RUN: "old" }, '{"status":"done"}');
+    expect((await runTask(task(), other.deps)).end).toMatchObject({ kind: "fail" });
+    expect(existsSync(join(dir, "result.json"))).toBe(false);
+  });
+
+  it("ProfileBusy and a Chrome start failure exit 75; tmux missing exits 1", async () => {
+    const busy = rig();
+    busy.deps.open = async () => {
+      throw Object.assign(new Error("x is open by pid 5"), { name: "ProfileBusy" });
+    };
+    const b = (await runTask(task(), busy.deps)).end;
+    expect(b).toMatchObject({ kind: "glitch", why: expect.stringMatching(/^profile busy/) });
+    expect(exitOf(b, "t1").code).toBe(75);
+    const dead = rig();
+    dead.deps.open = async () => {
+      throw new Error("Chrome exited at launch");
+    };
+    expect((await runTask(task(), dead.deps)).end).toMatchObject({
+      kind: "glitch",
+      why: expect.stringMatching(/^chrome did not start/),
+    });
+    const mem = rig();
+    mem.deps.memoryStop = async () => "memory critical";
+    expect((await runTask(task(), mem.deps)).end.kind).toBe("glitch");
+    const none = rig();
+    none.deps.tmux = null;
+    expect((await runTask(task(), none.deps)).end).toMatchObject({
+      kind: "fail",
+      fingerprint: "tmux missing",
+    });
+    expect(none.r.opened).toBe(0);
+    expect((await runTask("{", rig().deps)).end).toMatchObject({
+      fingerprint: "task input invalid",
+    });
+  });
+
+  it("the budget: the stop note into the session, then the end 2 min later", async () => {
+    const { r, deps } = rig();
+    const { end } = await runTask(task({ budget: { min: 1 } }), deps);
+    expect(r.keys[0]).toBe("Escape");
+    expect(r.keys[1]).toMatch(/^STOP: the task's budget \(1 min\)/);
+    expect(r.keys[2]).toBe("Enter");
+    expect(end).toMatchObject({
+      kind: "result",
+      result: { status: "budget", budget: "budget.min" },
+    });
+    expect(r.now).toBeGreaterThanOrEqual(MIN + STOP_GRACE_MS);
+  });
+
+  it("a person step with no answer in humanWaitMin ends needs-human with the reason", async () => {
+    const { r, deps } = rig({
+      script: (r) => {
+        if (r.now === 20_000) r.ask = { why: "the code on William's phone", at: r.now };
+      },
+    });
+    const { end } = await runTask(task({ humanWaitMin: 2 }), deps);
+    expect(end).toEqual({
+      kind: "result",
+      result: { status: "needs-human", why: "the code on William's phone" },
+    });
+    expect(r.keys).toEqual([]);
+  });
+
+  it("Chrome gone mid-task fails with a fingerprint", async () => {
+    const { deps } = rig({
+      script: (r) => {
+        r.closed = true;
+      },
+    });
+    expect((await runTask(task(), deps)).end).toMatchObject({
+      kind: "fail",
+      fingerprint: "chrome closed mid-task",
+    });
+  });
+});
+
+describe("cmd human on the explore session", () => {
+  let dir: string;
+  let port: number;
+  let token: string;
+  let done: Promise<void>;
+  let humanAsk: () => { why: string; at: number } | null;
+  const send = async (cmd: Record<string, unknown>) => {
+    const r = await fetch(`http://127.0.0.1:${port}/`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify(cmd),
+    });
+    return (await r.json()) as Record<string, unknown>;
+  };
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "task-human-"));
+    writeFileSync(join(dir, ".keep"), "");
+    ({ done, token, port, humanAsk } = await startExplore({
+      site: "scratch",
+      port: 0,
+      idleMinutes: 0,
+      tokenFile: join(dir, "explore.token"),
+      recordingsDir: join(dir, "recordings"),
+      browser: {
+        tier: "local",
+        engine: "chromium",
+        profilesDir: join(dir, "profiles"),
+        artifactsDir: join(dir, "artifacts"),
+        headless: true,
+      },
+    }));
+  }, 30_000);
+  afterAll(async () => {
+    await send({ cmd: "close" }).catch(() => undefined);
+    await done;
+    await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+  });
+
+  it("asks till the next command; a wait for a note keeps it", async () => {
+    expect(humanAsk()).toBeNull();
+    expect(await send({ cmd: "human", why: "a code only William has" })).toMatchObject({
+      ok: true,
+      asked: "a code only William has",
+    });
+    expect(humanAsk()?.why).toBe("a code only William has");
+    await send({ cmd: "waitNote", timeoutS: 1 });
+    expect(humanAsk()?.why).toBe("a code only William has");
+    await send({ cmd: "url" });
+    expect(humanAsk()).toBeNull();
+  });
+});

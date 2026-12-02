@@ -23,6 +23,7 @@ function fakeExplorer() {
     resumedFrom: null,
     runId: () => null,
     files: [],
+    humanAsk: () => null,
     heldSignIns: async () => [],
     keepSignIn: async () => false,
     paused: () => paused,

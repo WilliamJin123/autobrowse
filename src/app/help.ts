@@ -14,6 +14,7 @@ const GROUPS: [string, [string, string][]][] = [
     "Do things",
     [
       ["do", "Say what you want; it routes there or builds it"],
+      ["task", "A queued goal, done by Claude Code in tmux"],
       ["list", "Find anything it can do, by words (`--json`)"],
       ["skills", "The agent skill: list, read, install"],
       ["workflows", "What this worker can run; a name shows steps, inputs"],

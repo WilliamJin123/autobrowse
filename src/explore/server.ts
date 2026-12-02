@@ -540,6 +540,8 @@ export interface Explorer {
   runId(): string | null;
   /** The files the session started with (`fileSets`). */
   files: FileLine[];
+  /** The driver's open `human` ask, till its next command; null when none. */
+  humanAsk(): { why: string; at: number } | null;
   /** Sign-ins typed by hand nobody answered for yet (no overlay): where each would go. Never the value. */
   heldSignIns(): Promise<KeepPlan[]>;
   /** Store one of those, by its planned name (a person said yes at a terminal). */
@@ -907,7 +909,8 @@ async function serve(
     session?: string,
   ) => {
     // The overlay is for a person who watches; a run's rows never count it.
-    if (c.cmd === "overlay" || c.cmd === "window" || c.cmd === "waitNote") return;
+    if (c.cmd === "overlay" || c.cmd === "window" || c.cmd === "waitNote" || c.cmd === "human")
+      return;
     // A session control answers mid-command: the pictures wait for the command they belong to.
     const own = !IMMEDIATE.has(c.cmd);
     const pics = own ? stepPics : [];
@@ -1259,12 +1262,15 @@ async function serve(
    */
   /** Questions on the panel now, oldest first: the hub row says Needs you with the first. */
   const paneWhys: string[] = [];
+  /** A person step the driver asked for (`human`): shown after the panel's own asks, till its next command. */
+  let humanAsk: { why: string; at: number } | null = null;
+  const showNeeds = () => live?.person(paneWhys[0] ?? humanAsk?.why ?? null);
   /** The panel as one more answer channel, raced with the phone (`askOverChannel`). */
   const pane: PaneAsk = async (text, signal) => {
     if (!overlay.enabled) return null;
     const why = `Approve: ${text.split("\n")[0]}`;
     paneWhys.push(why);
-    live?.person(paneWhys[0] ?? null);
+    showNeeds();
     try {
       return await overlay.ask(page, text, {
         yes: "Approve",
@@ -1275,7 +1281,7 @@ async function serve(
       });
     } finally {
       paneWhys.splice(paneWhys.indexOf(why), 1);
-      live?.person(paneWhys[0] ?? null);
+      showNeeds();
     }
   };
   const approvals = opts.approve ? new PendingApprovals(opts.approve, { pane }) : null;
@@ -1713,6 +1719,7 @@ async function serve(
     "window",
     // waits on the person, not the page: a queued act never blocks it
     "waitNote",
+    "human",
   ]);
   let chain: Promise<unknown> = Promise.resolve();
   let lastTouch = now();
@@ -1725,9 +1732,15 @@ async function serve(
       // not written yet, or removed: idle shows from the start
     }
   };
+  /** Commands that leave a `human` ask up: the wait for a note, drawing. Any other means the driver moved on. */
+  const KEEPS_ASK = new Set<Command["cmd"]>(["human", "waitNote", "overlay", "window"]);
   const run = (c: Command, wait = false): Promise<unknown> => {
     touch();
     const arrived = now();
+    if (humanAsk && !KEEPS_ASK.has(c.cmd)) {
+      humanAsk = null;
+      showNeeds();
+    }
     // After a `done`, the next command that works the page (or names a goal) starts the next run.
     if (c.cmd === "goal" || !IMMEDIATE.has(c.cmd)) openRun();
     if (IMMEDIATE.has(c.cmd)) return runOne(c, wait);
@@ -3080,6 +3093,14 @@ async function serve(
         const got = await overlay.nextNote((c.timeoutS ?? 60) * 1000);
         return { notes: got ? overlay.takeNotes() : [] };
       }
+      case "human":
+        humanAsk = { why: c.why, at: now() };
+        showNeeds();
+        return {
+          ok: true,
+          asked: c.why,
+          next: 'the person answers in your terminal, or as a note: autobrowse cmd \'{"cmd":"waitNote","timeoutS":100}\'',
+        };
       case "goal":
         logged((h) => h.goal(c.text));
         return { ok: true, run: history?.id ?? null };
@@ -3445,6 +3466,7 @@ async function serve(
     done: ended,
     resumedFrom,
     runId: () => (history && !history.ended() ? history.id : null),
+    humanAsk: () => humanAsk,
     heldSignIns: async () => {
       const store = opts.credentials;
       if (!store) return [];

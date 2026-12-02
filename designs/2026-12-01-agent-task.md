@@ -19,7 +19,7 @@ William, 12-01: "a task requires a browser and a claude session ... headed sessi
 ## Target state
 
 - Careers sends `POST /CareersAgentTask/<site>/run` with an idempotency key and header `wren-subject: <task id>`. The body is the task below.
-- The path key is the site profile. `CareersAgentTask` is in the door's `LOCKED` list, so two tasks on one profile go one at a time.
+- The path key is the site profile. `CareersAgentTask` is in the door's `LOCKED` list, so two tasks on one profile go one at a time. The claim does not carry the key today: wren must pass it as `JOB_KEY` (Changes, wren 3). Until then the child takes `--site`, else `scratch-<id>`.
 - The subject is the task, not the site. Strikes and the dead hold hit one task, never a whole site.
 - The host agent claims it in pool `CareersAgentTask`, size 1 (William, 12-01: "one at a time for now"). A run uses 1 Chrome and 1 `claude` slot.
 - The child is `autobrowse task`. It opens an explore session on the site: Chrome headless with the live view, as `explore --live`.
@@ -27,7 +27,7 @@ William, 12-01: "a task requires a browser and a claude session ... headed sessi
 - The hub shows the Claude terminal next to the Chrome view. William reads every step and can type into it at any time: stop, steer, answer.
 - "Open in Ghostty" attaches the same tmux session in a Ghostty window, opened behind his front app.
 - Claude ends the task with `autobrowse cmd finish {status, output}`. `status` is `done`, `failed` or `needs-human`.
-- A person step: Claude runs `autobrowse cmd human "<reason>"`. The toast shows. William answers in the terminal or the viewer.
+- A person step: Claude runs `autobrowse cmd human "<reason>"`: the explore command `human`. The toast shows. William answers in the terminal or as a viewer note (Claude polls `waitNote`). The ask holds till Claude's next command other than `waitNote`; the budget clock stops meanwhile.
 - The child prints `wren:result {...}` last and exits. The host agent puts that line into the finish value. The caller reads it at the door's `/output` (wren `packages/runtime/src/pg/door.ts:6-7`).
 
 ## The Claude session
@@ -35,12 +35,14 @@ William, 12-01: "a task requires a browser and a claude session ... headed sessi
 | Part | Choice | Why |
 |---|---|---|
 | Process | `tmux new-session -d -s task-<id> -x 200 -y 50 claude ...` | survives a hub restart; any viewer can attach; `kill-session` stops it whole |
-| Tools | `--allowedTools "Bash(autobrowse cmd:*)" Read` and a task settings file; no Edit, no Write, no other Bash | it drives the browser only |
+| Tools | `--permission-mode dontAsk --tools Bash,Read --allowedTools "Bash(autobrowse cmd:*),Read" --strict-mcp-config`; no Edit, no Write, no other Bash, no MCP | it drives the browser only; William's default mode is `bypassPermissions`, so the mode is set here; `dontAsk` refuses at once, never waits |
 | Model | Claude Code's default; William can `/model` in the terminal | his control |
-| Prompt | the goal, the inputs, the start URL, the explore port, the finish and human commands, the budget | one file `<state>/tasks/<id>/prompt.md` |
-| Budget | the child's timer: at `budget.min` it types a stop note into the session, 2 min later it ends it | Claude Code has no step cap of its own |
-| End | `autobrowse cmd finish` writes `<state>/tasks/<id>/result.json`; the child sees it, ends tmux and Chrome | one source of truth for the result |
-| tmux missing | the child exits 1 with fingerprint `tmux missing` | `brew install tmux` once (not on this Mac today) |
+| Prompt | the goal, the inputs, the start URL, the explore port, the finish and human commands, the budget; it points at the explore skill for the commands | one file `<artifactsDir>/tasks/<id>/prompt.md` |
+| cwd | `<artifactsDir>/tasks`, one folder for every task | Claude Code's folder trust prompt (default No) shows once there; the child picks Yes |
+| `autobrowse` | a shim first on the session's PATH runs the child's own CLI; `AUTOBROWSE_TASK_PORT` names the session | the careers install, not the checkout on PATH; Claude's own session id owns no explore session |
+| Budget | the child's timer: at `budget.min` of work it sends Escape and a stop note, 2 min later it ends the session. A `finish` in those 2 min wins. The whole run ends at `timeoutMin − 3` (`budget: timeoutMin`) | Claude Code has no step cap of its own; Escape stops a turn and shuts a dialog first |
+| End | `autobrowse cmd finish` writes `<artifactsDir>/tasks/<id>/result.json` with `JOB_RUN`; the child sees it, ends tmux and Chrome. A retry of the same run that finds it ends with it | one source of truth for the result |
+| tmux missing | the child exits 1 with fingerprint `tmux missing` | tmux 3.8 is on this Mac (`/opt/homebrew/bin/tmux`) |
 
 ## The terminal in the hub
 
@@ -66,28 +68,32 @@ The hub UI goes through the `ui-design` skill when it is built: a shot per state
 | `retry` | `once` or `safe` | `once` | `once`: a later try that finds the start mark ends as needs-you. `safe`: always retried (reads, status checks) |
 | `humanWaitMin` | minutes | 15 | how long a person step holds the slot |
 
+`id` is `[A-Za-z0-9_-]{1,64}`: a folder and a tmux name. `goal` at most 4,000 characters, `inputs` 20,000 characters of JSON, `budget.min` 1–240, `humanWaitMin` 1–120. Unknown fields are refused.
+
 The site comes from the path key only. A task with no account uses `scratch-<id>`, a throwaway profile, so tasks share no cookies.
 
-zod refuses `budget.min + humanWaitMin > timeoutMin − 5`.
+zod refuses `budget.min + humanWaitMin > timeoutMin − 5`. The host does not tell the child its `timeoutMin`: the spec's argv passes `--timeout-min` (fallback env `TASK_TIMEOUT_MIN`, else 60).
 
 ## Results and exits
 
 | End | Exit | `wren:result.status` | DLQ |
 |---|---|---|---|
 | done | 0 | `done` | resets the strikes |
+| Claude's finish `failed` | 0 | `failed` (with `why`) | none |
 | needs-you, no answer in `humanWaitMin` | 0 | `needs-human` | none |
-| a budget reached | 0 | `budget` (names which) | none |
+| a budget reached | 0 | `budget`, `budget: budget.min` or `timeoutMin` | none |
 | `once`, a retry finds the start mark | 0 | `needs-human` ("may have acted; check it") | none |
-| Chrome did not start, profile busy (`ProfileBusy`, `src/browser/browsers.ts:349`) | 75 + `wren:retry-after 120` | none | glitch, no strike |
+| Chrome did not start, profile busy (`ProfileBusy`, `src/browser/browsers.ts:349`), memory critical | 75 + `wren:retry-after 120` | none | glitch, no strike |
+| Claude or tmux ended with no finish; Chrome gone mid-run | 1 + `wren:fingerprint claude ended without finish` / `chrome closed mid-task` | none | a strike |
 | any other failure | 1 + `wren:fingerprint <text>` | none | a strike; 3 in a row → dead |
 
-Known ends exit 0, so the caller gets the status and output. An exit 65 would become a terminal error cut to 500 characters.
+Known ends exit 0, so the caller gets the status and output. An exit 65 would become a terminal error cut to 500 characters. The host keeps the last 4,000 characters of output, so `finish` refuses an `output` over 3,000 characters of JSON.
 
 ## The once rule
 
 An exit code cannot hold `once`: a timeout, an OOM kill or a lost lease ends with no code. So the child writes a start mark:
 
-- One mark per run: `<state>/task-marks`, key `JOB_RUN`, through `writeCallFile` and `fileDoneActs` (`src/browser/attempt.ts:169-200`).
+- One mark per run: `<artifactsDir>/task-marks`, key `JOB_RUN`, through `writeCallFile` and `fileDoneActs` (`src/browser/attempt.ts:169-200`).
 - The child writes it after Chrome opens and before Claude starts. A per-act mark buys nothing: nearly every run acts in its first minute.
 - At start: `JOB_ATTEMPT` > 1, `retry: once` and a mark → it ends as needs-you and opens no Chrome.
 - So `deadAfter` counts only failures before the mark.
@@ -117,6 +123,7 @@ autobrowse:
 wren:
 1. `LOCKED` gains `CareersAgentTask` (`apps/worker/src/rt.ts:96`).
 2. The host agent puts the last `wren:result` line into the finish value, for every exit.
+3. The claim returns the row's key (`packages/runtime/src/pg/pull.ts`) and the host agent passes it as `JOB_KEY`.
 
 careers:
 1. Pool in wren `deploy/mac/host-agent.json`: `{ "service": "CareersAgentTask", "size": 1, "root": "../../../careers", "specs": "jobs.json", "uses": { "chrome": 1, "claude": 1 } }`.
@@ -125,14 +132,14 @@ careers:
 ```json
 "CareersAgentTask": {
   "why": "one goal in a browser, done by a Claude Code session in tmux (autobrowse task)",
-  "argv": ["/opt/homebrew/bin/node", "node_modules/@william_jin/autobrowse/dist/app/cli.js", "task"],
+  "argv": ["/opt/homebrew/bin/node", "node_modules/@william_jin/autobrowse/dist/app/cli.js", "task", "--timeout-min", "60"],
   "timeoutMin": 60,
   "uses": { "chrome": 1, "claude": 1 },
   "retry": { "maxAttempts": 9, "initialInterval": 60000, "deadAfter": 3 }
 }
 ```
 
-Mac: `brew install tmux`.
+Mac: tmux 3.8 is installed.
 
 ## Order
 
@@ -146,7 +153,8 @@ Mac: `brew install tmux`.
 
 - A task holds the one `claude` slot of two for up to 60 min, so drafts run one at a time meanwhile.
 - `once` ends any crash after the start as needs-you, also a run that sent nothing. William checks it by hand.
-- An interactive Claude Code session asks for a permission it lacks and waits. The allow-list must cover every `autobrowse cmd` verb; the budget timer ends a stuck run.
+- An interactive Claude Code session asks for a permission it lacks and waits. Solved with `dontAsk`: a tool outside the list is refused at once.
+- A Claude Code notice dialog (a one-time announcement) can catch typed keys. The stop note sends Escape first.
 - Usage counts against William's Claude plan.
 
 ## Open decisions for William
@@ -174,3 +182,16 @@ None. Pool size 1 and a Claude Code session in tmux are decided.
 - 2026-12-01: pool size 1 (William: "one at a time for now").
 - 2026-12-01: the agent is a Claude Code session, not the API agent (William: "headed claude session ... full control"). It runs in tmux; the hub shows it as a terminal docked right of Chrome; Ghostty attaches the same session (William: "tmux, and maybe even attach it to autobrowse and / or ghostty").
 - 2026-12-01: terminal parts: `@xterm/xterm` and `node-pty` (both MIT, maintained, VS Code uses them), not a homemade terminal.
+- 2026-12-01: build step 1 (autobrowse). What the doc had wrong, and the fix:
+  - The claim returns no key and the env has no `JOB_KEY`: the child cannot learn the site. Fix: `JOB_KEY`, else `--site`, else `scratch-<id>`; a mismatch exits 1. wren change 3 added.
+  - The host does not pass `timeoutMin`: `--timeout-min` in the spec's argv (env `TASK_TIMEOUT_MIN`, else 60).
+  - `<state>` is no setting: `artifactsDir`, where `done-acts` already lives.
+  - William's `defaultMode` is `bypassPermissions`, so `--allowedTools` alone limits nothing. `--permission-mode dontAsk`, `--tools Bash,Read`, `--strict-mcp-config`. Proved with `claude -p`: `ls /tmp` refused, `autobrowse cmd` ran.
+  - A new cwd shows Claude Code's trust prompt, default No. One cwd for all tasks; the child picks Yes on the pane. No edit to `~/.claude.json`.
+  - A nested Claude Code refuses to start under `CLAUDECODE`; the run script unsets every `CLAUDE*` name but `CLAUDE_CONFIG_DIR`.
+  - The exit table had no row for Claude's `failed`, a session that ends with no finish, or Chrome gone mid-run. Added: 0 with `failed`; 1 with a fingerprint.
+  - A finish in the 2-min grace wins over `budget`: it carries the output.
+  - `cmd human` is an explore command (`human`), so the toast and the Needs you row come from the session's live view. The ask ends at the driver's next command other than `waitNote`.
+  - tmux 3.8 is on this Mac.
+  - The CLI loads autobrowse's env file, which holds an Anthropic API key; Claude Code then asks "use this API key?" and waits. The run script unsets every `ANTHROPIC_*` name, so William's login runs the task.
+  - Smoke, 2026-12-01: site `scratch-smoke`, example.com, "read the page title and finish with it": `done`, output `{"title":"Example Domain"}`, exit 0, in about 40 s. A retry of the first run (`JOB_ATTEMPT=2`, mark on disk) ended `needs-human` and opened no Chrome. After each: no tmux session, no browser, no explore token.

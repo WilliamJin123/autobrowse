@@ -24,6 +24,7 @@ import { expandHome, shortHome } from "../google/auth.js";
 import type { LlmUsage } from "../llm/types.js";
 import { explorerOpener, type LocalBackend } from "./backend.js";
 import { group } from "./cli-groups.js";
+import { registerTaskCommand } from "./cli-task.js";
 import type { Settings } from "./config.js";
 import { displayOf, headed } from "./display.js";
 
@@ -365,25 +366,36 @@ export function registerRecordCommands(
     });
 
   program
-    .command("cmd <json>")
+    .command("cmd <json> [rest...]")
     .description(
-      'One command to an explore session (`{"cmd":"aria"}`, click, read, save, close…); prints its JSON answer, masked',
+      'One command to an explore session (`{"cmd":"aria"}`, click, read, save, close…); prints its JSON answer, masked. In a task: `cmd finish \'{"status":"done","output":…}\'` ends it, `cmd human "<reason>"` asks William',
     )
     .option(
       "--port <port>",
-      "the session's loopback port (default: this Claude session's one session)",
+      "the session's loopback port (default: the task's session, else this Claude session's one session)",
     )
-    .action(async (json: string, o: { port?: string }) => {
+    .action(async (json: string, rest: string[], o: { port?: string }) => {
+      if (json === "finish") {
+        const { finishTask } = await import("./task.js");
+        return console.log(finishTask(process.env, rest.join(" ")).said);
+      }
       const { tokenFileFor } = await import("../explore/server.js");
       const { minePort } = await import("../explore/stop.js");
-      const port = o.port === undefined ? minePort() : Number(o.port);
+      const task = process.env.AUTOBROWSE_TASK_PORT;
+      const port = o.port !== undefined ? Number(o.port) : task ? Number(task) : minePort();
       const tokenFile = tokenFileFor(port);
       if (!existsSync(tokenFile))
         throw new Error(`no explore session on ${port}: autobrowse explore <site> --background`);
-      const res = await postCmd(port, tokenFile, JSON.parse(json));
+      const body = json === "human" ? { cmd: "human", why: rest.join(" ") } : JSON.parse(json);
+      const res = await postCmd(port, tokenFile, body);
       console.log(res.body);
       if (!res.ok) process.exitCode = 1;
     });
+
+  registerTaskCommand(program, settings, {
+    open: async (site, port, extra) => (await opener({ live: true }))(site, port, extra),
+    secrets: async (site, o) => withLogins(await exploreSecrets(site, o), undefined, site),
+  });
 
   program
     .command("port")
