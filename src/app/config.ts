@@ -123,7 +123,7 @@ const schema = z.object({
   /** The live view's stream scale over CSS px; the page's DPR stays the fingerprint's. */
   liveViewScale: z.coerce.number().min(0.5).max(3).default(2),
   /** The hub's layout at launch; unset: the person's last pick (designs/2026-11-25-live-view.md §Hub settings). The hub app reads these four from settings.json itself. */
-  hubLayout: z.enum(["focus", "split", "grid"]).optional(),
+  hubLayout: z.enum(["focus", "grid"]).optional(),
   /** Runs nobody watches open by themselves into free panes while the hub is on screen. */
   hubAutoOpen: z
     .string()

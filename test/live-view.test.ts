@@ -526,14 +526,61 @@ describe("live view session", () => {
     }
   });
 
-  it("zooms a narrow first pane: the page takes the pane's shape at 480 wide, scaled down", async () => {
+  // WA-1511: a short pane sized its page to the pane: a 241 px tall page cut Adobe's sign-up form
+  for (const [what, pw, ph] of [
+    ["a narrow first pane", 360, 500],
+    ["a short pane (a small hub)", 700, 300],
+  ] as const)
+    it(`zooms ${what}: the page takes the pane's shape at the 480x600 floor, scaled down`, async () => {
+      const lv = await start();
+      await page.setContent("<body style=margin:0><p>static</p>");
+      const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const hub = await shell.newPage();
+        await hub.setContent(
+          `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:${pw}px;height:${ph}px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+        );
+        const pane = await (await hub.$("#p"))?.contentFrame();
+        if (!pane) throw new Error("no pane");
+        await pane.waitForFunction(() => document.getElementById("strip"));
+        app.emit({ t: "visible", on: true });
+        await hub.evaluate(() =>
+          window.frames[0]?.postMessage(
+            { hub: { t: "embed", tile: false, zoom: { w: 480, h: 600 }, bare: true, on: true } },
+            "*",
+          ),
+        );
+        const [sw = 1, sh = 1] = (await pane.evaluate(
+          "[stage.clientWidth, stage.clientHeight]",
+        )) as number[];
+        const z = Math.max(1, 480 / sw, 600 / sh);
+        expect(z).toBeGreaterThan(1);
+        const want = [Math.round(sw * z), Math.round(sh * z)];
+        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual(want);
+        // the frame fills the pane: one scale, no bands
+        await expect
+          .poll(async () => {
+            const [s, x, y] = (await pane.evaluate("[zs(), ox(), oy()]")) as number[];
+            return [
+              Math.abs((s ?? 0) * (want[0] ?? 0) - sw) < 1,
+              Math.abs(x ?? 9) < 1,
+              Math.abs(y ?? 9) < 1,
+            ];
+          })
+          .toEqual([true, true, true]);
+      } finally {
+        await shell.close();
+      }
+    });
+
+  it("a pane at or over the floor sizes its page 1:1", async () => {
     const lv = await start();
     await page.setContent("<body style=margin:0><p>static</p>");
     const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     try {
       const hub = await shell.newPage();
       await hub.setContent(
-        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:360px;height:500px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:700px;height:700px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
       );
       const pane = await (await hub.$("#p"))?.contentFrame();
       if (!pane) throw new Error("no pane");
@@ -541,24 +588,13 @@ describe("live view session", () => {
       app.emit({ t: "visible", on: true });
       await hub.evaluate(() =>
         window.frames[0]?.postMessage(
-          { hub: { t: "embed", tile: true, zoom: 480, bare: true, on: true } },
+          { hub: { t: "embed", tile: false, zoom: { w: 480, h: 600 }, bare: true, on: true } },
           "*",
         ),
       );
-      const [sw, sh] = (await pane.evaluate("[stage.clientWidth, stage.clientHeight]")) as number[];
-      const want = [480, Math.round(((sh ?? 0) * 480) / (sw ?? 1))];
-      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual(want);
-      // the frame fills the pane: one scale, no bands
-      await expect
-        .poll(async () => {
-          const [z, x, y] = (await pane.evaluate("[zs(), ox(), oy()]")) as number[];
-          return [
-            Math.abs((z ?? 0) * 480 - (sw ?? 0)) < 1,
-            Math.abs(x ?? 9) < 1,
-            Math.abs(y ?? 9) < 1,
-          ];
-        })
-        .toEqual([true, true, true]);
+      const stage = (await pane.evaluate("[stage.clientWidth, stage.clientHeight]")) as number[];
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual(stage);
+      expect(await pane.evaluate("zs()")).toBe(1);
     } finally {
       await shell.close();
     }

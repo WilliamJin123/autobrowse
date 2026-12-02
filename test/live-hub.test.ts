@@ -222,7 +222,7 @@ describe("hub page: runs open by themselves", () => {
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       await page.addInitScript(() => {
-        localStorage.setItem("hub.layout", "split");
+        localStorage.setItem("hub.layout", "grid");
         const w = window as unknown as { sent: unknown[]; webkit: unknown };
         w.sent = [];
         w.webkit = {
@@ -247,7 +247,12 @@ describe("hub page: runs open by themselves", () => {
       const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
       const x = { ...base, id: "x", site: "x.test", lazy: false, url: "about:blank#x" };
       // off screen too (frames stay off until it shows): one watch per free pane, in row order
-      await send({ t: "all", visible: false, rows: [x, lazy("a"), lazy("b")] });
+      await send({
+        t: "all",
+        visible: false,
+        prefs: { hubMaxPanes: 2 },
+        rows: [x, lazy("a"), lazy("b")],
+      });
       await expect.poll(watched).toEqual(["a"]);
       await send({ t: "visible", on: true });
       // the run comes up: it takes the free pane, not the current one, and not focus
@@ -275,6 +280,74 @@ describe("hub page: runs open by themselves", () => {
   }, 30_000);
 });
 
+describe("hub page: Focus picks (WA-1511)", () => {
+  it("shows one run; ⌘/⇧-click adds or drops one; a plain click goes back to one; a lazy pick joins on answer", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript(() => {
+        localStorage.setItem("hub.layout", "focus");
+        const w = window as unknown as { sent: unknown[]; webkit: unknown };
+        w.sent = [];
+        w.webkit = {
+          messageHandlers: { ipc: { postMessage: (m: string) => w.sent.push(JSON.parse(m)) } },
+        };
+      });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const base = { since: Date.now() - 5_000, state: { title: "t" }, kind: "flow" };
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const run = (id: string) => ({
+        ...base,
+        id,
+        site: `${id}.test`,
+        lazy: false,
+        url: `about:blank#${id}`,
+      });
+      const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
+      const shown = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".pane:not(.off) .nm")]
+            .map((el) => el.textContent)
+            .sort(),
+        );
+      const pick = (id: string, more = false) =>
+        page
+          .locator(".row", { has: page.locator(".site", { hasText: `${id}.test` }) })
+          .click({ modifiers: more ? ["Meta"] : [] });
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubAutoOpen: false },
+        rows: [run("a"), run("b"), run("c"), lazy("d")],
+      });
+      await pick("a");
+      await expect.poll(shown).toEqual(["a.test"]);
+      await pick("b", true);
+      await expect.poll(shown).toEqual(["a.test", "b.test"]);
+      await pick("c", true);
+      await expect.poll(shown).toEqual(["a.test", "b.test", "c.test"]);
+      // ⌘-click on one shown drops it
+      await pick("a", true);
+      await expect.poll(shown).toEqual(["b.test", "c.test"]);
+      // a plain click: that run alone
+      await pick("c");
+      await expect.poll(shown).toEqual(["c.test"]);
+      // a lazy run picked with ⌘ joins the others when it answers
+      await pick("d", true);
+      await send({ t: "row", row: lazy("d", "about:blank#d") });
+      await expect.poll(shown).toEqual(["c.test", "d.test"]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: a run that answers late", () => {
   it("is asked once; its ask frees the pane after 20 s; a late answer is placed; a rejoin is asked again", async () => {
     const browser = await chromium.launch();
@@ -282,7 +355,7 @@ describe("hub page: a run that answers late", () => {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       await page.clock.install();
       await page.addInitScript(() => {
-        localStorage.setItem("hub.layout", "split");
+        localStorage.setItem("hub.layout", "grid");
         const w = window as unknown as { sent: unknown[]; webkit: unknown };
         w.sent = [];
         w.webkit = {
@@ -306,8 +379,13 @@ describe("hub page: a run that answers late", () => {
       const base = { kind: "run", since: Date.now(), state: {} };
       const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
       const x = { ...base, id: "x", site: "x.test", lazy: false, url: "about:blank#x" };
-      // Split: x has one pane, a is asked for the other; b waits
-      await send({ t: "all", visible: true, rows: [x, lazy("a"), lazy("b")] });
+      // two panes: x has one, a is asked for the other; b waits
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubMaxPanes: 2 },
+        rows: [x, lazy("a"), lazy("b")],
+      });
       expect(await watched()).toEqual(["a"]);
       // a is slow (a busy page): after 20 s its ask stops holding the pane, and b is asked
       await page.clock.runFor(21_000);
@@ -374,9 +452,9 @@ describe("hub page: the person's hub settings", () => {
         rows: [row("a"), row("b"), row("c"), row("d"), row("e", true)],
       });
       await expect.poll(look).toEqual({ panes: 3, still: true, watched: 0 });
-      // the file changes while the hub is open: two panes, motion back, auto-open on
-      await send({ t: "prefs", prefs: { hubLayout: "split" } });
-      await expect.poll(look).toEqual({ panes: 2, still: false, watched: 0 });
+      // the file changes while the hub is open: Focus (one pane), motion back, auto-open on
+      await send({ t: "prefs", prefs: { hubLayout: "focus" } });
+      await expect.poll(look).toEqual({ panes: 1, still: false, watched: 0 });
       // back to Grid, 9 panes: the lazy run opens by itself
       await send({ t: "prefs", prefs: { hubLayout: "grid" } });
       await expect.poll(look).toEqual({ panes: 4, still: false, watched: 1 });
@@ -740,7 +818,7 @@ describe("hub page: pane edges", () => {
           return out;
         });
       for (const [layout, n] of [
-        ["split", 2],
+        ["grid", 2],
         ["grid", 5],
       ] as const) {
         await page.evaluate(
@@ -1041,7 +1119,7 @@ describe("hub page: motion", () => {
       await send({
         t: "all",
         visible: true,
-        prefs: { hubLayout: "split" },
+        prefs: { hubLayout: "grid", hubMaxPanes: 2 },
         rows: [row("a"), row("b"), row("c")],
       });
       await page.waitForTimeout(500);
@@ -1065,7 +1143,7 @@ describe("hub page: motion", () => {
       expect(layoutTweens(await moving())).toEqual([]);
       await page.waitForTimeout(400);
       // motion off: a layout change starts nothing
-      await send({ t: "prefs", prefs: { hubLayout: "split", hubMotion: false } });
+      await send({ t: "prefs", prefs: { hubLayout: "grid", hubMotion: false } });
       expect(await moving()).toEqual([]);
     } finally {
       await browser.close();

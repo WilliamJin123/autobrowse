@@ -170,7 +170,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 /* the entry fade on first style, not on a frame callback: a covered window runs none, and a pane made there stayed clear */
 @starting-style{.pane.in{opacity:0}}
 .pane.off{visibility:hidden;pointer-events:none}
-/* §Hub windows: each run in Grid or Split is a window: frame, shadow, a raised title bar over the darker desk */
+/* §Hub windows: each run among others is a window: frame, shadow, a raised title bar over the darker desk */
 .grid .pane,.single .pane.hug{border-radius:var(--win-r);box-shadow:var(--frame)}
 .pane::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px var(--ring);pointer-events:none;opacity:0;transition:opacity .15s}
 .pane.cur::after{opacity:1}
@@ -266,9 +266,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
   <span id="segs">
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
-    <button type="button" data-l="focus" title="Focus: one pane (⌃⌘1)" aria-label="Focus: one pane" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
-    <button type="button" data-l="split" title="Split: two panes (⌃⌘2)" aria-label="Split: two panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10"/></svg></button>
-    <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘3)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
+    <button type="button" data-l="focus" title="Focus: one run; ⌘-click rows for more (⌃⌘1)" aria-label="Focus: one run, ⌘-click rows for more" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
+    <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘2)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
   </fieldset></span>
   <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
@@ -298,7 +297,8 @@ const stuckIO = new IntersectionObserver((es) => {
 }, { root: list, rootMargin: '-3px 0px 0px 0px', threshold: [1] });
 const app = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.stringify(m)); } catch {} };
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-const CAP = { focus: 1, split: 2, grid: 9 };
+/** most panes: Grid fills them all; Focus holds only the runs picked (one by default, ⌘-click adds) */
+const CAP = { focus: 9, grid: 9 };
 const ICON = {
   pause: '<rect x="4.25" y="3.25" width="2.6" height="9.5" rx=".9"/><rect x="9.15" y="3.25" width="2.6" height="9.5" rx=".9"/>',
   play: '<path d="M5 3.3v9.4a.7.7 0 0 0 1.07.6l7.3-4.7a.7.7 0 0 0 0-1.2L6.07 2.7A.7.7 0 0 0 5 3.3z"/>',
@@ -320,9 +320,9 @@ const ICON = {
 const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
-const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Split, Grid', ['⌃', '⌘', '1–3']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
-/** a pane this wide or wider sizes its page; a narrower one scales it (pages under this go phone layout) */
-const SIZE_MIN = 480;
+const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Focus one more run, or one fewer', ['⌘', 'click']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
+/** the smallest page a pane sizes, CSS px: under it on either side the page keeps this, in the pane's shape, scaled down */
+const SIZE_MIN = { w: 480, h: 600 };
 
 // --- state ------------------------------------------------------------------------
 /** id → row from the app; plus `ended` (ms) once the session left */
@@ -340,18 +340,23 @@ const paceNext = (k) => PACES[(PACES.indexOf(k) + 1) % PACES.length] ?? 1;
 const isOff = (v) => v === false || /^(false|0|no|off)$/i.test(String(v ?? ''));
 const autoOn = () => !isOff(prefs.hubAutoOpen);
 const motionOn = () => !isOff(prefs.hubMotion);
-/** the file's layout wins at launch and when it changes; ⌃1–3 lasts until then */
+/** the file's layout wins at launch and when it changes; ⌃⌘1–2 lasts until then */
 function takePrefs(p, first) {
   const was = prefs.hubLayout;
   prefs = p && typeof p === 'object' ? p : {};
   const n = Math.round(Number(prefs.hubMaxPanes));
   const most = n >= 1 && n <= 9 ? n : 9;
-  CAP.grid = most; CAP.split = Math.min(2, most);
+  CAP.grid = most; CAP.focus = most;
   const g = document.querySelector('#seg [data-l=grid]');
-  if (g) { g.title = `Grid: up to ${most} panes (⌃⌘3)`; g.setAttribute('aria-label', `Grid: up to ${most} panes`); }
+  if (g) { g.title = `Grid: up to ${most} panes (⌃⌘2)`; g.setAttribute('aria-label', `Grid: up to ${most} panes`); }
   document.documentElement.classList.toggle('still', !motionOn());
   const l = prefs.hubLayout;
-  if (CAP[l] && (first || l !== was)) { layout = l; max = false; }
+  if (CAP[l] && (first || l !== was)) { switchLayout(l); max = false; }
+}
+/** into a layout; Focus from Grid keeps the pane in front, alone */
+function switchLayout(l) {
+  if (l === 'focus' && layout !== 'focus' && cells[cur]) { cells = [cells[cur]]; cur = 0; }
+  layout = l;
 }
 /** placed panes, by key (`id`, or `id#own` for a second view of one session) */
 let cells = [];
@@ -419,7 +424,7 @@ function put(r) {
   if (r.url || r.ended || was?.ended) { auto.delete(r.id); askedAt.delete(r.id); }
   if (was?.ended) opening.delete(r.id);
   // a lazy run's live view just came up because a person opened it: show it
-  if (was && !was.url && r.url && opening.has(r.id)) { opening.delete(r.id); show(r.id); }
+  if (was && !was.url && r.url && opening.has(r.id)) { opening.delete(r.id); show(r.id, adding.delete(r.id)); }
   // a session's viewer moved: its panes reload on the new address
   if (was?.url && r.url && was.url !== r.url) for (const [k, p] of panes) if (idOf(k) === r.id) drop(k);
   if (!placeable(r.id)) cells = cells.filter((k) => idOf(k) !== r.id);
@@ -444,25 +449,25 @@ function end(id) {
 }
 
 // --- layout --------------------------------------------------------------------------
-/** fill free cells with sessions not on screen, in row order */
+/** fill free cells with sessions not on screen, in row order: Grid every pane, Focus one when none is picked */
 function fill() {
   cells = cells.filter((k) => placeable(idOf(k)));
-  const cap = CAP[layout];
+  const cap = CAP[layout], want = layout === 'focus' ? 1 : cap;
   if (cells.length > cap) cells = cells.slice(0, cap);
   for (const id of sorted()) {
-    if (cells.length >= cap) break;
+    if (cells.length >= want) break;
     if (placeable(id) && !cells.some((k) => idOf(k) === id)) cells.push(id);
   }
   cur = Math.min(cur, Math.max(0, cells.length - 1));
   if (max && !cells[cur]) max = false;
-  autoOpen(cap);
+  autoOpen(want);
 }
 /** lazy runs asked to watch by themselves; on arrival fill places them, never taking cur or focus */
 const auto = new Set();
 /** when each ask went out. An ask is asked once: the run holds it and answers with its `url` when its
  *  view is up, however late (a busy page). No re-ask, no poll. */
 const askedAt = new Map();
-/** an ask this old stops holding a pane: the next run may take it (a silent run never starves Focus or Split) */
+/** an ask this old stops holding a pane: the next run may take it (a silent run never starves Focus) */
 const AUTO_MS = 20_000;
 function ask(id) {
   askedAt.set(id, Date.now());
@@ -486,7 +491,7 @@ function autoOpen(cap) {
 }
 function setLayout(l) {
   if (!CAP[l]) return;
-  layout = l; max = false; store.set('hub.layout', l);
+  switchLayout(l); max = false; store.set('hub.layout', l);
   fill(); render();
 }
 /** bento cells, in fractions of the stage */
@@ -541,7 +546,7 @@ function pageArea([, , w, h], pg) {
   const s = fitScale(w, rh, pg);
   return s * s * pg.w * pg.h;
 }
-/** the arrangements to weigh: Split side by side or stacked; Grid the bento, its stacked twin, 1 to 5 columns */
+/** the arrangements to weigh: the bento, its stacked twin, 1 to 5 columns (two panes: side by side or stacked) */
 function arrangements(n) {
   const out = [];
   if (n === 3) out.push(['bento', [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]]], ['bento-stack', [[0, 0, 1, .6], [0, .6, .5, .4], [.5, .6, .5, .4]]]);
@@ -672,16 +677,15 @@ function packRows(items, gap) {
   }
   return items;
 }
-/** what a pane's viewer needs: tiles scale frames; one full pane sets the viewport; a narrow first pane zooms out */
+/** what a pane's viewer needs: tiles scale frames; one full pane or a session's first pane sets the viewport, never under SIZE_MIN */
 function embedOf(key) {
   const i = cells.indexOf(key), single = max ? i === cur : cells.length === 1 && layout === 'focus';
-  // a session's first pane, wide enough, sizes its page as a split browser does; a second view of it only scales
+  // a session's first pane sizes its page as a split browser does; a second view of it only scales
   const first = !key.includes('#') && cells.findIndex((k) => idOf(k) === idOf(key)) === i;
   const w = panes.get(key)?.w ?? 0, owns = i >= 0 && !max && first && w > 0;
-  const sizes = i >= 0 && (single || (owns && w >= SIZE_MIN));
-  // under SIZE_MIN: page at SIZE_MIN wide, the pane's shape, scaled down (no phone layout, no bands)
-  const zoom = owns && w < SIZE_MIN ? SIZE_MIN : 0;
-  return { t: 'embed', tile: !sizes, zoom, bare: !single, on: hubOn && i >= 0 && (!max || i === cur), keys: HUB_KEYS };
+  const sizes = i >= 0 && (single || owns);
+  // the viewer knows its stage: under SIZE_MIN on either side it zooms out (no phone layout, no cut form, no bands)
+  return { t: 'embed', tile: !sizes, zoom: sizes ? SIZE_MIN : 0, bare: !single, on: hubOn && i >= 0 && (!max || i === cur), keys: HUB_KEYS };
 }
 
 // --- panes -------------------------------------------------------------------------
@@ -972,7 +976,7 @@ function rowEl(id) {
     const b = e.target.closest('button');
     if (b?.dataset.more) { if (allTabs.has(id)) allTabs.delete(id); else allTabs.add(id); renderRows(); return; }
     if (b?.dataset.tab) { show(id); app({ t: 'tab', id, tab: Number(b.dataset.tab) }); return; }
-    if (b?.dataset.a) act(id, b.dataset.a, b.dataset); else show(id);
+    if (b?.dataset.a) act(id, b.dataset.a, b.dataset); else show(id, e.metaKey || e.shiftKey);
   });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) enter(id); });
   el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', `row:${id}`); e.dataTransfer.effectAllowed = 'move'; });
@@ -1217,6 +1221,8 @@ setInterval(() => {
 
 // --- actions -------------------------------------------------------------------------
 const opening = new Set();
+/** asked with ⌘-click in Focus: placed beside the others when its view comes up */
+const adding = new Set();
 function act(id, a, d = {}) {
   const r = rows.get(id);
   if (!r) return;
@@ -1232,15 +1238,25 @@ function act(id, a, d = {}) {
   else if (a === 'pause') app({ t: 'pause', id, held: !r.state?.held });
   else if (a === 'back') app({ t: 'back', id });
 }
-/** put a session in front: its torn window, its pane, or a pane it takes over */
-function show(id) {
+/**
+ * put a session in front: its torn window, its pane, or a pane it takes over. Focus: that run alone;
+ * `more` (⌘- or ⇧-click) adds it beside the others, or drops it when it is already there
+ */
+function show(id, more = false) {
   const r = rows.get(id);
   if (!r || r.ended) return;
   if (r.torn) return app({ t: 'tear', id });
-  if (r.lazy && !r.url) return act(id, 'watch');
+  if (r.lazy && !r.url) { if (more) adding.add(id); else adding.delete(id); return act(id, 'watch'); }
   if (!placeable(id)) return;
   const at = cells.findIndex((k) => idOf(k) === id);
-  if (at >= 0) cur = at;
+  if (layout === 'focus' && !more) { cells = cells.filter((k) => idOf(k) === id); if (!cells.length) cells = [id]; cur = 0; }
+  else if (layout === 'focus' && at >= 0 && cells.length > 1) {
+    cells = cells.filter((k) => idOf(k) !== id);
+    cur = Math.min(cur, cells.length - 1);
+    max = false;
+    render();
+    return focusPane();
+  } else if (at >= 0) cur = at;
   else if (cells.length < CAP[layout]) { cells.push(id); cur = cells.length - 1; }
   else cells[cur] = id;
   if (max) max = cells[cur] === id;
@@ -1273,7 +1289,7 @@ function move(code) {
 function key(k) {
   const { code, shift, alt, ctrl } = k;
   if (!shift && !alt && !ctrl && code === 'Backslash') { toggleSide(); return true; }
-  if (ctrl && !alt && !shift && /^Digit[1-3]$/.test(code)) { setLayout(['focus', 'split', 'grid'][Number(code.slice(5)) - 1]); return true; }
+  if (ctrl && !alt && !shift && /^Digit[12]$/.test(code)) { setLayout(['focus', 'grid'][Number(code.slice(5)) - 1]); return true; }
   if (alt && !ctrl && !shift && /^Arrow/.test(code)) { move(code); return true; }
   if (alt && !ctrl && !shift && code === 'Digit0') { focusList(); return true; }
   if (alt && !ctrl && !shift && /^Digit[1-9]$/.test(code)) { const id = shown()[Number(code.slice(5)) - 1]?.dataset.id; if (id) show(id); return true; }
