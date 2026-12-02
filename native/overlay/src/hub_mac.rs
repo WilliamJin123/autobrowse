@@ -6,6 +6,7 @@
 //! any link: open
 //! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, pace {k}, back
 //! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom
+//! hub → page: all {rows, prefs, pace, feeds}, row, gone, show, visible, prefs, pace, clip, feeds {feeds}
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
 //! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
 use block2::RcBlock;
@@ -25,10 +26,12 @@ use raw_window_handle::{
 };
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use wry::http::Response;
@@ -212,6 +215,8 @@ struct Hub {
     prefs_at: Option<std::time::SystemTime>,
     /// the speed Pace all set (null = each run's own); a session that joins later gets it too
     pace_all: Value,
+    /// the queue feeds (`feeds_dir`), as last read
+    feeds: Feeds,
     delegate: Retained<Delegate>,
 }
 
@@ -322,6 +327,175 @@ fn page_state(state: &Map<String, Value>, icons: bool) -> Map<String, Value> {
         }
     }
     st
+}
+
+/// The queue feeds' folder (wren designs/2026-12-02-queue-feed.md §2): fixed, one `<source>.json` per producer.
+fn feeds_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state/feeds"))
+}
+
+/// A feed past this is no producer's: it shows as unreadable.
+const FEED_MAX: u64 = 8_000_000;
+/// The feed versions this page knows; another shows as one line.
+const FEED_V: u64 = 1;
+
+/// A file's identity at a look: a rename over it is a new inode, a write a new mtime.
+type Seen = (SystemTime, u64, u64);
+
+/// The feeds as last read. The folder's mtime moves on each producer's tmp-then-rename.
+#[derive(Default)]
+struct Feeds {
+    /// the folder's mtime at the last look; none = no folder
+    dir_at: Option<SystemTime>,
+    files: BTreeMap<String, (Seen, Value)>,
+    /// files read so far (tests: an unchanged folder reads none)
+    reads: u64,
+}
+
+impl Feeds {
+    /// One stat of the folder. Only when it moved: a stat per `*.json`, a read of each changed one.
+    /// The changes: stem → feed, null for a file gone; none when nothing changed.
+    fn poll(&mut self, dir: &Path) -> Option<Map<String, Value>> {
+        let at = std::fs::metadata(dir).and_then(|m| m.modified()).ok();
+        if at == self.dir_at {
+            return None;
+        }
+        self.dir_at = at;
+        let mut out = Map::new();
+        let mut now = HashSet::new();
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(stem) = name.strip_suffix(".json") else {
+                continue;
+            };
+            if stem.is_empty() || stem.starts_with('.') {
+                continue;
+            }
+            let path = e.path();
+            let Ok(m) = std::fs::metadata(&path) else {
+                continue;
+            };
+            if !m.is_file() {
+                continue;
+            }
+            let seen = (m.modified().unwrap_or(UNIX_EPOCH), m.ino(), m.len());
+            now.insert(stem.to_string());
+            if self.files.get(stem).is_some_and(|(s, _)| *s == seen) {
+                continue;
+            }
+            self.reads += 1;
+            let v = read_feed(&path, m.len());
+            self.files.insert(stem.to_string(), (seen, v.clone()));
+            out.insert(stem.to_string(), v);
+        }
+        let gone: Vec<String> = self
+            .files
+            .keys()
+            .filter(|k| !now.contains(*k))
+            .cloned()
+            .collect();
+        for k in gone {
+            self.files.remove(&k);
+            out.insert(k, Value::Null);
+        }
+        (!out.is_empty()).then_some(out)
+    }
+
+    fn all(&self) -> Map<String, Value> {
+        self.files
+            .iter()
+            .map(|(k, (_, v))| (k.clone(), v.clone()))
+            .collect()
+    }
+
+    /// The host feed says paused, and is fresh: the hub stays up to say why (§4 option b).
+    fn holds_open(&self, now: u64) -> bool {
+        self.files
+            .get("host")
+            .is_some_and(|(_, v)| host_paused(v, now))
+    }
+}
+
+/// A feed file as the page takes it; a bad one is `{error}`, so the page names it.
+fn read_feed(path: &Path, len: u64) -> Value {
+    if len > FEED_MAX {
+        return json!({"error": "too big"});
+    }
+    match std::fs::read(path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    {
+        Some(v @ Value::Object(_)) => v,
+        _ => json!({"error": "not JSON"}),
+    }
+}
+
+/// Fresh (now − updatedAt ≤ 3 × everySec) and paused, in a version we know.
+fn host_paused(v: &Value, now: u64) -> bool {
+    if v.get("v").and_then(Value::as_u64) != Some(FEED_V)
+        || v.pointer("/status/state").and_then(Value::as_str) != Some("paused")
+    {
+        return false;
+    }
+    let every = v.get("everySec").and_then(Value::as_f64).unwrap_or(0.0);
+    let Some(at) = v.get("updatedAt").and_then(Value::as_str).and_then(iso_ms) else {
+        return false;
+    };
+    every.is_finite() && every > 0.0 && (now.saturating_sub(at) as f64) <= 3000.0 * every
+}
+
+/// `2026-12-02T15:41:46.107Z` (or `±HH:MM`) → ms since 1970; none for anything else. No date crate.
+fn iso_ms(s: &str) -> Option<u64> {
+    let b = s.as_bytes();
+    let num = |r: std::ops::Range<usize>| -> Option<i64> {
+        let t = s.get(r)?;
+        (!t.is_empty() && t.bytes().all(|c| c.is_ascii_digit())).then(|| t.parse().ok())?
+    };
+    if b.len() < 20
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || !matches!(b[10], b'T' | b't' | b' ')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
+        return None;
+    }
+    let (y, mo, d) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    let (h, mi, sec) = (num(11..13)?, num(14..16)?, num(17..19)?);
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || sec > 60 {
+        return None;
+    }
+    let mut i = 19;
+    let mut ms = 0i64;
+    if b.get(i) == Some(&b'.') {
+        let start = i + 1;
+        i = start;
+        while b.get(i).is_some_and(u8::is_ascii_digit) {
+            i += 1;
+        }
+        let frac = s.get(start..i)?;
+        if frac.is_empty() {
+            return None;
+        }
+        ms = format!("{:0<3}", &frac[..frac.len().min(3)]).parse().ok()?;
+    }
+    let off = match s.get(i..)? {
+        "Z" | "z" => 0,
+        t if t.len() == 6 && matches!(&t[..1], "+" | "-") && &t[3..4] == ":" => {
+            let m = num(i + 1..i + 3)? * 60 + num(i + 4..i + 6)?;
+            if &t[..1] == "+" { m } else { -m }
+        }
+        _ => return None,
+    };
+    // days from 1970-01-01 (Howard Hinnant's days_from_civil)
+    let yy = if mo <= 2 { y - 1 } else { y };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * (if mo > 2 { mo - 3 } else { mo + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let t = ((days * 24 + h) * 60 + mi - off) * 60 + sec;
+    u64::try_from(t * 1000 + ms).ok()
 }
 
 fn js(v: &Value) -> String {
@@ -720,7 +894,7 @@ impl Hub {
                     s.icons_sent = true;
                 }
                 self.page(
-                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all}),
+                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all()}),
                 );
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
@@ -945,6 +1119,10 @@ impl Hub {
         if self.opened && (self.win.isVisible() || self.win.isMiniaturized()) {
             return false;
         }
+        // the host claims nothing: stay up to say why; never shown or raised for it
+        if self.feeds.holds_open(now_ms()) {
+            return false;
+        }
         let unwatched = self.sessions.values().all(|s| {
             s.add.get("lazy").and_then(Value::as_bool) == Some(true)
                 && s.url.is_none()
@@ -968,8 +1146,17 @@ impl Hub {
         }
     }
 
+    /// A feed changed: the page takes only the changed ones (a stat a second; reads only on a change)
+    fn refeeds(&mut self) {
+        let Some(dir) = feeds_dir() else { return };
+        if let Some(ch) = self.feeds.poll(&dir) {
+            self.page(json!({"t": "feeds", "feeds": ch}));
+        }
+    }
+
     fn tick(&mut self) {
         self.reprefs();
+        self.refeeds();
         let attended = self
             .sessions
             .values()
@@ -1328,6 +1515,7 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
             prefs_at: settings_path()
                 .and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()),
             pace_all: Value::Null,
+            feeds: Feeds::default(),
             delegate,
         })
     });
@@ -1370,5 +1558,138 @@ mod tests {
         let b = st(json!({"icon": "data:y", "icons": ["data:y"]}));
         assert!(icons_changed(&a, &b));
         assert!(icons_changed(&Map::new(), &st(json!({"icons": []}))));
+    }
+
+    /// a temp folder, gone at the end
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new(name: &str) -> Tmp {
+            let p = std::env::temp_dir().join(format!("hub-feeds-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&p);
+            std::fs::create_dir_all(&p).unwrap();
+            Tmp(p)
+        }
+        /// as a producer writes: tmp, then rename
+        fn put(&self, name: &str, body: &str) {
+            let tmp = self.0.join(format!("{name}.tmp"));
+            std::fs::write(&tmp, body).unwrap();
+            std::fs::rename(&tmp, self.0.join(name)).unwrap();
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn an_unchanged_folder_is_one_stat_and_no_read() {
+        let d = Tmp::new("quiet");
+        d.put("host.json", r#"{"v":1,"source":"host"}"#);
+        d.put("careers.json", r#"{"v":1,"source":"careers","items":[]}"#);
+        std::fs::write(d.0.join("notes.txt"), "x").unwrap();
+        let mut f = Feeds::default();
+        let first = f.poll(&d.0).expect("first look reads both");
+        assert_eq!(first.len(), 2);
+        assert_eq!(first["host"]["source"], "host");
+        assert_eq!(f.reads, 2);
+        assert!(f.poll(&d.0).is_none());
+        assert!(f.poll(&d.0).is_none());
+        assert_eq!(f.reads, 2);
+        // a write in place leaves the folder's mtime: still no read (producers rename)
+        let before = std::fs::metadata(&d.0).unwrap().modified().unwrap();
+        std::fs::write(d.0.join("host.json"), r#"{"v":1,"source":"host","x":1}"#).unwrap();
+        if std::fs::metadata(&d.0).unwrap().modified().unwrap() == before {
+            assert!(f.poll(&d.0).is_none());
+            assert_eq!(f.reads, 2);
+        }
+    }
+
+    #[test]
+    fn a_rename_reads_only_that_file_and_a_removal_sends_null() {
+        let d = Tmp::new("change");
+        d.put("host.json", r#"{"v":1,"source":"host","n":1}"#);
+        d.put("careers.json", r#"{"v":1,"source":"careers"}"#);
+        let mut f = Feeds::default();
+        f.poll(&d.0).unwrap();
+        d.put("host.json", r#"{"v":1,"source":"host","n":2}"#);
+        let ch = f.poll(&d.0).expect("host changed");
+        assert_eq!(ch.keys().collect::<Vec<_>>(), ["host"]);
+        assert_eq!(ch["host"]["n"], 2);
+        assert_eq!(f.reads, 3);
+        std::fs::remove_file(d.0.join("careers.json")).unwrap();
+        let ch = f.poll(&d.0).expect("careers went");
+        assert_eq!(ch["careers"], Value::Null);
+        assert_eq!(f.all().keys().collect::<Vec<_>>(), ["host"]);
+        // a bad file is named, never dropped
+        d.put("bad.json", "{half");
+        assert_eq!(f.poll(&d.0).unwrap()["bad"], json!({"error": "not JSON"}));
+    }
+
+    #[test]
+    fn a_missing_folder_is_no_feeds() {
+        let d = Tmp::new("gone");
+        d.put("host.json", r#"{"v":1}"#);
+        let mut f = Feeds::default();
+        assert!(f.poll(&d.0.join("none")).is_none());
+        assert_eq!(f.reads, 0);
+        f.poll(&d.0).unwrap();
+        let p = d.0.clone();
+        drop(d);
+        assert_eq!(f.poll(&p).unwrap()["host"], Value::Null);
+        assert!(f.all().is_empty());
+        assert!(f.poll(&p).is_none());
+    }
+
+    #[test]
+    fn reads_iso_times() {
+        assert_eq!(iso_ms("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(iso_ms("2026-12-02T15:41:46.107Z"), Some(1_796_226_106_107));
+        assert_eq!(
+            iso_ms("2026-12-02T16:41:46.1+01:00"),
+            Some(1_796_226_106_100)
+        );
+        assert_eq!(iso_ms("2024-02-29T00:00:00Z"), Some(1_709_164_800_000));
+        for bad in [
+            "",
+            "2026-12-02",
+            "2026-13-02T00:00:00Z",
+            "2026-12-02T15:41:46",
+            "2026-12-02T15:41:46.Z",
+            "x026-12-02T15:41:46Z",
+        ] {
+            assert_eq!(iso_ms(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_fresh_paused_host_holds_the_hub_up() {
+        let at = iso_ms("2026-12-02T15:41:46.107Z").unwrap();
+        let host = |state: &str, v: u64| {
+            json!({"v": v, "source": "host", "updatedAt": "2026-12-02T15:41:46.107Z", "everySec": 30,
+                   "status": {"state": state, "why": null}})
+        };
+        assert!(host_paused(&host("paused", 1), at + 90_000));
+        assert!(!host_paused(&host("paused", 1), at + 90_001));
+        assert!(!host_paused(&host("running", 1), at + 1_000));
+        assert!(!host_paused(&host("paused", 2), at + 1_000));
+        // a clock behind the producer's is fresh
+        assert!(host_paused(&host("paused", 1), at - 5_000));
+        assert!(!host_paused(
+            &json!({"v": 1, "status": {"state": "paused"}}),
+            at
+        ));
+        let mut f = Feeds::default();
+        assert!(!f.holds_open(at));
+        f.files
+            .insert("host".into(), ((UNIX_EPOCH, 0, 0), host("paused", 1)));
+        assert!(f.holds_open(at + 1_000));
+        f.files
+            .insert("careers".into(), ((UNIX_EPOCH, 0, 0), host("paused", 1)));
+        f.files.remove("host");
+        assert!(
+            !f.holds_open(at + 1_000),
+            "only the host feed holds the hub"
+        );
     }
 }

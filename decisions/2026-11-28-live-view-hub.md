@@ -24,7 +24,7 @@ Priorities: one place for "needs you"; never take focus; no cost while nobody wa
 
 ## Choice
 
-C. `overlay-host hub`, one per Mac user, on a Unix socket in the cache folder (mode 0700), versioned in its name (`hub-1.sock`). A lock file keeps it single. The first session that needs a viewer starts it; it quits 30 s after the last session leaves. The session owns its Chrome, its live-view server and its agent; the hub owns the list, the layout, the windows, the toast and the hotkeys, and never drives a page.
+C. `overlay-host hub`, one per Mac user, on a Unix socket in the cache folder (mode 0700), versioned in its name (`hub-1.sock`). A lock file keeps it single. The first session that needs a viewer starts it; it quits 30 s after the last session leaves (12-02: not while a fresh `host.json` says paused, [feeds](2026-12-02-hub-shows-local-feeds.md)). The session owns its Chrome, its live-view server and its agent; the hub owns the list, the layout, the windows, the toast and the hotkeys, and never drives a page.
 
 Headless runs join lazily: a run streams only when a person opens its pane (12-01: a hidden hub sends no frames).
 

@@ -256,6 +256,51 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #list .row .meta,#list .row .title{transition:opacity .1s}
 .compacting .row :is(.meta,.job,.flow,.title,.tabs){opacity:0}
 .compact #list .row :is(.meta,.job,.flow,.title,.tabs){display:none}
+/* Queues (wren designs/2026-12-02-queue-feed.md §4): read-only feeds under the sessions; one marker column and one text edge, as the rows */
+#list>.q{margin-top:8px}
+.q [hidden]{display:none}
+.q .qb{padding:0 0 4px}
+.qf{padding:4px 8px 8px}
+.qf+.qf{padding-top:8px}
+.ql{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:20px}
+.qf .ql .dot{justify-self:center;transition:background-color .2s,opacity .2s}
+.ql .qn{font-weight:600;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.ql .qw{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qf>:not(.ql){margin-left:28px;transition:opacity .2s}
+.qy.mut{color:var(--mut)}
+.qy{font-size:12px;overflow-wrap:anywhere;margin-top:1px}
+.qst{color:var(--mut);font-size:12px;margin-top:2px}
+.qc{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--mut);font-size:12px;margin-top:2px}
+.qc b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+.qsub{color:var(--mut);font-size:11px;font-weight:600;margin-top:8px}
+.qsub.none{font-size:12px;font-weight:400;margin-top:2px}
+.qi{list-style:none;margin:2px 0 0;padding:0}
+.qr{padding:4px 0;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+@starting-style{.qr{opacity:0}}
+.qr .qt{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:500}
+.qr .qt span{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.qr .qk{flex:none;margin-left:auto;color:var(--mut);font-weight:400;white-space:nowrap}
+.qr .qk.on{color:var(--fg);font-weight:600}
+.qr .qs{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.qr .qh{display:inline-block;margin-top:4px;padding:1px 6px;border-radius:5px;background:var(--heldt);color:var(--held);font-size:11px;font-weight:500;overflow-wrap:anywhere}
+.qr .cd{font-variant-numeric:tabular-nums}
+/* Show all: plain rows; the browser skips the ones off screen */
+.qall .qr{content-visibility:auto;contain-intrinsic-size:auto 52px}
+.qfoot{margin-top:4px}
+.qm{height:24px;padding:0 9px;border-radius:7px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s}
+.qm:hover{background:var(--btnh)}
+/* expanded: the toggle floats at the list foot, so "Show first 5" stays in reach. A pill, not a band: the list's foot mask fades a band, and a flat band cannot match the painted glass */
+.qall+.qfoot{position:sticky;bottom:8px;z-index:1;pointer-events:none}
+.qall+.qfoot .qm{pointer-events:auto;background:color-mix(in srgb,var(--fg) 7%,var(--sidebg));box-shadow:var(--raise)}
+.qall+.qfoot .qm:hover{background:color-mix(in srgb,var(--fg) 11%,var(--sidebg))}
+/* stale: old data dims; the grey line says since when */
+.qf.old>:not(.ql):not(.qst),.qf.old .ql .qw{opacity:.7}
+.qf .ql .dot.held~.qw{color:var(--held);font-weight:500}
+.qf.old .ql .dot~.qw{color:var(--mut);font-weight:400}
+.qf.old .ql .dot{background:var(--mut);opacity:.6}
+.qf.old .cd{display:none}
+.railrows #list .q .qb{display:none}
+.compact #list .qr .qs{display:none}
 </style>
 </head>
 <body>
@@ -399,6 +444,7 @@ window.hub = {
   recv(m) {
     switch (m.t) {
       case 'all':
+        takeFeeds(m.feeds, true);
         takePrefs(m.prefs, true);
         paceAll = typeof m.pace === 'number' ? m.pace : null;
         for (const r of m.rows) put(r);
@@ -410,6 +456,7 @@ window.hub = {
       case 'show': show(m.id); break;
       case 'visible': hubOn = !!m.on; fill(); render(); break;
       case 'prefs': takePrefs(m.prefs, false); fill(); render(); break;
+      case 'feeds': takeFeeds(m.feeds, false); break;
       case 'pace': paceAll = typeof m.k === 'number' ? m.k : null; break;
       case 'clip': {
         const p = panes.get(cells[cur]);
@@ -1137,7 +1184,7 @@ function fillTabs(box, tabs, icons, site, rid) {
   attr(mb, 'aria-expanded', String(!cut));
 }
 /** the list's live items: rows and labels not on their way out */
-const live = () => [...list.children].filter((el) => !el.classList.contains('gone'));
+const live = () => [...list.children].filter((el) => !el.classList.contains('gone') && !el.classList.contains('q'));
 function renderRows(was = rowTops()) {
   const gl = groupList(), groups = new Map(gl.map((g) => [g.k, g.ids]));
   // the list as it should be: a label per non-empty group, then its rows unless folded
@@ -1202,7 +1249,7 @@ function bar() {
 list.addEventListener('focusin', bar);
 list.addEventListener('focusout', () => setTimeout(bar));
 list.addEventListener('keydown', (e) => {
-  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.metaKey || e.altKey || e.ctrlKey) return;
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.metaKey || e.altKey || e.ctrlKey || e.target.closest('.q')) return;
   const all = shown(), at = all.indexOf(e.target.closest('.row'));
   const next = all[at < 0 ? 0 : at + (e.key === 'ArrowDown' ? 1 : -1)];
   e.preventDefault();
@@ -1234,6 +1281,149 @@ setInterval(() => {
   for (const t of list.querySelectorAll('.t[data-since]')) txt(t, ago(Number(t.dataset.since)));
   for (const x of list.querySelectorAll('.x[data-next]')) txt(x, `next ${until(Number(x.dataset.next))}`);
 }, 1000);
+
+// --- Queues (wren designs/2026-12-02-queue-feed.md §4) ----------------------------------
+// Feeds by shape, never by name: `status.state` is a status line, `items` a queue, numbers in `status` or `runs` counts.
+/** file stem → feed, as the app last sent it */
+const feeds = new Map();
+/** feed versions this page knows */
+const FEED_V = 1, NEXT = 5;
+/** feeds expanded to every item */
+const allOf = new Set();
+const nf = new Intl.NumberFormat();
+/** the app sends every feed on `all`, and only the changed ones after (null = the file went) */
+function takeFeeds(m, whole) {
+  if (whole) feeds.clear();
+  for (const [k, v] of Object.entries(m && typeof m === 'object' ? m : {})) {
+    if (v && typeof v === 'object') feeds.set(k, v); else feeds.delete(k);
+  }
+  renderQueues();
+}
+const atOf = (f) => { const t = Date.parse(f.updatedAt); return Number.isFinite(t) ? t : NaN; };
+/** the hub's rule: stale past 3 × everySec with no write */
+function staleOf(f, now = Date.now()) {
+  const at = atOf(f), every = Number(f.everySec);
+  return !Number.isFinite(at) || !(every > 0) || now - at > 3 * every * 1000;
+}
+function clock(ms) {
+  const d = new Date(ms), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${t}`;
+}
+const counts = (o) => Object.entries(o && typeof o === 'object' ? o : {}).filter(([, n]) => typeof n === 'number' && n > 0);
+const word = (s) => { const t = String(s ?? '').trim(); return t ? t[0].toLocaleUpperCase() + t.slice(1) : ''; };
+function itemHtml(it) {
+  const h = it.hold && typeof it.hold === 'object' ? it.hold : null;
+  const until = h && Date.parse(h.until);
+  const cd = Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : '';
+  return `<div class="qt"><span dir="auto">${esc(it.title || it.id || 'item')}</span>${h ? '' : `<span class="qk${it.state === 'submitting' ? ' on' : ''}">${esc(it.state || '')}</span>`}</div>`
+    + (it.sub ? `<div class="qs" dir="auto">${esc(it.sub)}</div>` : '')
+    + (h ? `<span class="qh">${esc(h.why || it.state || 'held')}${cd}</span>` : '');
+}
+const untilWord = (ms) => until(ms);
+/** rows by id: a row that stays keeps its node, a new one fades in */
+function keyed(ol, list) {
+  const old = new Map([...ol.children].map((el) => [el.dataset.k, el]));
+  list.forEach((it, i) => {
+    let el = old.get(it.k);
+    old.delete(it.k);
+    if (!el) { el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k; }
+    if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
+    if (ol.children[i] !== el) ol.insertBefore(el, ol.children[i] ?? null);
+  });
+  for (const el of old.values()) el.remove();
+}
+/** one feed's block; built once, then filled */
+function feedEl(k) {
+  const el = document.createElement('div');
+  el.className = 'qf'; el.dataset.f = k;
+  el.innerHTML = '<div class="ql"><span class="dot idle"></span><span class="qn" dir="auto"></span><span class="qw"></span></div><div class="qst"></div><div class="qy" dir="auto"></div><div class="qc"></div><div class="qsub"></div><ol class="qi"></ol><div class="qfoot"><button type="button" class="qm"></button></div>';
+  el.querySelector('.qm').addEventListener('click', (e) => {
+    const was = allOf.has(k);
+    if (was) allOf.delete(k); else allOf.add(k);
+    renderQueues();
+    if (was) e.currentTarget.scrollIntoView({ block: 'nearest' }); // collapse: keep the toggle on screen
+  });
+  return el;
+}
+const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
+function fillFeed(el, k, f, now) {
+  const name = typeof f.label === 'string' && f.label.trim() ? f.label.trim() : typeof f.source === 'string' && f.source ? f.source : k;
+  const $q = (c) => el.querySelector(c);
+  txt($q('.qn'), typeof f.error === 'string' ? `${k}.json` : name);
+  const bad = typeof f.error === 'string' ? `Unreadable feed file (${f.error})` : f.v !== FEED_V ? `feed v${f.v ?? '?'}: update autobrowse` : '';
+  const old = !bad && staleOf(f, now);
+  el.classList.toggle('old', old);
+  const st = f.status && typeof f.status === 'object' ? f.status : {};
+  const state = !bad && typeof st.state === 'string' ? st.state : '';
+  const items = !bad && Array.isArray(f.items) ? f.items : null;
+  // blue only for a running status line; a queue is data, not a run
+  cls($q('.ql .dot'), `dot ${bad || !state ? 'idle' : state !== 'running' ? 'held' : ''}`.trim());
+  swapText($q('.qw'), bad ? '' : state ? word(state) : items?.length ? nf.format(items.length) : '');
+  attr($q('.qw'), 'title', items && !state ? `${nf.format(items.length)} in the queue` : '');
+  const at = atOf(f);
+  txt($q('.qst'), old ? (Number.isFinite(at) ? `stale since ${clock(at)}` : 'stale: no update time') : '');
+  show1($q('.qst'), old);
+  // a status line's reason; a bad feed's one line
+  const given = state && typeof st.why === 'string' ? st.why.trim() : '';
+  const why = bad || given || (state && state !== 'running' ? 'No reason given' : '');
+  txt($q('.qy'), why);
+  $q('.qy').classList.toggle('mut', !!why && !given);
+  show1($q('.qy'), !!why);
+  const cs = bad ? [] : [...counts(st), ...counts(f.runs)];
+  const ch = cs.map(([w, n]) => `<span><b>${nf.format(n)}</b> ${esc(w)}</span>`).join('');
+  if ($q('.qc').dataset.h !== ch) { $q('.qc').dataset.h = ch; $q('.qc').innerHTML = ch; }
+  show1($q('.qc'), !!ch);
+  const ol = $q('.qi'), btn = $q('.qm');
+  const all = !!items && allOf.has(k) && items.length > NEXT;
+  const src = typeof f.source === 'string' && f.source ? f.source : k;
+  txt($q('.qsub'), !items ? '' : !items.length ? 'The queue is empty' : all ? `All ${nf.format(items.length)}, in ${src} order` : `Next ${Math.min(NEXT, items.length)}, in ${src} order`);
+  show1($q('.qsub'), !!items);
+  $q('.qsub').classList.toggle('none', !!items && !items.length);
+  ol.classList.toggle('qall', all);
+  const seen = new Map();
+  keyed(ol, (items ?? []).slice(0, all ? items.length : NEXT).map((it) => {
+    const o = it && typeof it === 'object' ? it : { title: String(it) };
+    const id = String(o.id ?? o.title ?? ''), n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return { k: n ? `${id}#${n}` : id, html: itemHtml(o) };
+  }));
+  show1(ol, !!items?.length);
+  txt(btn, all ? `Show first ${NEXT}` : `Show all (${nf.format(items?.length ?? 0)})`);
+  attr(btn, 'aria-expanded', String(all));
+  show1($q('.qfoot'), !!items && items.length > NEXT);
+}
+/** the Queues section: last in the list, under the sessions; none with no feed */
+function renderQueues(now = Date.now()) {
+  let q = list.querySelector(':scope>.q');
+  if (!feeds.size) { q?.remove(); return; }
+  if (!q) {
+    q = document.createElement('li');
+    q.className = 'q'; q.dataset.k = 'q';
+    q.innerHTML = `<div class="sec"><button type="button" class="sh" aria-expanded="true"><span class="l">Queues</span><span class="n"></span>${icon('caret')}</button></div><div class="qb" role="region" aria-label="Queues"></div>`;
+    stuckIO.observe(q.querySelector('.sec'));
+    q.querySelector('.sh').addEventListener('click', () => { fold.queues = !fold.queues; store.set('hub.fold', JSON.stringify(fold)); renderQueues(); });
+  }
+  if (q.nextElementSibling && !q.nextElementSibling.classList.contains('gone')) list.append(q);
+  else if (!q.isConnected) list.append(q);
+  const open = !fold.queues;
+  attr(q.querySelector('.sh'), 'aria-expanded', String(open));
+  const qb = q.querySelector('.qb');
+  show1(qb, open);
+  if (!open) return;
+  // status lines first (the host), then queues; by name inside each
+  const ks = [...feeds.keys()].sort((a, b) => (Array.isArray(feeds.get(a).items) ? 1 : 0) - (Array.isArray(feeds.get(b).items) ? 1 : 0) || a.localeCompare(b));
+  const have = new Map([...qb.children].map((el) => [el.dataset.f, el]));
+  ks.forEach((k, i) => {
+    const el = have.get(k) ?? feedEl(k);
+    have.delete(k);
+    fillFeed(el, k, feeds.get(k), now);
+    if (qb.children[i] !== el) qb.insertBefore(el, qb.children[i] ?? null);
+  });
+  for (const el of have.values()) el.remove();
+}
+// countdowns each second; stale on its own once-a-minute clock (no file change needed)
+setInterval(() => { for (const c of list.querySelectorAll('.q .cd[data-until]')) txt(c, untilWord(Number(c.dataset.until))); }, 1000);
+setInterval(() => { if (feeds.size) renderQueues(); }, 60_000);
 
 // --- actions -------------------------------------------------------------------------
 const opening = new Set();

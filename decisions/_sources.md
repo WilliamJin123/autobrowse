@@ -103,7 +103,7 @@ Each design doc, with its cards or the reason it has none.
 - designs/2026-11-16-local-runner.md → [](2026-09-19-restate-durable-runtime.md) [](2026-11-09-desk-pulls-from-wren-door.md) [](2026-11-16-local-sqlite-runner.md)
 - designs/2026-11-25-authbridge.md → [](2026-11-25-authbridge-sealed-snapshots.md)
 - designs/2026-11-25-headed-focus.md → [](2026-11-25-headed-window-focus-guard.md)
-- designs/2026-11-25-live-view.md → [](2026-11-25-live-view-headless-stream.md) [](2026-11-28-live-view-hub.md)
+- designs/2026-11-25-live-view.md → [](2026-11-25-live-view-headless-stream.md) [](2026-11-28-live-view-hub.md) [](2026-12-02-hub-shows-local-feeds.md)
 - designs/2026-11-26-branching-sign-ins.md → [](2026-10-05-sign-in-code-per-site.md) [](2026-11-26-sign-ins-as-branching-walks.md)
 - designs/2026-11-26-browser-engines.md → [](2026-11-26-playwright-browser-engines.md)
 - designs/2026-12-01-agent-task.md → [](2026-12-01-agent-task-command-job.md)
