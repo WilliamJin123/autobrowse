@@ -1,0 +1,39 @@
+// Guard: page code lives in src/page and runs through pageCall (designs/2026-12-02-page-world.md).
+language js
+
+or {
+  `$obj.$m($args)` where {
+    $m <: r"^(?:evaluate|evaluateAll|evaluateHandle|waitForFunction|addInitScript|\$eval|\$\$eval)$",
+    register_diagnostic(span=$m, message="Page code goes in src/page and runs through pageCall (src/browser/page-world.ts).", severity="error")
+  },
+  // CDP page code: send pageScript(...) as the expression
+  or {
+    `$obj.send($method, $args)`,
+    `$obj?.send($method, $args)`
+  } where {
+    $method <: or {
+      `"Runtime.evaluate"`,
+      `"Runtime.callFunctionOn"`
+    },
+    register_diagnostic(span=$method, message="Page code over CDP comes from pageScript (src/browser/page-world.ts).", severity="error")
+  },
+  `new Function($args)` as $f where {
+    register_diagnostic(span=$f, message="No page code built from strings: put it in src/page.", severity="error")
+  },
+  or {
+    `declare const $name: $t`,
+    `declare var $name: $t`,
+    `declare let $name: $t`
+  } where {
+    $name <: or {
+      `document`,
+      `window`,
+      `location`,
+      `navigator`
+    },
+    register_diagnostic(span=$name, message="No DOM globals in Node code: page code goes in src/page.", severity="error")
+  },
+  `declare global { $body }` as $g where {
+    register_diagnostic(span=$g, message="No global declarations in Node code: page code goes in src/page.", severity="error")
+  }
+}

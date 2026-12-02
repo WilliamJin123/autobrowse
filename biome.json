@@ -1,6 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "includes": [
       "**",
@@ -9,12 +13,24 @@
       "!designs",
       "!walkthrough/mods",
       "!.claude/worktrees",
-      "!vendor"
+      "!vendor",
+      "!src/browser/page-world.gen.ts"
     ]
   },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "linter": { "enabled": true },
-  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always"
+    }
+  },
   "overrides": [
     {
       "includes": [
@@ -47,6 +63,72 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "src/**",
+        "!src/page/**",
+        "!src/browser/page-world.ts",
+        "!src/**/*.test.ts",
+        "!src/authbridge/snapshot.ts",
+        "!src/browser/article.ts",
+        "!src/browser/extras.ts",
+        "!src/browser/film-mask.ts",
+        "!src/browser/fingerprint.ts",
+        "!src/browser/flow-steps.ts",
+        "!src/browser/flows/aws-cli-login.ts",
+        "!src/browser/flows/connector-keys.ts",
+        "!src/browser/flows/dialog-following.ts",
+        "!src/browser/flows/fb-ad-library.ts",
+        "!src/browser/flows/fb-marketplace.ts",
+        "!src/browser/flows/fingerprint.ts",
+        "!src/browser/flows/instagram-act.ts",
+        "!src/browser/flows/instagram-people.ts",
+        "!src/browser/flows/instagram-posts.ts",
+        "!src/browser/flows/instagram-reels.ts",
+        "!src/browser/flows/learn.ts",
+        "!src/browser/flows/linkedin-comment.ts",
+        "!src/browser/flows/linkedin-create-post.ts",
+        "!src/browser/flows/linkedin-notifications.ts",
+        "!src/browser/flows/linkedin-reach.ts",
+        "!src/browser/flows/loom.ts",
+        "!src/browser/flows/pinterest.ts",
+        "!src/browser/flows/proof-shot.ts",
+        "!src/browser/flows/reddit.ts",
+        "!src/browser/flows/threads-posts.ts",
+        "!src/browser/flows/tiktok-create-post.ts",
+        "!src/browser/flows/tiktok-reads.ts",
+        "!src/browser/flows/x-act.ts",
+        "!src/browser/flows/x-graph.ts",
+        "!src/browser/flows/x-read.ts",
+        "!src/browser/flows/youtube-transcript.ts",
+        "!src/browser/frames.ts",
+        "!src/browser/launch-hygiene.ts",
+        "!src/browser/live-view.ts",
+        "!src/browser/locate.ts",
+        "!src/browser/page-fn.ts",
+        "!src/browser/page-json.ts",
+        "!src/browser/page-proof.ts",
+        "!src/browser/page-scroll.ts",
+        "!src/browser/park.ts",
+        "!src/browser/pick.ts",
+        "!src/browser/records.ts",
+        "!src/browser/session.ts",
+        "!src/browser/tab-focus.ts",
+        "!src/explore/act-outcome.ts",
+        "!src/explore/control-kind.ts",
+        "!src/explore/marks.ts",
+        "!src/explore/overlay.ts",
+        "!src/explore/server.ts",
+        "!src/explore/target-matches.ts",
+        "!src/film/director.ts",
+        "!src/recorder/browser.ts",
+        "!src/walks/flow.ts",
+        "!src/workflows/linkedin-page-branding/index.ts",
+        "!src/workflows/linkedin-profile-basics/index.ts",
+        "!src/workflows/signup-reddit/index.ts"
+      ],
+      "plugins": ["./scripts/page-world.grit"]
     }
   ]
 }

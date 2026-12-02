@@ -25,7 +25,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 ## Browser
 
-- **BQ-1 Engine** Google Chrome via Patchright [real Chrome](decisions/2026-09-29-real-chrome-no-stealth-shims.md). `BROWSER_ENGINE` swaps in another Playwright engine, gated by a capability table [engines](decisions/2026-11-26-playwright-browser-engines.md).
+- **BQ-1 Engine** Google Chrome via Patchright [real Chrome](decisions/2026-09-29-real-chrome-no-stealth-shims.md). `BROWSER_ENGINE` swaps in another Playwright engine, gated by a capability table [engines](decisions/2026-11-26-playwright-browser-engines.md). Page code: one DOM-typed project, a bundled snippet per call, isolated world unless tagged [page world](decisions/2026-12-02-page-code-own-project.md).
 - **BQ-2 Session persistence** Persistent Chrome profile per account, picked by the run's account [account](decisions/2026-11-04-account-names-the-profile.md). OAuth buttons go through one provider registry [provider](decisions/2026-09-20-sign-in-through-provider-registry.md). Each sign-in is also an encrypted, versioned S3 snapshot ([storage-state snapshots](how-it-works/storage-state-snapshots.md)) [snapshots](decisions/2026-11-25-authbridge-sealed-snapshots.md).
 - **BQ-3 Fingerprint and egress** Stock Chrome UA and client hints, no stealth patches [real Chrome](decisions/2026-09-29-real-chrome-no-stealth-shims.md). Egress: per-profile named proxy exit, or the Mac's residential IP [exits](decisions/2026-10-04-named-exits-per-profile.md).
 - **BQ-4 Resource limits** Per-browser memory cap, killed past it [memory cap](decisions/2026-11-09-browser-memory-cap.md); one browser per profile [profile lock](decisions/2026-10-06-profile-lock-and-held-sessions.md).

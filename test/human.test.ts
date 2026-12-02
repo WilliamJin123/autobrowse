@@ -360,14 +360,16 @@ describe("scroll plan", () => {
 });
 
 describe("module", () => {
-  it("imports nothing from autobrowse: only Playwright types and its own files", () => {
+  it("imports nothing from autobrowse: Playwright types, its own files, the page world", () => {
     const dir = join(dirname(fileURLToPath(import.meta.url)), "../src/browser/human");
     for (const f of readdirSync(dir)) {
       const from = [...readFileSync(join(dir, f), "utf8").matchAll(/from "([^"]+)"/g)].map(
         (m) => m[1],
       );
       for (const m of from)
-        expect(m === "playwright" || /^\.\/[a-z]+\.js$/.test(m ?? "")).toBe(true);
+        expect(
+          m === "playwright" || m === "../page-world.js" || /^\.\/[a-z]+\.js$/.test(m ?? ""),
+        ).toBe(true);
     }
   });
 });

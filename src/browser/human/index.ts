@@ -35,9 +35,11 @@
  * `showPointer` draws the pointer on the page (a dot), to watch a headed run;
  * it puts an element in the page, so it is for watching, never for real runs.
  *
- * This folder imports nothing from autobrowse: only Playwright's types.
+ * This folder imports nothing from autobrowse but the page world (`../page-world.ts`, a
+ * leaf: Playwright's types and generated page code). Its page code lives in src/page/hands.ts.
  */
 import type { BrowserContext, ElementHandle, Locator, Page } from "playwright";
+import { pageCall, pageInit } from "../page-world.js";
 import { chance, drawMs, type Random } from "./draw.js";
 import {
   aimPoint,
@@ -317,12 +319,7 @@ const pointers = new WeakMap<Page, Point>();
 
 /** The page's size: the emulated viewport, or a real window's (headed Chrome is not emulated). */
 async function viewOf(page: Page): Promise<{ width: number; height: number } | null> {
-  return (
-    page.viewportSize() ??
-    (await page
-      .evaluate<{ width: number; height: number }>("({ width: innerWidth, height: innerHeight })")
-      .catch(() => null))
-  );
+  return page.viewportSize() ?? (await pageCall(page, "hands.view").catch(() => null));
 }
 
 async function pointerOf(page: Page, random: Random): Promise<Point> {
@@ -337,22 +334,11 @@ async function pointerOf(page: Page, random: Random): Promise<Point> {
 
 /** A dot that follows the pointer; for watching a headed run. Once per page, again after each load. */
 const shown = new WeakSet<Page>();
-const POINTER_DOT = `(() => {
-  if (window.__handsDot) return;
-  const put = () => {
-    const d = document.createElement("div");
-    d.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(232,135,90,.85);box-shadow:0 0 0 2px #fff;left:-20px;top:-20px";
-    document.documentElement.appendChild(d);
-    addEventListener("mousemove", (e) => { d.style.left = e.clientX + "px"; d.style.top = e.clientY + "px"; }, true);
-    window.__handsDot = d;
-  };
-  document.documentElement ? put() : addEventListener("DOMContentLoaded", put);
-})()`;
 async function showOn(page: Page) {
   if (shown.has(page)) return;
   shown.add(page);
-  await page.addInitScript(POINTER_DOT).catch(() => undefined);
-  await page.evaluate(POINTER_DOT).catch(() => undefined);
+  await pageInit(page, "hands.pointerDot").catch(() => undefined);
+  await pageCall(page, "hands.pointerDot").catch(() => undefined);
 }
 
 async function play(
@@ -438,19 +424,7 @@ async function wheel(
 /** True when a wheel at `at` scrolls the page: no pane or frame under it that scrolls itself. */
 async function scrollsPage(page: Page, at: Point): Promise<boolean> {
   try {
-    return await page.evaluate<boolean>(
-      `(({ x, y }) => {
-        let el = document.elementFromPoint(x, y);
-        if (!el) return false;
-        const root = document.scrollingElement;
-        for (; el && el !== root && el !== document.body; el = el.parentElement) {
-          if (el.tagName === "IFRAME") return false;
-          const s = getComputedStyle(el);
-          if (/auto|scroll|overlay/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) return false;
-        }
-        return true;
-      })(${JSON.stringify(at)})`,
-    );
+    return await pageCall(page, "hands.scrollsPage", at);
   } catch {
     return true;
   }
@@ -696,16 +670,7 @@ export function handsFor(
  * control's own frame: the box and its client rect differ by the frame's offset.
  */
 const hits = (target: Locator, box: Box, p: Point): Promise<boolean> =>
-  target
-    .evaluate(
-      (el, { box, p }) => {
-        const r = el.getBoundingClientRect();
-        const hit = el.ownerDocument.elementFromPoint(p.x - box.x + r.x, p.y - box.y + r.y);
-        return !!hit && (hit === el || el.contains(hit));
-      },
-      { box: { x: box.x, y: box.y }, p },
-    )
-    .catch(() => true);
+  pageCall(target, "hands.hits", { box: { x: box.x, y: box.y }, p }).catch(() => true);
 
 /** The page changed a field between finding it and typing into it: nothing was typed. */
 export class FieldSwapped extends Error {
@@ -719,47 +684,21 @@ export class FieldSwapped extends Error {
  * What a page would change to send a value elsewhere: tag, name, id, autocomplete, form.
  * Not `type`: some login fields turn text to password on focus.
  */
-const fieldPrint = (el: ElementHandle) =>
-  el.evaluate((e) => {
-    const f = e as unknown as {
-      tagName: string;
-      name?: string;
-      id: string;
-      autocomplete?: string;
-      form?: { action?: string } | null;
-    };
-    return [f.tagName, f.name ?? "", f.id, f.autocomplete ?? "", f.form?.action ?? ""].join(
-      "\u0000",
-    );
-  });
+const fieldPrint = (el: ElementHandle) => pageCall(el, "hands.fieldPrint");
 
 /** Still the element found, attached, unchanged, and still the one the hints find. */
 async function sameField(target: Locator, el: ElementHandle, was: string): Promise<void> {
   const now = await fieldPrint(el).catch(() => null);
   if (now === null) throw new FieldSwapped("the field left the page");
   if (now !== was) throw new FieldSwapped("the field changed its name, id or form");
-  const found = await target.evaluate((t, h) => t === h, el, { timeout: 2_000 }).catch(() => false);
+  const found = await pageCall(target, "hands.same", el, { timeout: 2_000 }).catch(() => false);
   if (!found) throw new FieldSwapped("the hints now find another element");
 }
 
 /** Whether the control (or something inside it) has focus; unknown counts as yes. */
-// focus inside a shadow root: document.activeElement is only the host (Reddit's login, 12-02)
+// shadow roots too: document.activeElement is only the host (Reddit's login, 12-02)
 const hasFocus = (target: Locator): Promise<boolean> =>
-  target
-    .evaluate((el) => {
-      // no DOM lib here: the few fields the walk reads
-      type Hop = {
-        parentNode: Hop | null;
-        host?: Hop;
-        shadowRoot?: { activeElement: Hop | null } | null;
-      };
-      let at = el.ownerDocument.activeElement as unknown as Hop | null;
-      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
-      for (let n = at; n; n = n.parentNode ?? n.host ?? null)
-        if ((n as unknown) === el) return true;
-      return false;
-    })
-    .catch(() => true);
+  pageCall(target, "hands.hasFocus").catch(() => true);
 
 /**
  * How many characters the field holds: its maxlength, else 1 for a box in a row of
@@ -767,22 +706,7 @@ const hasFocus = (target: Locator): Promise<boolean> =>
  */
 /** A dropdown: a native select, or a control that opens a list. Null: a field that takes keys. */
 async function dropdownKind(target: Locator, o: ActTimeout): Promise<"select" | "list" | null> {
-  return target
-    .evaluate(
-      (el) => {
-        if (el.tagName === "SELECT") return "select";
-        // A label fills its field (Playwright retargets); fields and editors take keys.
-        if (/^(INPUT|TEXTAREA|LABEL)$/.test(el.tagName)) return null;
-        if (el.getAttribute("role") === "combobox") return "list";
-        const takesKeys =
-          (el as { isContentEditable?: boolean }).isContentEditable ||
-          el.querySelector("input, textarea, select, [contenteditable]");
-        return takesKeys ? null : "list";
-      },
-      undefined,
-      o,
-    )
-    .catch(() => null);
+  return pageCall(target, "hands.dropdownKind", undefined, o).catch(() => null);
 }
 
 /**
@@ -790,20 +714,7 @@ async function dropdownKind(target: Locator, o: ActTimeout): Promise<"select" | 
  * date pickers put role=combobox on a 0x0 div), its nearest ancestor that has one.
  */
 export async function pressable(target: Locator, o: ActTimeout): Promise<Locator> {
-  const up = await target
-    .evaluate(
-      // No named helpers inside: tsx wraps them in `__name`, which the page does not have.
-      (el) => {
-        let n = 0;
-        for (let e: typeof el | null = el; e && n <= 6; e = e.parentElement, n++) {
-          const r = e.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) return n;
-        }
-        return 0;
-      },
-      undefined,
-      o,
-    )
+  const up = await pageCall(target, "hands.sizedAncestor", undefined, o)
     // Not there in time: that is the act's own error, not a second wait.
     .catch((err: unknown) => {
       if (/Timeout/.test(String(err))) throw err;
@@ -887,15 +798,7 @@ async function chosen(
 }
 
 const boxWidth = (target: Locator): Promise<number | null> =>
-  target
-    .evaluate((el) => {
-      const input = el as typeof el & { maxLength?: number; name?: string };
-      if (input.maxLength && input.maxLength > 0) return input.maxLength;
-      const label = `${input.id} ${input.name ?? ""} ${input.getAttribute("aria-label") ?? ""}`;
-      const siblings = input.parentElement?.parentElement?.querySelectorAll("input").length ?? 0;
-      return siblings >= 4 && /code|otp|digit|pin/i.test(label) ? 1 : null;
-    })
-    .catch(() => null);
+  pageCall(target, "hands.boxWidth").catch(() => null);
 
 /** A field's value; null for anything that is not a field (a rich editor keeps its own). */
 const fieldValue = (target: Locator): Promise<string | null> =>
