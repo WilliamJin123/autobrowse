@@ -175,6 +175,48 @@ describe("hub page: Queues", () => {
     await page.close();
   });
 
+  it("sessions that join and leave after the feeds keep the section last, open and out of the keys", async () => {
+    const page = await open({ host: host(), careers: careers({ items: items(40) }) });
+    await page.click(".qf[data-f=careers] .qm");
+    const q = await page.$("#list > .q");
+    const row = (id: string) => ({
+      id,
+      site: `${id}.example`,
+      kind: "flow",
+      since: T0 - 60_000,
+      state: { title: `${id} apply`, agent: true },
+      lazy: false,
+      pausable: true,
+      url: `about:blank#${id}`,
+    });
+    const lastIsQ = () =>
+      page.$eval("#list", (l) => {
+        const kids = [...l.children].filter((e) => !e.classList.contains("gone"));
+        return kids[kids.length - 1]?.classList.contains("q");
+      });
+    await send(page, { t: "row", row: row("s1") });
+    await send(page, { t: "row", row: row("s2") });
+    await page.clock.runFor(500);
+    expect(await page.$$("#list > .row")).toHaveLength(2);
+    expect(await lastIsQ()).toBe(true);
+    expect(await q?.evaluate((e) => e.isConnected)).toBe(true);
+    expect(await page.$$(".qr")).toHaveLength(40);
+    // arrows walk the session rows only
+    await page.focus("#list > .row");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("row"))).toBe(true);
+    // a row update and a leave: still last, the same node, still open
+    await send(page, { t: "row", row: { ...row("s1"), state: { title: "step 2", agent: true } } });
+    await send(page, { t: "gone", id: "s2" });
+    await page.clock.runFor(2_000);
+    expect(await lastIsQ()).toBe(true);
+    expect(await page.$("#list > .q")).not.toBeNull();
+    expect(await q?.evaluate((e) => e.isConnected)).toBe(true);
+    expect(await page.$$(".qr")).toHaveLength(40);
+    await page.close();
+  });
+
   it("an empty queue says so", async () => {
     const page = await open({ careers: careers({ items: [], status: {} }) });
     expect(await text(page, ".qf[data-f=careers] .qsub")).toEqual(["The queue is empty"]);

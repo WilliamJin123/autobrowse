@@ -836,7 +836,7 @@ let renderRaf = 0;
 /** state lines come in bursts (url, title, icon per navigation, per run): one render a frame */
 function soon() { if (!renderRaf) renderRaf = requestAnimationFrame(() => { renderRaf = 0; render(); }); }
 /** each list item's place now, read before any write */
-const rowTops = () => new Map(live().map((el) => [el.dataset.k, { top: el.getBoundingClientRect().top, off: el.offsetTop }]));
+const rowTops = () => new Map(slid().map((el) => [el.dataset.k, { top: el.getBoundingClientRect().top, off: el.offsetTop }]));
 function render() {
   if (renderRaf) { cancelAnimationFrame(renderRaf); renderRaf = 0; }
   // reads first: after a frame, layout is clean and they cost nothing
@@ -1185,6 +1185,8 @@ function fillTabs(box, tabs, icons, site, rid) {
 }
 /** the list's live items: rows and labels not on their way out */
 const live = () => [...list.children].filter((el) => !el.classList.contains('gone') && !el.classList.contains('q'));
+/** what slides when rows come or go: the rows, and the Queues section under them */
+const slid = () => [...list.children].filter((el) => !el.classList.contains('gone'));
 function renderRows(was = rowTops()) {
   const gl = groupList(), groups = new Map(gl.map((g) => [g.k, g.ids]));
   // the list as it should be: a label per non-empty group, then its rows unless folded
@@ -1223,7 +1225,7 @@ function renderRows(was = rowTops()) {
   });
   // all reads, then all writes: one layout, not one per moved row
   const moved = [];
-  for (const el of live()) {
+  for (const el of slid()) {
     const t0 = was.get(el.dataset.k);
     if (t0 === undefined) continue;
     const d = t0.top - el.getBoundingClientRect().top;

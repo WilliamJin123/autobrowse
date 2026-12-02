@@ -22,7 +22,7 @@ Priorities, in order: local reliability, no new server, autobrowse stays generic
 - C. Through the wren door (prod DB): round trips for local data; no route lists pending runs.
 - D. A local pub/sub broker: too much for two producers and one viewer.
 
-Hub lifetime while the host is paused (William, 12-02):
+Hub lifetime while the host is paused (the owner's pick, 2026-12-02):
 
 - a. Visible only while a person opened it: repeats the 12-02 problem.
 - b. `idle()` is false while `host.json` is fresh and paused (picked).
