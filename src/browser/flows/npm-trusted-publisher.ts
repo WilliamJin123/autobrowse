@@ -42,11 +42,21 @@ export interface TrustedPublisherResult {
 
 const USE_KEY = { role: "button", name: "Use security key" } as const;
 
-/** The settings panel lists a connection by its repository and workflow file. */
+/** The Trusted Publisher panel only: the sidebar's repository link also reads owner/repo. */
+const panel = (text: string): string => {
+  const from = text.indexOf("Trusted Publisher");
+  if (from < 0) return "";
+  const to = text.indexOf("Add trusted publisher", from);
+  return text.slice(from, to < 0 ? undefined : to);
+};
+/** The panel lists a connection by its repository and workflow file. */
 const listed = (text: string, i: TrustedPublisherInput): boolean =>
-  text.includes(`${i.owner}/${i.repo}`) && text.includes(i.workflow);
+  panel(text).includes(`${i.owner}/${i.repo}`) && panel(text).includes(i.workflow);
 /** "npm stage publish" alone is stage only. */
-const publishes = (text: string): boolean => /permissions:[^\n]*\bnpm publish/i.test(text);
+const publishes = (text: string): boolean => /permissions:[^\n]*\bnpm publish/i.test(panel(text));
+/** 12-02: npm can expire a connection ("Status: Expired … Delete it and create a new one"); CI then gets E404. */
+const expired = (text: string): boolean => /status:\s*expired/i.test(panel(text));
+const DELETE = { role: "button", name: "Delete OIDC trusted publisher connection" } as const;
 const ALLOW = { role: "checkbox", name: "Allow npm publish" } as const;
 
 export const npmTrustedPublisher = defineFlow<TrustedPublisherInput, TrustedPublisherResult>({
@@ -63,7 +73,24 @@ export const npmTrustedPublisher = defineFlow<TrustedPublisherInput, TrustedPubl
     const add = { role: "button", name: "/^add trusted publisher/i" };
     if (!(await fp.has(add, 8_000)))
       return fp.human(`${input.package} settings show no trusted publisher form`);
-    const shown = await fp.text();
+    let shown = await fp.text();
+    if (listed(shown, input) && expired(shown)) {
+      if ((await fp.page.getByRole("button", { name: DELETE.name }).count()) !== 1)
+        return fp.human(
+          `${input.package} lists several trusted publishers: replace ${trusted} by hand`,
+        );
+      await fp.act({ kind: "click" }, DELETE, {
+        goal: "delete the expired connection (npm: delete it and create a new one)",
+        irreversible: true,
+      });
+      await unlockWithPasskey(fp, USE_KEY);
+      for (let i = 0; i < 10 && listed(shown, input); i++) {
+        await fp.wait(1_500);
+        shown = await fp.text();
+      }
+      if (listed(shown, input))
+        return fp.human(`the expired ${trusted} connection on ${input.package} did not delete`);
+    }
     if (listed(shown, input)) {
       if (publishes(shown) === want)
         return already({ package: input.package, trusted, existed: true, publishes: want });
