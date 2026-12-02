@@ -57,6 +57,22 @@ describe("callCache", () => {
     expect(c.size()).toBe(1);
   });
 
+  it("a read in flight when its account is cleared keeps nothing and leaves a newer read shared", async () => {
+    const c = callCache();
+    let free1 = (_: number) => {};
+    const r1 = c.run("s|a|GET /x|null", 1000, () => new Promise<number>((ok) => (free1 = ok)));
+    c.clear("s|a|");
+    let free2 = (_: number) => {};
+    const r2 = c.run("s|a|GET /x|null", 1000, () => new Promise<number>((ok) => (free2 = ok)));
+    free1(1);
+    await r1;
+    expect(c.get("s|a|GET /x|null")).toBeUndefined();
+    expect(c.flying("s|a|GET /x|null")).toBe(r2);
+    free2(2);
+    await r2;
+    expect(c.get("s|a|GET /x|null")).toEqual({ ok: true, value: 2 });
+  });
+
   it("a hit hands out a copy", async () => {
     const c = callCache();
     const k = await c.run("k", 1000, async () => ({ rows: [1] }));

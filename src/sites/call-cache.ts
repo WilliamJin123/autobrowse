@@ -2,7 +2,8 @@
  * Read answers kept a short while: the same GET by the same account answers from memory, spends no
  * cap, no pace, no token. TTL bounds staleness (correctness); the LRU size bound caps memory.
  * Lasting refusals (a dead post's 400) are kept too: Nov 2026 read one dead Meta post 185 times.
- * Calls in flight are shared: a second identical call waits on the first.
+ * Calls in flight are shared: a second identical call waits on the first. A read in flight when a
+ * write clears its account keeps nothing.
  * In the process's memory (the desk serves every prod call); a restart starts empty.
  * Design: designs/2026-11-12-call-cache-and-breaker.md.
  */
@@ -64,7 +65,9 @@ export function callCache(
         (value): Kept => ({ ok: true, value }),
         (error: unknown): Kept => ({ ok: false, error }),
       );
-      const settled = p.then((k) => {
+      const settled: Promise<Kept> = p.then((k) => {
+        // cleared while in flight (a write by the account): its answer may predate the write; a newer read may hold the key
+        if (inFlight.get(key) !== settled) return k;
         inFlight.delete(key);
         if (ttlMs > 0 && (k.ok || lastingError(k.error)) && sizeOf(k) < (o.maxBytes ?? MAX_BYTES))
           lru.set(key, k, { ttl: ttlMs });
