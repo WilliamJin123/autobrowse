@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "The fetch ladder's offline challenge solver, compiled by scripts/build-solver.sh",
+  "dependencies": {
+    "happy-dom": "21.0.4"
+  }
+}

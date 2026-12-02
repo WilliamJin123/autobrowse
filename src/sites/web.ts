@@ -12,9 +12,10 @@
  * `GET /place/reviews` its reviews, signed in (`browser/flows/google-reviews.ts`).
  *
  * `GET /fetch?url=` is one page raw, up the fetch ladder (`reach/ladder.ts`): a
- * plain fetch, then Chrome's TLS fingerprint, then a stealth browser, then the
- * same browser out of the `fetch@exit` exit. It climbs only on a block signal and
- * answers a block as data (`block`, `tries`), never an error. Metered on the
+ * plain fetch, Chrome's TLS fingerprint, the wall page's own scripts run offline,
+ * a link-preview bot's UA, a stealth browser, then the same browser out of the
+ * `fetch@exit` exit. It climbs only on a block signal and answers a block as data
+ * (`block`, `tries`), never an error; when every rung is blocked, the longest page. Metered on the
  * `fetch` bucket, 1500 a day. `GET /brand?url=` is the same stealth browser's computed styles
  * for one page (`browser/brand.ts`): colours, fonts and logos as a person sees them.
  *
@@ -203,7 +204,7 @@ export const web: SiteApi = {
       method: "GET",
       path: "/fetch",
       summary:
-        "One page raw, up the fetch ladder (`url` http(s), `from` the first rung: plain, impersonate, render, exit; default plain; `max` characters of `html`, 10000 to 5000000, default 2000000). Climbs only on a block (cloudflare, turnstile, akamai, datadome, perimeterx, imperva, sucuri, aws-waf, vercel, kasada, status-403, status-429, status-503, shell). Answers `finalUrl`, `status`, `type`, `html`, `cut`, `tier` (the rung that answered), `block` (null: a usable page; else what the last rung still hit; also `no-exit`, `reset`, `unreachable`) and `tries`. A block is data, not an error. 1 of the `fetch` budget",
+        "One page raw, up the fetch ladder (`url` http(s), `from` the first rung: plain, impersonate, solve, preview, render, exit; default plain; `max` characters of `html`, 10000 to 5000000, default 2000000). Climbs only on a block (cloudflare, turnstile, akamai, datadome, perimeterx, imperva, sucuri, aws-waf, vercel, kasada, anubis, status-403, status-429, status-503, shell, sparse: scripts and next to no text or links, preview-thin: a link-preview stub). Answers `finalUrl`, `status`, `type`, `html`, `cut`, `tier` (the rung that answered), `block` (null: a usable page; else the blocked page with the most text and its block; also `no-exit`, `reset`, `unreachable`) and `tries` (`unsolved`: `solve` found no navigation). A block is data, not an error. 1 of the `fetch` budget",
       request: z.object({
         url: z.url({ protocol: /^https?$/ }),
         from: z.enum(TIERS).default("plain"),

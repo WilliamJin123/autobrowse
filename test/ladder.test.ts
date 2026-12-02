@@ -6,9 +6,11 @@ import {
   type Got,
   HostGap,
   NoExit,
+  NoPage,
   nextRung,
   type Rung,
   type Rungs,
+  type Tier,
   Transport,
   transportOf,
 } from "../src/reach/ladder.js";
@@ -88,15 +90,37 @@ describe("blockOf", () => {
 });
 
 describe("nextRung", () => {
+  const scripted = { html: "<p>wait</p><script>go()</script>" };
+  const bare = { html: "<p>no</p>" };
   it("climbs in order and stops after exit", () => {
     expect(nextRung("plain", "status-403")).toBe("impersonate");
-    expect(nextRung("impersonate", "cloudflare")).toBe("render");
+    expect(nextRung("impersonate", "status-403", scripted)).toBe("solve");
+    expect(nextRung("solve", "status-403", scripted)).toBe("preview");
+    expect(nextRung("preview", "status-403")).toBe("render");
     expect(nextRung("render", "cloudflare")).toBe("exit");
     expect(nextRung("exit", "cloudflare")).toBeNull();
   });
-  it("a shell goes to render, skipping impersonate", () => {
-    expect(nextRung("plain", "shell")).toBe("render");
-    expect(nextRung("impersonate", "shell")).toBe("render");
+  it("solve runs only on a wall page with scripts", () => {
+    expect(nextRung("impersonate", "status-403", bare)).toBe("preview");
+    expect(nextRung("impersonate", "status-403", null)).toBe("preview");
+  });
+  it("solve skips the walls only a browser passes", () => {
+    for (const wall of [
+      "cloudflare",
+      "datadome",
+      "perimeterx",
+      "kasada",
+      "aws-waf",
+      "imperva",
+      "anubis",
+    ])
+      expect(nextRung("impersonate", wall, scripted)).toBe("preview");
+    expect(nextRung("impersonate", "akamai", scripted)).toBe("solve");
+    expect(nextRung("plain", "sparse", scripted)).toBe("solve");
+  });
+  it("a shell skips impersonate", () => {
+    expect(nextRung("plain", "shell", scripted)).toBe("solve");
+    expect(nextRung("impersonate", "shell", scripted)).toBe("solve");
     expect(nextRung("render", "shell")).toBe("exit");
   });
   it("a reset climbs one rung", () => {
@@ -141,10 +165,10 @@ function fakes(answers: Partial<Record<keyof Rungs, Got | Error>>) {
     plain: rung("plain", answers.plain ?? page(REAL)) as Rung,
     impersonate: rung("impersonate", answers.impersonate ?? page(REAL)) as Rung,
   };
-  const render = rung("render", answers.render);
-  const exit = rung("exit", answers.exit);
-  if (render) rungs.render = render;
-  if (exit) rungs.exit = exit;
+  for (const t of ["solve", "preview", "render", "exit"] as const) {
+    const r = rung(t, answers[t]);
+    if (r) rungs[t] = r;
+  }
   return { rungs, calls };
 }
 
@@ -156,10 +180,8 @@ const noWait = {
     async () => undefined,
   ),
 };
-const go = (
-  rungs: Rungs,
-  o: { from?: "plain" | "impersonate" | "render" | "exit"; max?: number } = {},
-) => climb("https://acme.test/", o, rungs, noWait);
+const go = (rungs: Rungs, o: { from?: Tier; max?: number } = {}) =>
+  climb("https://acme.test/", o, rungs, noWait);
 
 describe("climb", () => {
   it("a plain page stays on plain", async () => {
@@ -222,14 +244,14 @@ describe("climb", () => {
     });
     const r = await go(rungs);
     expect(calls).toEqual(["plain", "impersonate", "render", "exit"]);
-    expect(r).toMatchObject({ tier: "render", block: "no-exit", status: 403 });
+    expect(r).toMatchObject({ tier: "render", block: "cloudflare", status: 403 });
     expect(r.tries.at(-1)).toMatchObject({ tier: "exit", status: null, block: "no-exit" });
   });
 
   it("a leg with a render but no exit rung is no-exit too", async () => {
     const wall = page("<title>Just a moment...</title>", 403);
     const { rungs } = fakes({ plain: wall, impersonate: wall, render: wall });
-    expect((await go(rungs)).block).toBe("no-exit");
+    expect((await go(rungs)).tries.at(-1)?.block).toBe("no-exit");
   });
 
   it("a leg with no browser stops after impersonate with the block as found", async () => {
@@ -276,6 +298,70 @@ describe("climb", () => {
   it("an error that is not the network's is thrown", async () => {
     const { rungs } = fakes({ plain: new Error("browser did not launch") });
     await expect(go(rungs)).rejects.toThrow("browser did not launch");
+  });
+
+  it("a scripted wall goes to solve with the page it got; a cleared one answers", async () => {
+    const wall = page("<p>One moment</p><script>location.href='/ok'</script>", 403);
+    const seen: (Got | null)[] = [];
+    const { rungs, calls } = fakes({ plain: wall, impersonate: wall, render: page(REAL) });
+    rungs.solve = async (_url, before) => {
+      calls.push("solve");
+      seen.push(before);
+      return page(REAL);
+    };
+    const r = await go(rungs);
+    expect(calls).toEqual(["plain", "impersonate", "solve"]);
+    expect(seen[0]).toBe(wall);
+    expect(r).toMatchObject({ tier: "solve", block: null });
+  });
+
+  it("solve with no navigation climbs on, the wall as it was", async () => {
+    const wall = page("<p>One moment</p><script>x()</script>", 403);
+    const { rungs, calls } = fakes({
+      plain: wall,
+      impersonate: wall,
+      solve: new NoPage("unsolved", "none"),
+      preview: page(REAL),
+    });
+    const r = await go(rungs);
+    expect(calls).toEqual(["plain", "impersonate", "solve", "preview"]);
+    expect(r).toMatchObject({ tier: "preview", block: null });
+    expect(r.tries.map((t) => [t.tier, t.block])).toEqual([
+      ["plain", "status-403"],
+      ["impersonate", "status-403"],
+      ["solve", "unsolved"],
+      ["preview", null],
+    ]);
+  });
+
+  it("a preview stub (meta tags, little text) climbs on to render", async () => {
+    const wall = page("<p>no</p>", 403);
+    const stub = page('<meta property="og:title" content="Acme"><p>Acme, the firm.</p>');
+    const { rungs, calls } = fakes({
+      plain: wall,
+      impersonate: wall,
+      preview: stub,
+      render: page(REAL),
+    });
+    const r = await go(rungs);
+    expect(calls).toEqual(["plain", "impersonate", "preview", "render"]);
+    expect(r.tries[2]).toMatchObject({ tier: "preview", block: "preview-thin" });
+    expect(r).toMatchObject({ tier: "render", block: null });
+  });
+
+  it("no usable page: the blocked one with the most words answers, with its own block", async () => {
+    const denied = page(`<h1>Access denied</h1>${words(10)}`, 403);
+    const wall = page("<title>Just a moment...</title>", 503);
+    const { rungs } = fakes({ plain: denied, impersonate: wall, render: wall, exit: wall });
+    const r = await go(rungs);
+    expect(r).toMatchObject({ tier: "plain", status: 403, block: "status-403" });
+    expect(r.tries.at(-1)).toMatchObject({ tier: "exit", block: "cloudflare" });
+  });
+
+  it("starts past a missing solve or preview", async () => {
+    const { rungs, calls } = fakes({ render: page(REAL) });
+    expect((await go(rungs, { from: "solve" })).tier).toBe("render");
+    expect(calls).toEqual(["render"]);
   });
 
   it("cuts html to max and counts the cut", async () => {
@@ -421,7 +507,8 @@ describe("/fetch route", () => {
       },
     } as unknown as ApiLeg;
     const out = await api({ url: "https://walled.test/", from: "render", max: 2_000_000 }, leg);
-    expect(out).toMatchObject({ tier: "render", block: "no-exit", status: 403 });
+    expect(out).toMatchObject({ tier: "render", block: "cloudflare", status: 403 });
+    expect(out.tries.at(-1)).toMatchObject({ tier: "exit", block: "no-exit" });
     expect(render).toHaveBeenCalledTimes(1);
   });
 });

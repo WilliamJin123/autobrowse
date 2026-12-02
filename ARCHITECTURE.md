@@ -40,6 +40,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **BQ-13 Human takeover** Through the live view; input replayed via Playwright [live view](decisions/2026-11-25-live-view-headless-stream.md). Human-only sign-in steps rerun headed with a toast [person step](decisions/2026-11-10-person-step-reruns-headed.md).
 - **R-5 Read fallback ladder** In one flow: site JSON with session cookies, then intercepted XHR, then DOM. Falls through only on breakage; a 429, block or paywall stops the route [rungs](decisions/2026-11-09-browser-rungs-inside-one-flow.md).
 - **R-6 Third-party read adapters** Hand-ported, pinned to upstream file and SHA; a weekly upstream-diff watch files a task. Reads only [ports](decisions/2026-11-09-port-reads-by-hand-with-upstream-watch.md).
+- **R-8 Page fetch ladder** `GET /fetch` climbs on a block only: plain, `impit` Chrome TLS, wall scripts in a no-rights Deno sandbox, link-preview UA, stealth browser, exit IP [solver](decisions/2026-12-02-fetch-ladder-offline-solver.md).
 
 ## Workflows
 
