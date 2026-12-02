@@ -364,6 +364,14 @@ describe("climb", () => {
     expect(calls).toEqual(["render"]);
   });
 
+  it("from solve climbs from plain: solve needs the wall in hand", async () => {
+    const check = page("<p>One moment</p><script>location.href='/ok'</script>");
+    const { rungs, calls } = fakes({ plain: check, solve: page(REAL) });
+    const r = await go(rungs, { from: "solve" });
+    expect(calls).toEqual(["plain", "solve"]);
+    expect(r).toMatchObject({ tier: "solve", block: null });
+  });
+
   it("cuts html to max and counts the cut", async () => {
     const { rungs } = fakes({ plain: page("x".repeat(500)) });
     const r = await go(rungs, { max: 100 });

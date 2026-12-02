@@ -304,6 +304,8 @@ const STEPPED_OVER: ReadonlySet<Tier> = new Set(["solve", "preview"]);
 /** The first rung to run at or after `from`: missing optional rungs are stepped over; no browser starts a `render` ask at `impersonate`. */
 function startAt(from: Tier, rungs: Rungs): Tier {
   if ((from === "render" || from === "exit") && !rungs.render) return "impersonate";
+  // solve runs on a wall in hand: a remembered `solve` climbs to it again
+  if (from === "solve" && rungs.solve) return "plain";
   let t: Tier | null = from;
   while (t && STEPPED_OVER.has(t) && !rungs[t]) t = TIERS[TIERS.indexOf(t) + 1] ?? null;
   return t ?? from;
