@@ -183,6 +183,13 @@ describe("hub page: Queues", () => {
     expect(
       await page.$$eval("#list .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)),
     ).toEqual(["gh:2", "gh:3", "gh:4", "gh:5", "gh:6"]);
+    // numbered in start order, as a marker outside the row's text
+    expect(
+      await page.$$eval("#list .qr", (els) =>
+        els.map((e) => getComputedStyle(e, "::before").content),
+      ),
+    ).toEqual(['"1."', '"2."', '"3."', '"4."', '"5."']);
+    expect(await text(page, "#list .qr")).not.toContain(expect.stringMatching(/^1\./));
     expect(await text(page, "#list .qsub")).toEqual(["Next 5"]);
     expect(await text(page, "#list .qm")).toEqual(["View full queue"]);
     // the run ends: its job comes back while the feed still lists it
@@ -194,6 +201,12 @@ describe("hub page: Queues", () => {
     expect(
       (await page.$$eval("#list .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)))[0],
     ).toBe("gh:0");
+    // renumbered: the job that came back is first
+    expect(
+      await page.$$eval("#list .qr:not(.gone)", (els) =>
+        els.map((e) => (e as HTMLElement).dataset.n),
+      ),
+    ).toEqual(["1", "2", "3", "4", "5"]);
     await page.close();
   });
 
@@ -260,6 +273,13 @@ describe("hub page: Queues", () => {
     expect(
       await page.$$eval("#qsheet .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)),
     ).toEqual(["gh:72", "gh:720", "gh:721", "gh:722", "gh:723"]);
+    // a filter keeps each job's place in the whole queue; the column fits 3 digits
+    expect(
+      await page.$$eval("#qsheet .qr", (els) => els.map((e) => (e as HTMLElement).dataset.n)),
+    ).toEqual(["73", "721", "722", "723", "724"]);
+    expect(
+      await page.$eval("#qsheet .qi", (e) => (e as HTMLElement).style.getPropertyValue("--nw")),
+    ).toBe("3ch");
     await page.fill("#qfilter", "approval");
     expect(
       await page.$$eval("#qsheet .qr", (els) => els.map((e) => (e as HTMLElement).dataset.k)),

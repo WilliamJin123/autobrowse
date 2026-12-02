@@ -288,6 +288,11 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .qr .qx:empty{display:none}
 .qr .qh{display:inline-block;padding:2px 7px;border-radius:9px;background:var(--heldt);color:var(--held);font-size:11px;font-weight:500;overflow-wrap:anywhere}
 .qr .cd{font-variant-numeric:tabular-nums}
+/* place in line: a marker column, the text on one edge after it; not selectable, so a copied job has no number */
+.qr[data-n]{padding-left:calc(14px + var(--nw,1ch) + .4ch)}
+.qr[data-n]::before{content:attr(data-n) ".";position:absolute;left:8px;top:5px;width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+/* sidebar: the number hangs in the caret column; job text keeps the section's content edge */
+#list .qr[data-n]{margin-left:calc(-14px - var(--nw,1ch) - .4ch)}
 /* a queue row on its way out: out of the flow, fading, while the rest slide up */
 .qr.gone{position:absolute;margin:0;opacity:0;pointer-events:none}
 .qfoot{margin-top:6px}
@@ -331,6 +336,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #qsheet .qi,#qsheet .qsum{-webkit-user-select:text;user-select:text;cursor:auto}
 #qsheet .qr{margin:0;padding:7px 8px;content-visibility:auto;contain-intrinsic-size:auto 56px}
 #qsheet .qr .qt{font-size:13px}
+#qsheet .qr[data-n]{padding-left:calc(14px + var(--nw,1ch) + .4ch)}
+#qsheet .qr[data-n]::before{top:7px;font-size:13px}
 /* the sheet is wide: the hold sits right of the job, so rows keep one height and holds scan down one edge */
 #qsheet .qr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
 #qsheet .qr :is(.qt,.qs){grid-column:1}
@@ -1432,6 +1439,9 @@ function keyed(ol, list, still = new Set()) {
     setTimeout(() => el.remove(), 150);
   }
   const live = () => [...ol.children].filter((el) => !el.classList.contains('gone'));
+  // number column as wide as the largest place
+  const nw = `${String(list.reduce((m, it) => Math.max(m, it.n ?? 0), 0)).length}ch`;
+  if (ol.style.getPropertyValue('--nw') !== nw) ol.style.setProperty('--nw', nw);
   list.forEach((it, i) => {
     let el = old.get(it.k);
     if (!el) {
@@ -1439,6 +1449,7 @@ function keyed(ol, list, still = new Set()) {
       if (it.ref) el.dataset.ref = it.ref;
     }
     if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
+    if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
     el.classList.toggle('go', !!it.url);
     if (it.url) { el.dataset.url = it.url; attr(el, 'title', `Open the posting: ${it.url}`); el.tabIndex = 0; }
     else { delete el.dataset.url; el.removeAttribute('title'); el.removeAttribute('tabindex'); }
@@ -1449,11 +1460,11 @@ function keyed(ol, list, still = new Set()) {
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n */
 function itemRows(items, refs) {
   const seen = new Map();
-  return items.map((raw) => {
+  return items.map((raw, i) => {
     const o = itemOf(raw);
     const id = String(o.id ?? o.title ?? ''), n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
-    return { k: n ? `${id}#${n}` : id, ref: n ? '' : id, url: linkOf(o), html: itemHtml(o, refs.has(id)) };
+    return { k: n ? `${id}#${n}` : id, ref: n ? '' : id, n: i + 1, url: linkOf(o), html: itemHtml(o, refs.has(id)) };
   });
 }
 /** one feed's block; built once, then filled */
