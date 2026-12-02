@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-One wrapper in the service, so every desk call gets it: wait for the profile with a durable sleep, then run once. The busy try is a value, not a throw, so it doesn't spend the write's single attempt. Past the bound it returns `not sent` with a busy status ("retry next tick"). A write may preempt only an explore or agent session idle for a while; desk, CLI and teach sessions are never closed.
+One wrapper in the service, so every desk call gets it: wait for the profile ([PID lock file](../how-it-works/pid-lock-file.md)) with a durable sleep, then run once. The busy try is a value, not a throw, so it doesn't spend the write's single attempt. Past the bound it returns `not sent` with a busy status ("retry next tick"). A write may preempt only an explore or agent session idle for a while; desk, CLI and teach sessions are never closed.
 
 ## When to switch
 

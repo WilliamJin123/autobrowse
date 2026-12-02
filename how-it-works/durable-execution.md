@@ -38,4 +38,5 @@ Durable execution: each side effect runs in a named step whose result is saved b
 
 <!-- used-by: made by record.mjs --write; do not edit -->
 - [Embedded durable runtime: wren's turn code on node:sqlite, in-process](../decisions/2026-11-16-local-sqlite-runner.md)
+- [Long-polling worker: the desk claims calls from wren's door](long-polling-worker.md) (note)
 <!-- /used-by -->

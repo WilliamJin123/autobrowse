@@ -48,4 +48,5 @@ An idempotency key names one logical write. The server stores the key's outcome 
 - [Idempotent writes: sent / not_sent / unknown, via send journal and read-after-write](../decisions/2026-10-16-send-verdicts.md)
 - [Pull-based worker: desk polls wren's door (/rt/*)](../decisions/2026-11-09-desk-pulls-from-wren-door.md)
 - [Durable execution: journaled handler turns on one SQLite file, one dispatcher per file](durable-execution.md) (note)
+- [Long-polling worker: the desk claims calls from wren's door](long-polling-worker.md) (note)
 <!-- /used-by -->

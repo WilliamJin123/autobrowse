@@ -19,7 +19,7 @@ Not recorded here. The local runner card (11-16) rejects the follow-on: whole en
 
 ## Choice
 
-Desk pulls; no inbound port, calls queue in wren's store while the Mac sleeps. Handlers run whole with a plain `ctx`, no journal, so a rerun restarts the handler; the send journal ([idempotency keys](../how-it-works/idempotency-keys.md)) keeps keyed writes exactly-once. Contract is wren's four `/rt/*` routes; no shared imports. Calls the door doesn't serve go to the local runner.
+Desk pulls ([long-polling worker](../how-it-works/long-polling-worker.md)); no inbound port, calls queue in wren's store while the Mac sleeps. Handlers run whole with a plain `ctx`, no journal, so a rerun restarts the handler; the send journal ([idempotency keys](../how-it-works/idempotency-keys.md)) keeps keyed writes exactly-once. Contract is wren's four `/rt/*` routes; no shared imports. Calls the door doesn't serve go to the local runner.
 
 ## When to switch
 

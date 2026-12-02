@@ -2,7 +2,7 @@
 
 Browser, account and desktop automation for people and agents.
 
-- **Runtime:** one worker (the desk) under launchd on the operator's Mac. Pull-based: it polls wren's door for queued calls; its own durable runtime runs in-process on embedded SQLite (`node:sqlite`).
+- **Runtime:** one worker (the desk) under launchd on the operator's Mac. Pull-based: it [long-polls](how-it-works/long-polling-worker.md) wren's door for queued calls; its own durable runtime runs in-process on embedded SQLite (`node:sqlite`).
 - **Browser:** real Google Chrome via Patchright (Playwright fork), one persistent profile per account.
 - **Workflows:** recorded runs compile to typed TS modules for deterministic replay. An LLM acts only on unseen screens or to self-heal a broken step.
 - **Sites:** one facade per site in the site's official API shape: the API when a token is held, Playwright browser fallback otherwise.
@@ -18,7 +18,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **AQ-2 Ownership and dependencies** Owns browser, account and desktop automation, plus each site's API client behind the facade [facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md). Depends on credvault [vault](decisions/2026-09-22-vault-in-credvault.md), wren's door as job queue [door](decisions/2026-11-09-desk-pulls-from-wren-door.md), one LLM gateway [LLM seam](decisions/2026-09-21-one-llm-seam.md).
 - **AQ-4 Durable execution** Own [durable runtime](how-it-works/durable-execution.md) (ported from wren) on embedded SQLite, in-process [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md). wren's calls queue in wren's Postgres; the desk pulls them [door](decisions/2026-11-09-desk-pulls-from-wren-door.md).
 - **AQ-5 Queues and claims** Single consumer: the desk claims every call [one worker](decisions/2026-10-02-one-worker-on-the-mac.md). Per-profile serialization: a call for a busy profile queues [busy profile](decisions/2026-10-15-busy-profile-queues-call.md). Agent tasks run at concurrency 1 [agent task](decisions/2026-12-01-agent-task-command-job.md).
-- **AQ-6 Ordering and mutual exclusion** Chrome's profile lock: one browser per profile [profile lock](decisions/2026-10-06-profile-lock-and-held-sessions.md). Readers-writer: reads share it as tabs, writes run exclusive [read pool](decisions/2026-11-10-reads-share-a-profile-writes-alone.md). Exclusive handlers: one turn per key [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
+- **AQ-6 Ordering and mutual exclusion** Chrome's profile lock ([PID lock file](how-it-works/pid-lock-file.md)): one browser per profile [profile lock](decisions/2026-10-06-profile-lock-and-held-sessions.md). Readers-writer: reads share it as tabs, writes run exclusive [read pool](decisions/2026-11-10-reads-share-a-profile-writes-alone.md). Exclusive handlers: one turn per key [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
 - **AQ-7 Leases and dead-worker recovery** Renewable leases; an expired lease is reclaimed. Single dispatcher per DB file via a [pid lock row](how-it-works/durable-execution.md), released when the pid dies [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
 - **AQ-8 Dead letters** GAP: no card covers terminal failure after the last retry (DLQ, who replays).
 - **AQ-11 Tenant isolation** Process per tenant, with namespaced resources [owner](decisions/2026-09-30-one-process-per-owner.md). File inputs under the owner's key prefix [file refs](decisions/2026-11-02-file-inputs-as-s3-refs.md); scoped agent keys [agent keys](decisions/2026-09-27-agent-keys.md).
@@ -88,7 +88,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 ## Observability
 
-- **AQ-19 Observability** Hash-chained append-only ledgers; one run file per explore session [ledgers](decisions/2026-09-22-hash-chained-ledgers.md). Success rate per source [success](decisions/2026-10-09-success-from-each-ledger.md); traces archived to S3 Glacier [traces](decisions/2026-10-24-traces-to-glacier.md).
+- **AQ-19 Observability** [Hash-chained](how-it-works/hash-chain.md) append-only ledgers; one run file per explore session [ledgers](decisions/2026-09-22-hash-chained-ledgers.md). Success rate per source [success](decisions/2026-10-09-success-from-each-ledger.md); traces archived to S3 Glacier [traces](decisions/2026-10-24-traces-to-glacier.md).
 
 ## How it works
 
@@ -99,7 +99,10 @@ The mechanisms the cards name, explained step by step.
 - [CDP screencast: streams headless Chrome to the live view as JPEG frames](how-it-works/cdp-screencast.md): Headless Chrome pushes JPEG frames over the Chrome DevTools Protocol. The session sends them as binary WebSocket messages to a canvas in the viewer. The person's mouse and keys go back as Playwright input.
 - [Circuit breaker: stops calling a failing API, diverts reads to the browser](how-it-works/circuit-breaker.md): After 5 upstream faults in a row on one token and route, the API leg opens: a GET with a browser leg reads through the browser, any other call fails fast with `Retry-After`.
 - [Durable execution: journaled handler turns on one SQLite file, one dispatcher per file](how-it-works/durable-execution.md): A handler's steps are kept in a journal. After a crash, a fresh attempt replays the journal and runs only the steps that never finished. One process per SQLite file runs turns; a pid row picks it.
+- [Hash chain: every ledger row carries the hash of the row before it](how-it-works/hash-chain.md): Each JSONL row stores `prev` (the last row's hash) and `hash` (SHA-256 over `prev` and its own fields). An edited, dropped or reordered row breaks every hash after it, and `autobrowse ledger verify` names the first bad row.
 - [Idempotency keys: a send journal says whether a keyed write went out](how-it-works/idempotency-keys.md): A write with a `sendKey` runs its leg at most once. A file per key records the intent before the act. An unclear end is settled by reading the account's own recent posts, never by a second write.
+- [Long-polling worker: the desk claims calls from wren's door](how-it-works/long-polling-worker.md): The desk opens no port. It long-polls `POST /rt/claim` on wren's door, runs each call it gets, renews the call's lease while it runs and posts the result to `/rt/finish`.
+- [PID lock file: Chrome's SingletonLock says which process holds a profile](how-it-works/pid-lock-file.md): Chrome writes a `SingletonLock` symlink into its profile folder that names `<host>-<pid>`. A live browser at that pid holds the profile. A launch into a held profile fails at once with who holds it, and a desk call waits on a durable sleep.
 - [Read cache: answers repeat GETs from memory, spends no cap](how-it-works/read-cache.md): The same GET, by the same account with the same input, answers from memory for the route's TTL (60 s default). It spends no cap, pace slot or token.
 - [Request coalescing: identical GETs in flight share one upstream call](how-it-works/request-coalescing.md): A GET that matches one already in flight (same site, account, route and input) waits on that call's promise. It makes no second request.
 

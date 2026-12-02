@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-The live pid in the profile's `SingletonLock` is the lock holder; a lock from another host, or a live non-Chrome pid, doesn't count. `browsers` lists sessions from their `explore-<port>.json`; its mtime is the last command, so idle time needs no extra state. Held sessions never idle-close. `browsers stop` keeps the journal unless told to forget.
+The live pid in the profile's `SingletonLock` ([PID lock file](../how-it-works/pid-lock-file.md)) is the lock holder; a lock from another host, or a live non-Chrome pid, doesn't count. `browsers` lists sessions from their `explore-<port>.json`; its mtime is the last command, so idle time needs no extra state. Held sessions never idle-close. `browsers stop` keeps the journal unless told to forget.
 
 ## When to switch
 
