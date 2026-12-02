@@ -6,7 +6,7 @@ Browser, account and desktop automation for people and agents.
 - **Browser:** real Google Chrome via Patchright (Playwright fork), one persistent profile per account.
 - **Workflows:** recorded runs compile to typed TS modules for deterministic replay. An LLM acts only on unseen screens or to self-heal a broken step.
 - **Sites:** one facade per site in the site's official API shape: the API when a token is held, Playwright browser fallback otherwise.
-- **Live view:** headless Chrome, CDP screencast, native Rust/wry hub app. **Secrets:** credvault.
+- **Live view:** headless Chrome, [CDP screencast](how-it-works/cdp-screencast.md), native Rust/wry hub app. **Secrets:** credvault.
 
 Each card in `decisions/` is one hard-to-change choice (an ADR). This page is the Q&A index; each answer links the current card.
 
@@ -57,8 +57,8 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 - **AQ-3 Invariants** Never spend without human approval [payment gate](decisions/2026-09-21-payment-gate.md). Never fill a secret off its origin [vault](decisions/2026-09-22-vault-in-credvault.md). The LLM never commits an action [screens](decisions/2026-09-27-screens-determinism.md). Never send a keyed write twice [send verdicts](decisions/2026-10-16-send-verdicts.md). Pure modules never read env [pieces](decisions/2026-09-21-pure-pieces-env-in-composer.md).
 - **AQ-9 Idempotency** Call key plus send journal [send verdicts](decisions/2026-10-16-send-verdicts.md); compiled acts run once [one system](decisions/2026-10-29-one-workflow-system.md).
-- **AQ-10 Source of truth** Secrets: credvault [vault](decisions/2026-09-22-vault-in-credvault.md). Files: one encrypted store [file store](decisions/2026-10-20-one-sealed-file-store.md). Sign-ins: S3 snapshots [snapshots](decisions/2026-11-25-authbridge-sealed-snapshots.md). Ledgers on disk [ledgers](decisions/2026-09-22-hash-chained-ledgers.md); traces in S3 [traces](decisions/2026-10-24-traces-to-glacier.md); kept reads are cache only [kept reads](decisions/2026-11-12-kept-reads-and-breakers.md).
-- **AQ-14 Rate, spend and quota** Caps per account and bucket; `limits.json` overrides code defaults [caps](decisions/2026-10-29-caps-per-bucket.md). Spend needs human approval [payment gate](decisions/2026-09-21-payment-gate.md); cache hits cost no quota [kept reads](decisions/2026-11-12-kept-reads-and-breakers.md).
+- **AQ-10 Source of truth** Secrets: credvault [vault](decisions/2026-09-22-vault-in-credvault.md). Files: one encrypted store [file store](decisions/2026-10-20-one-sealed-file-store.md). Sign-ins: S3 snapshots [snapshots](decisions/2026-11-25-authbridge-sealed-snapshots.md). Ledgers on disk [ledgers](decisions/2026-09-22-hash-chained-ledgers.md); traces in S3 [traces](decisions/2026-10-24-traces-to-glacier.md); kept reads are cache only ([read cache](how-it-works/read-cache.md)) [kept reads](decisions/2026-11-12-kept-reads-and-breakers.md).
+- **AQ-14 Rate, spend and quota** Caps per account and bucket; `limits.json` overrides code defaults [caps](decisions/2026-10-29-caps-per-bucket.md). Spend needs human approval [payment gate](decisions/2026-09-21-payment-gate.md); cache hits cost no quota; identical reads in flight share one call ([request coalescing](how-it-works/request-coalescing.md)) [kept reads](decisions/2026-11-12-kept-reads-and-breakers.md).
 - **AQ-15 Secrets** credvault [vault](decisions/2026-09-22-vault-in-credvault.md); API keys stored as vault credentials [API keys](decisions/2026-10-19-api-keys-as-accounts.md). Traces scrubbed at write [scrub](decisions/2026-10-24-trace-secrets-scrubbed-at-save.md); a rejected token is due for refresh at once [refused token](decisions/2026-10-16-refused-token-due-now.md).
 - **AQ-16 Human approval** The payment gate finds the pay element and asks over the person's own channel [payment gate](decisions/2026-09-21-payment-gate.md). Human-only sign-in steps rerun headed [person step](decisions/2026-11-10-person-step-reruns-headed.md).
 
@@ -68,11 +68,11 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **R-2 Hub** One hub app per Mac on a local socket; streams only while watched [hub](decisions/2026-11-28-live-view-hub.md).
 - **R-7 Non-session status** Reads local feed files every second, only on a directory change [feeds](decisions/2026-12-02-hub-shows-local-feeds.md).
 - **R-3 Overlay** Native window from one Rust host [native window](decisions/2026-11-04-overlay-native-window.md); prebuilt binaries ship in the npm package [binaries](decisions/2026-11-04-native-binaries-in-package.md).
-- **RQ-1 Frame source** CDP `Page.startScreencast` (JPEG) on a dedicated CDP session [live view](decisions/2026-11-25-live-view-headless-stream.md).
+- **RQ-1 Frame source** CDP `Page.startScreencast` (JPEG) on a dedicated CDP session ([CDP screencast](how-it-works/cdp-screencast.md)) [live view](decisions/2026-11-25-live-view-headless-stream.md).
 - **RQ-2 Transport** The session serves its viewer on 127.0.0.1 [live view](decisions/2026-11-25-live-view-headless-stream.md); sessions reach the hub over a Unix socket [hub](decisions/2026-11-28-live-view-hub.md).
 - **RQ-3 Viewer stack** Native Rust host on wry (system webview), non-activating window [native window](decisions/2026-11-04-overlay-native-window.md), [hub](decisions/2026-11-28-live-view-hub.md).
 - **RQ-4 Idle cost** Zero: frames only for the visible tab while on screen [live view](decisions/2026-11-25-live-view-headless-stream.md). The hub exits 30 s after the last session, unless `host.json` reports a paused host [hub](decisions/2026-11-28-live-view-hub.md), [feeds](decisions/2026-12-02-hub-shows-local-feeds.md).
-- **RQ-5 Backpressure** GAP: no card covers frame dropping when the viewer lags.
+- **RQ-5 Backpressure** Frames drop, lag never grows: the server skips a socket over 2 MB behind; the viewer draws only the newest frame ([CDP screencast](how-it-works/cdp-screencast.md), [live view](decisions/2026-11-25-live-view-headless-stream.md)).
 - **RQ-6 Input path** Playwright mouse and keyboard [live view](decisions/2026-11-25-live-view-headless-stream.md). Desk runs are view-only.
 - **RQ-7 Access control** Viewer on 127.0.0.1 with a per-session token [live view](decisions/2026-11-25-live-view-headless-stream.md); hub socket mode 0700 [hub](decisions/2026-11-28-live-view-hub.md).
 - **RQ-8 Viewer failure** The run continues: the session owns Chrome; the hub never drives a page [hub](decisions/2026-11-28-live-view-hub.md).
@@ -81,7 +81,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 ## Run and change
 
 - **AQ-12 Schema evolution** GAP: no card covers migrations of stored formats.
-- **AQ-13 Integration and failover** Per route: official API, browser-leg fallback [site facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md); the route declares which leg is final [standing](decisions/2026-11-05-route-states-its-standing.md). Browser reads fall through JSON to DOM only on breakage, never after a block [rungs](decisions/2026-11-09-browser-rungs-inside-one-flow.md). An open API circuit breaker routes to the browser leg [breakers](decisions/2026-11-12-kept-reads-and-breakers.md).
+- **AQ-13 Integration and failover** Per route: official API, browser-leg fallback [site facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md); the route declares which leg is final [standing](decisions/2026-11-05-route-states-its-standing.md). Browser reads fall through JSON to DOM only on breakage, never after a block [rungs](decisions/2026-11-09-browser-rungs-inside-one-flow.md). An open API [circuit breaker](how-it-works/circuit-breaker.md) routes a GET to the browser leg [breakers](decisions/2026-11-12-kept-reads-and-breakers.md).
 - **AQ-17 Build and deploy** The desk polls its checkout and deploys HEAD every minute; rollback is the next commit [deploy](decisions/2026-10-03-desk-deploy-by-poll.md). The npm package ships every platform's binary [binaries](decisions/2026-11-04-native-binaries-in-package.md).
 - **AQ-18 Config precedence** `settings.json` for config, env file for secrets only. Process env > `settings.json` > env file > default [settings](decisions/2026-10-26-settings-file-env-for-secrets.md).
 - **R-4 Error contract** One shape, `{ error, code }` [HTTP](decisions/2026-10-03-http-api-conventions.md). One mapper adds hint, `retryable`, `outcome` and CLI exit code per error class [error contract](decisions/2026-11-09-one-error-contract-mapper.md). Refusals carry an access code for the next step [access codes](decisions/2026-10-28-access-codes-on-refusals.md).
@@ -89,6 +89,19 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 ## Observability
 
 - **AQ-19 Observability** Hash-chained append-only ledgers; one run file per explore session [ledgers](decisions/2026-09-22-hash-chained-ledgers.md). Success rate per source [success](decisions/2026-10-09-success-from-each-ledger.md); traces archived to S3 Glacier [traces](decisions/2026-10-24-traces-to-glacier.md).
+
+## How it works
+
+The mechanisms the cards name, explained step by step.
+
+<!-- notes: made by record.mjs --write; do not edit -->
+
+- [CDP screencast: streams headless Chrome to the live view as JPEG frames](how-it-works/cdp-screencast.md): Headless Chrome pushes JPEG frames over the Chrome DevTools Protocol. The session sends them as binary WebSocket messages to a canvas in the viewer. The person's mouse and keys go back as Playwright input.
+- [Circuit breaker: stops calling a failing API, diverts reads to the browser](how-it-works/circuit-breaker.md): After 5 upstream faults in a row on one token and route, the API leg opens: a GET with a browser leg reads through the browser, any other call fails fast with `Retry-After`.
+- [Read cache: answers repeat GETs from memory, spends no cap](how-it-works/read-cache.md): The same GET, by the same account with the same input, answers from memory for the route's TTL (60 s default). It spends no cap, pace slot or token.
+- [Request coalescing: identical GETs in flight share one upstream call](how-it-works/request-coalescing.md): A GET that matches one already in flight (same site, account, route and input) waits on that call's promise. It makes no second request.
+
+<!-- /notes -->
 
 ## Timeline
 

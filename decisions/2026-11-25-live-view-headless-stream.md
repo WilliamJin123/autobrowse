@@ -26,7 +26,7 @@ Frames: Playwright `page.screencast` rejected (one per page, shared with trace a
 
 ## Choice
 
-Chrome headless; session serves the viewer on 127.0.0.1 with a per-session token. Frames: `Page.startScreencast` JPEG on its own CDP session, shown tab only, only while visible. Input via Playwright mouse/keyboard. Overlay in an iframe over the stream. What headless can't paint (selects, file chooser, dialogs) the viewer draws; else "open in a window" (⌘⇧O). Non-CDP engines use `page.screencast`. Default `headedView: live` since 11-26.
+Chrome headless; session serves the viewer on 127.0.0.1 with a per-session token. Frames ([CDP screencast](../how-it-works/cdp-screencast.md)): `Page.startScreencast` JPEG on its own CDP session, shown tab only, only while visible. Input via Playwright mouse/keyboard. Overlay in an iframe over the stream. What headless can't paint (selects, file chooser, dialogs) the viewer draws; else "open in a window" (⌘⇧O). Non-CDP engines use `page.screencast`. Default `headedView: live` since 11-26.
 
 ## When to switch
 

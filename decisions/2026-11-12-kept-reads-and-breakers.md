@@ -1,12 +1,12 @@
 ---
-title: "TTL/LRU read cache, request coalescing, per-leg circuit breakers"
+title: "Read cache (TTL/LRU), request coalescing, circuit breakers on API legs"
 status: current
 date: 2026-11-12
 area: Run and change
 replaces: []
 replaced_by: []
 covers: [src/sites/call-cache.ts, src/sites/breaker.ts]
-verified: b16131a
+verified: 94107fd
 sources: [designs/2026-11-12-call-cache-and-breaker.md, WA-1336]
 ---
 ## Problem
@@ -21,7 +21,7 @@ Identical GETs repeated (one dead Meta post read 185 times in a month), spending
 
 ## Choice
 
-Same-account reads hit memory for a short TTL, spending no cap, pace or token. Lasting refusals cached too; in-flight duplicates coalesce. Breaker opens after consecutive faults, open time doubles per reopen; open routes to the browser leg. Response bodies to hourly gzip on the desk, then S3.
+Same-account reads hit a [read cache](../how-it-works/read-cache.md) for a short TTL, spending no cap, pace or token. Lasting refusals cached too; in-flight duplicates share one call ([request coalescing](../how-it-works/request-coalescing.md)). A [circuit breaker](../how-it-works/circuit-breaker.md) per token and route opens after consecutive faults, open time doubles per reopen; open sends a GET to the browser leg. Response bodies to hourly gzip on the desk, then S3.
 
 ## When to switch
 
