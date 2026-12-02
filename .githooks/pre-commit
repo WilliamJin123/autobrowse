@@ -1,0 +1,28 @@
+#!/bin/sh
+# Biome on the files this commit adds or changes, as staged. At pre-push only, a bad commit sat
+# on the shared main and blocked every later push (12-02: 00c544a77 held 1361fc27e).
+# `peers commit` runs this with its private index (GIT_INDEX_FILE); `git commit -- paths` too.
+# Fix with `pnpm biome check --write <file>`; skip with --no-verify.
+set -e
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -n "$files" ] || exit 0
+B=./node_modules/.bin/biome
+[ -x "$B" ] || exit 0 # no install here: pre-push and CI still check
+disk=
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for f in $files; do
+  # Same as the worktree: biome reads it from disk, so files.includes applies.
+  if git diff --quiet -- "$f"; then disk="$disk $f"; continue; fi
+  # Partly staged (a peer's hunk in the file): check the staged text. stdin skips files.includes.
+  case $f in
+    designs/* | walkthrough/mods/* | vendor/* | */dist/* | dist/*) continue ;;
+    *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.mts | *.cts | *.json | *.jsonc | *.css) ;;
+    *) continue ;;
+  esac
+  git show ":$f" >"$tmp/in"
+  "$B" check --write --stdin-file-path="$f" <"$tmp/in" >"$tmp/out" 2>/dev/null || :
+  cmp -s "$tmp/in" "$tmp/out" || { echo "biome: staged $f is not formatted: pnpm biome check --write $f" >&2; exit 1; }
+done
+# shellcheck disable=SC2086 # one path per word; repo paths have no spaces
+[ -z "$disk" ] || "$B" check --error-on-warnings --no-errors-on-unmatched $disk

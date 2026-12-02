@@ -1,9 +1,12 @@
 # autobrowse in prod
 
 The worker runs on the operator's Mac: `deploy/desk/install.sh` puts the desk
-worker (`src/app/desk.ts`) under launchd. It serves `desk` on Restate Cloud
-through the tunnel it dials, with the Mac's home IP and Chrome profiles. wren
-sends every `sites` call there. Calls wait in Restate while the Mac sleeps.
+worker (`src/app/desk.ts`) under launchd. It pulls its calls (`sites`, `desk`,
+`do`) from wren's door over `/rt/*`, with the Mac's home IP and Chrome profiles;
+it has no inbound port. Calls wait in wren's store while the Mac sleeps. Calls
+the door does not serve run on the local SQLite runner (`src/runtime/`). Why:
+`decisions/2026-11-09-desk-pulls-from-wren-door.md`,
+`decisions/2026-11-16-local-sqlite-runner.md`.
 
 A commit on `main` that touches `src/`, `package.json` or the lockfile restarts
 the worker within a minute (`deploy/desk/update.mjs`, a second launchd agent).

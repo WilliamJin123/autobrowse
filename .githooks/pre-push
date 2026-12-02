@@ -1,8 +1,22 @@
 #!/bin/sh
 # CI's first gates before a push: lint/format and types. Every red CI run so far
 # was one of these. Fix with `pnpm biome check --write $(peers files)`; skip with --no-verify.
+# Biome sees only the files this push changes, as wren's hook does: a peer's unfinished file
+# elsewhere in the shared checkout never blocks it (12-02). pre-commit checks each commit first.
 set -e
-pnpm -s lint
+zero=0000000000000000000000000000000000000000
+base= head=
+while read -r _ lsha _ rsha; do
+  [ "$lsha" = "$zero" ] && continue
+  head=$lsha
+  [ "$rsha" != "$zero" ] && git cat-file -e "$rsha^{commit}" 2>/dev/null && base=$(git merge-base "$rsha" "$lsha")
+done
+[ -n "$head" ] || exit 0
+[ -n "$base" ] || base=$(git merge-base "$head" origin/main 2>/dev/null || git rev-parse "$head~1")
+files=$(git diff --name-only --diff-filter=ACMR "$base" "$head")
+# shellcheck disable=SC2086 # one path per word; repo paths have no spaces
+[ -z "$files" ] || pnpm -s biome check --error-on-warnings --no-errors-on-unmatched $files
+sh map/_meta/rebuild.sh --check
 # Typecheck queues on the Mac's checks lock (one tsc at a time, as the gates do); CI and a run that
 # already holds the lock skip it.
 set --

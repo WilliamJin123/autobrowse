@@ -34,7 +34,7 @@ Each word below has one meaning. A thing that used to share a word has its own w
 | login | how one site signs in | `SiteLogin` (`src/auth/login.ts:56`) |
 | sign-in snapshot | a profile's saved sign-in, sealed in S3, restorable anywhere (authbridge) | `SignInSnapshot` (`src/authbridge/snapshot.ts`) |
 | sign-in provider | the account a login goes through: google, github, microsoft | `IdentityProvider` (`auth/providers`, `auth/identities`) |
-| workflow | engine steps and gates on Restate; a compiled workflow wraps flows | `Workflow` |
+| workflow | engine steps and gates on the SQLite runner (`src/runtime/`); a compiled workflow wraps flows | `Workflow` |
 | flow | one browser leg | `BrowserFlow` |
 | walk | a screens loop inside a sign-in; a built walk ([[walk-spec]]) is that loop as data, run as flow `<site>/walk-<name>` | `src/walks` |
 | run | one engine run ([[run-object]], `autobrowse runs`) | |
@@ -54,7 +54,7 @@ Each word below has one meaning. A thing that used to share a word has its own w
 | role | what one credential is for on its site (`main`, `wren`) | |
 | purpose | which address a site call runs as (`default`, `pays`) | |
 | session | a live browser context and page; the agent and explore each hold one | `Session`, `SessionView` (agent), an explore port + journal |
-| owner | a tenant: `AUTOBROWSE_OWNER`, its files, SSM path, Restate names | `src/owner.ts:11` |
+| owner | a tenant: `AUTOBROWSE_OWNER`, its files, SSM path, service names | `src/owner.ts:11` |
 | operator | the person who runs this install (`AUTOBROWSE_OPERATOR`, default `me`); the UI token with all rights is their scope | `OPERATOR` (`src/access/keys.ts:40`) |
 | opener | the process that opened a browser: `desk`, `explore:<port>`, `cli`, `orphan` | `Opener` (`src/browser/browsers.ts`) |
 | billing profile | a person or company a card bills to: address, contacts, tax id (`autobrowse profile`, `wallet bill-to`) | `Profile` (`src/money/profile.ts`), `Card.profile` |

@@ -6,7 +6,7 @@ Open `CLAUDE.md`, find the noun in `objects/_index.md`, open its card. A card is
 
 | Cluster | Question it answers | Source dirs |
 |---|---|---|
-| `runs` | how a workflow runs on Restate, gates, events, the registry | `src/engine/` |
+| `runs` | how a workflow runs on the SQLite runner, gates, events, the registry | `src/engine/`, `src/runtime/` |
 | `browser` | how a page is opened, acted on, repaired, watched, walked | `src/browser/` |
 | `auth` | credentials, sign-ins, providers, codes, accounts, what is owed | `src/auth/`, `src/app/needs.ts`, `credvault` |
 | `sites` | official site APIs, the facade, tokens and their renewal | `src/sites/` |
