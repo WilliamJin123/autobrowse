@@ -6,7 +6,7 @@ area: Trust
 replaces: []
 replaced_by: []
 covers: [src/sites/verdict.ts, src/sites/send-journal.ts]
-verified: b16131a
+verified: 711b8ca
 sources: [designs/2026-10-16-send-verdicts.md, designs/2026-11-02-typed-inputs-files-undo.md]
 ---
 ## Problem
@@ -20,7 +20,7 @@ wren parsed error text to guess whether a post went out. A guess either double-s
 
 ## Choice
 
-autobrowse owns the verdict: a keyed write returns `sent`, `not_sent` or `unknown` as a result, never error text. The send journal (one file per key, written whole) records whether the submit happened. A final verdict replays at once; `unknown` reruns only the verify read, never the write. The verify reads the account's own recent objects; `absent` needs a full read. Only a human "send again" mints a new key. No automatic repost (owner, 11-02).
+autobrowse owns the verdict: a keyed write returns `sent`, `not_sent` or `unknown` as a result, never error text. The send journal ([idempotency keys](../how-it-works/idempotency-keys.md)) records whether the submit happened. A final verdict replays at once; `unknown` reruns only the verify read, never the write. The verify reads the account's own recent objects; `absent` needs a full read. Only a human "send again" mints a new key. No automatic repost (owner, 11-02).
 
 ## When to switch
 
