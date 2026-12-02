@@ -1,7 +1,7 @@
 ---
 title: "Act journal: replay of agent code, at-most-once acts, a halt on an unclear act"
 covers: [src/browser/code.ts, src/browser/attempt.ts]
-verified: 9926e04
+verified: f0915aa
 ---
 ## In one line
 

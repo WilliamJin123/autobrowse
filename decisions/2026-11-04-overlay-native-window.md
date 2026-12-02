@@ -6,7 +6,7 @@ area: Live view
 replaces: [2026-10-27-overlay-in-page]
 replaced_by: []
 covers: [native/overlay/src/main.rs, native/overlay/src/mac.rs, src/explore/overlay-host.ts]
-verified: b16131a
+verified: f0915aa
 sources: [designs/2026-11-04-overlay-out-of-page.md, WA-1042, 56e770d]
 ---
 ## Problem
@@ -30,7 +30,7 @@ How it's built (WA-1042):
 
 ## Choice
 
-One native window above Chrome; never in a CDP shot, never takes a CDP press, so inert/aim logic was deleted. `overlay-host` on wry for macOS, Windows, Linux X11. No tao: each adapter controls activation, so no focus steal. Windows stacks by z-order (up to 33 ms lag); Linux uses override-redirect. Same host later runs `live` and `hub`.
+One native window above Chrome ([click-through overlay](../how-it-works/click-through-overlay.md)); never in a CDP shot, never takes a CDP press, so inert/aim logic was deleted. `overlay-host` on wry for macOS, Windows, Linux X11. No tao: each adapter controls activation, so no focus steal. Windows stacks by z-order (up to 33 ms lag); Linux uses override-redirect. Same host later runs `live` and `hub`.
 
 ## When to switch
 
