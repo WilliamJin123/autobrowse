@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/screens.ts]
-verified: b16131a
+verified: 622b100
 sources: [designs/2026-09-27-screens.md, designs/2026-10-05-flow-fallback-audit.md]
 ---
 ## Problem
@@ -19,7 +19,7 @@ Not recorded. The doc's position: strict determinism over a UI we don't own is i
 
 ## Choice
 
-Deterministic for every state seen once. A screen is a plain recognizer (URL, landmarks) plus one handler. The LLM acts only on first sight, choosing from a closed set; the choice is verified by the page advancing and stored as data. Committing acts never go through the LLM. Walks use screens at branch points; waits clear interrupts the same way.
+Deterministic for every state seen once. A screen is a plain recognizer (URL, landmarks) plus one handler ([screen state machine](../how-it-works/screen-state-machine.md)). The LLM acts only on first sight, choosing from a closed set; the choice is verified by the page advancing and stored as data. Committing acts never go through the LLM. Walks use screens at branch points; waits clear interrupts the same way.
 
 ## When to switch
 

@@ -6,7 +6,7 @@ area: Workflows
 replaces: []
 replaced_by: []
 covers: [src/agent/records.ts, src/browser/records.ts]
-verified: 622b100
+verified: e99600b
 sources: [designs/2026-10-05-records-and-ai-steps.md]
 ---
 ## Problem

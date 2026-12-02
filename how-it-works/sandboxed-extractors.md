@@ -1,7 +1,7 @@
 ---
 title: "Sandboxed codegen: LLM-written row extractors run offline on a copy of the markup"
 covers: [src/agent/records.ts, src/browser/records.ts]
-verified: 622b100
+verified: e99600b
 ---
 ## In one line
 
