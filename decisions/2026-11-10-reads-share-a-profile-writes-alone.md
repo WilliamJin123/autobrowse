@@ -21,7 +21,7 @@ One browser per profile, so independent reads on one account serialized.
 
 ## Choice
 
-Still one browser per profile. Up to 3 concurrent reads, one tab each; a write waits for idle and runs alone. FIFO, so writes don't starve. Queue cap 16; past it, `PoolFull` with the busy code. Read = route with `access: "read"` and not irreversible, or a compiled step with only read ops. A read that hits a sign-in wall reruns as a write.
+Still one browser per profile. Fair read-write lock: up to 3 concurrent reads, one tab each; a write waits for idle and runs alone. FIFO, so writes don't starve. Queue cap 16; past it, `PoolFull` with the busy code. Read = route with `access: "read"` and not irreversible, or a compiled step with only read ops. A read that hits a sign-in wall reruns as a write.
 
 ## When to switch
 

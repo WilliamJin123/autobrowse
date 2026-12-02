@@ -20,7 +20,7 @@ A browser read can get data via the site's JSON with the session, the JSON the p
 
 ## Choice
 
-Rungs `cookie`, `intercept`, `ui`. Fall through only on `RungBroke` (404, non-JSON, bad shape). A 429, ban signal, cap, sign-in wall or captcha throws at once: falling back to clicks after a block looks more like a bot. Each fall is logged on the flow run; the answering rung is `via`. Sessionless public JSON is an `api` leg, not a rung.
+Fallback chain of rungs `cookie`, `intercept`, `ui`. Fall through only on `RungBroke` (404, non-JSON, bad shape). A 429, ban signal, cap, sign-in wall or captcha throws at once: falling back to clicks after a block looks more like a bot. Each fall is logged on the flow run; the answering rung is `via`. Sessionless public JSON is an `api` leg, not a rung.
 
 ## When to switch
 

@@ -22,7 +22,7 @@ One viewer app per session: no overview, one Dock icon and toast per session, no
 
 ## Choice
 
-`overlay-host hub`, one per Mac user, Unix socket `hub-1.sock` in the cache folder (0700), lock file for single instance. Started by the first session that needs a viewer; quits 30 s after the last leaves, not while `host.json` is fresh and paused (12-02, [feeds](2026-12-02-hub-shows-local-feeds.md)). Session owns Chrome, live-view server and agent; hub owns list, layout, windows, toast, hotkeys, never drives a page. Lazy streaming: frames only for an open pane.
+`overlay-host hub`, one per Mac user, Unix socket `hub-1.sock` in the cache folder (0700), singleton lock file. Started by the first session that needs a viewer; quits 30 s after the last leaves, not while `host.json` is fresh and paused (12-02, [feeds](2026-12-02-hub-shows-local-feeds.md)). Session owns Chrome, live-view server and agent; hub owns list, layout, windows, toast, hotkeys, never drives a page. Lazy streaming: frames only for an open pane.
 
 ## When to switch
 

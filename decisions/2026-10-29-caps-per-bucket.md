@@ -20,7 +20,7 @@ Sites restrict accounts that act or read too much per day. Refused acts also spe
 
 ## Choice
 
-Atomic: a call takes all its buckets or none ([rate-limit buckets](../how-it-works/rate-limit-buckets.md)). Over cap is refused with seconds until reset, never queued. Two counters per bucket: uses under the cap, and tries (failed or refused) with a buffer of 0.25 for acts and 0.5 for reads. An act counts on the site's own confirmation, not the click. `limits.json` overrides per site, account and bucket, hot-reloaded.
+Atomic: a call takes all its buckets or none ([rate-limit buckets](../how-it-works/rate-limit-buckets.md)). Over cap is shed with a retry-after (seconds until reset), never queued. Two counters per bucket: uses under the cap, and tries (failed or refused) with a buffer of 0.25 for acts and 0.5 for reads. An act counts on the site's own confirmation, not the click. `limits.json` overrides per site, account and bucket, hot-reloaded.
 
 ## When to switch
 

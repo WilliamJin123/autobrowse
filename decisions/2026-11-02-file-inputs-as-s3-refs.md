@@ -22,7 +22,7 @@ Inputs were untyped strings, and a file input was a local path: dead on a server
 
 ## Choice
 
-Inputs use zod types inferred from the recording. A file is a string ref to `inputs/owners/<owner>/<hash>.<ext>`, presigned at use, cached by hash per owner. The hash in the key verifies the bytes. The cache, not the journal, holds the local path (a journaled path is wrong on another host). Undo cleans only private leftovers; public objects are never deleted.
+Inputs use zod types inferred from the recording. A file is a content-addressed string ref to `inputs/owners/<owner>/<hash>.<ext>`, presigned at use, cached by hash per owner. The hash in the key verifies the bytes. The cache, not the journal, holds the local path (a journaled path is wrong on another host). Undo cleans only private leftovers; public objects are never deleted.
 
 ## When to switch
 

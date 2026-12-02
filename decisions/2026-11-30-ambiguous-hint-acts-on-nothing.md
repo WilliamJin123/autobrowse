@@ -19,7 +19,7 @@ From the PinchTab audit (11-11): refs (A, invalidated by any later snapshot), D 
 
 ## Choice
 
-A plain hint matching more than one control acts on none and returns every match: aria line with ref, row text, HTML, `nth`. The agent picks. Refs, marks and `nth` are already unique and pass.
+Strict locator: a plain hint matching more than one control acts on none and returns every match: aria line with ref, row text, HTML, `nth`. The agent picks. Refs, marks and `nth` are already unique and pass.
 
 ## When to switch
 

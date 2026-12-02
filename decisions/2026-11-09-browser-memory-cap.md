@@ -19,7 +19,7 @@ sources: [designs/2026-11-05-driver-memory.md, WA-1118]
 
 ## Choice
 
-Driver keeps 1,000 Requests and GCs only between commands. Per-browser cap: warn once past a share; past the cap, or half of it under critical OS pressure, record page URLs and close. Waiting browsers stay open (owner: long polling is worth it). Under pressure the desk logs top holders each minute.
+Driver keeps 1,000 Requests and GCs only between commands. Per-browser memory watchdog: warn once past a share; past the cap, or half of it under critical OS pressure, record page URLs and close. Waiting browsers stay open (owner: long polling is worth it). Under pressure the desk logs top holders each minute.
 
 ## When to switch
 

@@ -19,7 +19,7 @@ A durable call that failed mid-flow restarted at step 1 on retry, repeating scre
 
 ## Choice
 
-One small file per failed call key stores the page it stopped on (origin and path; query only if the caller chose it). The retry opens that page and the walk matches its screen. On by default when a key exists; same profile only. A resumed try that fails in its own code without moving deletes the record, so the next try starts clean.
+A checkpoint file per failed call key stores the page it stopped on (origin and path; query only if the caller chose it). The retry opens that page and the walk matches its screen. On by default when a key exists; same profile only. A resumed try that fails in its own code without moving deletes the record, so the next try starts clean.
 
 ## When to switch
 

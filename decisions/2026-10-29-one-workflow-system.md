@@ -22,7 +22,7 @@ Loops:
 - D: `repeat`/`if` fields in JSON: invents a language.
 
 Durability:
-- A: persist each call's result by action plus its count at that URL: picked.
+- A: memoize each call's result by action plus its count at that URL: picked.
 - B: positional replay (Restate-style): an edited script no longer matches its journal.
 - C: an `each` helper. D: one engine step per iteration.
 

@@ -16,7 +16,7 @@ sources: [wren designs/2026-12-02-queue-feed.md, designs/2026-11-25-live-view.md
 ## Options
 
 Transport:
-- A. Atomic JSON per producer in `~/.local/state/feeds/`; hub stats the folder: picked.
+- A. Atomic write-rename JSON per producer in `~/.local/state/feeds/`; hub stats the folder: picked.
 - B. Host agent serves SSE: new server; feed dies with the agent.
 - C. Via wren door: round trips for local data; no pending-runs route.
 - D. Local pub/sub broker: overkill for two producers, one viewer.

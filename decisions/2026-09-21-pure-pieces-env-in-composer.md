@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-Repo-wide rule: modules take deps as arguments (`http`, `env`, `sink`, `llm`, `sites`) and never read the process. One composer per module (`sitesFor`, `doerFor`, `makeLlm`, `loadSettings`) wires defaults from the process; the worker and CLI use composers. Three standalone layers (`do`, site facade, pieces), each with its own `exports` entry.
+Repo-wide dependency injection: modules take deps as arguments (`http`, `env`, `sink`, `llm`, `sites`) and never read the process. One composition root per module (`sitesFor`, `doerFor`, `makeLlm`, `loadSettings`) wires defaults from the process; the worker and CLI use composers. Three standalone layers (`do`, site facade, pieces), each with its own `exports` entry.
 
 ## When to switch
 

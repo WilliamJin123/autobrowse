@@ -22,7 +22,7 @@ sources: [WA-1521, wren designs/2026-10-18-fetch-ladder.md, github.com/Belluxx/s
 
 ## Choice
 
-Two rungs between `impersonate` and `render`. `solve`: the wall page runs in happy-dom inside the Deno binary, which has no rights. It answers with the navigation, same-site POSTs and cookies the scripts made. The parent sends them as Chrome (`impit`) with one cookie jar per climb, same origin only. It skips the walls listed in `BROWSER_ONLY`. `preview`: Slackbot, then facebookexternalhit. Blocks `sparse` and `preview-thin` route to these rungs. When every rung is blocked, the climb returns the blocked page with the most text. Priorities: no page code with any rights, then pages passed before a browser, then speed.
+Two rungs between `impersonate` and `render`. `solve`: the wall page runs in happy-dom inside a deny-all Deno sandbox (no permissions). It answers with the navigation, same-site POSTs and cookies the scripts made. The parent sends them as Chrome (`impit`) with one cookie jar per climb, same origin only. It skips the walls listed in `BROWSER_ONLY`. `preview`: Slackbot, then facebookexternalhit. Blocks `sparse` and `preview-thin` route to these rungs. When every rung is blocked, the climb returns the blocked page with the most text. Priorities: no page code with any rights, then pages passed before a browser, then speed.
 
 ## When to switch
 
