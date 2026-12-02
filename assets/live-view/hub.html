@@ -185,6 +185,10 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .ph .nm.cut{-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)}
 .ph .tt{flex:1;min-width:0;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
 .ph .rb.ico{width:22px;height:22px}
+.ph .md{flex:none;display:flex;color:var(--mut)}
+.ph .md svg{width:13px;height:13px}
+/* a shrink from Focus: the bar waits for the new box (land()), so the page never resizes mid-sweep */
+.pane.nobar .ph{display:none}
 .pane iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);opacity:0;pointer-events:none;transition:opacity .15s}
 #empty.on{opacity:1}
@@ -405,6 +409,8 @@ const ICON = {
   // a page another page opened: a window over its opener
   pop: '<rect x="5.25" y="2.25" width="8.5" height="7.5" rx="1.5"/><path d="M2.25 6.5v5.75c0 .83.67 1.5 1.5 1.5H9.5"/>',
   eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+  // input reaches the run
+  pen: '<path d="M10.75 2.75a1.77 1.77 0 0 1 2.5 2.5L5.5 13H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/>',
 };
 const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
@@ -474,7 +480,10 @@ const narrowQ = matchMedia('(max-width: 759px)');
 const shownMode = () => (narrowQ.matches && mode === 'full' ? 'rail' : mode);
 /** key → {el, frame, url, title, at} ; a pane out of the layout stays a while, hidden, for a quick return */
 const panes = new Map();
-const KEEP = 4;
+/** every pane a layout can show stays loaded: a return or a Focus switch reuses its viewer and socket (WA-1526) */
+const keep = () => Math.max(CAP.grid, CAP.focus);
+/** a pane out of view streams this long before its viewer hears `on:false`: a quick switch back never restarts the run's stream */
+const OFF_HOLD_MS = 1500;
 const idOf = (key) => key.split('#')[0];
 
 function sorted() {
@@ -630,9 +639,16 @@ const PICK_MARGIN = 1.04;
 const LAZY_PAGE = { w: 1280, h: 800, fixed: true, chrome: 0 };
 /** run id → its viewer's last `page`: a new pane of the run fits at once */
 const pageBy = new Map();
-function pageOf(key) {
-  return panes.get(key)?.page ?? pageBy.get(idOf(key)) ?? (rows.get(idOf(key))?.lazy ? LAZY_PAGE : null);
+/** the page a pane shows, with the viewer's bars of the look it gets next (bare tile or full): a Focus to Grid switch sizes once */
+function pageOf(key, i = cells.indexOf(key)) {
+  const p = panes.get(key), pg = p?.page ?? pageBy.get(idOf(key)) ?? (rows.get(idOf(key))?.lazy ? LAZY_PAGE : null);
+  if (!pg || i < 0) return pg;
+  const bare = !(max ? i === cur : cells.length === 1 && layout === 'focus');
+  const ch = p?.chromes?.[bare ? 'bare' : 'full'] ?? (bare ? undefined : fullChrome);
+  return ch === undefined || ch === pg.chrome ? pg : { ...pg, chrome: ch };
 }
+/** the last full viewer's bars: a pane's first Focus sizes with it */
+let fullChrome;
 /** the viewer's own fit (viewer.html zs): whole, never above 1:1 */
 const fitScale = (w, h, pg) => Math.max(0, Math.min(1, w / pg.w, h / pg.h));
 /** the page area a cell shows: a fixed page scaled whole; any other page fills its cell */
@@ -705,15 +721,17 @@ function hug([l, t, w, h], pg, single) {
 }
 // --- §Hub motion: FLIP --------------------------------------------------------------
 // a pane takes its new box at once (one layout, one page resize); a transform plays from the old box
-const SWEEP_MS = 200, KF = 20;
-/** keyframe times where cubic-bezier(.16,1,.3,1) reaches k/KF: even steps in scale, so .pin's counter-scale stays near exact between keyframes */
+// 300 ms ease-in-out: a pane moves on screen (MV-4, MV-6, MV-9)
+const SWEEP_MS = 300, KF = 20, SWEEP_EASE = [.77, 0, .175, 1];
+/** keyframe times where SWEEP_EASE reaches k/KF: even steps in scale, so .pin's counter-scale stays near exact between keyframes */
 const SWEEP_AT = (() => {
+  const [x1, y1, x2, y2] = SWEEP_EASE;
   const bz = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
   return Array.from({ length: KF + 1 }, (_, k) => {
     if (k === 0 || k === KF) return k / KF;
     let lo = 0, hi = 1;
-    for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2; if (bz(1, 1, m) < k / KF) lo = m; else hi = m; }
-    return bz(.16, .3, (lo + hi) / 2);
+    for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2; if (bz(y1, y2, m) < k / KF) lo = m; else hi = m; }
+    return bz(x1, x2, (lo + hi) / 2);
   });
 })();
 let stageWH = '', roomMoved = false, roomFrom = null, roomAt = 0;
@@ -730,18 +748,42 @@ function fade(p, show) {
   const v = 'visible';
   p.fade = p.el.animate(show ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1, visibility: v }, { opacity: 0, visibility: v }], { duration: show ? 150 : 120, easing: EASE });
 }
-function stopSweep(p) { for (const a of p.sweep ?? []) a.cancel(); p.sweep = null; }
-function sweep(p, o, n, r) {
+/** a cut sweep: a shrink still owed its box lands now */
+function stopSweep(p) { const s = p.sweep; p.sweep = null; for (const a of s ?? []) a.cancel(); if (p.pend) land(p); }
+const place = (el, [l, t, w, h]) => Object.assign(el.style, { left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${h}px` });
+/** a shrink's end: the new box and bar, then the viewer's new look */
+function land(p) {
+  const { box, xy, bar } = p.pend;
+  p.pend = null; p.box = box;
+  place(p.el, xy);
+  if (bar) {
+    p.el.classList.remove('nobar');
+    const nm = p.el.querySelector('.nm');
+    nm.classList.toggle('cut', nm.scrollWidth > nm.clientWidth);
+    if (motionOn()) p.el.querySelector('.ph').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASE });
+  }
+  tellViewers();
+}
+/** a shrink: the pane keeps its box and look and scales down to the new box; layout and viewer change once, at the end. A small layout is never magnified (no dark box, no blur) */
+function shrink(p, o, n, at, box, xy, bar) {
+  stopSweep(p);
+  const [l, t, w, h] = p.box.split(',').map(Number), S = { left: at.left + l, top: at.top + t, width: w, height: h };
+  const T = (r) => `translate(${r.left - S.left}px,${r.top - S.top}px) scale(${r.width / S.width},${r.height / S.height})`;
+  p.pend = { box, xy, bar };
+  if (bar) p.el.classList.add('nobar');
+  const a = p.el.animate([{ transform: T(o) }, { transform: T(n) }], { duration: SWEEP_MS, easing: `cubic-bezier(${SWEEP_EASE})`, fill: 'forwards' });
+  p.sweep = [a];
+  a.onfinish = () => { if (p.sweep?.[0] !== a) return; p.sweep = null; land(p); a.cancel(); };
+}
+// transform only: the compositor plays it through a viewer's resize on the main thread (WebKit shares it); corners scale with the box for 300 ms
+function sweep(p, o, n) {
   stopSweep(p);
   const sx = o.width / n.width, sy = o.height / n.height, dx = o.left - n.left, dy = o.top - n.top;
   if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && Math.abs(sx - 1) < .002 && Math.abs(sy - 1) < .002) return;
   const box = [], pin = [];
   SWEEP_AT.forEach((offset, k) => {
     const e = k / KF, x = sx + (1 - sx) * e, y = sy + (1 - sy) * e;
-    const f = { offset, transform: `translate(${dx * (1 - e)}px,${dy * (1 - e)}px) scale(${x},${y})` };
-    // the window's corners stay round mid-scale
-    if (r) f.borderRadius = `${r / x}px / ${r / y}px`;
-    box.push(f);
+    box.push({ offset, transform: `translate(${dx * (1 - e)}px,${dy * (1 - e)}px) scale(${x},${y})` });
     pin.push({ offset, transform: `scale(${1 / x},${1 / y})` });
   });
   const t = { duration: SWEEP_MS, easing: 'linear' };
@@ -775,13 +817,32 @@ function packRows(items, gap) {
 }
 /** what a pane's viewer needs: tiles scale frames; one full pane or a session's first pane sets the viewport, never under SIZE_MIN */
 function embedOf(key) {
-  const i = cells.indexOf(key), single = max ? i === cur : cells.length === 1 && layout === 'focus';
+  const i = cells.indexOf(key), p = panes.get(key);
+  // out of the layout: its last look holds (no chrome flip, no page resize on return); off after OFF_HOLD_MS
+  if (i < 0) return { ...(p?.look ?? { t: 'embed', tile: true, zoom: 0, bare: true }), on: hubOn && !!p?.outAt && Date.now() - p.outAt < OFF_HOLD_MS };
+  const single = max ? i === cur : cells.length === 1 && layout === 'focus';
   // a session's first pane sizes its page as a split browser does; a second view of it only scales
   const first = !key.includes('#') && cells.findIndex((k) => idOf(k) === idOf(key)) === i;
-  const w = panes.get(key)?.w ?? 0, owns = i >= 0 && !max && first && w > 0;
-  const sizes = i >= 0 && (single || owns);
+  const w = p?.w ?? 0, owns = !max && first && w > 0, sizes = single || owns;
   // the viewer knows its stage: under SIZE_MIN on either side it zooms out (no phone layout, no cut form, no bands)
-  return { t: 'embed', tile: !sizes, zoom: sizes ? SIZE_MIN : 0, bare: !single, on: hubOn && i >= 0 && (!max || i === cur) };
+  const look = { t: 'embed', tile: !sizes, zoom: sizes ? SIZE_MIN : 0, bare: !single };
+  if (p) p.look = look;
+  return { ...look, on: hubOn && (!max || i === cur) };
+}
+/** each viewer hears only a change (each message makes it re-send `visible` to its session); at a sweep's start, so its bars change inside the motion */
+let offT = 0;
+function tellViewers() {
+  clearTimeout(offT);
+  let wait = Infinity;
+  for (const [k, p] of panes) {
+    const left = p.outAt ? p.outAt + OFF_HOLD_MS - Date.now() : 0;
+    if (left > 0) wait = Math.min(wait, left);
+    // a shrink tells its viewer when it lands
+    if (p.pend) continue;
+    const e = embedOf(k), j = JSON.stringify(e);
+    if (p.embed !== j) { p.embed = j; p.frame.contentWindow?.postMessage({ hub: e }, '*'); }
+  }
+  if (wait < Infinity) offT = setTimeout(tellViewers, wait + 20);
 }
 
 // --- panes -------------------------------------------------------------------------
@@ -791,7 +852,7 @@ function pane(key) {
   if (p) return p;
   const el = document.createElement('div');
   el.className = 'pane';
-  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><span class="dot idle"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div></div>`;
+  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><span class="dot idle"></span><span class="md"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div></div>`;
   const frame = document.createElement('iframe');
   // the viewer keeps its own token, Host and Origin checks: the frame's origin is the session's
   const u = new URL(r.url);
@@ -931,7 +992,7 @@ function settle(was) {
 function render() {
   if (renderRaf) { cancelAnimationFrame(renderRaf); renderRaf = 0; }
   // reads first: after a frame, layout is clean and they cost nothing
-  const was = sweepFrom(), rowsWas = places();
+  const was = sweepFrom(), rowsWas = places(), wasSingle = stage.classList.contains('single');
   if (picked) for (const k of picked) if (!cells.includes(k)) picked.delete(k);
   applySide();
   roomFrom = null;
@@ -950,7 +1011,7 @@ function render() {
   renderRows(rowsWas);
   // panes
   const W = stage.clientWidth, H = stage.clientHeight, gap = single ? 0 : GAP;
-  const R = rects(cells.length, W, H, cells.map(pageOf));
+  const R = rects(cells.length, W, H, cells.map((k, i) => pageOf(k, i)));
   shownRects = R;
   // a window resize or a grip drag tracks the hand: no sweep; a sidebar mode change sweeps
   const resized = `${W}x${H}` !== stageWH; stageWH = `${W}x${H}`;
@@ -960,17 +1021,20 @@ function render() {
   const at = moves ? stage.getBoundingClientRect() : null, cuts = [];
   const boxes = packRows(cells.map((key, i) => {
     const cell = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
-    return { cell, fit: hug(cell, pageOf(key), single) };
+    return { cell, fit: hug(cell, pageOf(key, i), single) };
   }), gap);
   cells.forEach((key, i) => {
     const p = pane(key);
     const r = rows.get(idOf(key));
-    p.at = Date.now();
+    p.at = Date.now(); p.outAt = 0;
     const nm = p.el.querySelector('.nm');
     txt(nm, r.site || 'session');
     const [pd, pw] = stateOf(r);
     cls(p.el.querySelector('.ph .dot'), `dot ${pd}`);
     swapText(p.el.querySelector('.sw'), pw);
+    // view only (a watched run) or input reaches the run: the viewer's own chip says the same in Focus
+    const md = p.el.querySelector('.md'), mk = r.lazy ? 'eye' : 'pen';
+    if (md.dataset.i !== mk) { md.dataset.i = mk; md.innerHTML = icon(mk); attr(md, 'title', r.lazy ? 'View only' : 'Can edit'); }
     p.w = max ? W : Math.round(R[i][2] * W);
     txt(p.el.querySelector('.tt'), p.title || r.state?.title || '');
     // the bar is one line: the whole name and title on hover
@@ -990,12 +1054,16 @@ function render() {
     // the name fades when cut: measured after every write, and only when name, word or width changed
     const ck = `${nm.textContent}|${pw}|${width}`;
     if (p.cutKey !== ck) cuts.push([p, nm, ck]);
-    if (p.box !== box) {
-      p.box = box;
-      Object.assign(p.el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-      const o = moves && !hidden && !back ? was.get(key) : null;
-      if (o) sweep(p, o, { left: at.left + left, top: at.top + top, width, height }, single && !fit ? 0 : RADIUS);
-      else stopSweep(p);
+    if ((p.pend?.box ?? p.box) !== box) {
+      const o = moves && !hidden && !back ? was.get(key) : null, n = o && { left: at.left + left, top: at.top + top, width, height };
+      if (o && p.box && width * height < o.width * o.height) shrink(p, o, n, at, box, [left, top, width, height], wasSingle && !single);
+      else {
+        stopSweep(p);
+        p.box = box;
+        place(p.el, [left, top, width, height]);
+        // a grow or a move: the new box at once, a transform from the old (the viewer draws its last frame to the new width)
+        if (o) sweep(p, o, n);
+      }
       if (morph && !moves && !hidden && !back && was.has(key)) fade(p, true);
     }
   });
@@ -1004,14 +1072,10 @@ function render() {
   // panes out of the layout: hidden and off screen, the oldest go
   const out = [...panes.entries()].filter(([k]) => !cells.includes(k)).sort((a, b) => b[1].at - a[1].at);
   out.forEach(([k, p], i) => {
-    if (i >= KEEP || !placeable(idOf(k))) drop(k);
-    else if (!p.el.classList.contains('off')) { p.el.classList.add('off'); if (morph) fade(p, false); }
+    if (i >= keep() || !placeable(idOf(k))) drop(k);
+    else if (!p.el.classList.contains('off')) { p.el.classList.add('off'); stopSweep(p); p.outAt = Date.now(); if (morph) fade(p, false); }
   });
-  // a viewer hears only a change (each message makes it re-send `visible` to its session)
-  for (const [k, p] of panes) {
-    const e = embedOf(k), j = JSON.stringify(e);
-    if (p.embed !== j) { p.embed = j; p.frame.contentWindow?.postMessage({ hub: e }, '*'); }
-  }
+  tellViewers();
   $('empty').classList.toggle('on', cells.length === 0);
   txt($('empty').querySelector('.h'), rows.size ? 'Pick a session' : 'No sessions');
   const es = $('empty').querySelector('.s'), want = rows.size ? 'pick' : 'none';
@@ -1706,6 +1770,9 @@ addEventListener('message', (e) => {
   else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
   else if (m.t === 'page' && m.w > 0 && m.h > 0) {
     const pg = { w: +m.w, h: +m.h, fixed: !!m.fixed, chrome: Math.max(0, +m.chrome || 0) };
+    p.chromes ??= {};
+    p.chromes[m.bare === false ? 'full' : 'bare'] = pg.chrome;
+    if (m.bare === false) fullChrome = pg.chrome;
     if (JSON.stringify(pg) === JSON.stringify(p.page)) return;
     p.page = pg; pageBy.set(idOf(k), pg);
     if (cells.includes(k)) render();

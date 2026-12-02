@@ -1180,15 +1180,9 @@ describe("hub page: motion", () => {
           }
           return [...out].sort();
         });
-      // paint-only tweens (colors, shadows, a window's corners) stay; anything else would lay out each frame. visibility: a fade-out holds it
-      const PAINT = [
-        "background-color",
-        "color",
-        "box-shadow",
-        "filter",
-        "visibility",
-        "borderRadius",
-      ];
+      // paint-only tweens (colors, shadows) stay; anything else would lay out each frame. visibility: a fade-out holds it.
+      // corners never tween: they scale with the transform (WA-1526)
+      const PAINT = ["background-color", "color", "box-shadow", "filter", "visibility"];
       const layoutTweens = (ks: string[]) =>
         ks.filter((k) => k !== "transform" && k !== "opacity" && !PAINT.includes(k));
       await send({
@@ -1220,6 +1214,120 @@ describe("hub page: motion", () => {
       // motion off: a layout change starts nothing
       await send({ t: "prefs", prefs: { hubLayout: "grid", hubMotion: false } });
       expect(await moving()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
+describe("hub page: fast switches (WA-1526)", () => {
+  it("keeps every pane's viewer; a pane that leaves streams 1.5 s; a shrink lands its box at the end; eye or pen", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const row = (id: string, lazy = false) => ({
+        id,
+        site: `${id}.test`,
+        kind: lazy ? "flow" : "explore",
+        since: Date.now() - 5_000,
+        state: { title: "t" },
+        lazy,
+        url: `about:blank#${id}`,
+      });
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const ids = ["a", "b", "c", "d", "e", "f"];
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "focus", hubMotion: true },
+        rows: ids.map((id) => row(id, id === "f")),
+      });
+      // each click shows one run; the panes it leaves stay loaded
+      const click = (id: string) =>
+        page.evaluate(
+          (x) => (document.querySelector(`#list [data-id="${x}"]`) as HTMLElement).click(),
+          id,
+        );
+      for (const id of ids) {
+        await click(id);
+        await page.waitForTimeout(60);
+      }
+      // tag each viewer and log what the hub tells it
+      await page.evaluate(() => {
+        const w = window as unknown as { told: [string, boolean, number][] };
+        w.told = [];
+        for (const f of document.querySelectorAll<HTMLIFrameElement>("#stage .pane iframe")) {
+          f.dataset.tag = "kept";
+          const id = f.closest(".pane")?.getAttribute("data-key") ?? f.src.split("#")[1];
+          f.contentWindow?.addEventListener("message", (e) => {
+            const h = (e.data as { hub?: { on: boolean } }).hub;
+            if (h) w.told.push([id, h.on, Math.round(performance.now())]);
+          });
+        }
+      });
+      const t0 = await page.evaluate(() => Math.round(performance.now()));
+      for (const id of [...ids, ...ids]) {
+        await click(id);
+        await page.waitForTimeout(40);
+      }
+      const frames = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLIFrameElement>("#stage .pane iframe")].map(
+          (f) => f.dataset.tag ?? "new",
+        ),
+      );
+      expect(frames).toHaveLength(ids.length);
+      expect(frames.every((t) => t === "kept")).toBe(true);
+      // the last pane left (e) streams on, then hears on:false about 1.5 s after it left
+      await page.waitForTimeout(2_000);
+      const told = await page.evaluate(
+        () => (window as unknown as { told: [string, boolean, number][] }).told,
+      );
+      const offs = told.filter(([, on]) => !on);
+      expect(offs.length).toBeGreaterThan(0);
+      const lastOff = Math.max(...offs.map(([, , t]) => t));
+      expect(lastOff - t0).toBeGreaterThan(1_500);
+      // the shown run streams to the end
+      expect(told.filter(([, , t]) => t === lastOff).every(([id]) => !id.includes("f"))).toBe(true);
+
+      // eye on a watched run, pen on one you drive
+      const modes = await page.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll<HTMLElement>("#stage .pane")].map((el) => [
+            el.querySelector("iframe")?.src.split("#")[1],
+            el.querySelector(".ph .md")?.getAttribute("title"),
+          ]),
+        ),
+      );
+      expect(modes).toMatchObject({ a: "Can edit", f: "View only" });
+
+      // Focus to Grid: the shown pane keeps its box and hides its bar while it scales down, then lands
+      await send({ t: "prefs", prefs: { hubLayout: "grid", hubMotion: true } });
+      const mid = await page.evaluate(() => {
+        const el = document.querySelector("#stage .pane.in:not(.off)") as HTMLElement;
+        return {
+          nobar: el.classList.contains("nobar"),
+          w: el.style.width,
+          anims: el.getAnimations().length,
+        };
+      });
+      await page.waitForTimeout(500);
+      const end = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("#stage .pane.in:not(.off)")].map((el) => ({
+          nobar: el.classList.contains("nobar"),
+          w: el.style.width,
+        })),
+      );
+      expect(end.every((e) => !e.nobar)).toBe(true);
+      const shrunk = end.find((e) => e.w !== mid.w);
+      expect(mid.anims).toBeGreaterThan(0);
+      expect(shrunk).toBeTruthy();
     } finally {
       await browser.close();
     }
