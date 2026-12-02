@@ -369,7 +369,10 @@ export function sendSharedOnTimer(log: Logger): void {
 /**
  * Wren's second scrub (`share/presidio`): hourly, when the ingest's inbox holds files and
  * SHARE_ADMIN_TOKEN is set. Presidio's container runs only for the pass (it holds ~1.5 GB).
+ * Only on an idle Mac (`SHARE_IDLE_MS` with no key or mouse): a pass holds a core up to ~50 min
+ * (William, 12-02: CPU load); a key or a move ends it after the item in hand.
  */
+const SHARE_IDLE_MS = 15 * 60_000;
 /**
  * Weekly (U17): each site's who-am-I call and a re-proof of each flow with a `.plan.json`,
  * one typed row each in the probe ledger (`runs/probes.ts`). Checked every 6 h, run when due.
@@ -459,7 +462,11 @@ export function keepSharedOnTimer(log: Logger): void {
     void (async () => {
       if (await holding(log)) return;
       const { keepShared } = await import("../share/presidio.js");
-      const r = await keepShared(token);
+      const { macBase } = await import("../desktop/mac.js");
+      const mac = macBase();
+      const inUse = async () =>
+        ((await mac.idleMs?.().catch(() => undefined)) ?? Number.POSITIVE_INFINITY) < SHARE_IDLE_MS;
+      const r = await keepShared(token, undefined, undefined, inUse);
       if (r.held) log.warn(r, "share kept: traces held, the pass could not read them");
       else if (r.kept || r.bad) log.info(r, "share kept");
       const { gateShared } = await import("../share/gate.js");

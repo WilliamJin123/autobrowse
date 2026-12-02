@@ -288,12 +288,17 @@ export async function keepInbox(
   admin: ShareAdmin,
   analyze: Analyze,
   limit = 200,
+  /** true: the person is back; the pass ends after the item in hand */
+  stop?: () => Promise<boolean>,
 ): Promise<{ kept: number; bad: number; held: number; left: number }> {
   const all = await admin.list("inbox/");
   let kept = 0;
   let bad = 0;
   let held = 0;
+  let done = 0;
   for (const { key } of all.slice(0, limit)) {
+    if (stop && (await stop())) break;
+    done++;
     const [, day, install, kind, name] = key.split("/");
     if (!day || !install || !name || (kind !== "traces" && kind !== "flows")) {
       await admin.delete(key);
@@ -322,19 +327,25 @@ export async function keepInbox(
     await admin.delete(key);
     kept++;
   }
-  return { kept, bad, held, left: Math.max(0, all.length - limit) };
+  return { kept, bad, held, left: all.length - done };
 }
 
 /**
  * One round: list, start Presidio only when there is work, keep up to `limit`, stop it.
  * A trace takes about 100 s (a real Workday trace, 2026-10-24), so a round is capped.
  */
-export async function keepShared(token: string, limit = 30, base = SHARE_URL) {
+export async function keepShared(
+  token: string,
+  limit = 30,
+  base = SHARE_URL,
+  stop?: () => Promise<boolean>,
+) {
   const admin = shareAdmin(token, base);
-  if (!(await admin.list("inbox/")).length) return { kept: 0, bad: 0, held: 0, left: 0 };
+  const n = (await admin.list("inbox/")).length;
+  if (!n || (stop && (await stop()))) return { kept: 0, bad: 0, held: 0, left: n };
   const analyze = await presidioUp();
   try {
-    return await keepInbox(admin, analyze, limit);
+    return await keepInbox(admin, analyze, limit, stop);
   } finally {
     await presidioDown();
   }

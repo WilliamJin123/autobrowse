@@ -96,4 +96,33 @@ describe("keepInbox", () => {
     expect(kept.files["index.ts"]).toBe(src);
     expect(kept.proof.steps[0].detail).toBe("<person>");
   });
+
+  it("ends after the item in hand when the Mac is in use again; the rest stays in the inbox", async () => {
+    const store = new Map<string, Uint8Array>();
+    const pack = JSON.stringify({ files: { "index.ts": "const a = 1;" }, proof: { steps: [] } });
+    for (const n of ["a", "b", "c"])
+      store.set(`inbox/2026-12-02/id1/flows/${n}.flow.json`, strToU8(pack));
+    const f = (async (url: string, init: RequestInit) => {
+      const u = new URL(url);
+      const path = u.pathname.replace("/admin/", "");
+      if (path === "list")
+        return Response.json({
+          keys: [...store.keys()]
+            .filter((k) => k.startsWith(u.searchParams.get("prefix") ?? ""))
+            .map((key) => ({ key, size: 1 })),
+          cursor: null,
+        });
+      const key = decodeURIComponent(path.slice("object/".length));
+      if (init.method === "GET") return new Response(store.get(key));
+      if (init.method === "DELETE") store.delete(key);
+      if (init.method === "PUT") store.set(key, strToU8(String(init.body)));
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+    let asked = 0;
+    // idle for the first item, then a key
+    const inUse = async () => ++asked > 1;
+    const r = await keepInbox(shareAdmin("t", "https://s.test", f), fake(), 30, inUse);
+    expect(r).toEqual({ kept: 1, bad: 0, held: 0, left: 2 });
+    expect([...store.keys()].filter((k) => k.startsWith("inbox/"))).toHaveLength(2);
+  });
 });
