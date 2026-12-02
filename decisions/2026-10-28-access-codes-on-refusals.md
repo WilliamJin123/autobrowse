@@ -1,5 +1,5 @@
 ---
-title: A refused read carries a code that says what the caller does next
+title: "Typed terminal error codes on refused reads"
 status: current
 date: 2026-10-28
 area: Run and change
@@ -11,15 +11,18 @@ sources: [designs/2026-10-28-signed-in-reads.md, WA-958]
 ---
 ## Problem
 
-A login wall or a captcha on a read was not terminal: the runtime retried it for hours and the caller gave up with "the worker did not answer".
+A login wall or captcha on a read wasn't terminal: the runtime retried for hours and the caller gave up with "the worker did not answer".
 
 ## Options
 
-For carrying the code over the durable hop: the HTTP status alone (403 already means a spend refusal), a tagged message head (parsed from prose), error metadata (typed, kept in the journal; picked).
+How to carry the code across the durable hop:
+- HTTP status alone: 403 already means a spend refusal.
+- Tagged message prefix: parsed from prose.
+- Error metadata: typed, journaled; picked.
 
 ## Choice
 
-autobrowse detects, so it owns the list: `need_login`, `platform_blocked`, `rate_limited`, `upstream_broken`, taken from Agent-Reach's fixed codes. The wall's kind is kept on `NeedsHuman`, and on a GET the facade turns it into a coded, terminal error. The caller decides: weaver retries signed in on `need_login` or `platform_blocked`, never on `rate_limited`, which would move the volume onto the account.
+autobrowse detects, so it owns the code list: `need_login`, `platform_blocked`, `rate_limited`, `upstream_broken` (from Agent-Reach's fixed codes). The wall's kind rides on `NeedsHuman`; on a GET the facade converts it to a coded terminal error. The caller decides: weaver retries signed in on `need_login` or `platform_blocked`, never on `rate_limited` (that would shift volume onto the account).
 
 ## When to switch
 

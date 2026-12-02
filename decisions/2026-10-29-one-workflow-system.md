@@ -1,5 +1,5 @@
 ---
-title: One workflow system: old flows folded in, loops in the agent's code
+title: "Unified workflow system; agent-written loops with keyed exactly-once acts"
 status: current
 date: 2026-10-29
 area: Workflows
@@ -11,15 +11,24 @@ sources: [designs/2026-10-29-one-workflow-system.md, designs/2026-10-29-explore-
 ---
 ## Problem
 
-Hand-written flows, compiled workflows and an agent's acts were three systems. An agent on a site could not find the workflows that site already had, and a list job took one agent turn per page.
+Hand-written flows, compiled workflows and agent acts were three systems. An agent couldn't find a site's existing workflows, and a list job cost one agent turn per page.
 
 ## Options
 
-Loops: A, loops inside compiled workflows from the agent's script (picked); B, one `flow` call per page (100 agent turns); C, a loop tool (one more thing to learn); D, `repeat` and `if` fields in JSON (invents a language). Durability: A, save each call's result by what it does and its count at that URL (picked); B, positional replay as Restate does (an edited script no longer matches its journal); C, an `each` helper; D, one engine step per iteration.
+Loops:
+- A: loops inside compiled workflows from the agent's script: picked.
+- B: one `flow` call per page: ~100 agent turns.
+- C: a loop tool: one more API.
+- D: `repeat`/`if` fields in JSON: invents a language.
+
+Durability:
+- A: persist each call's result by action plus its count at that URL: picked.
+- B: positional replay (Restate-style): an edited script no longer matches its journal.
+- C: an `each` helper. D: one engine step per iteration.
 
 ## Choice
 
-One system; the old flows became workflows with no compat path, and usage stayed the same (owner). The page's host picks the toolkit (owner: "if we're on cloudflare … the agent should just see the cloudflare workflows"). The agent's `code` is inline generated code that slots in beside the acts. Acts in `code` run once: a started act with no done stops the run and the agent says `ran` or `redo`; nothing guesses whether a site changed.
+One system; old flows became workflows with no compat path. The page's host scopes the toolkit (on Cloudflare, the agent sees Cloudflare workflows). The agent's `code` is inline generated code beside the acts. Acts in `code` are at-most-once: a started-but-unfinished act halts the run until the agent answers `ran` or `redo`.
 
 ## When to switch
 

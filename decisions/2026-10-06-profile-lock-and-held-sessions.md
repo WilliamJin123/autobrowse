@@ -1,5 +1,5 @@
 ---
-title: One browser per profile, found by Chrome's own lock
+title: "Profile mutex via Chrome's SingletonLock; session registry from port files"
 status: current
 date: 2026-10-06
 area: Browser
@@ -11,7 +11,7 @@ sources: [designs/2026-10-06-browser-lifecycle.md]
 ---
 ## Problem
 
-A Chrome profile opens in one browser only. Orphan browsers, idle explore sessions and held sessions piled up with no list and no stop.
+A Chrome profile opens in one browser only. Orphaned browsers, idle explore sessions and held sessions piled up with no list and no stop.
 
 ## Options
 
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-The live pid in a profile's `SingletonLock` decides who holds it. A lock from another host, or a live pid that is not Chrome, does not count. `browsers` lists every session from its `explore-<port>.json` beside the token file; that file's mtime is the last command, so idle time needs no other state. A held session never idle-closes. `browsers stop` keeps the journal unless told to forget.
+The live pid in the profile's `SingletonLock` is the lock holder; a lock from another host, or a live non-Chrome pid, doesn't count. `browsers` lists sessions from their `explore-<port>.json`; its mtime is the last command, so idle time needs no extra state. Held sessions never idle-close. `browsers stop` keeps the journal unless told to forget.
 
 ## When to switch
 

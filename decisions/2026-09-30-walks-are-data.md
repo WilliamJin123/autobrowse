@@ -1,5 +1,5 @@
 ---
-title: A walk is plain JSON data that one interpreter runs
+title: "Walks: declarative JSON workflows run by one interpreter"
 status: current
 date: 2026-09-30
 area: Workflows
@@ -11,15 +11,16 @@ sources: [designs/2026-09-30-runs-and-walks.md, designs/2026-10-05-teach-mode.md
 ---
 ## Problem
 
-The owner wanted fixed workflows to come out of runs that reached their goal (the sign-ins a session did by hand in explore), with no hand-written code per site.
+The owner wanted fixed workflows derived from successful runs (e.g. manual sign-ins in explore), with no per-site code.
 
 ## Options
 
-10-05, teach: walks over record plus compile. Walks are data, so they pack, diff and run with no model; compile writes code a buyer must trust. 10-23, cut: extend walks, not compile; JSON with a schema, not a text grammar with a parser to own.
+- 10-05, walks vs record and compile: walks are data (pack, diff, run with no model); compiled code needs the buyer's trust.
+- 10-23: extend walks, not compile; JSON with a schema over a text DSL with a parser to own.
 
 ## Choice
 
-A walk is the screens a goal passes through on a site, each known by URL shape and landmarks, each with its ops. It is built from runs that reached the goal and run by one interpreter as a screens walk: the page decides which screen comes next, so another branch adds a screen, not a script. One JSON file per walk, editable by a person. Teach turns one run by hand into a walk; a cut file splits one run into several.
+A walk is the screens a goal passes through, each matched by URL shape and landmarks, each with its ops. Built from successful runs; one interpreter runs it as a state machine: the page picks the next screen, so a new branch is a new screen, not a new script. One human-editable JSON file per walk. `teach` turns a manual run into a walk; a cut file splits one run into several.
 
 ## When to switch
 

@@ -1,5 +1,5 @@
 ---
-title: Overlay drawn in the page
+title: "Agent overlay as an in-page DOM layer"
 status: replaced
 date: 2026-10-27
 area: Live view
@@ -11,19 +11,17 @@ sources: [designs/2026-10-27-explore-gaps.md, WA-911, e1da91b]
 ---
 ## Problem
 
-A person who watches a headed run must see what the agent sees: the numbered refs, the act's target, the agent's goal and trace.
+A person watching a headed run must see what the agent sees: numbered refs, the act's target, the agent's goal and trace.
 
 ## Options
 
 - CDP `Overlay.highlightNode`: one node at a time, no text.
-- A DOM layer in the page: 80 numbered boxes and a panel.
+- DOM layer in the page: 80 numbered boxes and a panel.
 
 ## Choice
 
-A DOM layer on `<html>`, under a random attribute name, headed only. A page script can see the node; the layer exists only where a person watches. Boxes come from the refs' hints, so the numbers match the prompt.
-
-The layer then had to keep the agent's presses and a person's clicks apart (10-28 to 10-30): both are trusted events, so each act looked up its target and made the panel inert when the target was under it.
+A DOM layer on `<html>` under a random attribute name, headed runs only (page scripts can see it). Boxes come from the refs' hints, so numbers match the prompt. 10-28 to 10-30: agent presses and human clicks are both trusted events, so each act looked up its target and made the panel inert when the target was under it.
 
 ## When to switch
 
-Not recorded. It was replaced when the panel's click rules grew past what a page layer can hold.
+Not recorded. Replaced when the panel's click rules outgrew what a page layer can hold.

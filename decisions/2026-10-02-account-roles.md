@@ -1,5 +1,5 @@
 ---
-title: Accounts carry roles; keys never change
+title: "Account roles as aliases over stable keys; no rekey"
 status: current
 date: 2026-10-02
 area: Trust
@@ -11,15 +11,16 @@ sources: [designs/2026-10-02-account-roles.md]
 ---
 ## Problem
 
-One site may have several accounts (main, alt, admin). Callers must say which one to use without knowing the usernames, and nothing stored may move.
+A site can have several accounts (main, alt, admin). Callers pick one without knowing usernames, and stored data must not move.
 
 ## Options
 
-Rekeying entries by username was rejected: env and SSM names cannot carry `_` or case, and profiles, SSM params and wren's names all key on the current keys. No rekey means no data moved and no loss risk.
+- Rekey by username: rejected; env and SSM names can't hold `_` or case, and profiles, SSM and wren all key on the current keys.
+- Roles on existing keys: picked; zero migration.
 
 ## Choice
 
-Keys stay. An entry carries roles; one account holds a role per site, and a put that would give a role twice is refused. Exact key wins over role, so a key never reads another entry. A new password keeps the roles. Roles say which account on one site; purposes say which address a call runs as: kept apart. Access scopes match names as given and fail closed.
+Keys are immutable. Entries carry roles: one account per role per site, a duplicate assignment is rejected. An exact key beats a role. A password change keeps roles. Roles (which account) and purposes (which sending address) are separate. Access scopes match exact names and fail closed.
 
 ## When to switch
 

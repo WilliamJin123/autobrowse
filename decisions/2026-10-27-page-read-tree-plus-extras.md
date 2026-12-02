@@ -1,5 +1,5 @@
 ---
-title: The agent reads the accessibility tree, plus controls the tree misses
+title: "Page perception: accessibility tree plus missed controls, set-of-marks last"
 status: current
 date: 2026-10-27
 area: Browser
@@ -11,18 +11,18 @@ sources: [designs/2026-10-27-explore-gaps.md, designs/2026-10-25-explore-marks.m
 ---
 ## Problem
 
-The accessibility tree misses controls a locator reaches: a clickable div with no role, a closed shadow root. An agent that cannot see a control cannot act on it.
+The accessibility tree misses controls a locator reaches: a clickable div with no role, a closed shadow root. The agent can't act on what it can't see.
 
 ## Options
 
-- A tree of our own from CDP's full accessibility tree: complete, but a second outline to keep.
-- Hooking `addEventListener`: changes the page's own scripts, which a site can detect.
-- `cursor: pointer` and closed shadow roots, found by locator (picked).
+- Own tree from CDP's full AX tree: complete, but a second outline to maintain.
+- Hook `addEventListener`: modifies page scripts, detectable.
+- `cursor: pointer` elements and closed shadow roots found by locator: picked.
 
 ## Choice
 
-The tree first, then the extras, listed last because their place in the tree is unknown. As a last fallback, set-of-marks draws numbered boxes for a screenshot; a mark resolves to locator hints and `nth`, never to a point, so it replays on another screen size. Canvas apps are out of scope: pixel clicks break the never-press-at-a-point rule.
+AX tree first, then the extras, listed last (their tree position is unknown). Last resort: set-of-marks numbered boxes on a screenshot; a mark resolves to locator hints and `nth`, never a coordinate, so it replays at any viewport. Canvas apps out of scope: pixel clicks break the no-coordinates rule.
 
 ## When to switch
 
-A flow that fails on a control inside an iframe the tree misses.
+A flow fails on a control inside an iframe the tree misses.

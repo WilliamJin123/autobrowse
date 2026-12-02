@@ -1,5 +1,5 @@
 ---
-title: Flows and scrubbed traces go to a shared library, on by default
+title: "Shared flow library with on-device PII scrubbing, opt-out"
 status: current
 date: 2026-10-24
 area: Workflows
@@ -15,12 +15,14 @@ Every install learns flows and fixes alone. A shared library needs traces and fl
 
 ## Options
 
-Opt-in was the first advice; the owner chose on by default with opt out, disclosed in a first-run notice. Screen frames are dropped, not blurred: image redaction misses text often enough to leak. Presidio runs at Wren, not on the machine: an npm CLI cannot ask users for Python and Docker.
+- Opt-in: first advice; owner chose opt-out, disclosed in a first-run notice.
+- Blurring screen frames: rejected; image redaction misses text. Frames are dropped.
+- Presidio on device: rejected; an npm CLI can't require Python and Docker. It runs at Wren.
 
 ## Choice
 
-Each run's trace is scrubbed on the machine, with exact known values first (what the run typed, what the profile holds) and patterns as backup, then queued and sent to Wren's ingest. `DO_NOT_TRACK` is honored. Personal profiles, secret flows and the person's own browser are never shared. Registry changes come from Wren's job after a gate, so users need no GitHub account. A flow pack is refused if its source matches a PII pattern.
+Traces are scrubbed on device: exact known values first (what the run typed, what the profile holds), then patterns, then queued to Wren's ingest. `DO_NOT_TRACK` honored. Personal profiles, secret flows and the person's own browser never share. Registry updates come from Wren's gated job, so users need no GitHub account. A flow pack is refused if its source matches a PII pattern.
 
 ## When to switch
 
-Ideal, recorded as a downgrade: a clean replay before the yes, once packs come with test accounts.
+Recorded downgrade: a clean replay before approval, once packs ship with test accounts.

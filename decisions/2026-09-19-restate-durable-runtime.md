@@ -1,5 +1,5 @@
 ---
-title: Restate runs the durable work
+title: "Restate: durable execution for workflows"
 status: replaced
 date: 2026-09-19
 area: Runtime and jobs
@@ -11,7 +11,7 @@ sources: [designs/2026-09-19-architecture.md, designs/2026-09-22-observability.m
 ---
 ## Problem
 
-A workflow step signs in, pays or posts. A crash mid-run must not repeat a finished act, and a run that waits for a person's yes must wait for days.
+Steps sign in, pay or post. A crash mid-run must not repeat a finished act, and an approval wait can last days.
 
 ## Options
 
@@ -19,8 +19,8 @@ Not recorded.
 
 ## Choice
 
-Restate, on Restate Cloud. Each workflow is a Restate object (`makeRunObject`); every side effect inside a step runs through a journaled call, so a replay returns the result and never acts twice. The `Runs` registry is a Restate object too. The live agent loop stays out of Restate: a browser cannot be replayed, so only its output is kept (09-22).
+Restate Cloud. Each workflow is a Restate virtual object (`makeRunObject`); side effects run as journaled calls, so a replay returns the recorded result. The `Runs` registry is a Restate object too. The live agent loop stays outside: a browser can't be replayed, so only its output is journaled (09-22).
 
 ## When to switch
 
-Not recorded. Replaced 11-16: wren left Restate for its own runtime on 11-09, the engine was left with no server, and an always-on Restate server on a 16 GB Mac was rejected.
+Not recorded. Replaced 11-16: wren left Restate on 11-09, leaving the engine with no server; an always-on Restate server on a 16 GB Mac was rejected.

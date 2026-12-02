@@ -1,5 +1,5 @@
 ---
-title: Heal only the broken step, then prove the workflow
+title: "Self-healing: an agent patches only the failing step, then re-proves"
 status: current
 date: 2026-09-21
 area: Workflows
@@ -11,7 +11,7 @@ sources: [designs/2026-09-21-healing.md]
 ---
 ## Problem
 
-A compiled workflow breaks when a page changes. Rebuilding by rerunning gets one step further per run; the owner wanted healing as a first-class feature.
+Compiled workflows break when a page changes. Rebuild-by-rerun advances one step per run.
 
 ## Options
 
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-Deterministic first, the agent only at the break, deterministic again after. When neither the kept fix nor the repairer finds the control, an agent starts on the page where the step stopped and does that one act. What it did replaces that one op in the outline and that one statement in the module; everything else stays. Then the workflow is proven once; `healed` needs a passing proof. A step the agent cannot finish alone stays a paused session for a person; nothing is rewritten.
+Deterministic, then an agent at the break, then deterministic. If neither the cached fix nor the repairer finds the control, an agent starts on the failing page and does that one act. Its act replaces that one op in the outline and one statement in the module. One proof run follows; `healed` requires a pass. If the agent can't finish, the session pauses for a human and nothing is rewritten.
 
 ## When to switch
 

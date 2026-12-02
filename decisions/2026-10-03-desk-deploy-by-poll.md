@@ -1,5 +1,5 @@
 ---
-title: The desk deploys by a one-minute launchd poll of HEAD
+title: "Continuous deploy by a 1-min launchd poll of HEAD"
 status: current
 date: 2026-10-03
 area: Runtime and jobs
@@ -11,16 +11,16 @@ sources: [designs/2026-10-03-desk-deploy.md]
 ---
 ## Problem
 
-The worker runs from the shared checkout where sessions commit. A commit must reach prod without a person, and a half-made edit must never ship.
+The worker runs from the shared checkout that sessions commit to. Commits must reach prod unattended; half-made edits must never ship.
 
 ## Options
 
-- A launchd poll every minute (picked): costs one `git rev-parse`.
-- A post-commit hook: fires on every commit, mid-rebase ones too, and misses `git pull`.
+- launchd poll every minute: picked; one `git rev-parse`.
+- post-commit hook: fires on every commit, mid-rebase too, and misses `git pull`.
 
 ## Choice
 
-The poll. HEAD of this checkout is the release; there is no `git pull`, which could move files under other sessions. An uncommitted change under `src/` holds the deploy, because the worker loads files from disk. A commit that does not boot is reported once; the next commit is the fix. The script runs on plain node, which holds the Full Disk Access `~/Documents` needs.
+HEAD of the checkout is the release; no `git pull` (it would move files under other sessions). Uncommitted changes under `src/` block the deploy, since the worker loads from disk. A non-booting commit is reported once; rollback is the next commit. Runs on plain node, which holds Full Disk Access for `~/Documents`.
 
 ## When to switch
 

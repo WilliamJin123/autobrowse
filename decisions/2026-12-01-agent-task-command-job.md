@@ -1,5 +1,5 @@
 ---
-title: An agent task is a queued command job run by a Claude Code session
+title: "Agent task: queued job running Claude Code in tmux"
 status: current
 date: 2026-12-01
 area: Runtime and jobs
@@ -11,16 +11,16 @@ sources: [designs/2026-12-01-agent-task.md]
 ---
 ## Problem
 
-Some browser work needs an agent's judgment for a whole task, queued like any job, watched and taken over by a person.
+Some browser work needs agent judgment for a whole task, queued like any job, watchable and take-over-able.
 
 ## Options
 
-Option A, a command job, was picked; the other options are in the doc. The agent is a headed Claude Code session, not the API agent (owner, 12-01: "full control").
+A, command job: picked. Others in the doc. Agent is a headed Claude Code session, not the API agent (owner 12-01: "full control").
 
 ## Choice
 
-A. One task is one `autobrowse task` command: a Claude Code session in tmux on an explore session with the live view. Pool size 1 (owner: "one at a time for now"). The session runs with `--permission-mode dontAsk` and only `Bash` and `Read`, since the owner's default mode would let `--allowedTools` limit nothing. The hub shows its terminal beside Chrome, through `@xterm/xterm` and `node-pty` over the live view's own server.
+One task = one `autobrowse task` command: Claude Code in tmux on an explore session with live view. Pool size 1 (owner). `--permission-mode dontAsk` with only `Bash` and `Read`; the owner's default mode would make `--allowedTools` a no-op. Hub shows the terminal beside Chrome via `@xterm/xterm` + `node-pty` over the live view server.
 
 ## When to switch
 
-Not recorded. More than one task at a time would raise the pool size.
+Not recorded. Concurrency raises the pool size.

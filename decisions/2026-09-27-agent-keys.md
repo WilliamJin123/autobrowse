@@ -1,5 +1,5 @@
 ---
-title: autobrowse enforces what each agent may touch; the client picks the key
+title: "Scoped agent API keys, enforced server-side (IAM-style)"
 status: current
 date: 2026-09-27
 area: Trust
@@ -11,15 +11,16 @@ sources: [designs/2026-09-27-agent-access.md]
 ---
 ## Problem
 
-Agents that use autobrowse should reach only their tools. The owner asked whose job that is.
+Each agent should reach only its tools. The owner asked whose job that is.
 
 ## Options
 
-A filter in the client was rejected: it is a suggestion, since an agent with the one bearer can call anything. The holder of the secrets is the only one that can refuse.
+- Client-side filter: rejected; any agent holding the bearer can call anything.
+- Server-side enforcement: picked; only the secret holder can refuse.
 
 ## Choice
 
-autobrowse enforces and the client chooses, as with IAM. One key per agent names the sites, workflows and tools it may use and the verbs it may call; anything not named is refused, and every list the agent reads shows only what it may use. Keys are stored as hashes and shown once. autobrowse never guesses roles.
+Server enforces, client picks the key. One key per agent lists its allowed sites, workflows, tools and verbs; default deny; list endpoints show only what is allowed. Keys stored hashed, shown once. No role inference.
 
 ## When to switch
 

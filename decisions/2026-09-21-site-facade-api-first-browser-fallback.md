@@ -1,5 +1,5 @@
 ---
-title: Each site is one facade in its official REST shape: API when allowed, browser when not
+title: "Facade per site in its official REST shape: API first, Playwright fallback"
 status: current
 date: 2026-09-21
 area: Browser
@@ -11,16 +11,16 @@ sources: [designs/2026-09-21-site-apis.md, designs/2026-11-09-opencli-audit.md]
 ---
 ## Problem
 
-The caller (wren) needs one client per site and must never pick between an official API and a browser. APIs are gated, partial or absent, and the keys themselves need a browser to make.
+The caller (wren) needs one client per site and must never choose between API and browser. APIs are gated, partial or absent, and even API keys need a browser to create.
 
 ## Options
 
-Not recorded. It replaced the 09-20 rule that API work lives in wren. The owner's decision: use of a site through this repo is the same as the site's own REST API, with the leg chosen behind the route.
+Not recorded. Replaced the 09-20 rule that API work lives in wren (owner's call).
 
 ## Choice
 
-A `SiteApi` is a list of routes in the official method, path and zod request shape. A route may hold an `api` leg and a `browser` leg; a browser leg is a hand-written flow or a compiled workflow, and its output maps back to the official answer. The API answers first when its token is held and its grants are held; the browser answers otherwise; `prefer: "browser"` flips it for a route. A route with neither leg answers 501. A route that publishes is `irreversible`, so an orchestrator gates it like a purchase; a route that can start spending is `spends`, and the facade runs it through the payment gate before the API leg. The facade also makes the keys it needs: setup steps run a developer-app flow and an OAuth consent in the site's own logged-in profile. Callers reach it as HTTP, a CLI and the `sites` service; every call passes the caps and the ledger whichever leg answers.
+A `SiteApi` is routes in the official method, path and zod request schema. Each route may have an `api` leg and a `browser` leg (flow or compiled workflow, output mapped to the official response). API when the token and grants are held, else browser; `prefer: "browser"` overrides per route; neither leg means 501. `irreversible` routes are gated like purchases; `spends` routes pass the payment gate. The facade bootstraps its own keys (developer-app flow, OAuth consent in the site's profile). Exposed over HTTP, CLI and the `sites` service; caps and ledger apply to both legs.
 
 ## When to switch
 
-Not recorded. Recording a flow under a route's leg name turns a route from none to browser with no code change.
+Not recorded. Recording a flow under a route's leg name moves it from none to browser with no code change.

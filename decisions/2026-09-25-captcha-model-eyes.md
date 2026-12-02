@@ -1,5 +1,5 @@
 ---
-title: Captchas are solved by a model that sees, beside the hands
+title: "Captcha solving by a vision model, through the input facade"
 status: current
 date: 2026-09-25
 area: Browser
@@ -11,16 +11,17 @@ sources: [designs/2026-09-25-captcha.md, designs/2026-11-05-captcha-panel.md, de
 ---
 ## Problem
 
-Sign-ups and reads stop on reCAPTCHA, hCaptcha, Turnstile and picture puzzles. The owner allowed the agent to solve them, pictures included (09-25).
+Sign-ups and reads stop on reCAPTCHA, hCaptcha, Turnstile and image puzzles. The owner allowed solving them (09-25).
 
 ## Options
 
-11-05: a panel of models from different makers that vote. Built, left off: on 100 grids it scored worse than Sonnet alone. Crops were dropped: they hurt the strongest model.
+- Multi-vendor model ensemble that votes (11-05): built, off; scored below Sonnet alone on 100 grids. Crops hurt the strongest model; dropped.
+- Single vision model: picked.
 
 ## Choice
 
-`src/browser/captcha` imports only Playwright's types and the hands. Any model that sees is the eyes. The picture is the captcha box alone, cut in memory, never written to disk. Without eyes only the checkbox is solved; the rest goes to a person. A throw returns unsolved with the reason and never crashes the flow. The renderer's read path uses the same solver after its wait (10-28).
+`src/browser/captcha` depends only on Playwright types and `Hands`; any vision model plugs in. Input is the captcha box cropped in memory, never on disk. With no vision model, only the checkbox is solved; the rest goes to a human. Errors return unsolved with a reason, never a crash. The renderer's read path reuses the solver (10-28).
 
 ## When to switch
 
-Turn the panel on when a second model scores near the lead.
+Turn the ensemble on when a second model scores near the leader.

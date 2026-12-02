@@ -1,5 +1,5 @@
 ---
-title: Each site's sign-in is its own code or a form spec
+title: "Per-site sign-in code or form spec"
 status: replaced
 date: 2026-10-05
 area: Workflows
@@ -11,7 +11,7 @@ sources: [designs/2026-09-27-screens.md, designs/2026-10-05-flow-fallback-audit.
 ---
 ## Problem
 
-Every site signs in differently, and sign-in pages branch more than any other page.
+Every site signs in differently, and sign-in pages branch more than any other.
 
 ## Options
 
@@ -19,8 +19,8 @@ Not recorded.
 
 ## Choice
 
-A site's sign-in was TypeScript per site (Google, Microsoft and Cloudflare as code walks), or a `formLogin` or `oauthLogin` spec.
+TypeScript per site (Google, Microsoft, Cloudflare as code walks), or a `formLogin` / `oauthLogin` spec.
 
 ## When to switch
 
-Replaced 11-26: hand-written sign-ins could not be healed as data, and a screen that types a secret had no second check.
+Replaced 11-26: hand-written sign-ins couldn't be healed as data, and a screen that types a secret had no second check.

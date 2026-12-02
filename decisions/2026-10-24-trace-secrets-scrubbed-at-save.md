@@ -1,5 +1,5 @@
 ---
-title: Secrets are masked in a trace when it is saved; the rest stays whole
+title: "Playwright traces: secrets masked at save, everything else kept"
 status: current
 date: 2026-10-24
 area: Trust
@@ -15,14 +15,14 @@ Playwright traces keep typed passwords, codes and session cookies, and traces ar
 
 ## Options
 
-- Pause tracing around the typing: later snapshots keep the field value anyway, and the run splits into several zips.
-- The share scrubber: drops frames and bodies; a local trace must stay whole for debugging.
-- Mask at save (picked).
+- Pause tracing around typing: later snapshots keep the value anyway; the run splits into several zips.
+- The share scrubber: drops frames and bodies; local traces must stay whole for debugging.
+- Mask at save: picked.
 
 ## Choice
 
-At save, every secret field loses its value in every snapshot, and every value this process holds is masked wherever it shows. Cookies and auth headers are masked: they are live session secrets. Frames, bodies and other typed text stay. The migration matches only secrets the traces and this process hold; reading every credential would flood the audit log.
+At save, every secret field's value is cleared in every snapshot, and every secret this process holds is masked wherever it appears. Cookies and auth headers are masked (live session secrets). Frames, bodies and other typed text stay. The migration matches only secrets the traces and process hold; reading every credential would flood the audit log.
 
 ## When to switch
 
-Not recorded. A gap stays: a password typed in by hand that the process never held.
+Not recorded. Known gap: a password typed by hand that the process never held.

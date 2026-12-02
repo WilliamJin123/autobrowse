@@ -1,5 +1,5 @@
 ---
-title: Other browser engines through Playwright, with a capability table
+title: "Multi-engine via Playwright with a per-family capability table"
 status: current
 date: 2026-11-26
 area: Browser
@@ -11,21 +11,19 @@ sources: [designs/2026-11-26-browser-engines.md, WA-1450]
 ---
 ## Problem
 
-Every local session was Google Chrome. The owner asked for Edge, Brave, Opera GX, Firefox, WebKit and iPhone Safari (11-25).
+Every session was Google Chrome. Owner asked for Edge, Brave, Opera GX, Firefox, WebKit, iPhone Safari (11-25).
 
 ## Options
 
-Priorities: one driver API for every flow; no engine runs without a guard the session needs; free and self-hosted; how real the engine looks.
-
-- A. Playwright's engines plus a table of what each family can do (picked).
-- B. WebDriver BiDi to stock Firefox: a second API; every flow needs a port.
-- C. WebdriverIO or Appium for real Safari: a second API with no request interception.
+- A. Playwright engines + capability table: picked.
+- B. WebDriver BiDi to stock Firefox: second API, every flow ported.
+- C. WebdriverIO/Appium for real Safari: second API, no request interception.
 - D. Hosted browser clouds: paid, not self-hosted.
 
 ## Choice
 
-A. `BROWSER_ENGINE` picks one engine; `--engine` sets it for one session. Each engine has its own profile folder. A guard that cannot work on an engine refuses the session, and the session logs what its family lacks. Playwright's Firefox and WebKit builds can be told apart from the ones a person installs: that is the cost of A. On a Mac, `chrome` runs Chrome for Testing (11-27).
+`BROWSER_ENGINE` picks one; `--engine` per session. Profile folder per engine. A guard that can't work on an engine refuses the session; the session logs what its family lacks. Cost: Playwright's Firefox/WebKit builds are distinguishable from stock. On Mac, `chrome` runs Chrome for Testing (11-27).
 
 ## When to switch
 
-Real Safari or iOS Safari on the Simulator (option C) is an open decision for the owner.
+Real Safari / iOS Simulator (C): open decision for the owner.

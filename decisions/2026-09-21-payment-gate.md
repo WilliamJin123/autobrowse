@@ -1,5 +1,5 @@
 ---
-title: Any act that spends money waits for a person's yes
+title: "Payment gate: human approval before any spend, detected by element"
 status: current
 date: 2026-09-21
 area: Trust
@@ -11,7 +11,7 @@ sources: [designs/2026-09-21-payment-gate.md, designs/2026-09-22-secrets-and-mon
 ---
 ## Problem
 
-autobrowse reached a buy-credits form on its own (09-21). The owner: billing needs an approval gate for filling in payment details.
+autobrowse reached a buy-credits form on its own (09-21). Owner: payment details need an approval gate.
 
 ## Options
 
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-Money is a person's decision; the machine finds the surface and stops. Detection is by the element (a billing field, a button that spends), not by the site, so a checkout nobody mapped still stops. A false positive costs one question; a miss costs money. The element is found first, then the person is asked over a channel they own. A no, no answer in 30 minutes or no channel refuses the act, and nothing happens.
+Element-based detection (billing fields, spending buttons), not site-based, so an unmapped checkout still stops. Fail-safe bias: a false positive costs one question, a miss costs money. The element is found first, then approval is requested over a channel the person owns. A no, a 30-min timeout or no channel means refuse.
 
 ## When to switch
 

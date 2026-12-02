@@ -1,5 +1,5 @@
 ---
-title: Screens give each known page one plain-code response
+title: "Screen state machine: recognizer and handler per known page"
 status: current
 date: 2026-09-27
 area: Browser
@@ -11,15 +11,15 @@ sources: [designs/2026-09-27-screens.md, designs/2026-10-05-flow-fallback-audit.
 ---
 ## Problem
 
-Cloudflare's sign-in changed under a flow because the browser remembered the account. Sites branch on state (a remembered account, a new device, an A/B test), and a linear script breaks on each branch.
+Sites branch on state (remembered account, new device, A/B test), and linear scripts break on each branch. Cloudflare's sign-in changed under a flow because the browser remembered the account.
 
 ## Options
 
-Not recorded as a table. The doc's answer: strict determinism over a UI we do not own cannot be had.
+Not recorded. The doc's position: strict determinism over a UI we don't own is impossible.
 
 ## Choice
 
-Determinism for every state seen once. A screen is a plain recognizer (URL, landmarks) and one handler. A model acts only on first sight, picking from a closed list, and the pick is checked by the page moving on and kept as data. Committing acts never go through the model. Walks use screens where the path branches; waits clear interrupts by the same mechanism.
+Deterministic for every state seen once. A screen is a plain recognizer (URL, landmarks) plus one handler. The LLM acts only on first sight, choosing from a closed set; the choice is verified by the page advancing and stored as data. Committing acts never go through the LLM. Walks use screens at branch points; waits clear interrupts the same way.
 
 ## When to switch
 

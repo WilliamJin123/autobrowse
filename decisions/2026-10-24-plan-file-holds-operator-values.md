@@ -1,5 +1,5 @@
 ---
-title: The operator's values live in a plan file, never in code
+title: "Operator config in a plan file, never in compiled code"
 status: current
 date: 2026-10-24
 area: Workflows
@@ -11,17 +11,17 @@ sources: [designs/2026-10-24-operator-defaults.md]
 ---
 ## Problem
 
-Compiled workflows carried the operator's handles, emails and names as defaults in code, so they shipped in the npm package.
+Compiled workflows carried the operator's handles, emails and names as code defaults, so they shipped in the npm package.
 
 ## Options
 
 - `.default()` in code: ships in the package.
-- A plan file under `~/.config` (picked): does not ship.
-- An `operator() === "wren"` branch: a Wren literal by another name.
+- Plan file under `~/.config`: picked; doesn't ship.
+- An `operator() === "wren"` branch: a hard-coded literal by another name.
 
 ## Choice
 
-Each workflow's saved plan is `<plansDir>/<workflow>.json`. Every start (CLI, UI, proof) merges it under what the caller gives. A compile writes it once from what the recording typed and never overwrites a value. A lint in code, not a prompt rule, fails a compile whose module holds a known value or a PII pattern.
+Each workflow's plan is `<plansDir>/<workflow>.json`, merged under caller inputs on every start (CLI, UI, proof). A compile writes it once from the recording's typed values, never overwriting. A code lint, not a prompt rule, fails a compile whose module holds a known value or a PII pattern.
 
 ## When to switch
 

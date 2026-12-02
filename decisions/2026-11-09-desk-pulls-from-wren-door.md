@@ -1,5 +1,5 @@
 ---
-title: The desk pulls its calls from wren's door
+title: "Pull-based worker: desk polls wren's door (/rt/*)"
 status: current
 date: 2026-11-09
 area: Runtime and jobs
@@ -11,15 +11,15 @@ sources: [commit 696e197, wren designs/2026-11-09-own-runtime.md (phase 5), desi
 ---
 ## Problem
 
-wren calls the desk (`desk`, `claude`, `studio`, `calls`) for every signed-in site act. Under Restate Cloud the desk dialed a tunnel and Restate pushed calls to it. wren left Restate on 11-09.
+wren calls the desk for every signed-in site act. Under Restate Cloud the desk exposed a tunnel and Restate pushed. wren left Restate on 11-09.
 
 ## Options
 
-Not recorded in autobrowse. The local runner doc (11-16) records the rejected follow-on: running the whole engine on wren's door (option D there).
+Not recorded here. The local runner card (11-16) rejects the follow-on: whole engine on wren's door (D).
 
 ## Choice
 
-The desk pulls. It has no inbound port; calls wait in wren's store while the Mac sleeps. Each handler runs whole with a plain `ctx` and no journal, so a rerun starts the handler again; the send journal keeps each keyed write once. The contract is wren's four `/rt/*` routes: neither repo imports the other. A call the door does not serve goes to the local runner.
+Desk pulls; no inbound port, calls queue in wren's store while the Mac sleeps. Handlers run whole with a plain `ctx`, no journal, so a rerun restarts the handler; the send journal keeps keyed writes exactly-once. Contract is wren's four `/rt/*` routes; no shared imports. Calls the door doesn't serve go to the local runner.
 
 ## When to switch
 

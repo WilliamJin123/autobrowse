@@ -1,5 +1,5 @@
 ---
-title: The desktop is one more leg of a session, driven through System Events
+title: "Desktop automation as a session leg via System Events"
 status: replaced
 date: 2026-09-21
 area: Workflows
@@ -11,16 +11,17 @@ sources: [designs/2026-09-21-desktop-leg.md]
 ---
 ## Problem
 
-Some chores need OS acts: a system setting, a native app, a root command (owner, 09-21: "a computer application with root access").
+Some chores need OS-level acts: system settings, native apps, root commands.
 
 ## Options
 
-A second app was asked for and not built: a leg of the same session lets one journal compile to one workflow across browser, terminal and desktop.
+- A separate desktop app: asked for, not built.
+- A desktop leg in the same session: picked; one journal compiles to one workflow across browser, terminal and desktop.
 
 ## Choice
 
-The desktop was a leg next to the browser and the terminal. Acts went through System Events, one `osascript` per act, by role and name, never pixels. Root commands ran through one root-owned helper that logs each command before it runs.
+Acts via System Events, one `osascript` per act, addressed by AX role and name, never pixels. Root commands through one root-owned helper that logs each command before it runs.
 
 ## When to switch
 
-Replaced 11-16: agent-desktop took over the accessibility work, and the desktop got its own session with shared steering.
+Replaced 11-16: agent-desktop took over the accessibility work, with its own session and shared steering.

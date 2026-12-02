@@ -1,5 +1,5 @@
 ---
-title: Success rates are read from each source's own ledger
+title: "Success metrics computed from each source's own ledger"
 status: current
 date: 2026-10-09
 area: Observability
@@ -11,15 +11,15 @@ sources: [designs/2026-10-09-success-tracking.md]
 ---
 ## Problem
 
-How often autobrowse reaches what it was asked for, and every try that did not, was not known. History was the point, but the caps ledger dropped calls after 14 days.
+Success rate and every failed try were unknown. History was the point, but the caps ledger dropped calls after 14 days.
 
 ## Options
 
-A shared event table was rejected: each writer already had its own file.
+- Shared event table: rejected; each writer already had its own file.
 
 ## Choice
 
-One ledger per source (explore runs, site calls, agent steps, model calls); the report joins them. Monthly files, no pruning. A target miss (a locator that timed out on a target the page just showed) is counted per act as the digest's health. CLI only; no UI and no alerts.
+One ledger per source (explore runs, site calls, agent steps, model calls); the report joins them. Monthly files, no pruning. Target misses (a locator timing out on a target the page just showed) count per act as the health metric. CLI only; no UI, no alerts.
 
 ## When to switch
 

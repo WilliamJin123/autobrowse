@@ -1,5 +1,5 @@
 ---
-title: Every model call goes through one Llm seam; Claude Code is one provider
+title: "LLM gateway: one Llm seam; Claude Code CLI is one provider"
 status: current
 date: 2026-09-21
 area: Runtime and jobs
@@ -11,16 +11,17 @@ sources: [designs/2026-09-21-claude-code-driver.md]
 ---
 ## Problem
 
-The owner wanted Claude Code to power the steps (owner, 09-21: "a first-class option beside the API"), with no API key.
+The owner wanted Claude Code (subscription, no API key) as a first-class model provider (09-21).
 
 ## Options
 
-A, Claude Code as the model behind the same seam the API providers use (built). B, autobrowse as Claude Code's tools through an MCP server, where Claude Code owns the loop (planned, not built).
+- A: Claude Code behind the same provider seam as the API models: built.
+- B: autobrowse as an MCP server for Claude Code, which owns the loop: planned, not built.
 
 ## Choice
 
-A. `makeLlm` in `src/llm/index.ts` is the one place a provider is chosen. Every model call (explore steps, compile polish, repair, judges) goes through the `Llm` seam and is counted. The `claude-code` provider runs headless `claude -p` per call on the person's subscription, with no key.
+A. `makeLlm` (`src/llm/index.ts`) is the single provider switch. Every model call (explore, compile polish, repair, judges) goes through the `Llm` seam and is metered. The `claude-code` provider runs headless `claude -p` per call.
 
 ## When to switch
 
-Each call starts a process (about 2 s): fine for chores, wrong for a hot loop.
+~2 s process spawn per call: fine for chores, wrong for a hot loop.

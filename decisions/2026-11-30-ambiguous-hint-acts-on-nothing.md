@@ -1,5 +1,5 @@
 ---
-title: A hint that matches two controls acts on neither
+title: "Strict locator: ambiguous hint fails with candidates"
 status: current
 date: 2026-11-30
 area: Browser
@@ -11,15 +11,15 @@ sources: [designs/2026-11-10-pinchtab-audit.md, WA-1468]
 ---
 ## Problem
 
-`locate()` picked the first match of a vague hint without a word. An act could land on the wrong control, and the miss count meant to show this could never fire.
+`locate()` silently took the first match of a vague hint. Acts could hit the wrong control, and the miss metric never fired.
 
 ## Options
 
-From the PinchTab audit (11-11): refs (option A, wiped by any later snapshot), and D, count the misses first. On 11-30 the owner chose his own version of Q1.
+From the PinchTab audit (11-11): refs (A, invalidated by any later snapshot), D (count misses first). 11-30: owner chose his own version of Q1.
 
 ## Choice
 
-On a plain hint that names more than one control, explore acts on none and answers every match in the forms the agent reads: an aria line with its ref, the row's text, the HTML and `nth`. The agent picks. Refs, marks and `nth` already name one control and pass.
+A plain hint matching more than one control acts on none and returns every match: aria line with ref, row text, HTML, `nth`. The agent picks. Refs, marks and `nth` are already unique and pass.
 
 ## When to switch
 

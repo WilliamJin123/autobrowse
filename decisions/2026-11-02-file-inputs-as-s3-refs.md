@@ -1,5 +1,5 @@
 ---
-title: Workflow inputs are typed from the recording; a file is an S3 ref
+title: "Typed workflow inputs (zod); files as content-addressed S3 refs"
 status: current
 date: 2026-11-02
 area: Workflows
@@ -11,15 +11,18 @@ sources: [designs/2026-11-02-typed-inputs-files-undo.md]
 ---
 ## Problem
 
-A workflow's inputs were untyped strings, and a file input was a path on this Mac: dead on a server and for other users.
+Inputs were untyped strings, and a file input was a local path: dead on a server and for other users.
 
 ## Options
 
-File inputs: A, an S3 object ref with the hash in its key (picked); B, an id in the sealed files store (one Mac's, sealed by its Keychain); C, a presigned URL from wren (a retry after expiry fails); D, a local path (kept for local dev only).
+- A: S3 object ref, hash in the key: picked.
+- B: id in the sealed file store: one Mac's, sealed by its Keychain.
+- C: presigned URL from wren: a retry after expiry fails.
+- D: local path: dev only.
 
 ## Choice
 
-Input fields take zod's own types, read from the recording. A file input is a string ref to `inputs/owners/<owner>/<hash>.<ext>`, presigned at use and cached by hash per owner (owner: "as long as it scales to multi user and … on a server"). The hash in the key proves the bytes. The cache, not the journal, holds the local path, since a journaled path is wrong on another host. Undo steps clean only private leftovers; a public object is never deleted.
+Inputs use zod types inferred from the recording. A file is a string ref to `inputs/owners/<owner>/<hash>.<ext>`, presigned at use, cached by hash per owner. The hash in the key verifies the bytes. The cache, not the journal, holds the local path (a journaled path is wrong on another host). Undo cleans only private leftovers; public objects are never deleted.
 
 ## When to switch
 

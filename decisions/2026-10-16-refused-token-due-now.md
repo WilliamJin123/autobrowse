@@ -1,5 +1,5 @@
 ---
-title: A token a platform refused is due for renewal at once
+title: "Revoked token: immediate refresh, tracked in a file outside the runtime"
 status: current
 date: 2026-10-16
 area: Run and change
@@ -11,15 +11,17 @@ sources: [designs/2026-10-16-refused-tokens.md, WA-976]
 ---
 ## Problem
 
-A revoked token kept failing calls until its lapse date came round, because renewal went by date alone.
+A revoked token kept failing calls until its expiry date, because renewal was date-based only.
 
 ## Options
 
-A queue in the facade was rejected: the send must be journaled to be durable. Restate state was rejected for a file: the CLI and the worker on one Mac read the same rows, and `site status` works with the runtime down. 10-29: treating every Meta 190 as a refusal was rejected; the probe decides.
+- Queue in the facade: rejected; the send must be journaled to be durable.
+- Restate state: rejected for a file; CLI and worker on one Mac read the same rows, and `site status` works with the runtime down.
+- 10-29, every Meta error 190 as a revocation: rejected; the probe decides.
 
 ## Choice
 
-A refused token (revoked, `invalid_grant`, a 401 on the who-am-I probe) is kept by name in a JSON file on the desk and is due at once. Renew runs its setup again, one try a day; after two failed days one notice says what a person must do. One row is one incident; names, sites, dates and the site's words only, never a value.
+A refused token (revoked, `invalid_grant`, 401 on the who-am-I probe) is recorded by name in a JSON file on the desk and is due at once. Renewal reruns setup, one try a day; after two failed days, one notice says what a person must do. One row per incident; names, sites, dates and the site's message only, never a value.
 
 ## When to switch
 

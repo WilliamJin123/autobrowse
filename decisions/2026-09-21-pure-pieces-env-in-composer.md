@@ -1,5 +1,5 @@
 ---
-title: Pieces take their parts as arguments; only a composer reads the process
+title: "Dependency injection: pure modules, env read only in composers"
 status: current
 date: 2026-09-21
 area: Run and change
@@ -11,7 +11,7 @@ sources: [designs/2026-09-21-sdk-layers.md]
 ---
 ## Problem
 
-The owner wanted autobrowse usable as a library at any depth (owner, 09-21: "the full graph API + login + consent, but also the decoupled versions"). Code that reads the process env cannot run with a caller's own keys and stores.
+The owner wanted autobrowse usable as a library at any layer (09-21). Code that reads `process.env` can't run with a caller's own keys and stores.
 
 ## Options
 
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-One rule for the whole repo. A piece takes what it needs as arguments (`http`, `env`, `sink`, `llm`, `sites`) and never reads the process. One composer per module (`sitesFor`, `doerFor`, `makeLlm`, `loadSettings`) fills the defaults from the process; the worker and the CLI use the composers. Three layers stand alone: the verb, the site facade, the pieces. The `exports` map in `package.json` gives each its own entry.
+Repo-wide rule: modules take deps as arguments (`http`, `env`, `sink`, `llm`, `sites`) and never read the process. One composer per module (`sitesFor`, `doerFor`, `makeLlm`, `loadSettings`) wires defaults from the process; the worker and CLI use composers. Three standalone layers (`do`, site facade, pieces), each with its own `exports` entry.
 
 ## When to switch
 

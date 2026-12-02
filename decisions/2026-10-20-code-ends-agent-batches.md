@@ -1,5 +1,5 @@
 ---
-title: The code ends an agent's batch of acts, not the model
+title: "Agent action batching, bounded by code (maxBatch 6)"
 status: current
 date: 2026-10-20
 area: Workflows
@@ -11,15 +11,15 @@ sources: [designs/2026-10-20-batched-plans-and-resume.md]
 ---
 ## Problem
 
-One model call per act is slow and costly. A model that plans many acts at once can run past a page it never saw.
+One model call per act is slow and costly. A model planning many acts can run past a page it never saw.
 
 ## Options
 
-Not recorded beyond the size: the owner asked for 5 to 8 acts, configurable, never 20-step plans.
+Not recorded beyond size: owner asked for 5-8 acts, configurable, never 20-step plans.
 
 ## Choice
 
-The agent plans a batch, `maxBatch` 6 by default. A precondition, the act's kind or the page's state ends the batch, so a model that plans too far runs at most one screen's worth. A miss is kept on the step record, not as a journal note, since a note would change the compile. `maxBatch` 1 makes the same calls as before batching.
+The agent plans a batch (`maxBatch` 6). A precondition, the act's kind or the page state ends the batch, so over-planning runs at most one screen's worth. A miss is stored on the step record, not as a journal note, which would change the compile. `maxBatch` 1 equals the pre-batching behavior.
 
 ## When to switch
 

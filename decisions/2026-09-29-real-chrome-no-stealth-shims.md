@@ -1,5 +1,5 @@
 ---
-title: Real Chrome tells the truth about its machine; no stealth shims
+title: "Real Google Chrome via Patchright; no stealth patches"
 status: current
 date: 2026-09-29
 area: Browser
@@ -11,20 +11,18 @@ sources: [designs/2026-09-29-realistic-browser.md, designs/2026-09-22-browser-id
 ---
 ## Problem
 
-X, LinkedIn and Cloudflare check what the browser says about the machine. Bundled headless Chromium showed software WebGL, no plugins and a headless user agent.
+X, LinkedIn and Cloudflare fingerprint the machine. Bundled headless Chromium exposed software WebGL, no plugins and a headless UA.
 
 ## Options
 
-- Stealth plugins or init-script shims: rejected; each patched property is a tell of its own.
-- Fake another OS's user agent: rejected; it breaks against fonts, client hints and WebGL.
-- Real Google Chrome, read for what it says (picked).
-
-`autobrowse fingerprint` measures the tells first.
+- Stealth plugins or init-script shims: rejected; each patched property is itself a tell.
+- Spoofed OS user agent: rejected; contradicts fonts, client hints and WebGL.
+- Real Chrome reporting its true fingerprint: picked. `autobrowse fingerprint` measures the tells.
 
 ## Choice
 
-Google Chrome, driven through Patchright (it removes the `Runtime.enable` leak). The user agent and client hints are read off this host's own Chrome, never written per platform. Headed Chrome is left alone; headless Chrome is made to say what headed says, with "HeadlessChrome" changed to "Chrome". No property shims on `navigator`.
+Google Chrome via Patchright (fixes the `Runtime.enable` CDP leak). UA and client hints are read from this host's Chrome, never templated. Headed is untouched; headless is rewritten to match headed ("HeadlessChrome" to "Chrome"). No `navigator` shims.
 
 ## When to switch
 
-The IP is the biggest signal left: a site that flags this IP needs an exit (a proxy or another machine), not a browser change.
+The IP is the largest remaining signal: a flagged IP needs an egress exit, not browser changes.

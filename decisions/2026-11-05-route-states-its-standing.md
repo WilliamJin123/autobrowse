@@ -1,5 +1,5 @@
 ---
-title: Each route states why its browser leg stays, in code, held by a test
+title: "Route standing as code (final | waits), enforced by a test"
 status: current
 date: 2026-11-05
 area: Browser
@@ -11,16 +11,19 @@ sources: [designs/2026-11-05-path-standing.md, WA-1104, WA-1109, WA-1110]
 ---
 ## Problem
 
-The repo could not say, for each route, whether the browser is the best way there will ever be or only a stand-in until an API arrives. A person kept that in their head and the call ledger did not hold it.
+Nothing recorded whether a route's browser leg is permanent or a stand-in until an API exists. The call ledger shows which leg ran, not why.
 
 ## Options
 
-A. Each route states its standing in code, with a report and a test reading it (picked). B. A markdown or YAML table: drifts the day a route changes. C. A sidecar service or database: nothing to run, the facts are fixed statements. D. Read only the call ledger: it shows which leg ran, not why or what is awaited.
+- A. Standing in code, read by a report and a test: picked.
+- B. Markdown/YAML table: drifts.
+- C. Sidecar service or DB: overkill for fixed facts.
+- D. Call ledger only: no why, no blocker.
 
 ## Choice
 
-Priorities: cannot drift, costs a person nothing to keep, answers "what do we wait on" in a few lines. A browser-only route states `final` or `waits`. `final` means no API at any tier has the call, or we can never hold it; never a review, a price or a partner program, however far off (the owner, 2026-11-05: cost is no reason). `waits` names a blocker the site lists, with its task, date and grants. Standing for a route with both legs is derived from grants held and token held, never stated twice. A vendor's scraper API is not an API here. A test fails when a `final` reason names a gate, a `waits` names no blocker, or a blocker holds no route. `autobrowse site paths` reports settled, waiting and drift; the ledger row carries `via` and `template`.
+Browser-only routes declare `final` (no API at any tier, ever; cost or partner programs don't count, owner 11-05) or `waits` (named blocker with task, date, grants). Dual-leg standing is derived from grants and tokens held. Vendor scraper APIs aren't APIs. The test fails on a `final` naming a gate, a `waits` with no blocker, or an orphan blocker. `autobrowse site paths` reports settled, waiting, drift.
 
 ## When to switch
 
-Not recorded. A cleared blocker is deleted from `blockers.ts` and the test names each route to move.
+Not recorded. A cleared blocker is deleted from `blockers.ts`; the test names routes to move.

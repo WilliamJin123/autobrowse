@@ -1,5 +1,5 @@
 ---
-title: Traces go to Glacier IR, then Deep Archive; the disk is swept after backup
+title: "Trace archive: S3 Glacier IR, then Deep Archive; local disk swept"
 status: current
 date: 2026-10-24
 area: Observability
@@ -11,19 +11,19 @@ sources: [designs/2026-10-24-trace-backup.md]
 ---
 ## Problem
 
-Traces filled the Mac's disk (failed runs alone made about 8.5 GB a day), and a trace is the main record of why a run failed.
+Traces filled the Mac's disk (~8.5 GB/day from failed runs alone), and a trace is the main record of why a run failed.
 
 ## Options
 
-- R2: rejected for the same reason as the shots bucket (tokens).
-- restic with a client-side key: zips do not chunk-dedup, and it is a new binary and key per machine.
-- Glacier IR over Deep Archive at first: instant reads for a debug.
-- Lossy compaction (drop frames, re-encode): rejected; the backup keeps full fidelity.
+- Cloudflare R2: rejected (token handling, as for the shots bucket).
+- restic with a client-side key: zips don't chunk-dedup; a new binary and key per machine.
+- Glacier IR first, over Deep Archive: instant reads for debugging.
+- Lossy compaction (drop frames, re-encode): rejected; backups keep full fidelity.
 
 ## Choice
 
-Traces stream to the shots bucket (private, encrypted at rest) in Glacier IR, and move to Deep Archive after 90 days, its minimum. The disk is swept after backup. Retry traces stay (owner: "redundant traces are useful"). No KMS: it costs per call.
+Traces stream to the shots bucket (private, SSE) in Glacier IR, transition to Deep Archive at 90 days (its minimum). Local disk is swept after backup. Retry traces are kept (owner: "redundant traces are useful"). No KMS: per-call cost.
 
 ## When to switch
 
-If the owner wants AWS unable to read traces: restic.
+If AWS must not be able to read traces: restic.

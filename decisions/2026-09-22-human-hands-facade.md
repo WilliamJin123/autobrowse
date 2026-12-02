@@ -1,5 +1,5 @@
 ---
-title: Every act goes through one human-hands facade
+title: "Humanized input facade (Hands) for every click and keystroke"
 status: current
 date: 2026-09-22
 area: Browser
@@ -11,7 +11,7 @@ sources: [designs/2026-09-22-human-hands.md]
 ---
 ## Problem
 
-Sites look for bots: clicks dead in the middle, a pointer that jumps, keys an even 50 ms apart. The owner asked for human typing and mouse paths in one easy-to-find place.
+Bot detection: dead-center clicks, teleporting pointer, uniform 50 ms keystrokes. The owner wanted human typing and mouse paths in one place.
 
 ## Options
 
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-One door, `Hands` (`think`, `click`, `type`, `press`), built by `handsFor(pace)`. Every caller goes through it: hand-written flows, compiled workflows and the explore socket. The human part only picks where and when; the click itself is still Playwright's, so its checks apply, and a failure in the human part falls back to the plain act. The plans are pure and take a random source, so tests are seeded. The pace is one named object; `PACE=fast` turns it off.
+`Hands` (`think`, `click`, `type`, `press`), built by `handsFor(pace)`; flows, compiled workflows and the explore socket all use it. It picks only where and when; the act is Playwright's, so actionability checks apply, and a failure falls back to the plain act. Pure planners with an injected RNG (seeded tests). One pace object; `PACE=fast` disables it.
 
 ## When to switch
 

@@ -1,5 +1,5 @@
 ---
-title: Each browser profile leaves through a named exit
+title: "Egress routing: named proxy exit per profile, home line by default"
 status: current
 date: 2026-10-04
 area: Browser
@@ -11,16 +11,21 @@ sources: [designs/2026-10-04-egress.md]
 ---
 ## Problem
 
-Google caps searches and LinkedIn blocks by IP. The home IP must stay clean, and datacenter IPs are blocked at once.
+Google caps searches and LinkedIn blocks by IP. The home IP must stay clean; datacenter IPs are blocked at once.
 
 ## Options
 
-Datacenter IPs (blocked at once). Residential proxies ($1.5-8/GB: $1-8 per 1k Google searches). A 4G modem (about $30-60/mo flat, a new IP on demand). A static ISP IP (about $3-5/mo, one stable IP per signed-in account). Priorities (owner, 10-04): in house, cheapest, grows as we scale.
+- Datacenter IPs: blocked at once.
+- Residential proxies: $1.5-8/GB ($1-8 per 1k Google searches).
+- 4G modem: ~$30-60/mo flat, new IP on demand.
+- Static ISP IP: ~$3-5/mo, one stable IP per signed-in account.
+
+Priorities (owner, 10-04): in house, cheapest, scales.
 
 ## Choice
 
-A seam that takes any mix. Each site or profile maps to a named exit; anything unlisted goes out on the machine's own line. An exit may rotate through a "change IP" URL. On Google's block page, a rotating exit gets a new IP before the captcha solver runs. A rotating exit never serves a signed-in site: startup refuses that config. Exits belong to the operator, and every owner's browsers use them.
+A pluggable egress seam. Each site or profile maps to a named exit; anything unlisted uses the machine's own line. Rotating exits change IP via a "change IP" URL; on Google's block page they rotate before the captcha solver runs. A rotating exit never serves a signed-in site (rejected at startup). Exits are operator-level, shared by all owners.
 
 ## When to switch
 
-A 4G exit pays past about 1k searches a day or $50 a month of metered spend. HTTP calls through an exit wait until a caller needs one.
+A 4G exit pays off past ~1k searches/day or $50/mo of metered spend. HTTP calls through an exit wait for a caller that needs one.

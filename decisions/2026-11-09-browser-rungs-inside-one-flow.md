@@ -1,5 +1,5 @@
 ---
-title: A browser read falls through rungs inside one flow: cookie, intercept, ui
+title: "Fallback chain in one flow: cookie API, intercept, UI"
 status: current
 date: 2026-11-09
 area: Browser
@@ -11,15 +11,16 @@ sources: [designs/2026-11-09-opencli-audit.md, WA-1251.2, WA-1251.3]
 ---
 ## Problem
 
-A browser read can reach its data three ways: the site's own JSON with the session, the JSON the page fetches as it loads, or the page itself. A fixed way breaks when the site changes, and each extra page open adds traffic to an account.
+A browser read can get data via the site's JSON with the session, the JSON the page fetches on load, or the page itself. A fixed path breaks on site changes; each extra page open adds account traffic.
 
 ## Options
 
-A. Rungs inside one flow, via `ladder(fp, rungs)` (picked): one page, one profile lock, one pace slot. B. One flow per rung, listed as several browser legs in the facade: the facade logs each leg, but each drop opens the page again and takes another pace slot.
+- A. Rungs inside one flow via `ladder(fp, rungs)`: one page, one profile lock, one pace slot. Picked.
+- B. One flow per rung as separate facade legs: each fallback reopens the page and takes another pace slot.
 
 ## Choice
 
-Priorities: account safety, keep every field, uptime, upkeep. Each rung names a strategy (`cookie`, `intercept`, `ui`). A rung falls to the next only on `RungBroke`: a 404, a body that is not JSON, a shape that fails. A 429, a ban or block signal, a cap, a sign-in wall or a captcha throws at once and holds the route; dropping to clicks after a block looks more like a bot. Each fall is kept on the flow run row and the answering strategy is recorded as `via`. Public JSON with no session is an `api` leg on an open site, not a rung.
+Rungs `cookie`, `intercept`, `ui`. Fall through only on `RungBroke` (404, non-JSON, bad shape). A 429, ban signal, cap, sign-in wall or captcha throws at once: falling back to clicks after a block looks more like a bot. Each fall is logged on the flow run; the answering rung is `via`. Sessionless public JSON is an `api` leg, not a rung.
 
 ## When to switch
 

@@ -1,5 +1,5 @@
 ---
-title: A sign-in step only a person can answer reruns headed
+title: "Human-in-the-loop sign-in step: rerun headed with notify"
 status: current
 date: 2026-11-10
 area: Browser
@@ -11,15 +11,15 @@ sources: [designs/2026-11-10-person-step.md, WA-1028]
 ---
 ## Problem
 
-Some sign-in steps need a person: a phone tap, a code only they hold. A headless run cannot show them the page.
+Some sign-in steps need a person (phone tap, code they hold). Headless can't show the page.
 
 ## Options
 
-Option C picked (the runner reruns headed). The other options are in the doc.
+C picked: runner reruns headed. Others in the doc.
 
 ## Choice
 
-C. The runner reruns the flow headed, with the live view's toast and Dock bounce: one seam, and callers do not change. The person has five minutes; longer keeps the profile locked. A person's step sets no hold at any time-out; the 12 h hold is only for a refused sign-in.
+Rerun headed with the live view toast and Dock bounce: one seam, callers unchanged. Five-minute window; longer holds the profile lock. A person's step sets no hold on timeout; the 12 h hold is only for a refused sign-in.
 
 ## When to switch
 

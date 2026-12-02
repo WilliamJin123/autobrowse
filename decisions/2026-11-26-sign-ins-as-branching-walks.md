@@ -1,5 +1,5 @@
 ---
-title: Every sign-in is a branching walk; heal adds a branch
+title: "Sign-ins as typed branching walk data; heal adds a branch"
 status: current
 date: 2026-11-26
 area: Workflows
@@ -11,15 +11,15 @@ sources: [designs/2026-11-26-branching-sign-ins.md]
 ---
 ## Problem
 
-Sign-ins were code per site or a form spec. A new screen meant a code change, and the walker could type a secret on a page no screen matched.
+Sign-ins were code per site or a form spec. A new screen meant a code change, and the walker could type a secret on an unmatched page.
 
 ## Options
 
-Five options, all on one runtime (`walk()`) and one hook (a `SiteLogin` under `loginProvider`). A, a sign-in is a built walk and the kit is shared screens and ops, was picked (owner: "sure we cand o A"). C follows as its own task.
+Five options on one runtime (`walk()`) and one hook (`SiteLogin` under `loginProvider`). A, built walk plus shared screens and ops: picked (owner). C follows as its own task.
 
 ## Choice
 
-A. Each built-in sign-in is a typed data file in `src/walks/logins/`, checked by the walk schema on load; decision code (Google's second step, Microsoft's push) lives in kit ops the file names. Built-in walks load first, so no mod or owner login replaces one. Heal works from the failure page and adds a branch. Holds go by case on a short ladder; a rejected password is strict.
+Each built-in sign-in is a typed data file in `src/walks/logins/`, schema-checked on load; decision logic (Google's second step, Microsoft push) lives in named kit ops. Built-ins load first; mods and owner logins can't replace them. Heal starts from the failure page and adds a branch. Holds by case on a short ladder; rejected password is strict.
 
 ## When to switch
 

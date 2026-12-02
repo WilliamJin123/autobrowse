@@ -1,5 +1,5 @@
 ---
-title: One HTTP error shape with a code; lists stay arrays
+title: "HTTP errors as { error, code }; lists as bare arrays"
 status: current
 date: 2026-10-03
 area: Run and change
@@ -11,15 +11,15 @@ sources: [designs/2026-10-03-api-conventions.md]
 ---
 ## Problem
 
-The HTTP API answered mistakes in several shapes, so callers parsed text.
+The API returned errors in several shapes, so callers parsed text.
 
 ## Options
 
-RFC 9457 problem+json and a list envelope `{ items, next }` were rejected: the SPA and wren read `body.error` as a string and lists as arrays, and both would break for no gain.
+- RFC 9457 problem+json and `{ items, next }` envelopes: rejected; the SPA and wren read `body.error` as a string and lists as arrays.
 
 ## Choice
 
-Every refusal is `{ error, code }`: `error` is the sentence a person reads, `code` is what a program branches on. Lists stay arrays; the next cursor goes in `Link`. Statuses follow HTTP: 501 for a setup gap (a retry will not fix it), 409 for a live session whose state refused. No automatic 405.
+Every error is `{ error, code }`: a human message and a machine code. Lists stay arrays; the pagination cursor goes in the `Link` header. Status codes per HTTP: 501 for setup gaps (not retryable), 409 when a live session's state refuses. No automatic 405.
 
 ## When to switch
 
