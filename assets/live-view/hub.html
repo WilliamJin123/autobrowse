@@ -1188,7 +1188,9 @@ function fillRow(el, r, onIds) {
   if (fl.dataset.k !== fk) fl.dataset.k = fk;
   txt(el.querySelector('.why'), r.needs && !r.ended ? r.needs : '');
   const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
-  txt(el.querySelector('.title'), tl.length ? '' : r.state?.title || '');
+  // the job it took (company · role · board) beats the page title
+  const it = ref ? byRef.get(ref) : null, jt = it ? [it.title, it.sub].filter((x) => typeof x === 'string' && x.trim()).join(' · ') : '';
+  txt(el.querySelector('.title'), tl.length ? '' : jt || r.state?.title || '');
   fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
   const acts = el.querySelector('.acts');
   let html = '';
@@ -1366,6 +1368,8 @@ setInterval(() => {
 // Feeds by shape, never by name: `status.state` is a status line, `items` a queue, numbers in `status` or `runs` counts, `labels` their words.
 /** file stem → feed, as the app last sent it */
 const feeds = new Map();
+/** queue item id → item, every feed: a run row names the job it took */
+const byRef = new Map();
 /** feed versions this page knows; the sidebar shows this many jobs */
 const FEED_V = 1, NEXT = 5;
 /** feeds a person shut (Finder's outline: per group, kept) */
@@ -1378,9 +1382,10 @@ function takeFeeds(m, whole) {
   for (const [k, v] of Object.entries(m && typeof m === 'object' ? m : {})) {
     if (v && typeof v === 'object') feeds.set(k, v); else feeds.delete(k);
   }
-  const was = places();
-  renderQueues();
-  settle(was);
+  byRef.clear();
+  for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') byRef.set(it.id, it);
+  // rows too: a run's title comes from its item
+  renderRows();
   fillQSheet();
 }
 const atOf = (f) => { const t = Date.parse(f.updatedAt); return Number.isFinite(t) ? t : NaN; };

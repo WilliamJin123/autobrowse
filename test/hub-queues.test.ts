@@ -197,6 +197,21 @@ describe("hub page: Queues", () => {
     await page.close();
   });
 
+  it("a run that took a job names it: company · role · board, over the page title", async () => {
+    const page = await open({}, [
+      row("s1", { job: { name: "CareersApply", ref: "gh:3" } }),
+      row("s2", { job: { name: "CareersApply", ref: "gone:1" } }),
+    ]);
+    const title = (id: string) => text(page, `#list .row[data-k="${id}"] .title`);
+    // no feed yet: the page title
+    expect(await title("s1")).toEqual(["s1 apply"]);
+    // the feed comes: the job's words; an id no feed lists keeps the page title
+    await send(page, { t: "feeds", feeds: { careers: careers() } });
+    expect(await title("s1")).toEqual(["Co 3 · Intern · Greenhouse"]);
+    expect(await title("s2")).toEqual(["s2 apply"]);
+    await page.close();
+  });
+
   it("all held: says no job can start", async () => {
     const list = items(2).map((x) => ({
       ...x,
