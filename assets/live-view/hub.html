@@ -266,6 +266,9 @@ html.resizing{user-select:none}
 #menu .ks{margin-left:auto;padding-left:16px}
 #menu hr{border:0;height:1px;margin:4px 6px;background:var(--line)}
 #menu .mh{padding:6px 8px 2px 28px;font-size:11px;font-weight:600;color:var(--mut)}
+#menu .memcap{display:flex;align-items:center;gap:10px;padding:4px 8px 6px 28px}
+#menu .memcap input{flex:1;min-width:0;margin:0;accent-color:var(--accent)}
+#menu .memcap output{min-width:46px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--mut)}
 /* the rail: one 40 px cell a row, the icon and its badge; the name stays for screen readers */
 .railrows #list{scrollbar-width:none}
 .railrows #list .row{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0}
@@ -2589,7 +2592,9 @@ function menuItems() {
 }
 // the host's controls (wren designs/2026-12-02-queue-feed.md §6): the feed says what is set; the hub writes controls.json
 const hostFeedOf = () => [...feeds.values()].find((f) => f && f.source === 'host' && f.v === 1);
-const CAPS = [null, 2048, 4096, 6144, 8192];
+// cap slider: 0.5 GB steps to 12 GB; one step past the end = no cap
+const CAP_STEP = 512, CAP_MAX = 12288, CAP_OFF = CAP_MAX + CAP_STEP;
+const capName = (mb) => mb ? gb(mb) : 'No cap';
 const gb = (mb) => `${nf.format(Math.round(mb / 102.4) / 10)} GB`;
 /** the last pick, until the feed says the same: a second pick before the agent's next turn keeps the first */
 let ctlSent = null;
@@ -2609,7 +2614,7 @@ function queueItems() {
     { a: 'q:hard', l: 'Pause, stop runs', radio: pause === 'hard' },
     null,
     { h: `Queue memory cap${used ? `, ${gb(used)} used` : ''}` },
-    ...CAPS.map((mb) => ({ a: `q:mem:${mb ?? 0}`, l: mb ? gb(mb) : 'No cap', radio: cap === mb })),
+    { cap },
     null,
   ];
 }
@@ -2622,6 +2627,7 @@ function setQueue(a) {
 }
 function fillMenu() {
   menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
+    : 'cap' in x ? `<label class="memcap"><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="${CAP_STEP}" value="${x.cap ?? CAP_OFF}" aria-label="Queue memory cap" aria-valuetext="${capName(x.cap)}"><output>${capName(x.cap)}</output></label>`
     : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
 }
 // placed before the first paint: anchored by its bottom edge, so no measure is needed
@@ -2642,11 +2648,19 @@ menu.addEventListener('toggle', (e) => {
   }
 });
 menu.addEventListener('keydown', (e) => {
-  const all = [...menu.querySelectorAll('button:not(:disabled)')], at = all.indexOf(document.activeElement);
+  const all = [...menu.querySelectorAll('button:not(:disabled), input')], at = all.indexOf(document.activeElement);
   const to = e.key === 'ArrowDown' ? all[(at + 1) % all.length] : e.key === 'ArrowUp' ? all[(at - 1 + all.length) % all.length]
     : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null;
   if (to) { e.preventDefault(); to.focus(); }
 });
+// cap slider: label follows the drag, the pick is sent on release
+const capOf = (el) => { const v = Number(el.value); return v >= CAP_OFF ? null : v; };
+menu.addEventListener('input', (e) => {
+  if (e.target.type !== 'range') return;
+  const l = capName(capOf(e.target));
+  e.target.nextElementSibling.value = l; e.target.setAttribute('aria-valuetext', l);
+});
+menu.addEventListener('change', (e) => { if (e.target.type === 'range') setQueue(`q:mem:${capOf(e.target) ?? 0}`); });
 menu.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.a;
   if (!a) return;

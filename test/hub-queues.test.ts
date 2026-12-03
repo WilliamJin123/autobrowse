@@ -194,14 +194,32 @@ describe("hub page: Queues tree (WA-1548)", () => {
     const checked = await page.$$eval('#menu [aria-checked="true"]', (els) =>
       els.map((e) => (e as HTMLElement).dataset.a),
     );
-    expect(checked).toEqual(expect.arrayContaining(["q:soft", "q:mem:2048"]));
+    expect(checked).toEqual(expect.arrayContaining(["q:soft"]));
     expect(await text(page, "#menu .mh")).toContain("Queue memory cap, 1.2 GB used");
+    expect(await page.inputValue("#menu .memcap input")).toBe("2048");
+    expect(await text(page, "#menu .memcap output")).toEqual(["2 GB"]);
     await page.click('#menu button[data-a="q:hard"]');
     await page.evaluate(() => document.getElementById("menu")?.showPopover());
-    await page.click('#menu button[data-a="q:mem:0"]');
+    // 0.5 GB steps; the label follows the drag, the pick is sent on release; past 12 GB = no cap
+    const slide = (v: string) =>
+      page.$eval(
+        "#menu .memcap input",
+        (el, v) => {
+          const i = el as HTMLInputElement;
+          i.value = v;
+          i.dispatchEvent(new Event("input", { bubbles: true }));
+          i.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+        v,
+      );
+    await slide("4608");
+    expect(await text(page, "#menu .memcap output")).toEqual(["4.5 GB"]);
+    await slide("12800");
+    expect(await text(page, "#menu .memcap output")).toEqual(["No cap"]);
     const ctl = (await sent(page)).filter((m) => m.t === "host-ctl");
     expect(ctl).toEqual([
       { t: "host-ctl", pause: "hard", memMb: 2048 },
+      { t: "host-ctl", pause: "hard", memMb: 4608 },
       { t: "host-ctl", pause: "hard", memMb: null },
     ]);
     await page.close();
