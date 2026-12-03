@@ -10,6 +10,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { RungBroke } from "../ladder.js";
 import { captureJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { AccessRefused } from "../session.js";
 
@@ -17,9 +18,6 @@ const WEB = "https://x.com";
 const SIGNED_OUT = /\/(i\/flow\/login|login)\b/;
 
 export type Kind = "tweet" | "user" | "list" | "trend";
-
-/** To the page's foot: X's list is virtual (only cells near the screen exist) but sized for every loaded post, so the foot is where it asks for the next page. */
-const TO_FOOT = `scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })`;
 
 /** A GraphQL call of one of `ops`: `…/graphql/<queryId>/<Op>?…`. */
 export const opsMatch = (ops: readonly string[]) =>
@@ -133,7 +131,7 @@ export async function captureOps(
       max: o.max,
       // one answer is ~20 tall cells: screen-sized steps go idle before the next page loads
       scroll: async () => {
-        await fp.page.evaluate(TO_FOOT).catch(() => undefined);
+        await pageCall(fp.page, "x.toFoot").catch(() => undefined);
       },
       settleMs: 1_800,
     });
@@ -203,12 +201,6 @@ export const xPeople = defineFlow<
   },
 });
 
-/** The signed-in account's handle, off the side bar's profile link. */
-const OWN_HANDLE = `(() => {
-  const h = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]')?.getAttribute("href");
-  return h ? h.replace(/^\\//, "") : null;
-})()`;
-
 /** Posts the signed-in account liked (`Likes`): X shows likes to their owner only. */
 export const xLikes = defineFlow<{ max?: number }, Captured>({
   site: "x",
@@ -217,7 +209,7 @@ export const xLikes = defineFlow<{ max?: number }, Captured>({
   async run(fp, { max }) {
     await fp.open(`${WEB}/home`);
     if (SIGNED_OUT.test(fp.url())) return signedOut(fp);
-    const own = (await fp.page.evaluate(OWN_HANDLE).catch(() => null)) as string | null;
+    const own = await pageCall(fp.page, "x.ownHandle").catch(() => null);
     if (!own) throw new RungBroke("no profile link in the side bar");
     return read(fp, {
       url: `${WEB}/${handle(own)}/likes`,
@@ -367,10 +359,6 @@ export const xSearchPosts = defineFlow<
   },
 });
 
-/** Trend cells' lines (rank and place, name, posts) when no answer carried trends. */
-const TREND_CELLS = `[...document.querySelectorAll('[data-testid="trend"]')].map((c) =>
-  [...c.querySelectorAll('div[dir="ltr"]')].map((d) => d.textContent.trim()).filter(Boolean))`;
-
 /** What is trending for the signed-in account (`ExplorePage`, `GenericTimelineById`). */
 export const xTrending = defineFlow<{ max?: number }, Captured & { cells?: string[][] }>({
   site: "x",
@@ -386,7 +374,8 @@ export const xTrending = defineFlow<{ max?: number }, Captured & { cells?: strin
       scroll: false,
     });
     if (got.items.length) return got;
-    const cells = ((await fp.page.evaluate(TREND_CELLS).catch(() => [])) as string[][]).slice(
+    // trend cells' lines when no answer carried trends
+    const cells = (await pageCall(fp.page, "x.trendCells").catch(() => [] as string[][])).slice(
       0,
       cap,
     );

@@ -12,6 +12,7 @@
 import { already } from "../attempt.js";
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 import { actAndProve, firstShown, RENDER_MS, SETTLE_MS, stateOf } from "./kit.js";
 
 const WEB = "https://x.com";
@@ -124,14 +125,6 @@ export const xLike = defineFlow<LikeInput, unknown>({
 const replyBox: Hints = { css: "[data-testid=tweetTextarea_0]" };
 const replyButton: Hints = { css: "[data-testid=tweetButtonInline]" };
 
-/** The little of the DOM `signedInAs` touches; the project compiles without lib dom. */
-declare const document: {
-  querySelector(sel: string): {
-    getAttribute(name: string): string | null;
-    textContent: string | null;
-  } | null;
-};
-
 /** What the rail shows of us: the profile link's href, the account menu's text. */
 export interface Rail {
   href: string | null;
@@ -152,19 +145,7 @@ export function meOf({ href, menu }: Rail): string | null {
  * thread) pushes the rail past the cap. X renamed the rail's test ids before, so labels back them.
  */
 export async function signedInAs(fp: FlowPage): Promise<string | null> {
-  const rail = await fp.page.evaluate(() => ({
-    href:
-      document
-        .querySelector(
-          "a[data-testid=AppTabBar_Profile_Link], nav[aria-label=Primary] a[aria-label=Profile]",
-        )
-        ?.getAttribute("href") ?? null,
-    menu:
-      document.querySelector(
-        "[data-testid=SideNav_AccountSwitcher_Button], button[aria-label='Account menu']",
-      )?.textContent ?? null,
-  }));
-  return meOf(rail);
+  return meOf(await pageCall(fp.page, "x.rail"));
 }
 
 /** Post ids by `handle` linked on the page. */

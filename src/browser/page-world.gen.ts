@@ -13,6 +13,14 @@ export interface PageFns {
   "hands.scrollsPage": { on: "page"; arg: { x: number; y: number }; result: boolean };
   "hands.sizedAncestor": { on: "element"; arg: undefined; result: number };
   "hands.view": { on: "page"; arg: undefined; result: { width: number; height: number } };
+  "x.ldJson": { on: "page"; arg: undefined; result: (string)[] };
+  "x.ownHandle": { on: "page"; arg: undefined; result: null | string };
+  "x.rail": { on: "page"; arg: undefined; result: { href: null | string; menu: null | string } };
+  "x.selectedTab": { on: "page"; arg: undefined; result: string };
+  "x.toFoot": { on: "page"; arg: undefined; result: undefined };
+  "x.trendCells": { on: "page"; arg: undefined; result: ((string)[])[] };
+  "x.tweets": { on: "page"; arg: undefined; result: ({ user: string; text: string; time: null | string; href: null | string; social: string; metrics: string; photos: (string)[] })[] };
+  "x.userCells": { on: "page"; arg: undefined; result: ({ text: string; hrefs: (string)[] })[] };
 }
 
 /** Each page function's world and its bundled source (an expression that yields the function). */
@@ -27,4 +35,12 @@ export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } 
   "hands.scrollsPage": { main: false, src: "(()=>{function scrollsPage(at){let el=document.elementFromPoint(at.x,at.y);if(!el)return!1;let root=document.scrollingElement;for(;el&&el!==root&&el!==document.body;el=el.parentElement){if(el.tagName===\"IFRAME\")return!1;let s=getComputedStyle(el);if(/auto|scroll|overlay/.test(s.overflowY)&&el.scrollHeight>el.clientHeight+1)return!1}return!0}return scrollsPage})()" },
   "hands.sizedAncestor": { main: false, src: "(()=>{function sizedAncestor(el){let n=0;for(let e=el;e&&n<=6;e=e.parentElement,n++){let r=e.getBoundingClientRect();if(r.width>0&&r.height>0)return n}return 0}return sizedAncestor})()" },
   "hands.view": { main: false, src: "(()=>{var view=()=>({width:innerWidth,height:innerHeight});return view})()" },
+  "x.ldJson": { main: false, src: "(()=>{function ldJson(){return[...document.querySelectorAll('script[type=\"application/ld+json\"]')].map(s=>s.textContent??\"\")}return ldJson})()" },
+  "x.ownHandle": { main: false, src: "(()=>{function ownHandle(){let h=document.querySelector('a[data-testid=\"AppTabBar_Profile_Link\"]')?.getAttribute(\"href\");return h?h.replace(/^\\//,\"\"):null}return ownHandle})()" },
+  "x.rail": { main: false, src: "(()=>{function rail(){return{href:document.querySelector(\"a[data-testid=AppTabBar_Profile_Link], nav[aria-label=Primary] a[aria-label=Profile]\")?.getAttribute(\"href\")??null,menu:document.querySelector(\"[data-testid=SideNav_AccountSwitcher_Button], button[aria-label='Account menu']\")?.textContent??null}}return rail})()" },
+  "x.selectedTab": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function selectedTab(){return text(document.querySelector('[role=tab][aria-selected=\"true\"]')).trim()}return selectedTab})()" },
+  "x.toFoot": { main: false, src: "(()=>{function toFoot(){scrollTo({top:document.documentElement.scrollHeight,behavior:\"smooth\"})}return toFoot})()" },
+  "x.trendCells": { main: false, src: "(()=>{function trendCells(){return[...document.querySelectorAll('[data-testid=\"trend\"]')].map(c=>[...c.querySelectorAll('div[dir=\"ltr\"]')].map(d=>(d.textContent??\"\").trim()).filter(Boolean))}return trendCells})()" },
+  "x.tweets": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function tweets(){return[...document.querySelectorAll(\"article[data-testid=tweet]\")].map(a=>{let time=a.querySelector(\"time[datetime]\");return{user:text(a.querySelector(\"[data-testid=User-Name]\")),text:text(a.querySelector(\"[data-testid=tweetText]\")),time:time?.getAttribute(\"datetime\")??null,href:time?.closest(\"a\")?.getAttribute(\"href\")??null,social:text(a.querySelector(\"[data-testid=socialContext]\")),metrics:a.querySelector(\"[role=group]\")?.getAttribute(\"aria-label\")??\"\",photos:[...a.querySelectorAll(\"[data-testid=tweetPhoto] img\")].map(i=>i.src)}})}return tweets})()" },
+  "x.userCells": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function userCells(){return[...document.querySelectorAll(\"[data-testid=primaryColumn] [data-testid=UserCell]\")].map(c=>({text:text(c),hrefs:[...c.querySelectorAll(\"a[href^='/']\")].map(a=>a.getAttribute(\"href\")??\"\")}))}return userCells})()" },
 };

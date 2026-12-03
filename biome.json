@@ -99,9 +99,7 @@
         "!src/browser/flows/threads-posts.ts",
         "!src/browser/flows/tiktok-create-post.ts",
         "!src/browser/flows/tiktok-reads.ts",
-        "!src/browser/flows/x-act.ts",
-        "!src/browser/flows/x-graph.ts",
-        "!src/browser/flows/x-read.ts",
+
         "!src/browser/flows/youtube-transcript.ts",
         "!src/browser/frames.ts",
         "!src/browser/launch-hygiene.ts",

@@ -19,20 +19,9 @@ import type { Response } from "playwright";
 import { apply, type FacetInput } from "../../sites/facets/core.js";
 import { X_SEARCH } from "../../sites/facets/sets.js";
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { signedInAs } from "./x-act.js";
-
-/** The little of the DOM these page scripts touch; the project compiles without lib dom. */
-interface El {
-  innerText: string;
-  textContent: string | null;
-  src: string;
-  getAttribute(name: string): string | null;
-  closest(sel: string): El | null;
-  querySelector(sel: string): El | null;
-  querySelectorAll(sel: string): Iterable<El>;
-}
-declare const document: El;
 
 const WEB = "https://x.com";
 const RENDER_MS = 15_000;
@@ -192,21 +181,7 @@ export function userOf(ld: unknown): User | null {
   return u;
 }
 
-const tweetsOnPage = (fp: FlowPage): Promise<RawTweet[]> =>
-  fp.page.evaluate(() =>
-    [...document.querySelectorAll("article[data-testid=tweet]")].map((a) => {
-      const time = a.querySelector("time[datetime]");
-      return {
-        user: a.querySelector("[data-testid=User-Name]")?.innerText ?? "",
-        text: a.querySelector("[data-testid=tweetText]")?.innerText ?? "",
-        time: time?.getAttribute("datetime") ?? null,
-        href: time?.closest("a")?.getAttribute("href") ?? null,
-        social: a.querySelector("[data-testid=socialContext]")?.innerText ?? "",
-        metrics: a.querySelector("[role=group]")?.getAttribute("aria-label") ?? "",
-        photos: [...a.querySelectorAll("[data-testid=tweetPhoto] img")].map((i) => i.src),
-      };
-    }),
-  );
+const tweetsOnPage = (fp: FlowPage): Promise<RawTweet[]> => pageCall(fp.page, "x.tweets");
 
 const SIGNED_OUT = /\/(i\/flow\/login|login)\b/;
 const MISSING =
@@ -289,11 +264,7 @@ export const xProfile = defineFlow<{ username: string }, { data: User } | NotFou
     for (let i = 0; i < RENDER_MS / SETTLE_MS; i++) {
       if (SIGNED_OUT.test(fp.url()))
         return fp.human("X is signed out on this profile: `autobrowse login x@<account>`");
-      const ld = await fp.page.evaluate(() =>
-        [...document.querySelectorAll('script[type="application/ld+json"]')].map(
-          (s) => s.textContent ?? "",
-        ),
-      );
+      const ld = await pageCall(fp.page, "x.ldJson");
       for (const raw of ld) {
         const user = userOf(JSON.parse(raw));
         if (user) return { data: user };
@@ -553,10 +524,7 @@ export const xSearch = defineFlow<SearchInput, unknown>({
  */
 const FOLLOWING_TAB = { role: "tab", name: "/^following$/i" };
 
-const selectedTab = (fp: FlowPage): Promise<string> =>
-  fp.page.evaluate(
-    () => document.querySelector('[role=tab][aria-selected="true"]')?.innerText.trim() ?? "",
-  );
+const selectedTab = (fp: FlowPage): Promise<string> => pageCall(fp.page, "x.selectedTab");
 
 async function following(fp: FlowPage): Promise<void> {
   if (/^following$/i.test(await selectedTab(fp))) return;
@@ -613,15 +581,7 @@ export function followedOf(cell: { text: string; hrefs: string[] }): Followed | 
 }
 
 /** Only the page's own list: the sidebar's "Who to follow" cells are left out. */
-const cellsOnPage = (fp: FlowPage) =>
-  fp.page.evaluate(() =>
-    [...document.querySelectorAll("[data-testid=primaryColumn] [data-testid=UserCell]")].map(
-      (c) => ({
-        text: c.innerText,
-        hrefs: [...c.querySelectorAll("a[href^='/']")].map((a) => a.getAttribute("href") ?? ""),
-      }),
-    ),
-  );
+const cellsOnPage = (fp: FlowPage) => pageCall(fp.page, "x.userCells");
 
 const NOT_FOLLOWING = /isn.t following anyone|aren.t following anyone|be in the know/i;
 
