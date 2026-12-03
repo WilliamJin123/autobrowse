@@ -23,7 +23,7 @@ import { already } from "../attempt.js";
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
 import { pageFetch, parseJson } from "../page-json.js";
-import { inPage } from "../page-script.js";
+import { pageCall } from "../page-world.js";
 import { AccessRefused } from "../session.js";
 import { passCaptcha } from "./kit.js";
 import {
@@ -31,25 +31,12 @@ import {
   type HtmlPage,
   listingOf,
   mergeSubs,
-  pageRows,
   type RowKind,
   type ShredditRow,
   thingOfShreddit,
   thingsOf,
 } from "./reddit-html.js";
 import { listingFromAtom, mdOfHtml, num } from "./reddit-rss.js";
-
-/** The little of the DOM these page scripts touch; the project compiles without lib dom. */
-interface El {
-  className: string;
-  textContent: string | null;
-  offsetParent: El | null;
-  id: string;
-  getAttribute(name: string): string | null;
-  querySelectorAll(sel: string): Iterable<El>;
-  querySelector?(sel: string): El | null;
-}
-declare const document: El;
 
 export const OLD = "https://old.reddit.com";
 /** Old Reddit walls a signed-out visitor at /login (2026-10-06); www answers the same `.json` signed out. */
@@ -381,7 +368,7 @@ const SR_SEARCH = new RegExp(`^/r/(${SR})/search$`);
 
 /** One page's rows through the page script; a login wall or a refusal is the read's error. */
 async function htmlRows<R>(fp: FlowPage, url: string, kind: RowKind): Promise<HtmlPage<R>> {
-  const got = (await fp.page.evaluate(inPage(pageRows, { url, kind }))) as HtmlPage<R>;
+  const got = (await pageCall(fp.page, "reddit.rows", { url, kind })) as HtmlPage<R>;
   const said = `reddit read ${new URL(url).pathname}: HTTP ${got.status} (HTML after a 403 on .json)`;
   if (/\/login\b/.test(got.url)) throw new AccessRefused("need_login", `${said}: a login wall`);
   if (got.status === 429) throw new AccessRefused("rate_limited", said);
@@ -471,38 +458,14 @@ async function readHtml(
   return undefined;
 }
 
-/** What the rendered www thread shows: the post, and each comment with its place and text. */
-const readThreadFull = () => {
-  const attrs = (e: El & { attributes?: ArrayLike<{ name: string; value: string }> }) =>
-    Object.fromEntries(Array.from(e.attributes ?? []).map((x) => [x.name, x.value]));
-  const inner = (e: El | null | undefined) =>
-    (e as unknown as { innerHTML?: string } | null)?.innerHTML ?? null;
-  const post = [...document.querySelectorAll("shreddit-post")][0];
-  return {
-    post: post
-      ? {
-          attrs: attrs(post),
-          body: inner(
-            post.querySelector?.('[slot="text-body"] .md') ??
-              post.querySelector?.('[slot="text-body"]'),
-          ),
-        }
-      : null,
-    comments: [...document.querySelectorAll("shreddit-comment")].map((c) => ({
-      attrs: attrs(c),
-      body: inner(c.querySelector?.('[slot="comment"]')),
-    })),
-  };
-};
-
 /** A signed-out thread from its rendered www page: the API's pair, top-level comments only. */
 async function readThreadPage(fp: FlowPage, path: string) {
   const id = path.slice("/comments/".length);
   await fp.open(`${WWW}/comments/${id}/`, { allowWall: true });
-  const got = (await fp.page.evaluate(inPage(readThreadFull))) as {
-    post: ShredditRow | null;
-    comments: ShredditRow[];
-  };
+  const got: { post: ShredditRow | null; comments: ShredditRow[] } = await pageCall(
+    fp.page,
+    "reddit.thread",
+  );
   const post = got.post ? thingOfShreddit(got.post) : null;
   if (!post) return { error: 404, message: `no such thing: ${path}` };
   const comments = got.comments
@@ -587,19 +550,8 @@ export const redditRead = defineFlow<ReadInput, unknown>({
 });
 
 /** The visible errors a refused form shows, as Reddit's `[code, message, field]` triples. */
-async function formErrors(fp: FlowPage, scope: string): Promise<Array<[string, string, string]>> {
-  return fp.page.evaluate(
-    (sel) =>
-      [...document.querySelectorAll(`${sel} .error`)]
-        .filter((e) => e.offsetParent !== null && (e.textContent ?? "").trim() !== "")
-        .map((e) => {
-          const cls = e.className.split(/\s+/).filter(Boolean);
-          const code = cls.find((c) => c !== "error" && !c.startsWith("field-")) ?? "REFUSED";
-          const field = (cls.find((c) => c.startsWith("field-")) ?? "").replace(/^field-/, "");
-          return [code, (e.textContent ?? "").trim(), field] as [string, string, string];
-        }),
-    scope,
-  );
+function formErrors(fp: FlowPage, scope: string): Promise<Array<[string, string, string]>> {
+  return pageCall(fp.page, "reddit.formErrors", scope);
 }
 
 /** A new account's forms carry a reCAPTCHA: solved last, just before the irreversible click. */
@@ -890,21 +842,14 @@ export const redditComment = defineFlow<CommentInput, JsonAnswer<{ things: unkno
   },
 });
 
-/** The fullnames of the comments on the page by the signed-in account. */
 /** The signed-in account's name from old Reddit's header; "" when signed out. */
 function signedIn(fp: FlowPage): Promise<string> {
-  return fp.page.evaluate(
-    () => [...document.querySelectorAll("#header .user a")][0]?.textContent?.trim() ?? "",
-  );
+  return pageCall(fp.page, "reddit.signedIn");
 }
 
+/** The fullnames of the comments on the page by the signed-in account. */
 function mine(fp: FlowPage): Promise<string[]> {
-  return fp.page.evaluate(() => {
-    const me = [...document.querySelectorAll("#header .user a")][0]?.textContent ?? "";
-    return [...document.querySelectorAll(".thing.comment")]
-      .filter((c) => me !== "" && c.getAttribute("data-author") === me)
-      .map((c) => c.getAttribute("data-fullname") ?? c.id.replace(/^thing_/, ""));
-  });
+  return pageCall(fp.page, "reddit.mine");
 }
 
 export interface MessageInput {
@@ -964,13 +909,7 @@ export const redditMessage = defineFlow<MessageInput, JsonAnswer<{ delivered: tr
       },
     );
     for (let waited = 0; waited < LAND_MS; waited += 1_000) {
-      const status = await fp.page.evaluate(
-        (sel) =>
-          [...document.querySelectorAll(`${sel} .status`)]
-            .map((e) => (e.textContent ?? "").trim())
-            .find(Boolean) ?? "",
-        form,
-      );
+      const status = await pageCall(fp.page, "reddit.formStatus", form);
       if (/delivered/i.test(status)) return { json: { errors: [], data: { delivered: true } } };
       const errors = await formErrors(fp, form);
       if (errors.length) return { json: { errors } };

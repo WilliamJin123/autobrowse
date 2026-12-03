@@ -86,9 +86,11 @@ function page(routes: Record<string, { status: number; html?: string; url?: stri
   });
   const fp = {
     page: {
-      // A string is an `inPage` expression: run it in this realm, against the stubs.
+      // `pageCall` sends a function whose source is the page snippet: run it in this realm, against the stubs.
       evaluate: async (fn: string | ((a: unknown) => unknown), arg?: unknown) =>
-        typeof fn === "string" ? new Function(`return ${fn}`)() : fn(arg),
+        typeof fn === "string"
+          ? new Function(`return ${fn}`)()
+          : new Function("a", `return (${String(fn)})(a)`)(arg),
     },
     async open(u: string) {
       opens.push(u);

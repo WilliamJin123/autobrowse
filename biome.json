@@ -95,7 +95,6 @@
         "!src/browser/flows/loom.ts",
         "!src/browser/flows/pinterest.ts",
         "!src/browser/flows/proof-shot.ts",
-        "!src/browser/flows/reddit.ts",
         "!src/browser/flows/threads-posts.ts",
         "!src/browser/flows/tiktok-create-post.ts",
         "!src/browser/flows/tiktok-reads.ts",
@@ -124,8 +123,7 @@
         "!src/recorder/browser.ts",
         "!src/walks/flow.ts",
         "!src/workflows/linkedin-page-branding/index.ts",
-        "!src/workflows/linkedin-profile-basics/index.ts",
-        "!src/workflows/signup-reddit/index.ts"
+        "!src/workflows/linkedin-profile-basics/index.ts"
       ],
       "plugins": ["./scripts/page-world.grit"]
     },

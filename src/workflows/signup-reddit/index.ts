@@ -15,6 +15,7 @@
  */
 
 import { z } from "zod";
+import { pageCall } from "../../browser/page-world.js";
 import {
   defineFlow,
   defineWorkflow,
@@ -47,12 +48,6 @@ type Step<S extends string> = StepDef<Plan, Deps, Memo, S>;
 const REGISTER = "https://www.reddit.com/register/";
 const OLD = "https://old.reddit.com";
 
-/** The little of the DOM the page script touches; the project compiles without lib dom. */
-interface El {
-  textContent: string | null;
-  querySelectorAll(sel: string): Iterable<El>;
-}
-declare const document: El;
 const RENDER_MS = 15_000;
 
 export interface SubmitEmailInput {
@@ -135,9 +130,7 @@ const createAccountFlow = defineFlow<CreateAccountInput, { username: string }>({
     // Old Reddit's header names the signed-in account, which may not be the
     // username asked for: Reddit keeps its own suggestion when the fill is late.
     await fp.open(`${OLD}/`);
-    const name = await fp.page.evaluate(
-      () => [...document.querySelectorAll("#header .user a")][0]?.textContent?.trim() ?? "",
-    );
+    const name = await pageCall(fp.page, "reddit.signedIn");
     if (!name) return fp.human(`reddit: the signup ended signed out (${fp.url()})`);
     return { username: name };
   },
