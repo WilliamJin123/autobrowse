@@ -8,6 +8,7 @@
  * masked: the full ones are the person's home or the proxy's login.
  */
 import { defineFlow } from "../flow.js";
+import { pageCall } from "../page-world.js";
 
 /** Whose network the IP is on and where, as ipinfo says it. */
 export interface IpLook {
@@ -127,53 +128,6 @@ export function tellsOf(ip: IpLook | null, p: PageLook): string[] {
   return t;
 }
 
-/** Runs in the page; a string, so the project compiles without the DOM lib. */
-const LOOK = `(async () => {
-  const n = navigator;
-  const gl = (() => {
-    try {
-      const c = document.createElement("canvas").getContext("webgl");
-      const x = c && c.getExtension("WEBGL_debug_renderer_info");
-      return x ? { vendor: c.getParameter(x.UNMASKED_VENDOR_WEBGL), renderer: c.getParameter(x.UNMASKED_RENDERER_WEBGL) }
-        : { vendor: null, renderer: null };
-    } catch { return { vendor: null, renderer: null }; }
-  })();
-  const query = await n.permissions.query({ name: "notifications" }).then((s) => s.state, () => null);
-  const webrtc = await new Promise((done) => {
-    const found = new Set();
-    let pc;
-    try { pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] }); }
-    catch { return done([]); }
-    const end = () => { try { pc.close(); } catch {} done([...found]); };
-    pc.onicecandidate = (e) => {
-      if (!e.candidate) return end();
-      const m = / (\\S+) \\d+ typ srflx/.exec(e.candidate.candidate);
-      if (m) found.add(m[1]);
-    };
-    pc.createDataChannel("x");
-    pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(end);
-    setTimeout(end, 4000);
-  });
-  return {
-    userAgent: n.userAgent,
-    brands: (n.userAgentData?.brands ?? []).map((b) => b.brand),
-    uaPlatform: n.userAgentData?.platform || null,
-    platform: n.platform,
-    webdriver: n.webdriver === true,
-    languages: [...(n.languages ?? [])],
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    cores: n.hardwareConcurrency,
-    memory: n.deviceMemory ?? null,
-    screen: { width: screen.width, height: screen.height },
-    window: { inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight] },
-    webgl: gl,
-    h264: document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"') !== "",
-    plugins: n.plugins.length,
-    notifications: { permission: typeof Notification === "undefined" ? "none" : Notification.permission, query },
-    webrtc,
-  };
-})()`;
-
 /** Where the IP is looked up: a JSON page, fetched as a page so it goes out through the proxy. */
 export const IP_URL = "https://ipinfo.io/json";
 
@@ -196,12 +150,8 @@ export const fingerprint = defineFlow<{ url?: string }, Fingerprint>({
   strategies: ["ui"],
   async run(fp, input) {
     await fp.open(input.url ?? IP_URL);
-    const ip = ipOf(
-      await fp.page.evaluate(
-        "(() => { try { return JSON.parse(document.body.innerText); } catch { return null; } })()",
-      ),
-    );
-    const page = (await fp.page.evaluate(LOOK)) as PageLook;
+    const ip = ipOf(await pageCall(fp.page, "doc.jsonBody"));
+    const page: PageLook = await pageCall(fp.page, "probe.look");
     return {
       ip: ip && { ...ip, ip: maskIp(ip.ip) },
       page: { ...page, webrtc: page.webrtc.map(maskIp) },

@@ -12,6 +12,7 @@
  */
 import { perplexitySignedIn } from "../../auth/sites.js";
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 
 export const PERPLEXITY = "https://www.perplexity.ai";
 const LAND_MS = 15_000;
@@ -38,26 +39,6 @@ export interface Asked {
   /** The thread's page (private to the account). */
   thread: string;
 }
-
-/** The answer's text, chips cut out; "" until it starts. */
-export const ANSWER_SCRIPT = `(() => {
-  const p = document.querySelector("main .prose");
-  if (!p) return "";
-  const c = p.cloneNode(true);
-  c.querySelectorAll("[data-pplx-citation], .citation, button, svg, img").forEach((e) => e.remove());
-  c.style.cssText = "position:fixed;left:-99999px;top:0;width:800px";
-  document.body.appendChild(c);
-  const t = c.innerText;
-  c.remove();
-  return t.split("\\n").map((l) => l.replace(/[ \\t]+$/, "")).join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
-})()`;
-
-/** Each source card's four lines: site, url, title, snippet. */
-export const SOURCES_SCRIPT = `(() => {
-  const panel = document.querySelector("[role=tabpanel][id$=content-sources]");
-  if (!panel) return [];
-  return [...panel.querySelectorAll("a[href^=http]")].map((a) => [a.href, ...a.innerText.split("\\n").map((s) => s.trim()).filter(Boolean)]);
-})()`;
 
 /**
  * A card's title without the breadcrumb Perplexity glues on the front
@@ -136,7 +117,7 @@ async function answered(fp: FlowPage): Promise<string> {
   let last = "";
   for (let t = 0; t < ANSWER_MS; t += SETTLE_MS) {
     await fp.wait(SETTLE_MS);
-    const now = await fp.page.evaluate<string>(ANSWER_SCRIPT);
+    const now = await pageCall(fp.page, "answers.perplexityAnswer");
     if (now && now === last) return now;
     last = now;
   }
@@ -158,7 +139,7 @@ export const perplexityAsk = defineFlow<AskInput, Asked>({
     let cards: string[][] = [];
     for (let t = 0; t < SOURCES_MS && !cards.length; t += 500) {
       await fp.wait(500);
-      cards = await fp.page.evaluate<string[][]>(SOURCES_SCRIPT);
+      cards = await pageCall(fp.page, "answers.perplexitySources");
     }
     return { query: input.q, text, sources: sourcesOf(cards), thread };
   },

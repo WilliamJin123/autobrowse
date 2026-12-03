@@ -31,25 +31,9 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
 import { pageFetch } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 
 const LEARN = "https://learn.uwaterloo.ca";
-
-/** The little of the DOM these page scripts touch; the project compiles without lib dom. */
-interface El {
-  id: string;
-  tagName: string;
-  type?: string;
-  checked?: boolean;
-  textContent: string | null;
-  getAttribute(name: string): string | null;
-  querySelector(sel: string): El | null;
-  querySelectorAll(sel: string): Iterable<El>;
-  closest(sel: string): El | null;
-  click(): void;
-}
-declare const document: El & {
-  createElement(tag: "template"): { innerHTML: string; content: El };
-};
 
 const LE = "/d2l/api/le/1.67";
 /** The quiz's question page: a frame inside the attempt's frame. */
@@ -72,21 +56,9 @@ async function valence<T>(fp: FlowPage, path: string): Promise<T> {
 async function listRows(fp: FlowPage, url: string): Promise<{ name: string; cells: string[] }[]> {
   await fp.open(url);
   await fp.has({ css: "table tr" }, PAGE_MS);
-  return fp.page
-    .evaluate(() =>
-      [...document.querySelectorAll("table tr")].flatMap((tr) => {
-        const cells = [...tr.querySelectorAll(":scope > td, :scope > th")];
-        const first = cells[0];
-        const title = first?.querySelector("strong, a, label");
-        // Section and column headers have no second cell or are `th scope=col`.
-        if (!first || cells.length < 2 || !title || first.getAttribute("scope") === "col")
-          return [];
-        return [
-          { name: title.textContent ?? "", cells: cells.slice(1).map((c) => c.textContent ?? "") },
-        ];
-      }),
-    )
-    .then((rows) => rows.map((r) => ({ name: squash(r.name), cells: r.cells.map(squash) })));
+  return pageCall(fp.page, "learn.listRows").then((rows) =>
+    rows.map((r) => ({ name: squash(r.name), cells: r.cells.map(squash) })),
+  );
 }
 
 export interface Quiz {
@@ -138,11 +110,7 @@ export const learnQuizReview = defineFlow<{ ou: number; qi: number }, Attempt[]>
   async run(fp, { ou, qi }) {
     await fp.open(`${LEARN}/d2l/lms/quizzing/user/quiz_submissions.d2l?qi=${qi}&ou=${ou}`);
     await fp.has({ css: "a[href*=quiz_submissions_attempt]" }, PAGE_MS);
-    const links = await fp.page.evaluate(() =>
-      [...document.querySelectorAll("a[href*=quiz_submissions_attempt]")].map(
-        (a) => a.getAttribute("href") ?? "",
-      ),
-    );
+    const links = await pageCall(fp.page, "doc.hrefs", "a[href*=quiz_submissions_attempt]");
     const out: Attempt[] = [];
     for (const href of links) {
       const ai = Number(href.match(/[?&]ai=(\d+)/)?.[1]);
@@ -179,27 +147,6 @@ export interface AttemptInput {
  * option's text is a `d2l-html-block`, drawn in a shadow root from its `html`
  * attribute, so the light DOM has no text.
  */
-function optionsOf(body: El, question: number) {
-  const all = [...body.querySelectorAll("h2, fieldset")];
-  const at = all.findIndex(
-    (e) =>
-      e.tagName === "H2" && new RegExp(`^\\s*Question ${question}\\b`).test(e.textContent ?? ""),
-  );
-  const set = at < 0 ? undefined : all.slice(at + 1).find((e) => e.tagName === "FIELDSET");
-  if (!set) return null;
-  return [...set.querySelectorAll("input[type=radio], input[type=checkbox]")].map((i) => {
-    const block = i.closest("tr")?.querySelector("d2l-html-block");
-    const html = document.createElement("template");
-    html.innerHTML = block?.getAttribute("html") ?? "";
-    return {
-      id: i.id,
-      type: i.type ?? "",
-      checked: !!i.checked,
-      text: html.content.textContent ?? "",
-    };
-  });
-}
-
 /** Answer a quiz by option text, check each answer took, and with `submit` end the attempt. */
 export const learnQuizAttempt = defineFlow<
   AttemptInput,
@@ -220,8 +167,7 @@ export const learnQuizAttempt = defineFlow<
       .locator("fieldset")
       .first()
       .waitFor({ timeout: PAGE_MS });
-    const read = (q: number) =>
-      body.evaluate(optionsOf as (b: unknown, q: number) => ReturnType<typeof optionsOf>, q);
+    const read = (q: number) => pageCall(body, "learn.options", q);
     for (const a of input.answers) {
       const options = await read(a.question);
       if (!options?.length)
@@ -248,14 +194,7 @@ export const learnQuizAttempt = defineFlow<
     }
     if (!input.submit) return { submitted: false, attempt: null };
     // LEARN submits blank questions without a stop, so this flow stops first.
-    const blank = await body.evaluate(
-      (b) =>
-        [...(b as unknown as El).querySelectorAll("fieldset")].filter(
-          (f) =>
-            f.querySelector("input[type=radio], input[type=checkbox]") &&
-            !f.querySelector("input:checked"),
-        ).length,
-    );
+    const blank = await pageCall(body, "learn.blanks");
     if (blank) return fp.human(`${blank} question(s) have no answer; not submitted`);
     const submit: Hints = { role: "button", name: "Submit Quiz", frame: QUIZ_FRAME };
     await fp.act({ kind: "click" }, submit, { goal: "go to the submit confirmation" });

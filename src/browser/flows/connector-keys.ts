@@ -15,19 +15,9 @@
  */
 import type { SecretSink } from "../../deps/sink.js";
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 
 // The in-page function below runs in the browser; this module compiles without the DOM lib.
-interface Field {
-  textContent: string | null;
-  htmlFor?: string;
-  value?: string;
-  parentElement: { querySelector(sel: string): Field | null } | null;
-}
-declare const document: {
-  querySelectorAll(sel: string): Iterable<Field>;
-  getElementById(id: string): Field | null;
-};
-
 export const CONNECTOR_KEYS = {
   hubspot: ["CONNECTOR_HUBSPOT_ID", "CONNECTOR_HUBSPOT_SECRET"],
   quickbooks: ["CONNECTOR_QUICKBOOKS_ID", "CONNECTOR_QUICKBOOKS_SECRET"],
@@ -132,17 +122,7 @@ export const jobberConnectorKeys = defineFlow<ConnectorKeysInput, { kept: string
     await fp.open(input.url);
     // The value inputs carry floating labels and generated ids: read the one after each label.
     const after = (label: string) =>
-      fp.page
-        .evaluate((l) => {
-          const lab = [...document.querySelectorAll("label")].find(
-            (x) => x.textContent?.trim().toLowerCase() === l,
-          );
-          const box =
-            (lab?.htmlFor ? document.getElementById(lab.htmlFor) : null) ??
-            lab?.parentElement?.querySelector("input,textarea");
-          return box?.value ?? "";
-        }, label.toLowerCase())
-        .catch(() => "");
+      pageCall(fp.page, "doc.valueByLabel", label.toLowerCase()).catch(() => "");
     let id = "";
     let secret = "";
     for (let i = 0; i < 10 && !(id && secret); i++) {

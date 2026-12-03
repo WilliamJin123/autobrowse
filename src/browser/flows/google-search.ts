@@ -18,6 +18,7 @@
 import { apply, type FacetInput } from "../../sites/facets/core.js";
 import { GOOGLE_SEARCH } from "../../sites/facets/sets.js";
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 
 export const GOOGLE = "https://www.google.com";
 const RESULTS_MS = 15_000;
@@ -91,88 +92,6 @@ export interface RawSerp {
   ads: Array<{ title: string; href: string; shown: string | null }>;
   questions: string[];
 }
-
-/**
- * Runs in the page. A string, not a function: the project compiles without
- * lib dom. Finds the Overview by its heading and widens to the block around
- * it; reads it in a rendered offscreen copy so `innerText` keeps the lines.
- */
-export const SERP_SCRIPT = `(() => {
-  const clean = (s) => (s || "").replace(/[ \\t\\u00a0]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
-  const heading = [...document.querySelectorAll("h1,h2,h3,strong,span,div")]
-    .find((e) => e.children.length === 0 && /^AI Overview$/.test(e.textContent.trim()));
-  let root = heading;
-  while (root && root.innerText.length < 200) root = root.parentElement;
-  while (root && root.parentElement && root.parentElement.innerText.length <= root.innerText.length * 1.05
-    && !root.parentElement.querySelector("a h3")) root = root.parentElement;
-  let overview = null;
-  if (root) {
-    const CARD = /(\\.?\\s*Opens in new tab\\.?|, Video, watch on YouTube)$/;
-    const cards = [...root.querySelectorAll("a[aria-label]")].filter((a) => CARD.test(a.getAttribute("aria-label")));
-    const seen = new Set();
-    const sources = [];
-    for (const a of cards) {
-      const title = a.getAttribute("aria-label").replace(CARD, "").trim();
-      const href = a.getAttribute("href") || "";
-      // Google's own help ("Learn more about AI Mode") is not a source.
-      const own = /^https?:\\/\\/[^/]*google\\./.test(href) && !/\\/(goto|url)\\?/.test(href);
-      if (!title || own || seen.has(title)) continue;
-      seen.add(title);
-      sources.push({ title, href });
-    }
-    const copy = root.cloneNode(true);
-    copy.style.cssText = "position:absolute;left:-99999px;top:0;width:700px";
-    for (const a of copy.querySelectorAll("a[aria-label]")) {
-      if (CARD.test(a.getAttribute("aria-label"))) (a.closest("li") || a).remove();
-      else a.remove(); // a citation chip: the site's name
-    }
-    // An entity link inside the answer ("Frontal AI") keeps its words.
-    for (const e of copy.querySelectorAll("[role=button], button, svg, img, style, script")) e.remove();
-    document.body.appendChild(copy);
-    const lines = copy.innerText.split("\\n").map((l) => l.trim())
-      .filter((l) => l && !/^(AI Overview|Show (all|more|less)|About this response|·|\\+\\d+|AI responses may include mistakes\\.?.*)$/.test(l));
-    copy.remove();
-    overview = { text: clean(lines.join("\\n")), sources };
-  }
-  const results = [];
-  const hrefs = new Set();
-  for (const h of document.querySelectorAll("#rso a h3, #search a h3")) {
-    if (root && root.contains(h)) continue;
-    const a = h.closest("a");
-    const href = a && a.getAttribute("href");
-    if (!href || hrefs.has(href)) continue;
-    hrefs.add(href);
-    const box = h.closest("[data-hveid]") || a.parentElement;
-    const title = clean(h.innerText);
-    const cite = box.querySelector("cite");
-    const lead = box.querySelector("[data-sncf='1'], .VwiC3b");
-    let snippet = lead ? lead.innerText : null;
-    if (!snippet) {
-      const blocks = [...box.querySelectorAll("div, span")].filter((e) => !e.querySelector("div") && !e.closest("a"));
-      snippet = blocks.map((e) => e.innerText).filter((t) => t && !t.includes(title)).sort((x, y) => y.length - x.length)[0] || null;
-    }
-    const dated = snippet && snippet.match(/^([A-Z][a-z]{2} \\d{1,2}, \\d{4}|\\d+ (?:hours?|days?|weeks?) ago) — /);
-    results.push({
-      title,
-      href,
-      site: clean(box.querySelector(".VuuXrf") && box.querySelector(".VuuXrf").innerText) || null,
-      shown: cite ? clean(cite.innerText) : null,
-      snippet: snippet ? clean(dated ? snippet.slice(dated[0].length) : snippet).replace(/\\s*Read more$/, "") : null,
-      date: dated ? dated[1] : null,
-    });
-  }
-  const ads = [...document.querySelectorAll("[data-text-ad]")].map((ad) => {
-    const a = ad.querySelector("a[data-pcu], a[href]");
-    const pcu = a && a.getAttribute("data-pcu");
-    return {
-      title: clean((ad.querySelector("[role=heading]") || ad).innerText.split("\\n")[0]),
-      href: pcu ? pcu.split(",")[0] : (a && a.getAttribute("href")) || "",
-      shown: clean(ad.querySelector("cite") && ad.querySelector("cite").innerText) || null,
-    };
-  });
-  const questions = [...new Set([...document.querySelectorAll("[data-q]")].map((e) => clean(e.getAttribute("data-q"))))].filter(Boolean);
-  return { overview, results, ads, questions };
-})()`;
 
 /** The search URL for one page of results. */
 export function searchUrl(i: SearchInput, page = 0): string {
@@ -268,21 +187,18 @@ export async function serpOf(
  * looser query's results (quotes dropped), not answers to the one asked.
  * Whole lines only, so a snippet quoting the phrase does not count.
  */
-const NO_MATCH = /^(Your search - .+ - did not match any documents\.|No results found for .+\.)$/m;
+export const NO_MATCH =
+  /^(Your search - .+ - did not match any documents\.|No results found for .+\.)$/m;
 
 export const noMatch = (pageText: string): boolean => NO_MATCH.test(pageText);
-
-/** In the page: "none" for Google's no-match page, "results" once the results column is in, else null. */
-export const LANDED_SCRIPT = `(() => {
-  const text = document.body ? document.body.innerText : "";
-  if (${NO_MATCH}.test(text)) return "none";
-  return document.querySelector("#search, #rso") ? "results" : null;
-})()`;
 
 /** What the page settled into within `RESULTS_MS`: null when neither (a block, a wall, a slow load). */
 async function landed(fp: FlowPage): Promise<"results" | "none" | null> {
   for (let t = 0; t < RESULTS_MS; t += SETTLE_MS) {
-    const got = await fp.page.evaluate<"results" | "none" | null>(LANDED_SCRIPT);
+    const got = await pageCall(fp.page, "google.landed", {
+      noMatch: NO_MATCH.source,
+      flags: NO_MATCH.flags,
+    });
     if (got) return got;
     await fp.wait(SETTLE_MS);
   }
@@ -312,16 +228,7 @@ async function pastSorry(fp: FlowPage, url: string): Promise<void> {
 
 /** "Show more" inside the Overview, if it is folded; then let it settle. */
 async function unfoldOverview(fp: FlowPage): Promise<void> {
-  const clicked = await fp.page.evaluate<boolean>(`(() => {
-    const heading = [...document.querySelectorAll("h1,h2,h3,strong,span,div")]
-      .find((e) => e.children.length === 0 && /^AI Overview$/.test(e.textContent.trim()));
-    let root = heading;
-    while (root && root.innerText.length < 200) root = root.parentElement;
-    const more = root && [...root.querySelectorAll("[role=button], button")]
-      .find((b) => b.innerText.trim() === "Show more" && b.getAttribute("aria-expanded") !== "true");
-    if (more) more.click();
-    return Boolean(more);
-  })()`);
+  const clicked = await pageCall(fp.page, "google.unfoldOverview");
   if (clicked) await fp.wait(SETTLE_MS);
 }
 
@@ -339,17 +246,17 @@ async function readPage(fp: FlowPage, url: string, overview: boolean): Promise<R
   if (got === "none") return NOTHING;
   if (got === null) throw new Error(`google: no results page at ${fp.url()}`);
   if (!overview || !(await fp.has({ text: "AI Overview" }, OVERVIEW_MS)))
-    return fp.page.evaluate<RawSerp>(SERP_SCRIPT);
+    return pageCall(fp.page, "google.serp");
   await unfoldOverview(fp);
   return settled(fp);
 }
 
 /** Reads until the Overview's source cards are in and its answer stops growing, or `OVERVIEW_MS` passes. */
 async function settled(fp: FlowPage): Promise<RawSerp> {
-  let last = await fp.page.evaluate<RawSerp>(SERP_SCRIPT);
+  let last: RawSerp = await pageCall(fp.page, "google.serp");
   for (let t = 0; t < OVERVIEW_MS; t += SETTLE_MS) {
     await fp.wait(SETTLE_MS);
-    const now = await fp.page.evaluate<RawSerp>(SERP_SCRIPT);
+    const now = await pageCall(fp.page, "google.serp");
     const same = now.overview?.text.length === last.overview?.text.length;
     last = now;
     if (same && now.overview?.sources.length) break;

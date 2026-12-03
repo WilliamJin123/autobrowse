@@ -15,6 +15,7 @@
  * as `"<review id>",["0x…:0x…",null,<created µs>,<updated µs>`, so the flow keeps those.
  */
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { MAPS } from "./google-place.js";
 
 const LAND_MS = 15_000;
@@ -182,51 +183,6 @@ export function reviewsOf(
   });
 }
 
-/** The reviews shown: the outer `[data-review-id]` blocks only. */
-export const REVIEWS_SCRIPT = `(() => [...document.querySelectorAll("[data-review-id]")]
-  .filter((e) => !e.parentElement.closest("[data-review-id]"))
-  .map((e) => {
-    const own = e.querySelector(".CDe7pd");
-    const words = [...e.querySelectorAll(".wiI7pd")].find((w) => !own || !own.contains(w));
-    const name = e.querySelector(".d4r55");
-    const link = e.querySelector("button[data-href*='/maps/contrib/']");
-    const stars = e.querySelector("[role=img][aria-label*='star']");
-    const score = e.querySelector(".fzvQIb");
-    const ago = e.querySelector(".rsqaWe") || e.querySelector(".xRkPPb");
-    const said = own && own.querySelector(".wiI7pd");
-    return {
-      id: e.getAttribute("data-review-id") || "",
-      author: (name && name.textContent) || e.getAttribute("aria-label") || "",
-      authorUrl: link ? link.getAttribute("data-href") : null,
-      starsLabel: stars ? stars.getAttribute("aria-label") : score ? score.textContent : null,
-      text: words ? words.innerText : "",
-      ago: ago ? ago.textContent : "",
-      reply: said ? { text: said.innerText, ago: (own.querySelector(".DZSIDd") || {}).textContent || "" } : null,
-    };
-  }))()`;
-
-/** Press every "More" still shown; how many were pressed. */
-const MORE_SCRIPT = `(() => {
-  const b = [...document.querySelectorAll("[data-review-id] button[aria-label='See more'][aria-expanded='false']")];
-  b.forEach((x) => x.click());
-  return b.length;
-})()`;
-
-/** Scroll the list's own pane to its end; the count of reviews shown. */
-const SCROLL_SCRIPT = `(() => {
-  const first = document.querySelector("[data-review-id]");
-  let p = first && first.parentElement;
-  while (p && !(p.scrollHeight > p.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
-  if (p) p.scrollTop = p.scrollHeight;
-  return [...document.querySelectorAll("[data-review-id]")].filter((e) => !e.parentElement.closest("[data-review-id]")).length;
-})()`;
-
-const SHOWN_SCRIPT = `(() => ({
-  name: [...document.querySelectorAll("h1")].map((e) => e.textContent.trim()).find(Boolean) || null,
-  tabs: [...document.querySelectorAll("[role=tab]")].map((e) => e.textContent.trim()),
-  signedOut: !!document.querySelector("a[href*='accounts.google.com/ServiceLogin']"),
-}))()`;
-
 interface Shown {
   name: string | null;
   tabs: string[];
@@ -236,17 +192,14 @@ interface Shown {
 async function landed(fp: FlowPage): Promise<Shown> {
   let s: Shown = { name: null, tabs: [], signedOut: false };
   for (let t = 0; t < LAND_MS; t += SETTLE_MS) {
-    s = await fp.page.evaluate<Shown>(SHOWN_SCRIPT);
+    s = await pageCall(fp.page, "google.reviewsShown");
     if (s.name && s.tabs.length) return s;
     await fp.wait(SETTLE_MS);
   }
   return s;
 }
 
-const shownCount = (fp: FlowPage) =>
-  fp.page.evaluate<number>(
-    `[...document.querySelectorAll("[data-review-id]")].filter((e) => !e.parentElement.closest("[data-review-id]")).length`,
-  );
+const shownCount = (fp: FlowPage) => pageCall(fp.page, "google.reviewCount");
 
 export const googleReviews = defineFlow<ReviewsInput, PlaceReviews>({
   site: "google",
@@ -303,16 +256,16 @@ export const googleReviews = defineFlow<ReviewsInput, PlaceReviews>({
     }
     let count = await shownCount(fp);
     for (let still = 0; count < limit && still < STILL_ROUNDS; ) {
-      const next = await fp.page.evaluate<number>(SCROLL_SCRIPT);
+      const next = await pageCall(fp.page, "google.reviewsScroll");
       await fp.wait(SETTLE_MS * 2);
       still = next > count ? 0 : still + 1;
       count = next;
     }
     for (let i = 0; i < MORE_ROUNDS; i++) {
-      if (!(await fp.page.evaluate<number>(MORE_SCRIPT))) break;
+      if (!(await pageCall(fp.page, "google.reviewsMore"))) break;
       await fp.wait(SETTLE_MS / 2);
     }
-    const raw = await fp.page.evaluate<RawReview[]>(REVIEWS_SCRIPT);
+    const raw: RawReview[] = await pageCall(fp.page, "google.reviews");
     return { ...none, reviews: reviewsOf(raw, bodies, limit, new Date()) };
   },
 });

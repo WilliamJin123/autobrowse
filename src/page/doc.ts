@@ -156,3 +156,23 @@ export function view(): {
 export function href(): string {
   return location.href;
 }
+
+/** The value of the field a `<label>` names (by `for`, else the next box in its parent); "" when none. */
+export function valueByLabel(label: string): string {
+  const lab = [...document.querySelectorAll("label")].find(
+    (x) => x.textContent?.trim().toLowerCase() === label,
+  );
+  const box =
+    (lab?.htmlFor ? document.getElementById(lab.htmlFor) : null) ??
+    lab?.parentElement?.querySelector("input,textarea");
+  return (box as HTMLInputElement | null | undefined)?.value ?? "";
+}
+
+/** The page's text parsed as JSON (a JSON endpoint opened as a page); null when it is not. */
+export function jsonBody(): unknown {
+  try {
+    return JSON.parse(document.body.innerText) as unknown;
+  } catch {
+    return null;
+  }
+}

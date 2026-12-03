@@ -1,15 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { type Browser, chromium } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   GOOGLE,
-  LANDED_SCRIPT,
+  NO_MATCH as NO_MATCH_LINES,
   noMatch,
   type RawSerp,
   redirectTarget,
-  SERP_SCRIPT,
   searchUrl,
   serpOf,
   targetOf,
 } from "../src/browser/flows/google-search.js";
+import { pageCall } from "../src/browser/page-world.js";
 
 /** A resolver that answers from a table and records what it was asked. */
 function resolverOf(table: Record<string, string | null>) {
@@ -268,12 +269,24 @@ describe("google no-match page", () => {
     'No results found for site:linkedin.com/in "Zzqxv Qqvbrt" Nonexistcorpzz.',
     "Results for site:linkedin.com/in Zzqxv Qqvbrt Nonexistcorpzz (without quotes):",
   ].join("\n");
-  /** The script against a stand-in document. */
-  const landing = (text: string, column: boolean) =>
-    new Function("document", `return ${LANDED_SCRIPT}`)({
-      body: { innerText: text },
-      querySelector: () => (column ? {} : null),
-    });
+  /** The page function on a page holding `text`, with or without a results column. */
+  let browser: Browser;
+  beforeAll(async () => {
+    browser = await chromium.launch();
+  });
+  afterAll(() => browser.close());
+  const landing = async (text: string, column: boolean) => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent(`<pre>${text}</pre>${column ? "<div id=rso></div>" : ""}`);
+      return await pageCall(page, "google.landed", {
+        noMatch: NO_MATCH_LINES.source,
+        flags: NO_MATCH_LINES.flags,
+      });
+    } finally {
+      await page.close();
+    }
+  };
 
   it("knows Google's two no-match lines, whole lines only", () => {
     expect(noMatch(miss)).toBe(true);
@@ -283,16 +296,10 @@ describe("google no-match page", () => {
     );
   });
 
-  it("no match wins over an empty results column; a real page is results; nothing yet is null", () => {
-    expect(landing(miss, true)).toBe("none");
-    expect(landing(miss, false)).toBe("none");
-    expect(landing("Acme Recruiting - Toronto", true)).toBe("results");
-    expect(landing("Our systems have detected unusual traffic", false)).toBeNull();
-  });
-});
-
-describe("google page script", () => {
-  it("parses as an expression", () => {
-    expect(() => new Function(`return ${SERP_SCRIPT}`)).not.toThrow();
+  it("no match wins over an empty results column; a real page is results; nothing yet is null", async () => {
+    expect(await landing(miss, true)).toBe("none");
+    expect(await landing(miss, false)).toBe("none");
+    expect(await landing("Acme Recruiting - Toronto", true)).toBe("results");
+    expect(await landing("Our systems have detected unusual traffic", false)).toBeNull();
   });
 });

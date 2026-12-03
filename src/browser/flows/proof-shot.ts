@@ -11,6 +11,7 @@
  */
 import type { Page } from "playwright";
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 
 const LAND_MS = 12_000;
 const SETTLE_MS = 800;
@@ -96,75 +97,9 @@ export interface Found {
   page: { w: number; h: number };
 }
 
-/** Run in the page with `[ref, snippet]`: the comment's box, the title's box, in page pixels. */
-export const FIND_SCRIPT = `(([ref, snippet]) => {
-  const at = (el) => {
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return r.width && r.height ? { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } : null;
-  };
-  const union = (bs) => {
-    const ok = bs.filter(Boolean);
-    if (!ok.length) return null;
-    const x = Math.min(...ok.map((b) => b.x)), y = Math.min(...ok.map((b) => b.y));
-    const r = Math.max(...ok.map((b) => b.x + b.w)), bt = Math.max(...ok.map((b) => b.y + b.h));
-    return { x, y, w: r - x, h: bt - y };
-  };
-  const fold = (s) => (s || "").replace(/\\s+/g, " ").trim();
-  let el = null, box = null;
-  if (ref) {
-    const old = document.getElementById("thing_" + ref);
-    if (old) { el = old.querySelector(":scope > .entry") || old; box = at(el); }
-    const sh = !el && document.querySelector('shreddit-comment[thingid="' + ref + '"]');
-    if (sh) {
-      el = sh;
-      const parts = [...sh.children].filter((k) => /^(commentMeta|comment|commentAvatar)$/.test(k.getAttribute("slot") || ""));
-      box = union(parts.map(at)) || at(sh);
-    }
-  }
-  if (!el && snippet) {
-    let best = null;
-    for (const c of document.querySelectorAll("p, span, div, article, li, section")) {
-      const t = fold(c.innerText).toLowerCase();
-      if (t.length < snippet.length || !t.includes(snippet)) continue;
-      if (!best || t.length < best.len) best = { c, len: t.length };
-    }
-    if (best) {
-      el = best.c.closest('article, li, [class*="comment" i]') || best.c;
-      box = at(el) || at(best.c);
-    }
-  }
-  const t = document.querySelector('#siteTable .thing.link a.title, shreddit-post h1, h1[slot="title"], [slot="title"], [data-test-id="main-feed-activity-card__commentary"], h1');
-  const page = { w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight };
-  return {
-    comment: box,
-    title: at(t),
-    titleText: fold(t ? t.innerText : document.title).slice(0, 300) || null,
-    text: el ? fold(el.innerText).slice(0, 500) : null,
-    page,
-  };
-})`;
-
-/** Sign-in sheets and cookie bars over the page: hidden so the shot shows what is under them. */
-const UNCOVER = `(() => {
-  const vw = innerWidth, vh = innerHeight;
-  for (const el of document.querySelectorAll("body *")) {
-    const s = getComputedStyle(el);
-    if (s.position !== "fixed" && s.position !== "sticky") continue;
-    const r = el.getBoundingClientRect();
-    if (r.width * r.height > vw * vh * 0.2 || /modal|consent|cookie|sign-in|signin|banner/i.test(el.className + " " + el.id))
-      el.style.setProperty("display", "none", "important");
-  }
-  document.documentElement.style.setProperty("overflow", "auto", "important");
-  document.body.style.setProperty("overflow", "auto", "important");
-})()`;
-
-/**
- * The comment's and title's boxes on the page as it is now. A string is evaluated as an
- * expression, never called with an argument, so the script is called in place.
- */
-export const findOn = (page: Pick<Page, "evaluate">, ref: string | null, snippet: string | null) =>
-  page.evaluate<Found>(`${FIND_SCRIPT}(${JSON.stringify([ref, snippet])})`);
+/** The comment's and title's boxes on the page as it is now. */
+export const findOn = (page: Page, ref: string | null, snippet: string | null): Promise<Found> =>
+  pageCall(page, "proof.find", { ref, snippet });
 
 async function find(fp: FlowPage, ref: string | null, snippet: string | null): Promise<Found> {
   const run = () => findOn(fp.page, ref, snippet);
@@ -191,7 +126,7 @@ export const proofShot = defineFlow<ShotInput, ProofShot>({
     const found = WALL.test(new URL(landed).pathname)
       ? { comment: null, title: null, titleText: null, text: null, page: { w: 0, h: 0 } }
       : await find(fp, ref, snippet);
-    await fp.page.evaluate(UNCOVER).catch(() => undefined);
+    await pageCall(fp.page, "proof.uncover").catch(() => undefined);
     const clip = found.comment ? clipOf(found.comment, found.title, found.page) : null;
     const shot = await (clip
       ? fp.page.screenshot({

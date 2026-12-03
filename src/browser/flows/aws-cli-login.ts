@@ -17,7 +17,7 @@
  * before the authorize URL, so its login wall signs in with stored credentials.
  */
 import { defineFlow, type FlowPage } from "../flow.js";
-import { inPage } from "../in-page.js";
+import { pageCall } from "../page-world.js";
 
 export interface AwsCliLoginInput {
   /** The URL `aws login --remote` printed. */
@@ -27,17 +27,6 @@ export interface AwsCliLoginInput {
 }
 
 // The in-page functions below run in the browser; this module compiles without the DOM lib.
-interface El {
-  childElementCount: number;
-  textContent: string | null;
-  parentElement: El | null;
-  onclick: unknown;
-  click(): void;
-  getAttribute(name: string): string | null;
-}
-declare const document: { querySelectorAll(sel: string): Iterable<El> };
-declare const navigator: { clipboard: { writeText(t: string): Promise<void> } };
-
 const CARD_MS = 60_000;
 const CODE_MS = 60_000;
 const COPY = { role: "button", name: "Copy verification code" } as const;
@@ -54,19 +43,7 @@ export const awsCliLogin = defineFlow<AwsCliLoginInput, { code: string }>({
         return fp.human(`AWS still says Bad Request at ${fp.url()} after fresh cookies`);
     }
     // The page's own click handler calls the clipboard: the shim must sit in its world.
-    const code = await inPage(fp.page, () => {
-      let captured = "";
-      navigator.clipboard.writeText = (t: string) => {
-        captured = t;
-        return Promise.resolve();
-      };
-      const button = [...document.querySelectorAll("button")].find((b) =>
-        /copy verification code/i.test(b.getAttribute("aria-label") ?? b.textContent ?? ""),
-      );
-      if (!button) throw new Error("no copy button");
-      button.click();
-      return captured;
-    });
+    const code = await pageCall(fp.page, "aws.copyCode");
     if (!code) return fp.human("the Copy button gave nothing");
     return { code };
   },
@@ -93,30 +70,7 @@ async function continueSession(
   }
   if (user && !(await fp.has(card, 5_000)))
     return fp.human(`no session card for ${user} on ${fp.url()}`);
-  await fp.page.evaluate((who: string | null) => {
-    const leaves = [...document.querySelectorAll("div, span")].filter(
-      (e) => e.childElementCount === 0 && e.textContent?.trim(),
-    );
-    // A card named its account id (2026-09-22); now (2026-09-23) just the user: the
-    // first leaf that is not page chrome (React handlers are not `onclick`, so text decides).
-    const leaf = who
-      ? leaves.find((e) => e.textContent?.trim() === who)
-      : (leaves.find((e) => /\b\d{4}-?\d{4}-?\d{4}\b/.test(e.textContent ?? "")) ??
-        leaves.find(
-          (e) =>
-            !/^(english|feedback|privacy|terms)$|new session/i.test(e.textContent?.trim() ?? ""),
-        ));
-    if (!leaf)
-      throw new Error(
-        `no session card among: ${leaves
-          .slice(0, 30)
-          .map((e) => (e.textContent ?? "").trim().replace(/\d/g, "#").slice(0, 40))
-          .join(" | ")}`,
-      );
-    let n: El | null = leaf;
-    while (n && !n.onclick) n = n.parentElement;
-    (n ?? leaf).click();
-  }, user ?? null);
+  await pageCall(fp.page, "aws.pickSession", user ?? null);
   // The code page, or AWS's 400 for a stale cookie: whichever shows first.
   const at = Date.now();
   while (Date.now() - at < CODE_MS) {

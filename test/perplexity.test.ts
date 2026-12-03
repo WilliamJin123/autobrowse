@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWER_SCRIPT,
   type Asked,
   askUrl,
   PERPLEXITY,
-  SOURCES_SCRIPT,
   sourcesOf,
   titleOf,
 } from "../src/browser/flows/perplexity-ask.js";
@@ -97,11 +95,6 @@ describe("perplexity source cards", () => {
 describe("perplexity ask flow", () => {
   it("asks by URL", () => {
     expect(askUrl("what is a b&c?")).toBe(`${PERPLEXITY}/search?q=what+is+a+b%26c%3F`);
-  });
-
-  it("page scripts parse as expressions", () => {
-    expect(() => new Function(`return ${ANSWER_SCRIPT}`)).not.toThrow();
-    expect(() => new Function(`return ${SOURCES_SCRIPT}`)).not.toThrow();
   });
 });
 

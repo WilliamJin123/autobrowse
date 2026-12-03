@@ -12,6 +12,7 @@
  * than half its words with the query's name (`nameFits`), so a near miss is no answer.
  */
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 
 export const MAPS = "https://www.google.com/maps";
 const LAND_MS = 15_000;
@@ -133,23 +134,10 @@ export function placeOf(q: string, url: string, raw: RawPlace, bodies: readonly 
   return none;
 }
 
-/** A place's page, a list of places, Maps saying it found nothing, or null while it loads. */
-export const PLACE_SCRIPT = `(() => {
-  const h1 = [...document.querySelectorAll("h1")].map((e) => e.textContent.trim()).find(Boolean) || null;
-  const addr = document.querySelector('[data-item-id="address"]');
-  const address = addr ? (addr.getAttribute("aria-label") || addr.textContent || "").replace(/^Address:\\s*/, "").trim() || null : null;
-  const links = [...document.querySelectorAll('a[href*="/maps/place/"]')]
-    .map((a) => ({ label: a.getAttribute("aria-label") || "", href: a.href }));
-  const feed = document.querySelector('[role="feed"]');
-  const missed = /can't find|did not match any/i.test(document.body.innerText.slice(0, 4000));
-  const kind = feed && links.length ? "list" : location.pathname.includes("/maps/place/") && h1 ? "place" : missed ? "none" : null;
-  return { kind, name: kind === "place" ? h1 : null, address: kind === "place" ? address : null, links };
-})()`;
-
 async function landed(fp: FlowPage): Promise<RawPlace> {
   let raw: RawPlace = { kind: null, name: null, address: null, links: [] };
   for (let t = 0; t < LAND_MS; t += SETTLE_MS) {
-    raw = await fp.page.evaluate<RawPlace>(PLACE_SCRIPT);
+    raw = await pageCall(fp.page, "google.place");
     if (raw.kind) return raw;
     await fp.wait(SETTLE_MS);
   }

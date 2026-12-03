@@ -8,6 +8,7 @@
  * From OpenCLI clis/chatgpt, clis/gemini @9bc5f5c (theirs drive a signed-in session).
  */
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { AccessRefused } from "../session.js";
 
 const ANSWER_MS = 120_000;
@@ -59,17 +60,12 @@ interface Read {
   wall: string | null;
 }
 
-const WALL = `(() => {
-  const d = [...document.querySelectorAll("[role=dialog]")].map((e) => e.innerText).find((t) => /log in|sign in|sign up|limit/i.test(t));
-  return d ? d.slice(0, 300) : null;
-})()`;
-
-/** Polls `probe` until the answer is done; a wall with no answer refuses. */
-async function answerOf(fp: FlowPage, engine: string, probe: string): Promise<Read> {
+/** Polls the engine's page reader until the answer is done; a wall with no answer refuses. */
+async function answerOf(fp: FlowPage, engine: "chatgpt" | "gemini"): Promise<Read> {
   let last: Read | null = null;
   for (let t = 0; t < ANSWER_MS; t += POLL_MS) {
     await fp.wait(POLL_MS);
-    const now = await fp.page.evaluate<Read>(probe).catch(() => null);
+    const now: Read | null = await pageCall(fp.page, `answers.${engine}`).catch(() => null);
     if (now?.done && now.text) return now;
     if (now?.wall && !now.text) {
       throw new AccessRefused(
@@ -90,18 +86,6 @@ async function answerOf(fp: FlowPage, engine: string, probe: string): Promise<Re
 
 export const CHATGPT = "https://chatgpt.com";
 
-const CHATGPT_ANSWER = `(() => {
-  const a = [...document.querySelectorAll("li[data-message-role=assistant]")].at(-1);
-  const wall = ${WALL};
-  if (!a) return { done: false, text: "", links: [], wall };
-  return {
-    done: a.hasAttribute("data-message-complete"),
-    text: a.innerText.trim(),
-    links: [...a.querySelectorAll("a[href^=http]")].map((l) => [l.href, l.innerText]),
-    wall,
-  };
-})()`;
-
 export const chatgptAsk = defineFlow<{ q: string; search?: boolean }, Answer>({
   site: "chatgpt",
   name: "ask",
@@ -111,7 +95,7 @@ export const chatgptAsk = defineFlow<{ q: string; search?: boolean }, Answer>({
     const p = new URLSearchParams({ q });
     if (search) p.set("hints", "search");
     await fp.open(`${CHATGPT}/?${p}`);
-    const got = await answerOf(fp, "chatgpt", CHATGPT_ANSWER);
+    const got = await answerOf(fp, "chatgpt");
     return {
       engine: "chatgpt",
       query: q,
@@ -126,20 +110,6 @@ export const chatgptAsk = defineFlow<{ q: string; search?: boolean }, Answer>({
 
 export const GEMINI = "https://gemini.google.com";
 
-const GEMINI_ANSWER = `(() => {
-  const r = [...document.querySelectorAll("model-response")].at(-1);
-  const wall = ${WALL};
-  const c = r?.querySelector("message-content") ?? r;
-  if (!c) return { done: false, text: "", links: [], wall };
-  const busy = !!document.querySelector("button[aria-label*=Stop i]");
-  return {
-    done: !busy,
-    text: c.innerText.trim(),
-    links: [...c.querySelectorAll("a[href^=http]")].map((l) => [l.href, l.innerText]),
-    wall,
-  };
-})()`;
-
 export const geminiAsk = defineFlow<{ q: string }, Answer>({
   site: "gemini",
   name: "ask",
@@ -153,7 +123,7 @@ export const geminiAsk = defineFlow<{ q: string }, Answer>({
     // the Stop button shows a beat after the send: a done answer must also hold still
     let prev = "";
     for (let i = 0; ; i++) {
-      const got = await answerOf(fp, "gemini", GEMINI_ANSWER);
+      const got = await answerOf(fp, "gemini");
       if (got.text === prev || i === 40)
         return {
           engine: "gemini",
