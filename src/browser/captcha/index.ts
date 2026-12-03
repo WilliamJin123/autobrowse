@@ -56,10 +56,23 @@ export interface Look {
   of: number;
 }
 
+/** Why a solve failed, for code to branch on: `none` nothing found, `no-eyes` a picture with no model that sees, `off` 0 attempts. */
+export type CaptchaFail = "none" | "no-eyes" | "unsolved" | "off";
+
 export type CaptchaOutcome = (
   | { solved: true; kind: CaptchaKind; vendor: CaptchaVendor; rounds: number }
-  | { solved: false; kind: CaptchaKind | null; vendor: CaptchaVendor | null; reason: string }
+  | {
+      solved: false;
+      kind: CaptchaKind | null;
+      vendor: CaptchaVendor | null;
+      reason: string;
+      code?: CaptchaFail;
+    }
 ) & { looks?: Look[] };
+
+/** The fail code; an outcome made without one (a fake, an old row) reads by its kind. */
+export const failCode = (o: CaptchaOutcome): CaptchaFail | null =>
+  o.solved ? null : (o.code ?? (o.kind ? "unsolved" : "none"));
 
 export interface SolveOptions {
   hands: Hands;
@@ -238,7 +251,13 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
     let now = await findCaptcha(page);
     if (!now) {
       if (!last)
-        return { solved: false, kind: null, vendor: null, reason: "no captcha on the page" };
+        return {
+          solved: false,
+          kind: null,
+          vendor: null,
+          reason: "no captcha on the page",
+          code: "none",
+        };
       // hCaptcha hides its frame between puzzles: gone counts only if it stays gone.
       await page.waitForTimeout(o.goneMs ?? 3_000);
       now = await findCaptcha(page);
@@ -250,6 +269,7 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
         solved: false,
         ...now,
         reason: `a ${now.kind} captcha needs eyes (a model that sees)`,
+        code: "no-eyes",
       };
     const panel = panelOf(eyes, o.lookMs ?? 20_000, (look) =>
       looks.push({ kind: (now as Captcha).kind, round, ...look }),
@@ -269,10 +289,15 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
     } catch (err) {
       // A model that cannot see, a part that moved: the person's, with the reason.
       const why = err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err);
-      return { solved: false, ...now, reason: why.slice(0, 160) };
+      return { solved: false, ...now, reason: why.slice(0, 160), code: "unsolved" };
     }
     if (done === "gave-up")
-      return { solved: false, ...now, reason: `the eyes could not read the ${now.kind}` };
+      return {
+        solved: false,
+        ...now,
+        reason: `the eyes could not read the ${now.kind}`,
+        code: "unsolved",
+      };
     if (done === "ticked") return { solved: true, ...now, rounds: round };
     await page.waitForTimeout(1_000);
   }
@@ -281,6 +306,7 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
     kind: last?.kind ?? null,
     vendor: last?.vendor ?? null,
     reason: `still there after ${rounds} rounds`,
+    code: "unsolved",
   };
 }
 

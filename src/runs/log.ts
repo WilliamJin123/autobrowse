@@ -32,6 +32,17 @@ import type { PageLook } from "../browser/screens.js";
 import type { Action } from "../recorder/types.js";
 
 /** How a run ended: the caller said (`done`), a `save` implied it, or the session just stopped. */
+
+/** A captcha on a command's row: `seen` a hint only; `solved` a solve ran. */
+export interface CaptchaRow {
+  seen?: "wall" | "widget";
+  solved?: boolean;
+  kind?: string | null;
+  vendor?: string | null;
+  code?: string;
+  wallStill?: boolean;
+  triesLeft: number;
+}
 export type RunOutcome = "achieved" | "failed" | "saved" | "closed" | "idle";
 
 /**
@@ -102,6 +113,8 @@ export type RunRow =
       typed?: { keys: number; plannedMs: number; ms: number };
       /** The Claude Code session that sent it, when not the one before. */
       session?: string;
+      /** A captcha this command saw or solved: the solve rate and why each failed. */
+      captcha?: CaptchaRow;
     }
   | {
       kind: "act";

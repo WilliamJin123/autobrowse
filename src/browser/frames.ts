@@ -97,8 +97,9 @@ const CAPTCHA_FRAME =
 
 /** The chain of a captcha widget in view (a checkbox a form wants ticked before submit), else null. */
 export async function captchaInView(page: Page): Promise<string | null> {
+  // reCAPTCHA v3 and invisible v2: a badge in the corner, nothing to tick
   for (const { frame, chain } of await visibleFrames(page.mainFrame(), null, 1, []))
-    if (CAPTCHA_FRAME.test(frame.url())) return chain;
+    if (CAPTCHA_FRAME.test(frame.url()) && !/[?&]size=invisible\b/.test(frame.url())) return chain;
   return null;
 }
 

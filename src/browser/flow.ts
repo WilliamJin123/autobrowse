@@ -781,6 +781,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               kind: null,
               vendor: null,
               reason: "captcha attempts are 0 (CAPTCHA_ATTEMPTS)",
+              code: "off",
             };
             for (let n = 1; n <= attempts; n++) {
               const t0 = Date.now();

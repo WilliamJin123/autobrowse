@@ -96,7 +96,7 @@ Look:
 - `{"cmd":"pages"}` / `{"cmd":"page","index":1}` or `"main"` — OAuth popups; back to main when the popup closes. A tab your command opened closes on `open` or `page main` (`closedTabs`): read it first.
 
 Act (journaled):
-- `{"cmd":"open","url":"https://…"}` — 400+ adds `status`. Answers `wall` (`kind`, `by`: `url` or `text`) if one is there. A captcha wall is solved once first (`captcha`), `wall` only if it stayed. The start page again with only `goal`, `note` or `url` since: no second load, `stayed: true` (`"reload":true` loads it). Later opens always load.
+- `{"cmd":"open","url":"https://…"}` — 400+ adds `status`. Answers `wall` (`kind`, `by`: `url` or `text`) if one is there. A captcha wall: one solve first, `wall` if it stayed. The start page again with only `goal`, `note` or `url` since: no second load, `stayed: true` (`"reload":true` loads it). Later opens always load.
 - `{"cmd":"click","hints":{"role":"button","name":"Create"},"goal":"…"}` — adds `tabs` (a tab it opened) or `invalid` (fields a submit was refused on).
 - `{"cmd":"fill","hints":{…},"value":"…"}`, `select`, `press` (`"key":"Enter"`); a date input takes `YYYY-MM-DD`; `hover` (a menu or a control that shows on hover, a tooltip to read), `upload` (`"files":["path"]` or a stored file, below).
 - `{"cmd":"type","text":"…"}`, `{"cmd":"key","key":"Escape"}` — into whatever is focused. `"speed":1.5` types that many times faster (0.5 to 3).
@@ -110,7 +110,8 @@ Act (journaled):
   - A label that holds another key, or an env name a vault key fills, is refused with no yes path: a new value there is `autobrowse creds key rotate <address>`, William's call.
   - The same two phases hold for `env set`, `env push`, `env pull`, `env rm`, `creds key add` and `site setup` (`--confirm`), and for a flow or workflow that mints a key (`"replace": true` in its input or plan).
 - `{"cmd":"seed"}` — a site offers an authenticator: open the step with its QR or setup key ("can't scan"); `seed` seals the seed into this site's login (a captured otpauth link first, then the page), never answering it. Then `place{secret:"<site>.code"}` types the code; later sign-ins need nobody. A login holding another seed asks first (`"confirm":true` only after William's yes).
-- `{"cmd":"captcha"}` — solves the page's captcha (a checkbox by a human click, a picture by a model, cropped in memory). Returns `{solved, kind, vendor, reason?}`. Never screenshot a captcha yourself.
+- `{"cmd":"captcha"}` — solves it: `{solved, triesLeft, code?, next?}`. Never screenshot one.
+- A reply that sees a captcha adds `captcha: {seen, next}`. Do `next`; a `widget` (on a form) just before submit.
 - Any command takes an `"id"` (1-80 of letters, digits, `. : _ -`). A resend with the same id gets the first answer (`repeat: true`) and never acts twice. Give a submit or a pay click an id. An answer with `outcome: "unknown"` means the act may have run: resend the same id, or look first.
 - `{"cmd":"wait","text":"Saved"}`: waits for one thing, then answers. Also `gone` (text leaves), `url` (URL holds it), `hints` (+`hidden`), `idle`, `download`; `timeout` ms (15 s, max 60 s). `ms`: a plain pause (max 10 s). Not journaled. A click that starts a download returns `downloads` with the saved file.
 - `{"cmd":"dialog"}` — the native dialogs seen (confirm, prompt, alert, leave page). Default: yes to alert and leave page, no to confirm and prompt. `{"cmd":"dialog","accept":true,"text":"…"}` answers the next confirm or prompt only; send it before the act. An act that opened one returns `dialogs`.
@@ -226,6 +227,6 @@ Repair rules (a heal runs them too):
 - Classify first. Only a control or extractor that no longer fits the page gets a patch.
 - Empty is not broken. A read that ran and found nothing: check the page by hand, change no code.
 - A sign-in, ban or 429: a person or a wait. Never patch around it.
-- A captcha: `await fp.captcha()` in the flow (as `open` does). Still unsolved: a person.
+- A captcha: `await fp.captcha()` in the flow; still unsolved: a person.
 - Never loosen a fixture (`expect.json`). Fix the flow until its output holds to it.
 - 3 rounds at most on one flow. Then report what you found.

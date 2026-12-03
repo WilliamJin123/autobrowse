@@ -36,6 +36,7 @@ import { credentialFor } from "../auth/login.js";
 import type { SecretValues } from "../auth/signup.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { articleText } from "../browser/article.js";
+import { type CaptchaOutcome, failCode } from "../browser/captcha/index.js";
 import { cardMask, cardShown } from "../browser/card-mask.js";
 import { cleanStrings } from "../browser/clean-text.js";
 import { CodeFailed, type CodeStore, planScope, runCode } from "../browser/code.js";
@@ -197,7 +198,7 @@ import {
 import { saveRecording } from "../recorder/store.js";
 import type { Action, LocatorHints, Recording } from "../recorder/types.js";
 import { type Capture, captureFor } from "../runs/capture.js";
-import { machine, type RunLog, type RunOutcome, runLog } from "../runs/log.js";
+import { type CaptchaRow, machine, type RunLog, type RunOutcome, runLog } from "../runs/log.js";
 import { missCause, targetOf } from "../runs/success.js";
 import { releasePort } from "../share/ports.js";
 import { accountIn, compiledDeps, platformOf } from "../workflows/compiled-deps.js";
@@ -322,6 +323,12 @@ function leanUrls(answer: unknown): unknown {
     ...(Array.isArray(a.done) ? { done: a.done.map(step) } : {}),
   };
 }
+
+/** Captcha solves a page gets (`open`'s own included) before it goes to a person. */
+const CAPTCHA_TRIES = 2;
+const TO_PERSON = "a person: say what the step is and wait";
+/** Commands that answer their own captcha: no second look after them. */
+const CAPTCHA_SELF = new Set<Command["cmd"]>(["open", "captcha", "flow"]);
 
 /** A wall for the agent: a sign-in wall names the site's `<site>-login` tool (the provider's on its products). */
 export function wallAnswer(wall: Wall | null, url: string): (Wall & { signIn?: string }) | null {
@@ -797,6 +804,8 @@ async function serve(
   let stepBoxes: Array<[number, number, number, number]> | null = null;
   /** The command's typing, planned against real time: for its run row. */
   let stepTyped: Typed | null = null;
+  /** The command's captcha: what it saw or solved, for its run row. */
+  let stepCaptcha: CaptchaRow | null = null;
   /** The screen last pictured (URL shape and landmarks): a new one takes a picture. */
   let lastScreen = "";
   /** The Claude Code session that last sent a command: rows name a change. */
@@ -920,10 +929,12 @@ async function serve(
     const pics = own ? stepPics : [];
     const boxes = own ? stepBoxes : null;
     const typed = own ? stepTyped : null;
+    const captchaRow = own ? stepCaptcha : null;
     if (own) {
       stepPics = [];
       stepBoxes = null;
       stepTyped = null;
+      stepCaptcha = null;
     }
     const h = history;
     if (!h || h.ended()) return;
@@ -964,6 +975,7 @@ async function serve(
           ...(pics.length ? { pics } : {}),
           ...(boxes ? { boxes } : {}),
           ...(typed ? { typed } : {}),
+          ...(captchaRow ? { captcha: captchaRow } : {}),
           ...(by ? { session: by } : {}),
         }),
       );
@@ -1542,16 +1554,8 @@ async function serve(
       contacts: { ...card.tell, ...(card.taxId ? { taxId: card.taxId } : {}) },
     };
     const billing = await fillBilling();
-    // A card form often holds a captcha (Instacart's Add Payment): its submit fails until ticked.
-    const captcha = await captchaInView(page).catch(() => null);
-    return {
-      ok: true,
-      secret: c.secret,
-      ...(billing.length ? { billing } : {}),
-      ...(captcha
-        ? { captcha: `a captcha is on this form: {"cmd":"captcha"} before you submit (${captcha})` }
-        : {}),
-    };
+    // A card form often holds a captcha (Instacart's Add Payment): `looked` names it after `place`.
+    return { ok: true, secret: c.secret, ...(billing.length ? { billing } : {}) };
   };
   /**
    * The bank's confirmation code (3-D Secure, often in an iframe on the bank's
@@ -1911,6 +1915,90 @@ async function serve(
     if (!accounts.length) return wall;
     return { ...wall, signIn, accounts };
   };
+  /** Solves tried per page (origin + path), `open`'s own try included. */
+  const captchaTries = new Map<string, number>();
+  const pageKey = (url: string) =>
+    URL.canParse(url) ? new URL(url).origin + new URL(url).pathname : url;
+  const triesLeft = (key = pageKey(page.url())) =>
+    Math.max(0, CAPTCHA_TRIES - (captchaTries.get(key) ?? 0));
+  const captchaNext = (left: number, code: string | null, widget: boolean) =>
+    code === "no-eyes"
+      ? `${TO_PERSON} (no model that sees: only checkboxes solve)`
+      : left
+        ? widget
+          ? '{"cmd":"captcha"} before you submit'
+          : '{"cmd":"captcha"}'
+        : TO_PERSON;
+  /**
+   * One solve, counted against the page. The flow note replays it only when it worked.
+   * Answers the outcome with `wallStill` (ticked, the wall's words stay), `triesLeft` and `next`.
+   */
+  const solveHere = async () => {
+    const key = pageKey(page.url());
+    captchaTries.set(key, (captchaTries.get(key) ?? 0) + 1);
+    const got: CaptchaOutcome = await fp.captcha();
+    page = fp.page;
+    if (got.solved) {
+      journal({ kind: "note", text: "solved a captcha here: `await fp.captcha()`" });
+      // Cloudflare reloads the page once the box is ticked
+      await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+    }
+    const wall = await looksLikeWall(page).catch(() => null);
+    const code = failCode(got);
+    const still = wall?.kind === "captcha";
+    const left = triesLeft(key);
+    stepCaptcha = {
+      solved: got.solved,
+      kind: got.kind,
+      vendor: got.vendor,
+      ...(code ? { code } : {}),
+      ...(still ? { wallStill: true } : {}),
+      triesLeft: left,
+    };
+    const answer = {
+      ...got,
+      ...(code ? { code } : {}),
+      ...(got.solved && still ? { wallStill: true } : {}),
+      triesLeft: left,
+      // nothing found and no wall words: the page is past it
+      ...((got.solved && !still) || (code === "none" && !still)
+        ? {}
+        : { next: captchaNext(left, code, false) }),
+    };
+    return { answer, wall };
+  };
+  /** After a load: a captcha wall solved once while tries are left, then the wall and any captcha still there. */
+  const wallAndCaptcha = async () => {
+    let wall = await looksLikeWall(page);
+    let solved: Awaited<ReturnType<typeof solveHere>>["answer"] | null = null;
+    if (wall?.kind === "captcha" && triesLeft() > 0) {
+      // the widget's frame comes after the wall's words: a solve before it finds nothing
+      await page.waitForLoadState("load", { timeout: 5_000 }).catch(() => undefined);
+      ({ answer: solved, wall } = await solveHere());
+    }
+    const captcha = solved ?? (await captchaSeen(wall));
+    return {
+      ...(captcha ? { captcha } : {}),
+      wall: await withAccounts(wallAnswer(wall, page.url())),
+    };
+  };
+  /** A captcha the page shows after a command: a wall (its words) or a widget (its frame), with what to do. */
+  const captchaSeen = async (known?: Wall | null) => {
+    const [wall, frame] = await Promise.all([
+      known === undefined ? looksLikeWall(page).catch(() => null) : known,
+      captchaInView(page).catch(() => null),
+    ]);
+    const seen = wall?.kind === "captcha" ? "wall" : frame ? "widget" : null;
+    if (!seen) return null;
+    const left = triesLeft();
+    stepCaptcha ??= { seen, triesLeft: left };
+    return {
+      seen,
+      ...(frame ? { frame } : {}),
+      triesLeft: left,
+      next: captchaNext(left, null, seen === "widget"),
+    };
+  };
   const looked = async (c: Command, wait: boolean) => {
     if (!LOOKS.has(c.cmd)) return { answer: await act(c, wait), rows: null };
     const before = await rows();
@@ -1934,9 +2022,14 @@ async function serve(
     const tabs = [...stepTabs]
       .filter((p) => !hadTabs.has(p) && !p.isClosed())
       .map((p) => ({ index: all.indexOf(p), url: p.url() }));
+    const captcha =
+      CAPTCHA_SELF.has(c.cmd) || (out && typeof out === "object" && "captcha" in out)
+        ? null
+        : await captchaSeen();
     return {
       answer: {
         ...(out as object),
+        ...(captcha ? { captcha } : {}),
         changed,
         ...(tabs.length ? { tabs } : {}),
         ...(opened.length ? { dialogs: opened } : {}),
@@ -2198,10 +2291,9 @@ async function serve(
       const g = run.gate;
       const account = accountIn(raw);
       // a guarded leg stopped at a sign-in: the wall, its login and accounts, as `open` answers
-      const wall =
-        status === "failed"
-          ? await withAccounts(wallAnswer(await looksLikeWall(page), page.url()))
-          : null;
+      const shown = status === "failed" ? await looksLikeWall(page).catch(() => null) : null;
+      const wall = shown ? await withAccounts(wallAnswer(shown, page.url())) : null;
+      const captcha = status === "failed" ? await captchaSeen(shown) : null;
       return JSON.parse(
         redactText(
           JSON.stringify({
@@ -2212,6 +2304,7 @@ async function serve(
             ...(account ? { account } : {}),
             ...(crossSite.size ? { otherSite: [...crossSite] } : {}),
             ...(wall ? { wall } : {}),
+            ...(captcha ? { captcha } : {}),
             url: page.url(),
           }),
         ),
@@ -2462,11 +2555,7 @@ async function serve(
         if (opts.allowHosts && !urlAllowed(c.url, opts.allowHosts)) throw outsideSession(c.url);
         // start.sh <site> <url> loaded it; a second load is a flash on a film. Later opens always load (a reopen re-reads a page).
         if (!c.reload && asLoaded && samePage(page.url(), c.url))
-          return {
-            url: page.url(),
-            stayed: true,
-            wall: await withAccounts(wallAnswer(await looksLikeWall(page), page.url())),
-          };
+          return { url: page.url(), stayed: true, ...(await wallAndCaptcha()) };
         // the main frame's last document answer: a 404 or 401 page reads like any other
         let status = 0;
         const onDoc = (r: Response) => {
@@ -2489,24 +2578,12 @@ async function serve(
         // `open` goes to the main page: the tabs earlier steps opened are behind it now.
         page = fp.page;
         const closedTabs = await closeStepTabs();
-        let wall = await looksLikeWall(page);
-        let captcha: Awaited<ReturnType<typeof fp.captcha>> | undefined;
-        if (wall?.kind === "captcha") {
-          captcha = await fp.captcha();
-          page = fp.page;
-          if (captcha.solved) {
-            journal({ kind: "note", text: "solved a captcha here: `await fp.captcha()`" });
-            // Cloudflare reloads the page once the box is ticked
-            await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
-          }
-          wall = await looksLikeWall(page);
-        }
+        const after = await wallAndCaptcha();
         return {
           url: page.url(),
           ...(status >= 400 ? { status } : {}),
           ...(closedTabs ? { closedTabs } : {}),
-          ...(captcha ? { captcha } : {}),
-          wall: await withAccounts(wallAnswer(wall, page.url())),
+          ...after,
         };
       }
       case "click": {
@@ -3059,12 +3136,8 @@ async function serve(
           next: `place {"secret":"${name}.code"} into the code box`,
         };
       }
-      case "captcha": {
-        const got = await fp.captcha();
-        page = fp.page;
-        journal({ kind: "note", text: "solved a captcha here: `await fp.captcha()`" });
-        return got;
-      }
+      case "captcha":
+        return (await solveHere()).answer;
       case "note":
         journal({ kind: "note", text: c.text });
         return { ok: true };
@@ -3299,6 +3372,11 @@ async function serve(
         const notes = overlay.takeNotes();
         // The browser went mid-act: the click or submit may have landed.
         const outcome = e.outcome ?? (LOOKS.has(parsed.cmd) && browserGone(err) ? "unknown" : null);
+        // an act that failed on a captcha: the click that "did nothing" behind a challenge
+        const captcha =
+          LOOKS.has(parsed.cmd) && !CAPTCHA_SELF.has(parsed.cmd) && !browserGone(err)
+            ? await captchaSeen().catch(() => null)
+            : null;
         const body = JSON.stringify(
           {
             error,
@@ -3306,6 +3384,7 @@ async function serve(
             retryable: e.retryable,
             ...(outcome ? { outcome } : {}),
             ...(notes.length ? { notes } : {}),
+            ...(captcha ? { captcha } : {}),
             url: shortUrl(page.url()),
             ...(err instanceof PaymentGate ? { gate: err.gate, reason: err.reason } : {}),
             ...(err instanceof AmbiguousTarget
@@ -3358,6 +3437,11 @@ async function serve(
     };
     writeFileSync(infoFile, JSON.stringify(info), { mode: 0o600 });
   }
+  // start.sh prints `warning:` blocks: the agent learns before its first captcha
+  if (!opts.captcha?.eyes || (Array.isArray(opts.captcha.eyes) && !opts.captcha.eyes.length))
+    console.error(
+      "warning: captcha: no model that sees (eyesProvider, eyesPanel or ANTHROPIC_API_KEY); only checkbox captchas solve\n",
+    );
   if (opts.allowHosts) {
     const held = await fenceNavigations(page.context(), opts.allowHosts, {
       hops: hopsOf(opts),

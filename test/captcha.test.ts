@@ -151,6 +151,7 @@ describe("captcha", () => {
       kind: "checkbox",
       vendor: "recaptcha",
       reason: "the box moved",
+      code: "unsolved",
     });
   });
 });
