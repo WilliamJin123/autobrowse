@@ -130,3 +130,14 @@ export function pageRunData(target: Page | Frame, js: string): Promise<unknown> 
     ...(worldFlag(target, "evaluate") ? [undefined, false] : []),
   );
 }
+
+/**
+ * Run JavaScript that is data on the element a locator finds: an agent's `eval` with a target.
+ * `js` is a function source taking the element. Isolated world, as `pageCall`.
+ */
+export function pageRunDataOn(target: Locator, js: string, o?: CallOptions): Promise<unknown> {
+  const f = () => undefined;
+  f.toString = () => `(el) => (${js})(el)`;
+  const evaluate = target.evaluate as unknown as Evaluate;
+  return evaluate.call(target, f, undefined, ...(o ? [o] : []));
+}

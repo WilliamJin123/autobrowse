@@ -27,13 +27,6 @@ export const isNameField = (t: Field): boolean => {
   return words(t).some((w) => NAME_WORD.test(w)) && !words(t).some((w) => CODE_WORD.test(w));
 };
 
-/** The sign-in name the page shows, read in code when the site filled it (no typing). */
-export const USERNAME_READ = `(() => {
-  const sel = 'input[autocomplete~="username"],input[type="email"],input[name*="user" i],input[name*="email" i],input[name*="login" i],input[id*="user" i],input[id*="email" i]';
-  for (const e of document.querySelectorAll(sel)) if (e.type !== 'password' && e.value) return e.value;
-  return null;
-})()`;
-
 export interface HeldSignIn {
   /** The registrable host it was typed on. */
   host: string;

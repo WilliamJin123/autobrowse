@@ -4,7 +4,7 @@
  * Playwright's own errors here read as a miss ("no element matches") or a raw protocol line.
  */
 import type { Locator } from "playwright";
-import { pageFn } from "../browser/page-fn.js";
+import { pageCall } from "../browser/page-world.js";
 
 interface Kind {
   tag: string;
@@ -14,21 +14,6 @@ interface Kind {
   /** A text box that opens a list (a combobox, a datalist): select may still work. */
   listy: boolean;
 }
-
-const KIND = pageFn<undefined, Kind>(`(e) => {
-  const tag = e.tagName.toLowerCase();
-  const type = (e.getAttribute("type") || "").toLowerCase();
-  return {
-    tag,
-    type,
-    options: tag === "select"
-      ? Array.from(e.options).map((o) => ({ label: (o.label || o.text).trim(), value: o.value }))
-      : null,
-    listy:
-      e.getAttribute("role") === "combobox" ||
-      ["list", "aria-haspopup", "aria-autocomplete", "aria-controls"].some((n) => e.hasAttribute(n)),
-  };
-}`);
 
 /** Input types whose value has one fixed format. */
 const FORMATS: Record<string, { re: RegExp; says: string }> = {
@@ -44,8 +29,8 @@ const listed = (o: { label: string; value: string }[]) => {
   return names.join(", ") + (o.length > 15 ? `, and ${o.length - 15} more` : "");
 };
 
-const kindOf = (loc: Locator, timeout: number) =>
-  loc.first().evaluate(KIND, undefined, { timeout });
+const kindOf = (loc: Locator, timeout: number): Promise<Kind> =>
+  pageCall(loc.first(), "explore.control", undefined, { timeout });
 
 /** A select's value must be one of its options; a plain text box is not a select. */
 export async function checkSelect(loc: Locator, value: string, timeout: number): Promise<void> {

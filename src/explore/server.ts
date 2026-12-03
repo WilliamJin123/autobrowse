@@ -63,7 +63,6 @@ import {
 } from "../browser/flow.js";
 import { ariaWithFrames, captchaInView, withFrame } from "../browser/frames.js";
 import { freshSeed, handsFor, seeded, type Typed } from "../browser/human/index.js";
-import { inPage } from "../browser/in-page.js";
 import { layoutText } from "../browser/layout.js";
 import type { LiveTerm } from "../browser/live-term.js";
 import { liveViewOf } from "../browser/live-view.js";
@@ -117,6 +116,7 @@ export { type PageChange, pageChange } from "./steer.js";
 export { commandId, withRepeat } from "./wire.js";
 
 import { scrollAndSettle } from "../browser/page-scroll.js";
+import { pageCall, pageRunData, pageRunDataOn, pageWait } from "../browser/page-world.js";
 import { windowBounds, windowPlace } from "../browser/window-bounds.js";
 import { type Held, heldOther, replaceQuestion, type SecretSink, valueMark } from "../deps/sink.js";
 import { desktopAnswer } from "../desktop/answer.js";
@@ -238,7 +238,7 @@ import { type Journaled, readJournal } from "./journal.js";
 import { DEFAULT_IDLE_MINUTES, leaseMs } from "./lease.js";
 import { type Box, marksFor, missed, missText, refHints, StaleMark, scrollOf } from "./marks.js";
 import { handColour, type OverlayDeps, overlayFor, traceRow } from "./overlay.js";
-import { COLLECT_SCRIPTS, type ScriptText, scanScripts } from "./script-scan.js";
+import { scanScripts } from "./script-scan.js";
 import {
   applyKeep,
   askLine,
@@ -247,7 +247,6 @@ import {
   planKeep,
   signInHolder,
   siteFor,
-  USERNAME_READ,
 } from "./sign-in-keep.js";
 import { shotDiff, sinceStore } from "./since.js";
 
@@ -271,22 +270,6 @@ const CODE_MS = 30 * 60_000;
 const MOVED_IDLE_MS = 8 * 3_600_000;
 /** How long a spending click's page gets to say paid or declined before it counts as no charge. */
 const SETTLE_MS = Number(process.env.EXPLORE_CHARGE_SETTLE_MS ?? 60_000);
-/** A frame's visible, editable text inputs, each tagged `data-ab-billing` so a locator finds it again; `billingKind` reads the label. */
-const BILLING_FIELDS = `(() => {
-  const skip = /^(hidden|password|checkbox|radio|submit|button|file|search|number)$/;
-  const out = [];
-  let i = 0;
-  for (const el of document.querySelectorAll("input")) {
-    if (skip.test(el.type) || el.disabled || el.readOnly) continue;
-    const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
-    const label = [el.type, el.name, el.id, el.autocomplete, el.placeholder,
-      el.getAttribute("aria-label"), el.labels && el.labels[0] ? el.labels[0].innerText : ""].join(" ");
-    el.setAttribute("data-ab-billing", String(i));
-    out.push({ i: i++, label, value: el.value });
-  }
-  return out;
-})()`;
 /** How long they look for a control in frames that have not finished loading. */
 const FRAME_MS = 5_000;
 /** How long the whole-page measure may take before the row goes without it. */
@@ -570,31 +553,16 @@ async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("domcontentloaded", { timeout: 8_000 }).catch(() => undefined);
   const idle = page.waitForLoadState("networkidle", { timeout: 1_500 }).catch(() => undefined);
   // A navigation mid-wait kills the evaluate: the network wait goes on alone.
-  const still = page.evaluate(`(${domQuiet(500, 1_500)})()`).catch(() => idle);
+  const still = pageCall(page, "explore.quiet", { still: 500, cap: 1_500 }).catch(() => idle);
   await Promise.race([idle, still]);
 }
 
 /** Resolves once the DOM has not changed for `still` ms, or after `cap` ms on a page that never stops. */
-const domQuiet = (still: number, cap: number) => `() => new Promise((done) => {
-  let t;
-  const end = () => { o.disconnect(); clearTimeout(cap); done(true); };
-  const o = new MutationObserver(() => { clearTimeout(t); t = setTimeout(end, ${still}); });
-  o.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-  t = setTimeout(end, ${still});
-  const cap = setTimeout(end, ${cap});
-})`;
-
 /**
  * Explore runs as one long flow: the runner owns the session, so a login
  * wall on `open` is signed through, popups are tracked, and the profile
  * is the same one the compiled flow will use.
  */
-/** Every button's words on the page (in the page, as a string: no DOM types here). */
-const BUTTON_LABELS = `[...document.querySelectorAll("button,[role=button],input[type=submit],input[type=button]")]
-  .map((e) => e.innerText || e.value || e.getAttribute("aria-label") || "")
-  .filter(Boolean)
-  .slice(0, 300)`;
-
 export async function startExplore(opts: ExploreOptions): Promise<Explorer> {
   // An unknown set fails before a browser opens.
   if (opts.fileSets?.length && !opts.files)
@@ -780,7 +748,7 @@ async function serve(
     const p = page;
     void (async () => {
       await p.waitForLoadState("domcontentloaded", { timeout: 8_000 }).catch(() => undefined);
-      await p.evaluate(`(${domQuiet(300, 3_000)})()`).catch(() => undefined);
+      await pageCall(p, "explore.quiet", { still: 300, cap: 3_000 }).catch(() => undefined);
       const look = p.isClosed() ? null : await lookAt(p).catch(() => null);
       if (gen === lookGen && look) handLook = look;
     })();
@@ -1019,11 +987,7 @@ async function serve(
       if (c.text !== undefined)
         await page.getByText(c.text).first().waitFor({ state: "visible", timeout: ms });
       else if (c.gone !== undefined)
-        await page.waitForFunction(
-          `!document.body?.innerText.includes(${JSON.stringify(c.gone)})`,
-          undefined,
-          { timeout: ms },
-        );
+        await pageWait(page, "explore.textGone", c.gone, { timeout: ms });
       else if (c.url !== undefined) {
         const part = c.url;
         await page.waitForURL((u) => u.href.includes(part), { timeout: ms });
@@ -1053,7 +1017,7 @@ async function serve(
     if (c.scripts)
       return {
         url: redactUrl(page.url()),
-        ...scanScripts((await page.evaluate(COLLECT_SCRIPTS)) as ScriptText[]),
+        ...scanScripts(await pageCall(page, "explore.scripts")),
       };
     const log = fp.network;
     if (!log) throw new Error(NETWORK_OFF);
@@ -1183,9 +1147,8 @@ async function serve(
     if (raw.kind === "input") {
       // the site filled the name itself: read its field once, in code
       if (signIns.typed(raw.target, raw.value, p.url()))
-        void p
-          .evaluate(USERNAME_READ)
-          .then((v) => signIns.named(p.url(), typeof v === "string" ? v : null))
+        void pageCall(p, "explore.username")
+          .then((v) => signIns.named(p.url(), v))
           .catch(() => undefined);
       return;
     }
@@ -1337,18 +1300,9 @@ async function serve(
     // A click is judged by what the button says too: `#checkout` or `.btn` alone names nothing.
     const said =
       act === "click"
-        ? await find(t)
-            .first()
-            .evaluate(
-              (e) =>
-                (e as { innerText?: string }).innerText ||
-                (e as { value?: string }).value ||
-                e.getAttribute("aria-label") ||
-                "",
-              undefined,
-              { timeout: actMs },
-            )
-            .catch(() => "")
+        ? await pageCall(find(t).first(), "explore.pressText", undefined, {
+            timeout: actMs,
+          }).catch(() => "")
         : "";
     const hints = {
       ...(t.hints as Hints),
@@ -1476,9 +1430,7 @@ async function serve(
     if (!Object.keys(want).length) return [];
     const set: BillingKind[] = [];
     for (const frame of page.frames()) {
-      const fields = await frame
-        .evaluate<{ i: number; label: string; value: string }[]>(BILLING_FIELDS)
-        .catch(() => []);
+      const fields = await pageCall(frame, "explore.billingFields").catch(() => []);
       for (const f of fields) {
         const kind = billingKind(f.label);
         const value = kind ? want[kind] : undefined;
@@ -2069,7 +2021,7 @@ async function serve(
   /** A script that clicks, on a page that shows a spending button, needs the click's yes first. */
   const scriptGate = async (js: string, wait: boolean) => {
     if (!scriptActs(js)) return;
-    const labels = await page.evaluate<string[]>(BUTTON_LABELS).catch(() => [] as string[]);
+    const labels = await pageCall(page, "explore.buttonLabels").catch(() => [] as string[]);
     const spend = labels
       .map((text) => paymentGate("click", { text: text.trim().slice(0, 200) }))
       .find((w) => w !== null);
@@ -2466,9 +2418,7 @@ async function serve(
     const before = given.cmd === "open" ? "about:blank" : fp.page.url();
     const raw = await actRaw(given, wait);
     // barrier: the reply comes after every earlier navigation event, so `landings` is current
-    const href = allow
-      ? await fp.page.evaluate<string>("location.href").catch(() => fp.page.url())
-      : "";
+    const href = allow ? await pageCall(fp.page, "doc.href").catch(() => fp.page.url()) : "";
     // a hop's outside page loaded mid-command: what it read may hold that page's text
     if (landings !== seen || outside(before) || outside(href) || outside(fp.page.url())) {
       // the error names the page's URL: wait out the blank
@@ -2722,15 +2672,9 @@ async function serve(
         // Into the control just clicked: journaled as its input, so the flow types it too.
         const into = lastClick;
         const held = into
-          ? await find(into)
-              .evaluate(
-                (el) =>
-                  el === el.ownerDocument.activeElement ||
-                  el.contains(el.ownerDocument.activeElement),
-                undefined,
-                { timeout: 2_000 },
-              )
-              .catch(() => false)
+          ? await pageCall(find(into), "explore.holdsFocus", undefined, { timeout: 2_000 }).catch(
+              () => false,
+            )
           : false;
         stepTyped = await hands.type(page, c.text, {
           timeout: actMs,
@@ -2961,17 +2905,8 @@ async function serve(
         // A click by script never meets the click's gate.
         await scriptGate(c.js, wait);
         const result: unknown = c.hints
-          ? await locate(page, c.hints as Hints)
-              .first()
-              // A string is an expression to Playwright, never called: wrap it as a function of el.
-              .evaluate(
-                new Function("el", `return (${c.js})(el);`) as (el: unknown) => unknown,
-                undefined,
-                {
-                  timeout: actMs,
-                },
-              )
-          : await inPage(page, c.js);
+          ? await pageRunDataOn(locate(page, c.hints as Hints).first(), c.js, { timeout: actMs })
+          : await pageRunData(page, c.js);
         // A script that clicked or submitted is an act a walk replays; one that only looked is not.
         if (scriptActs(c.js))
           journal({

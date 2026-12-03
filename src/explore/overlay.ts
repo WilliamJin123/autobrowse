@@ -14,6 +14,7 @@ import type { BrowserContext, CDPSession, Page } from "playwright";
 import { watchHands } from "../browser/film.js";
 import type { HandEvent } from "../browser/human/index.js";
 import { type Hints, locate } from "../browser/locate.js";
+import { pageScript } from "../browser/page-world.js";
 import type { Command } from "./commands.js";
 import { type Box, MARK_COLOURS } from "./marks.js";
 import { type HostEvent, nativeHost, type OverlayHost } from "./overlay-host.js";
@@ -1264,8 +1265,7 @@ export interface Geometry {
 
 const cdps = new WeakMap<Page, { cdp: CDPSession; world?: number | undefined }>();
 const pids = new WeakMap<BrowserContext, Promise<number>>();
-const VIEW =
-  "({outerW:outerWidth,outerH:outerHeight,innerW:innerWidth,innerH:innerHeight,dpr:devicePixelRatio})";
+const VIEW = pageScript("doc.view");
 
 const pidOf = (ctx: BrowserContext): Promise<number> => {
   let p = pids.get(ctx);
@@ -1299,6 +1299,7 @@ async function inWorld(c: { cdp: CDPSession; world?: number | undefined }): Prom
       c.world = w.executionContextId;
     }
     const r = (await c.cdp
+      // biome-ignore lint/plugin: the expression is pageScript("doc.view"), from src/page
       .send("Runtime.evaluate", { contextId: c.world, expression: VIEW, returnByValue: true })
       .catch(() => null)) as { result?: { value?: unknown }; exceptionDetails?: unknown } | null;
     if (r?.result?.value && !r.exceptionDetails) return r.result.value;

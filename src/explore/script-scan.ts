@@ -105,21 +105,3 @@ export function scanScripts(scripts: readonly ScriptText[]): ScriptScan {
     operations: [...ops.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX),
   };
 }
-
-/** In-page: inline scripts, and same-origin and CDN script files (40 files, 4 MB each, at most). */
-export const COLLECT_SCRIPTS = `(async () => {
-  const out = [];
-  let n = 0;
-  for (const s of document.querySelectorAll("script:not([src])")) {
-    const t = s.textContent || "";
-    if (t.length > 40) out.push({ src: "inline #" + (++n), text: t.slice(0, 4000000) });
-  }
-  const srcs = [...new Set([...document.querySelectorAll("script[src]")].map((s) => s.src))].slice(0, 40);
-  await Promise.all(srcs.map(async (src) => {
-    try {
-      const r = await fetch(src, { credentials: "omit" });
-      if (r.ok) out.push({ src, text: (await r.text()).slice(0, 4000000) });
-    } catch {}
-  }));
-  return out;
-})()`;

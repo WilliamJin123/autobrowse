@@ -40,3 +40,95 @@ export const visibleText = (el: Element): string => ((el as HTMLElement).innerTe
 /** A box that scrolls on its own: content past its height by `slack`, overflow-y auto or scroll. */
 export const scrollsY = (el: Element, slack: number): boolean =>
   el.scrollHeight > el.clientHeight + slack && /auto|scroll/.test(getComputedStyle(el).overflowY);
+
+/** What finds an element again: tag, role, accessible name and the rest (src/browser/locate.ts `Hints`). */
+export interface ElementHints {
+  nth?: number;
+  tag: string;
+  role: string | null;
+  name: string | null;
+  text: string | null;
+  placeholder: string | null;
+  id: string | null;
+  testId: string | null;
+  href: string | null;
+  inputType: string | null;
+}
+
+const IMPLICIT: Record<string, string> = {
+  a: "link",
+  button: "button",
+  select: "combobox",
+  textarea: "textbox",
+  option: "option",
+  img: "img",
+  h1: "heading",
+  h2: "heading",
+  h3: "heading",
+  nav: "navigation",
+  form: "form",
+};
+const INPUT_ROLES: Record<string, string> = {
+  checkbox: "checkbox",
+  radio: "radio",
+  submit: "button",
+  button: "button",
+  reset: "button",
+  range: "slider",
+  number: "spinbutton",
+  search: "searchbox",
+};
+const trim80 = (s: string | null | undefined): string | null =>
+  (s ? s.replace(/\s+/g, " ").trim().slice(0, 80) : null) || null;
+
+/** An element's hints, as the recorder and the marks take them. */
+export function hintsOf(el: Element): ElementHints {
+  const tag = el.tagName.toLowerCase();
+  const inputType = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : null;
+  const role =
+    el.getAttribute("role") ||
+    (inputType ? INPUT_ROLES[inputType] || "textbox" : IMPLICIT[tag]) ||
+    null;
+  const labels = (el as HTMLInputElement).labels;
+  const wrap = el.closest("label");
+  const label = labels?.length
+    ? trim80(labels[0]?.textContent)
+    : wrap
+      ? trim80(wrap.textContent)
+      : null;
+  const name =
+    trim80(el.getAttribute("aria-label")) ||
+    label ||
+    (tag === "button" || role === "button" || tag === "a" ? trim80(el.textContent) : null) ||
+    trim80(el.getAttribute("alt")) ||
+    trim80(el.getAttribute("title")) ||
+    trim80(el.getAttribute("placeholder")) ||
+    (inputType === "submit" ? trim80((el as HTMLInputElement).value) : null);
+  // an unlabeled radio or checkbox: only its place among its kind finds it
+  const nth =
+    !name && (inputType === "radio" || inputType === "checkbox")
+      ? [...document.querySelectorAll(`input[type=${inputType}]`)].indexOf(el)
+      : -1;
+  return {
+    ...(nth > 0 ? { nth } : {}),
+    tag,
+    role,
+    name,
+    text: trim80(el.textContent),
+    placeholder: trim80(el.getAttribute("placeholder")),
+    id: el.id || null,
+    testId: el.getAttribute("data-testid") || el.getAttribute("data-test") || null,
+    href: tag === "a" ? el.getAttribute("href") : null,
+    inputType,
+  };
+}
+
+/** Every element under `root`, down through open shadow roots. */
+export function* deepAll(root: Document | ShadowRoot): Generator<Element> {
+  const roots: (Document | ShadowRoot)[] = [root];
+  for (let r = roots.shift(); r; r = roots.shift())
+    for (const el of r.querySelectorAll("*")) {
+      if (el.shadowRoot) roots.push(el.shadowRoot);
+      yield el;
+    }
+}

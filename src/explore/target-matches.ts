@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from "playwright";
 import { type Hints, locateAll, planLocator } from "../browser/locate.js";
-import { pageFn } from "../browser/page-fn.js";
+import { pageCall, pageCallAll } from "../browser/page-world.js";
 
 /** Matches looked at for visibility; more than this and the hints say nothing. */
 const MAX_SEEN = 40;
@@ -38,27 +38,6 @@ export class AmbiguousTarget extends Error {
   }
 }
 
-/** Box and style only: Playwright's own `isVisible` rule, for all matches in one call. */
-const SHOWN = pageFn<undefined, boolean[]>(`(els) => els.map((e) => {
-  const r = e.getBoundingClientRect();
-  return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
-})`);
-
-/** The nearest ancestor whose text says more than the element's own (a table row, a card). */
-const AROUND = pageFn<number, string | null>(`(e, max) => {
-  const own = (e.textContent || "").replace(/\\s+/g, " ").trim();
-  let p = e.parentElement;
-  for (let i = 0; p && i < 6 && p !== document.body; i++, p = p.parentElement) {
-    const t = (p.innerText || p.textContent || "").replace(/\\s+/g, " ").trim();
-    if (t && t !== own) return t.slice(0, max);
-  }
-  return null;
-}`);
-
-const HTML_OF = pageFn<number, string>(
-  `(e, max) => e.outerHTML.replace(/\\s+/g, " ").slice(0, max)`,
-);
-
 async function matchOf(loc: Locator, nth: number, framed: boolean): Promise<TargetMatch> {
   const line = await loc
     .ariaSnapshot({ mode: "ai", timeout: 2_000 } as never)
@@ -67,8 +46,8 @@ async function matchOf(loc: Locator, nth: number, framed: boolean): Promise<Targ
   // a frame's snapshot numbers refs without the page's `f1` prefix: no ref there, `nth` serves
   const ref = framed ? null : (/\[ref=((?:f\d+)?e\d+)\]/.exec(line)?.[1] ?? null);
   const [row, html] = await Promise.all([
-    loc.evaluate(AROUND, TEXT_MAX).catch(() => null),
-    loc.evaluate(HTML_OF, HTML_MAX).catch(() => ""),
+    pageCall(loc, "explore.around", TEXT_MAX).catch(() => null),
+    pageCall(loc, "explore.htmlOf", HTML_MAX).catch(() => ""),
   ]);
   return { ref, nth, aria: line.replace(/\s*\[ref=[^\]]+\]/, ""), row, html };
 }
@@ -82,8 +61,7 @@ export async function oneTarget(page: Page, hints: Hints): Promise<Hints> {
   const all = locateAll(page, hints);
   const n = await all.count().catch(() => 0);
   if (n <= 1) return hints;
-  const shown = await all
-    .evaluateAll(SHOWN)
+  const shown = await pageCallAll(all, "explore.shown")
     .then((v) =>
       v
         .slice(0, MAX_SEEN)

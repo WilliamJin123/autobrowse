@@ -134,3 +134,25 @@ export function lines(sel: string): string[] {
     .map((l) => l.trim())
     .filter(Boolean);
 }
+
+/** The window's outer and inner size and its device pixel ratio. */
+export function view(): {
+  outerW: number;
+  outerH: number;
+  innerW: number;
+  innerH: number;
+  dpr: number;
+} {
+  return {
+    outerW: outerWidth,
+    outerH: outerHeight,
+    innerW: innerWidth,
+    innerH: innerHeight,
+    dpr: devicePixelRatio,
+  };
+}
+
+/** The document's URL as the page holds it now. */
+export function href(): string {
+  return location.href;
+}

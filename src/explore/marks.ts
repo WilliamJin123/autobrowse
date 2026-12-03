@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import type { Frame, Locator, Page } from "playwright";
 import { framesInView } from "../browser/frames.js";
 import { type Hints, locateAll, planLocator } from "../browser/locate.js";
-import { HINTS_JS } from "../recorder/observer.js";
+import { pageCall } from "../browser/page-world.js";
 
 /** More boxes than this and the numbers cover the page. */
 export const MAX_MARKS = 150;
@@ -61,85 +61,6 @@ export function missText(err: unknown, hints: unknown): string {
   return `no element matches ${JSON.stringify(hints)}${after}; pick one from marks`;
 }
 
-/** In one frame: each control in its view, top to bottom, tagged `attr`=`t<k>` until numbered. */
-const findScript = (attr: string, max: number) => `(() => {
-${HINTS_JS}
-  const ATTR = ${JSON.stringify(attr)};
-  const SEL = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [contenteditable=""], [contenteditable=true], [onclick], [tabindex]:not([tabindex="-1"]), [role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], [role=option], [role=combobox], [role=textbox], [role=searchbox], [role=slider]';
-  // A control inside one of these is the same press (a span in a button).
-  const LEAF = 'a, button, summary, label, [role=button], [role=link], [role=option], [role=menuitem], [role=tab]';
-  // A card clickable only by script: the outermost element that sets cursor:pointer, holding no control.
-  const pointer = (el) => {
-    if (el.tagName === 'LABEL' || el.tagName === 'HTML' || el.tagName === 'BODY') return false;
-    if (getComputedStyle(el).cursor !== 'pointer') return false;
-    const p = el.parentElement || (el.getRootNode().host || null);
-    if (p && getComputedStyle(p).cursor === 'pointer') return false;
-    return !el.querySelector(SEL);
-  };
-  const roots = [document];
-  const all = [];
-  while (roots.length) {
-    const root = roots.shift();
-    for (const el of root.querySelectorAll('*')) {
-      if (el.hasAttribute(ATTR)) el.removeAttribute(ATTR);
-      if (el.shadowRoot) roots.push(el.shadowRoot);
-      if (el.matches(SEL) || pointer(el)) all.push(el);
-    }
-  }
-  const W = innerWidth, H = innerHeight;
-  const shown = (el) => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 || r.top >= H || r.left >= W) return null;
-    const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden' || cs.display === 'none') return null;
-    const x = Math.min(Math.max(r.left + r.width / 2, 0), W - 1);
-    const y = Math.min(Math.max(r.top + r.height / 2, 0), H - 1);
-    let top = el.getRootNode().elementFromPoint ? el.getRootNode().elementFromPoint(x, y) : document.elementFromPoint(x, y);
-    // A styled checkbox hides its input under its label.
-    const label = top && top.closest && top.closest('label');
-    if (!top || !(top === el || el.contains(top) || (label && label.control === el))) return null;
-    return r;
-  };
-  const seen = [];
-  for (const el of all) {
-    const r = shown(el);
-    if (!r) continue;
-    const up = el.parentElement && el.parentElement.closest(LEAF);
-    if (up && seen.some((s) => s.el === up)) continue;
-    seen.push({ el, r });
-  }
-  seen.sort((a, b) => Math.round(a.r.top / 8) - Math.round(b.r.top / 8) || a.r.left - b.r.left);
-  return seen.slice(0, ${max}).map(({ el, r }, k) => {
-    el.setAttribute(ATTR, 't' + k);
-    return { k, box: { x: r.left, y: r.top, w: r.width, h: r.height }, hints: hints(el) };
-  });
-})()`;
-
-/** In one frame: `t<k>` becomes the mark's number; a control past the cap loses its tag. */
-const numberScript = (attr: string, numbers: Record<number, number>) => `(() => {
-  const ATTR = ${JSON.stringify(attr)};
-  const numbers = ${JSON.stringify(numbers)};
-  const roots = [document];
-  while (roots.length) {
-    const root = roots.shift();
-    for (const el of root.querySelectorAll('*')) {
-      if (el.shadowRoot) roots.push(el.shadowRoot);
-      const v = el.getAttribute(ATTR);
-      if (!v || v[0] !== 't') continue;
-      const n = numbers[v.slice(1)];
-      if (n) el.setAttribute(ATTR, String(n));
-      else el.removeAttribute(ATTR);
-    }
-  }
-})()`;
-
-/** In the page: of these points, the ones where the top element is a frame (no dialog over it). */
-const framesOnTop = (points: Array<[number, number]>) => `(() =>
-  ${JSON.stringify(points)}.map(([x, y]) => {
-    const top = document.elementFromPoint(x, y);
-    return !!top && (top.tagName === 'IFRAME' || top.tagName === 'FRAME');
-  }))()`;
-
 /** Where a frame's viewport starts in the page's: its element's box plus its border. */
 async function offsetOf(frame: Frame): Promise<{ x: number; y: number } | null> {
   const el = await frame.frameElement().catch(() => null);
@@ -147,14 +68,7 @@ async function offsetOf(frame: Frame): Promise<{ x: number; y: number } | null> 
   try {
     const box = await el.boundingBox();
     if (!box) return null;
-    // No DOM lib in this build: the frame element's border widths, read in the page.
-    const edge = await el.evaluate((e) => {
-      const { clientLeft: l, clientTop: t } = e as unknown as {
-        clientLeft: number;
-        clientTop: number;
-      };
-      return { l, t };
-    });
+    const edge = await pageCall(el, "marks.edge");
     return { x: box.x + edge.l, y: box.y + edge.t };
   } catch {
     return null;
@@ -179,7 +93,9 @@ async function findAll(page: Page, attr: string): Promise<Found[]> {
   const all: Array<Omit<Found, "n"> & { f: number; k: number }> = [];
   for (const [f, { frame, chain, at }] of frames.entries()) {
     // A frame that went away between the list and the read has no marks.
-    const raw = await frame.evaluate<Raw[]>(findScript(attr, MAX_MARKS)).catch(() => [] as Raw[]);
+    const raw: Raw[] = await pageCall(frame, "marks.find", { attr, max: MAX_MARKS }).catch(
+      () => [],
+    );
     const inView = raw
       .map(({ k, box, hints: h }) => ({
         f,
@@ -196,53 +112,27 @@ async function findAll(page: Page, attr: string): Promise<Found[]> {
       continue;
     }
     // A dialog in the page over the frame hides its controls.
-    const onTop = await page
-      .evaluate<boolean[]>(
-        framesOnTop(
-          inView.map(({ box }) => [
-            Math.min(Math.max(box.x + box.w / 2, 0), view.width - 1),
-            Math.min(Math.max(box.y + box.h / 2, 0), view.height - 1),
-          ]),
-        ),
-      )
-      .catch(() => inView.map(() => false));
+    const onTop = await pageCall(
+      page,
+      "marks.framesOnTop",
+      inView.map(({ box }): [number, number] => [
+        Math.min(Math.max(box.x + box.w / 2, 0), view.width - 1),
+        Math.min(Math.max(box.y + box.h / 2, 0), view.height - 1),
+      ]),
+    ).catch(() => inView.map(() => false));
     all.push(...inView.filter((_, i) => onTop[i]));
   }
   all.sort((a, b) => Math.round(a.box.y / 8) - Math.round(b.box.y / 8) || a.box.x - b.box.x);
   const kept = all.slice(0, MAX_MARKS).map((m, i) => ({ ...m, n: i + 1 }));
   for (const [f, { frame }] of frames.entries()) {
     const numbers = Object.fromEntries(kept.filter((m) => m.f === f).map((m) => [m.k, m.n]));
-    await frame.evaluate(numberScript(attr, numbers)).catch(() => undefined);
+    await pageCall(frame, "marks.number", { attr, numbers }).catch(() => undefined);
   }
   return kept.map(({ n, box, hints: h }) => ({ n, box, hints: h }));
 }
 
 /** Mark n's colour is `MARK_COLOURS[n % length]`: the shot and the overlay draw the same box. */
 export const MARK_COLOURS = ["#e5484d", "#0090ff", "#30a46c", "#f76b15", "#8e4ec6", "#d6409f"];
-
-/** In the page: the numbered boxes, in a layer no press reaches; `undefined` takes it away. */
-const layerScript = (attr: string, found: Found[] | undefined) => `(() => {
-  const NAME = ${JSON.stringify(`${attr}-layer`)};
-  for (const old of document.querySelectorAll('[' + NAME + ']')) old.remove();
-  const found = ${JSON.stringify(found ?? null)};
-  if (!found) return;
-  const host = document.createElement('div');
-  host.setAttribute(NAME, '');
-  host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
-  const root = host.attachShadow({ mode: 'closed' });
-  const COLOURS = ${JSON.stringify(MARK_COLOURS)};
-  for (const { n, box } of found) {
-    const c = COLOURS[n % COLOURS.length];
-    const b = document.createElement('div');
-    b.style.cssText = 'position:fixed;box-sizing:border-box;border:2px solid ' + c + ';left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px';
-    const t = document.createElement('div');
-    t.textContent = String(n);
-    t.style.cssText = 'position:absolute;left:-2px;' + (box.y < 16 ? 'top:0' : 'top:-16px') + ';background:' + c + ';color:#fff;font:bold 11px/14px monospace;padding:0 3px';
-    b.appendChild(t);
-    root.appendChild(b);
-  }
-  document.documentElement.appendChild(host);
-})()`;
 
 /**
  * One session's marks: the last picture's controls, and how to act on one of them. The scripts
@@ -273,12 +163,7 @@ export interface Scroll {
 }
 
 export async function scrollOf(page: Page): Promise<Scroll | undefined> {
-  const s = await page
-    // in-page source as text: this file has no DOM lib
-    .evaluate<{ y: number; h: number; view: number }>(
-      "(() => { const el = document.scrollingElement ?? document.documentElement; return { y: el.scrollTop, h: el.scrollHeight, view: innerHeight }; })()",
-    )
-    .catch(() => null);
+  const s = await pageCall(page, "marks.scroll").catch(() => null);
   if (!s) return undefined;
   const out = { above: Math.round(s.y), below: Math.max(0, Math.round(s.h - s.y - s.view)) };
   return out.above || out.below ? out : undefined;
@@ -303,7 +188,7 @@ export function marksFor() {
       const scroll = await scrollOf(page);
       taken = new Map(found.map((f) => [f.n, f.hints]));
       await clean?.();
-      await page.evaluate(layerScript(attr, found));
+      await pageCall(page, "marks.layer", { name: `${attr}-layer`, colours: MARK_COLOURS, found });
       try {
         return {
           file: await shoot(),
@@ -317,7 +202,11 @@ export function marksFor() {
           })),
         };
       } finally {
-        await page.evaluate(layerScript(attr, undefined)).catch(() => undefined);
+        await pageCall(page, "marks.layer", {
+          name: `${attr}-layer`,
+          colours: MARK_COLOURS,
+          found: null,
+        }).catch(() => undefined);
       }
     },
     /**
@@ -355,19 +244,6 @@ export function marksFor() {
   };
 }
 
-/** In one frame: the hints of the element tagged `attr`, shadow roots included. */
-const taggedHints = (attr: string) => `(() => {
-${HINTS_JS}
-  const roots = [document];
-  while (roots.length) {
-    const root = roots.shift();
-    const el = root.querySelector('[' + ${JSON.stringify(attr)} + ']');
-    if (el) return hints(el);
-    for (const e of root.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
-  }
-  return null;
-})()`;
-
 /**
  * A ref from an `ai` aria snapshot (`e12`, `f1e3` in a frame) as hints a flow replays: the
  * element's own, its frame chain, `nth` among their matches. A ref dies when its element goes or its role or name changes.
@@ -393,12 +269,8 @@ export async function refHints(page: Page, ref: string): Promise<Hints> {
       chain = (await framesInView(page)).find((f) => f.frame === frame)?.chain ?? null;
       if (!chain) throw new StaleMark(`ref ${ref}: its frame has no selector; use marks`);
     }
-    // no DOM lib in this build
-    await el.evaluate(
-      (e, a) => (e as unknown as { setAttribute(n: string, v: string): void }).setAttribute(a, "1"),
-      attr,
-    );
-    const found = await (frame ?? page.mainFrame()).evaluate<Hints | null>(taggedHints(attr));
+    await pageCall(el, "marks.mark", { name: attr, value: "1" });
+    const found: Hints | null = await pageCall(frame ?? page.mainFrame(), "marks.tagged", attr);
     if (!found) throw new StaleMark(`ref ${ref} is stale (the page changed): take aria again`);
     const { nth: _, ...bare } = found;
     const own: Hints = chain ? { ...bare, frame: chain } : bare;
@@ -413,12 +285,7 @@ export async function refHints(page: Page, ref: string): Promise<Hints> {
     }
     throw new StaleMark(`ref ${ref}: no locator finds it; use marks`);
   } finally {
-    await el
-      .evaluate(
-        (e, a) => (e as unknown as { removeAttribute(n: string): void }).removeAttribute(a),
-        attr,
-      )
-      .catch(() => undefined);
+    await pageCall(el, "marks.mark", { name: attr, value: null }).catch(() => undefined);
     await el.dispose().catch(() => undefined);
   }
 }
