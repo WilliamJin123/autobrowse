@@ -15,6 +15,7 @@ import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
 import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
 import { addressSuggest, addressTarget } from "./address-suggest.js";
+import { captureBusy, cdpScreenshot, takeShot, watchCaptures } from "./capture.js";
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
 import { paceOf, setPace } from "./human/index.js";
 import {
@@ -70,6 +71,8 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
 const OFF_KEEP_MS = 3_000;
 /** No in-size frame this long after an off-size one: a still page, repainted from a screenshot. */
 const OFF_REPAINT_MS = 300;
+/** In-size frames dropped this long after a capture's surface comes back. */
+const OFF_SETTLE_MS = 200;
 
 /** A JPEG's pixel size from its SOF marker; null when none. */
 export function jpegSize(b: Buffer): { w: number; h: number } | null {
@@ -225,10 +228,21 @@ interface Tab {
   opener: number | null;
   /** On a provider's sign-in page: its stored accounts (the account button). */
   choices: SignInChoices | null;
-  /** Cast frames off the view's size since this time (0 = in size); see `offSize`. */
+  /** Cast frames off the view's size since this time (0 = in size); see `castOk`. */
   offSince: number;
+  /** The last off-size frame's time. */
+  offLast: number;
+  /** The first in-size frame after an off-size run (0 = none yet). */
+  offBack: number;
   /** The repaint after an off-size run: one per run. */
   offRepaint: NodeJS.Timeout | null;
+  /** A long off-size run: being judged, sized again once, or kept (the page's own size). */
+  offLong: "" | "judging" | "resized" | "kept";
+  /** Our own process's captures of this page running now (capture.ts): the cast holds. */
+  held: number;
+  /** Those captures started so far: a repaint that saw one start shoots again. */
+  heldN: number;
+  unwatch: () => void;
 }
 
 /** The image type from the bytes; the server's Content-Type is often wrong for icons. */
@@ -661,11 +675,17 @@ export async function startLiveView(
   };
   /** Tab → the size its cast runs at. */
   const castSize = new Map<Tab, { maxWidth: number; maxHeight: number }>();
-  /** One screenshot of the view (base64 JPEG), or null. */
-  const viewShot = async (cdp: CDPSession, size: { maxWidth: number; maxHeight: number }) => {
+  /** One screenshot of the view (base64 JPEG), or null; through the page's capture gate. */
+  const viewShot = async (
+    t: Tab,
+    cdp: CDPSession,
+    size: { maxWidth: number; maxHeight: number },
+  ) => {
     const shot = await within(
-      cdp
-        .send("Page.captureScreenshot", {
+      cdpScreenshot(
+        t.page,
+        cdp,
+        {
           format: "jpeg",
           quality: QUALITY,
           clip: {
@@ -675,11 +695,12 @@ export async function startLiveView(
             height: view.h,
             scale: Math.min(1, size.maxWidth / (view.w * opts.scale)) * (opts.scale / opts.dpr),
           },
-        })
-        .catch(() => null),
+        },
+        "live",
+      ),
       BUSY_MS,
     );
-    return shot?.data ?? null;
+    return shot ?? null;
   };
   /** The page's layout viewport is the view's size. */
   const surfaceInSize = async (cdp: CDPSession) => {
@@ -703,15 +724,18 @@ export async function startLiveView(
       const size = castSize.get(t);
       if (!t.offSince || !t.cdp || !size || closed) return;
       if (Date.now() - t.offSince > OFF_KEEP_MS) return; // resized on purpose: its frames show it
+      if (captureBusy(t.page)) return; // its end repaints
       const cdp = t.cdp;
       if (!(await surfaceInSize(cdp))) {
-        offRepaint(t); // the capture still runs
+        offRepaint(t); // another process's capture still runs
         return;
       }
-      const shot = await viewShot(cdp, size);
-      if (!t.offSince || castSize.get(t) !== size) return;
-      // another capture began meanwhile: try again
-      if (!shot || !(await surfaceInSize(cdp))) {
+      const t0 = Date.now();
+      const n0 = t.heldN;
+      const shot = await viewShot(t, cdp, size);
+      if (!t.offSince || castSize.get(t) !== size || closed) return;
+      // another capture began meanwhile (ours, or another process's: its frames came during ours)
+      if (!shot || t.heldN !== n0 || t.offLast >= t0 || !(await surfaceInSize(cdp))) {
         offRepaint(t);
         return;
       }
@@ -719,23 +743,57 @@ export async function startLiveView(
       frame(t, shot);
     }, OFF_REPAINT_MS);
   };
+  /**
+   * Off size past OFF_KEEP_MS. Page at the view's size: our window drifted wider (bounds set
+   * after the override), so size the tab again. Page at its own size: resized on purpose, kept.
+   */
+  const offJudge = async (t: Tab) => {
+    const cdp = t.cdp;
+    if (!cdp) return;
+    if (await surfaceInSize(cdp)) {
+      log(`cast: surface off the view, sizing the tab again: ${t.page.url().slice(0, 120)}`);
+      streamQ = streamQ.then(() => sizeTab(t));
+      await streamQ;
+      t.offSince = Date.now();
+      t.offLong = "resized";
+      offRepaint(t);
+      return;
+    }
+    t.offLong = "kept";
+  };
   /** An off-size cast frame (another capture resized the surface): false = drop it. */
   const castOk = (t: Tab, meta: { deviceWidth: number; deviceHeight: number }, buf: Buffer) => {
     const px = jpegSize(buf);
     const { sized, aspect } = inSize(meta, px, view);
+    const now = Date.now();
+    if (t.held) return false;
     if (sized && aspect) {
+      // the capture's restore draws a few half-done frames (old scale, a black rest; measured):
+      // none in its first OFF_SETTLE_MS, the repaint covers a still page
+      if (t.offSince) {
+        if (!t.offBack) t.offBack = now;
+        if (now - t.offBack < OFF_SETTLE_MS || now - t.offLast < OFF_REPAINT_MS) return false;
+      }
       t.offSince = 0;
+      t.offBack = 0;
+      t.offLong = "";
       return true;
     }
-    const now = Date.now();
+    t.offLast = now;
+    t.offBack = 0;
     if (!t.offSince) {
       t.offSince = now;
       log(
         `cast: off-size frame ${meta.deviceWidth}x${meta.deviceHeight} (jpeg ${px?.w}x${px?.h}), view ${view.w}x${view.h}: ${t.page.url().slice(0, 120)}`,
       );
     }
-    // a page resized on purpose (a proof width, a window): its frames, after a while
-    if (aspect && now - t.offSince > OFF_KEEP_MS) return true;
+    if (now - t.offSince > OFF_KEEP_MS) {
+      if (!t.offLong) {
+        t.offLong = "judging";
+        void offJudge(t);
+      } else if (t.offLong === "resized") t.offLong = "kept"; // sizing did not take: show it as it is
+    }
+    if (t.offLong === "kept" && aspect) return true;
     offRepaint(t);
     return false;
   };
@@ -753,7 +811,8 @@ export async function startLiveView(
         .catch(() => undefined),
       BUSY_MS,
     );
-    const shot = await viewShot(cdp, size);
+    // a capture runs: the cast holds and its end repaints
+    const shot = captureBusy(t.page) ? null : await viewShot(t, cdp, size);
     if (shot) frame(t, shot);
     await cdp
       .send("Page.startScreencast", { format: "jpeg", quality: QUALITY, ...size })
@@ -762,9 +821,11 @@ export async function startLiveView(
 
   /** No CDP: Playwright's screencast, same JPEG frames; a screenshot first for a static page. */
   const castFrames = async (t: Tab, size: { maxWidth: number; maxHeight: number }) => {
-    const shot = await t.page
-      .screenshot({ type: "jpeg", quality: QUALITY, scale: "css" })
-      .catch(() => null);
+    const shot = await takeShot(
+      t.page,
+      { type: "jpeg", quality: QUALITY, scale: "css" },
+      "live",
+    ).catch(() => null);
     if (shot) frame(t, shot);
     await t.page.screencast
       .start({
@@ -1004,15 +1065,39 @@ export async function startLiveView(
       opener: null,
       choices: null,
       offSince: 0,
+      offLast: 0,
+      offBack: 0,
       offRepaint: null,
+      offLong: "",
+      held: 0,
+      heldN: 0,
+      unwatch: () => undefined,
     };
     page.off("request", navStart);
     tabs.push(t);
+    // a capture resizes the surface for a moment: hold the cast, then repaint as after an off-size run
+    t.unwatch = watchCaptures(page, (on, by) => {
+      if (by === "live" || closed) return;
+      if (on) {
+        t.held++;
+        t.heldN++;
+        return;
+      }
+      t.held = Math.max(0, t.held - 1);
+      if (t.held) return;
+      const now = Date.now();
+      t.offSince = now;
+      t.offLast = now;
+      t.offBack = 0;
+      t.offLong = "";
+      offRepaint(t);
+    });
     // listeners before any await: a tab still loading holds `sizeTab` until its load ends
     page.on("close", () => {
       tabs.splice(tabs.indexOf(t), 1);
       lastFrame.delete(t);
       if (t.offRepaint) clearTimeout(t.offRepaint);
+      t.unwatch();
       for (const v of views.values()) if (v.tab === t) v.tab = null;
       if (shown === t) {
         shown = null;
@@ -1600,6 +1685,7 @@ export async function startLiveView(
         return;
       }
       closed = true;
+      for (const t of tabs) t.unwatch();
       clearTimeout(idleT);
       askDialogsWith(context, null);
       for (const [, done] of dialogs) done(null);

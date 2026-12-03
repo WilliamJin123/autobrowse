@@ -28,6 +28,7 @@ import { failureShape, firstTraceOfShape } from "../shots/traces.js";
 import { currentCall, currentReach, markBanned, markReached, markSubmitted } from "./attempt.js";
 import { banHit } from "./ban-signals.js";
 import { type CaptchaOutcome, solveCaptcha } from "./captcha/index.js";
+import { takeShot } from "./capture.js";
 import { cardMask } from "./card-mask.js";
 import { startTrace } from "./doc-scripts.js";
 import { collectWhenIdle } from "./driver-memory.js";
@@ -971,12 +972,14 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             const shot = join(artifactsDir, `${stamp}.png`);
             if (
               !flow.secret &&
-              (await session.page
-                .screenshot({ path: shot, fullPage: true, mask: cardMask(session.page) })
-                .then(
-                  () => true,
-                  () => false,
-                ))
+              (await takeShot(session.page, {
+                path: shot,
+                fullPage: true,
+                mask: cardMask(session.page),
+              }).then(
+                () => true,
+                () => false,
+              ))
             )
               artifacts.screenshot = shot;
             // The accessibility tree next to the PNG: a reader (or a model)

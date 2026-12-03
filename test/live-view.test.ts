@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
+import { takeShot } from "../src/browser/capture.js";
 import { watchDialogs } from "../src/browser/dialogs.js";
 import { filmContext, missingNeeds } from "../src/browser/film.js";
 import { paceOf } from "../src/browser/human/index.js";
@@ -75,6 +76,50 @@ function fakeHost() {
     },
     closed: () => closed,
   };
+}
+
+/** A page wider and taller than the view; marks in page px (fixed ones follow the surface's edges). */
+const MARKS =
+  "<body style=margin:0><div style='position:relative;width:1546px;height:3000px;background:#fff'><i style='position:absolute;left:1240px;top:0;width:40px;height:40px;background:#f00'></i><i style='position:absolute;left:0;top:760px;width:40px;height:40px;background:#00f'></i></div>";
+
+/** Frames that are not the 1280x800 view of MARKS: red at the top right, blue at the bottom left. */
+async function badFrames(browser: Browser, frames: string[]): Promise<string[]> {
+  const judge = await browser.newPage();
+  try {
+    return await judge.evaluate(async (list) => {
+      const out: string[] = [];
+      for (const [i, b64] of list.entries()) {
+        const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+        const bmp = await createImageBitmap(new Blob([bin], { type: "image/jpeg" }));
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext("2d") as OffscreenCanvasRenderingContext2D;
+        g.drawImage(bmp, 0, 0);
+        const at = (x: number, y: number) =>
+          Array.from(
+            g.getImageData(
+              Math.round((x / 1280) * bmp.width),
+              Math.round((y / 800) * bmp.height),
+              1,
+              1,
+            ).data,
+          );
+        const [r1 = 0, g1 = 0, b1 = 0] = at(1260, 20);
+        const [r2 = 0, g2 = 0, b2 = 0] = at(20, 780);
+        const ok =
+          Math.abs(bmp.width / bmp.height - 1.6) < 0.02 &&
+          r1 > 200 &&
+          g1 < 60 &&
+          b1 < 60 &&
+          b2 > 200 &&
+          r2 < 60 &&
+          g2 < 60;
+        if (!ok) out.push(`#${i} ${bmp.width}x${bmp.height}`);
+      }
+      return out;
+    }, frames);
+  } finally {
+    await judge.close();
+  }
 }
 
 /** The viewer's socket: JSON in `msgs`, frames counted. */
@@ -459,64 +504,59 @@ describe("live view session", () => {
     }
   });
 
-  // WA-1550: a Playwright screenshot (device scale, full page) resizes the cast surface for a moment
+  // WA-1550: a screenshot (device scale, full page) resizes the cast surface for a moment;
+  // every capture runs through the page's gate (src/browser/capture.ts)
   it("never sends a frame of another capture's surface: device-scale and full-page shots", async () => {
     const lv = await start(undefined, { dpr: 2 });
-    // wide and tall; marks in page px (fixed ones follow the surface's edges)
-    await page.setContent(
-      "<body style=margin:0><div style='position:relative;width:1546px;height:3000px;background:#fff'><i style='position:absolute;left:1240px;top:0;width:40px;height:40px;background:#f00'></i><i style='position:absolute;left:0;top:760px;width:40px;height:40px;background:#00f'></i></div>",
-    );
+    await page.setContent(MARKS);
     const v = await viewer(lv);
     app.emit({ t: "visible", on: true });
     await v.until(() => v.frames() > 0);
     const shot = join(mkdtempSync(join(tmpdir(), "ab-shot-")), "s.png");
     for (let r = 0; r < 3; r++) {
-      await page.screenshot({ path: shot });
-      await page.screenshot({ fullPage: true });
+      await takeShot(page, { path: shot });
+      await takeShot(page, { fullPage: true });
     }
     // the repaint after the last off-size frame
     await new Promise((r) => setTimeout(r, 1_000));
     const frames = v.bufs.map((b) => b.toString("base64"));
     v.ws.close();
-    // every frame: the 1280x800 view, red at its top right, blue at its bottom left
-    const judge = await browser.newPage();
     try {
-      const bad = await judge.evaluate(async (list) => {
-        const out: string[] = [];
-        for (const [i, b64] of list.entries()) {
-          const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-          const bmp = await createImageBitmap(new Blob([bin], { type: "image/jpeg" }));
-          const c = new OffscreenCanvas(bmp.width, bmp.height);
-          const g = c.getContext("2d") as OffscreenCanvasRenderingContext2D;
-          g.drawImage(bmp, 0, 0);
-          const at = (x: number, y: number) =>
-            Array.from(
-              g.getImageData(
-                Math.round((x / 1280) * bmp.width),
-                Math.round((y / 800) * bmp.height),
-                1,
-                1,
-              ).data,
-            );
-          const [r1 = 0, g1 = 0, b1 = 0] = at(1260, 20);
-          const [r2 = 0, g2 = 0, b2 = 0] = at(20, 780);
-          const ok =
-            Math.abs(bmp.width / bmp.height - 1.6) < 0.02 &&
-            r1 > 200 &&
-            g1 < 60 &&
-            b1 < 60 &&
-            b2 > 200 &&
-            r2 < 60 &&
-            g2 < 60;
-          if (!ok) out.push(`#${i} ${bmp.width}x${bmp.height}`);
-        }
-        return out;
-      }, frames);
       expect(frames.length).toBeGreaterThan(0);
-      expect(bad).toEqual([]);
+      expect(await badFrames(browser, frames)).toEqual([]);
     } finally {
-      await judge.close();
       rmSync(join(shot, ".."), { recursive: true, force: true });
+    }
+  });
+
+  it("sizes the tab again when its window drifts wider than the view", async () => {
+    // full Chrome: the headless shell never widens its surface with the window
+    const chrome = await chromium.launch({ channel: "chromium" });
+    try {
+      const lv = await start(undefined, { browser: chrome });
+      // a moving part: cast frames keep coming
+      await page.setContent(
+        `${MARKS}<style>@keyframes s{to{transform:rotate(1turn)}}</style><b style='position:fixed;left:600px;top:400px;width:9px;height:9px;background:#888;animation:s 1s linear infinite'></b>`,
+      );
+      const v = await viewer(lv);
+      app.emit({ t: "visible", on: true });
+      await v.until(() => v.frames() > 0);
+      // bounds set after the override: the surface 1546 wide, the page still 1280
+      const cdp = await context.newCDPSession(page);
+      const { windowId } = await cdp.send("Browser.getWindowForTarget");
+      await cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: 1546 } });
+      await new Promise((r) => setTimeout(r, 4_500));
+      const from = v.bufs.length;
+      await new Promise((r) => setTimeout(r, 600));
+      const frames = v.bufs.slice(from).map((b) => b.toString("base64"));
+      v.ws.close();
+      expect(frames.length).toBeGreaterThan(0);
+      expect(await badFrames(browser, frames)).toEqual([]);
+      expect(await page.evaluate(() => innerWidth)).toBe(1280);
+    } finally {
+      await live?.close();
+      live = null;
+      await chrome.close();
     }
   });
 

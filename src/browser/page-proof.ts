@@ -10,6 +10,7 @@
  */
 import type { Page, Request, Response } from "playwright";
 import { checkUrl } from "../reach/net-guard.js";
+import { takeShot } from "./capture.js";
 import type { PageErrors } from "./page-errors.js";
 import { pageCall } from "./page-world.js";
 
@@ -115,7 +116,7 @@ export async function proofPage(
       }
       const m = await pageCall(page, "proof.overflowBoxes");
       const shot = o.shotPath ? o.shotPath(width) : null;
-      if (shot) await page.screenshot({ path: shot, fullPage: true });
+      if (shot) await takeShot(page, { path: shot, fullPage: true });
       const scrolls = m.pageWidth > m.viewport + 1;
       widths.push({
         width,

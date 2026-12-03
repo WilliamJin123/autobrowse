@@ -647,6 +647,7 @@ export function desktopHands(d: Desktop, o: HandsOptions = {}) {
         return { answer: { ok: true }, op: { op: "sleep", ms: a.ms }, ...none };
       case "shot": {
         const file = join(o.shotsDir ?? ".", `os-${String(++shotN).padStart(4, "0")}.png`);
+        // biome-ignore lint/plugin: the desktop's screen, not a page
         await d.screenshot(file);
         return { answer: { file }, op: null, ...none };
       }

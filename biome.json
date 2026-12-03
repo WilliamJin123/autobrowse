@@ -86,6 +86,10 @@
     {
       "includes": ["src/**", "!src/page/**", "!src/**/*.test.ts"],
       "plugins": ["./scripts/cdp-detach.grit"]
+    },
+    {
+      "includes": ["src/**", "!src/**/*.test.ts"],
+      "plugins": ["./scripts/capture-gate.grit"]
     }
   ]
 }

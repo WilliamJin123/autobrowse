@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Credential, CredentialStore, SecretAudit } from "credvault";
 import { banHit } from "../browser/ban-signals.js";
+import { takeShot } from "../browser/capture.js";
 import type { FlowPage } from "../browser/flow.js";
 import type { Hints } from "../browser/locate.js";
 import { pageState, untilLoaded } from "../browser/page-state.js";
@@ -875,7 +876,7 @@ async function shotOf(fp: FlowPage, dir: string | undefined, name: string, at: D
   try {
     mkdirSync(dir, { recursive: true });
     const path = join(dir, `${name.replace(/[^a-z0-9@._-]/gi, "_")}-${at.getTime()}.png`);
-    await fp.page.screenshot({ path });
+    await takeShot(fp.page, { path });
     return path;
   } catch {
     return null;

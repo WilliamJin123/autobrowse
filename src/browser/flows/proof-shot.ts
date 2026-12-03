@@ -10,6 +10,7 @@
  * the top of the page: what a stranger sees there.
  */
 import type { Page } from "playwright";
+import { takeShot } from "../capture.js";
 import { defineFlow, type FlowPage } from "../flow.js";
 import { pageCall } from "../page-world.js";
 
@@ -129,13 +130,13 @@ export const proofShot = defineFlow<ShotInput, ProofShot>({
     await pageCall(fp.page, "proof.uncover").catch(() => undefined);
     const clip = found.comment ? clipOf(found.comment, found.title, found.page) : null;
     const shot = await (clip
-      ? fp.page.screenshot({
+      ? takeShot(fp.page, {
           type: "jpeg",
           quality: QUALITY,
           fullPage: true,
           clip: { x: clip.x, y: clip.y, width: clip.w, height: clip.h },
         })
-      : fp.page.screenshot({ type: "jpeg", quality: QUALITY }));
+      : takeShot(fp.page, { type: "jpeg", quality: QUALITY }));
     const view = fp.page.viewportSize();
     return {
       found: Boolean(found.comment),

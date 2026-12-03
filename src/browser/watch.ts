@@ -23,6 +23,7 @@ import {
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { redactAria, redactText } from "../recorder/redact.js";
+import { takeShot } from "./capture.js";
 import { CARD_FRAMES } from "./card-mask.js";
 import type { Hints } from "./locate.js";
 
@@ -89,18 +90,16 @@ export function watchSteps(dir: string, now: () => number = Date.now): Watch {
   const capture = async (page: Page, base: string) => {
     const got: { shot?: string; aria?: string } = {};
     const shot = `${base}.jpg`;
-    const shotOk = await page
-      .screenshot({
-        path: join(dir, shot),
-        type: "jpeg",
-        quality: 60,
-        timeout: 5_000,
-        mask: page.frames().map((f) => f.locator(`${FIELDS}, ${CARD_FRAMES}`)),
-      })
-      .then(
-        () => true,
-        () => false,
-      );
+    const shotOk = await takeShot(page, {
+      path: join(dir, shot),
+      type: "jpeg",
+      quality: 60,
+      timeout: 5_000,
+      mask: page.frames().map((f) => f.locator(`${FIELDS}, ${CARD_FRAMES}`)),
+    }).then(
+      () => true,
+      () => false,
+    );
     if (shotOk) got.shot = shot;
     const tree = await page
       .locator("body")

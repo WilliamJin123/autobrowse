@@ -192,6 +192,8 @@ describe("parseCanvasMove", () => {
       first: () => ({
         isVisible: async () => shows.some((s) => sel.includes(s)),
         screenshot: async () => Buffer.from("png"),
+        // takeShot gates by the element's page
+        page: () => page,
       }),
     });
     const page = {

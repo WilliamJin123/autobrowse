@@ -1,0 +1,15 @@
+// Guard (WA-1550): one capture at a time per page. Two at once blank the shot, leave the page's
+// layout stretched and can crash the renderer. Captures run through src/browser/capture.ts.
+language js
+
+or {
+  or {
+    `$obj.screenshot($...)`,
+    `$obj?.screenshot($...)`
+  } as $c where {
+    register_diagnostic(span=$c, message="Take page shots through screenshot() in src/browser/capture.ts: one capture at a time per page.", severity="error")
+  },
+  `"Page.captureScreenshot"` as $s where {
+    register_diagnostic(span=$s, message="Take CDP shots through cdpScreenshot() in src/browser/capture.ts: one capture at a time per page.", severity="error")
+  }
+}

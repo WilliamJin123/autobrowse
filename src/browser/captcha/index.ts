@@ -26,6 +26,7 @@
  * types and `../human`.
  */
 import type { FrameLocator, Locator, Page } from "playwright";
+import { takeShot } from "../capture.js";
 import type { Hands } from "../human/index.js";
 
 export type CaptchaKind = "checkbox" | "grid" | "text" | "slider" | "hold";
@@ -509,10 +510,7 @@ async function pickSquares(
     )
       .replace(/\s+/g, " ")
       .trim();
-    const png = await frame
-      .locator(parts.challenge)
-      .first()
-      .screenshot({ ...T, type: "png" });
+    const png = await takeShot(frame.locator(parts.challenge).first(), { ...T, type: "png" });
     const side = Math.round(Math.sqrt(count));
     const squares = await panel.ask(
       png,
@@ -612,7 +610,7 @@ async function canvasTask(
   )
     .replace(/\s+/g, " ")
     .trim();
-  const png = await canvas.screenshot({ ...T, type: "png" });
+  const png = await takeShot(canvas, { ...T, type: "png" });
   const scale = pngWidth(png) / box.width || 1;
   const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
     Math.hypot(a.x - b.x, a.y - b.y) <= Math.max(box.width, box.height) * 0.08;
@@ -656,7 +654,7 @@ async function readLetters(page: Page, hands: Hands, panel: Panel): Promise<Step
   const picture = await shown(page, GENERIC.picture);
   const input = await shown(page, GENERIC.input);
   if (!picture || !input) return "gave-up";
-  const png = await picture.screenshot({ ...T, type: "png" });
+  const png = await takeShot(picture, { ...T, type: "png" });
   const text = await panel.ask(
     png,
     'A text captcha: the letters and digits in the picture, exactly as shown (case matters). Reply {"text":"..."}.',
@@ -676,7 +674,7 @@ async function slide(page: Page, hands: Hands, panel: Panel, settleMs: number): 
   const box = await puzzle.boundingBox(T);
   const grip = await handle.boundingBox(T);
   if (!box || !grip) return "gave-up";
-  const png = await puzzle.screenshot({ ...T, type: "png" });
+  const png = await takeShot(puzzle, { ...T, type: "png" });
   const px = await panel.ask(
     png,
     `A slider captcha ${Math.round(box.width)} pixels wide: a puzzle piece at the left must be dragged right into its gap. How many pixels right from where the piece is now does it go? Reply {"pixels":n}.`,

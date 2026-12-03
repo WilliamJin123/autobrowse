@@ -6,6 +6,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { join, relative } from "node:path";
+import { takeShot } from "../browser/capture.js";
 import { cardMask } from "../browser/card-mask.js";
 import { runInEveryDocument, startTrace } from "../browser/doc-scripts.js";
 import { secret as holdSecret } from "../browser/secrets.js";
@@ -108,7 +109,7 @@ export async function startBrowserRecording(opts: {
 
   const screenshot = async (): Promise<string | undefined> => {
     const file = join(shots, `${String(shotN++).padStart(4, "0")}.png`);
-    const ok = await session.page.screenshot({ path: file, mask: cardMask(session.page) }).then(
+    const ok = await takeShot(session.page, { path: file, mask: cardMask(session.page) }).then(
       () => true,
       () => false,
     );

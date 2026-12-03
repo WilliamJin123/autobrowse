@@ -37,6 +37,7 @@ import type { SecretValues } from "../auth/signup.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { articleText } from "../browser/article.js";
 import { type CaptchaOutcome, failCode } from "../browser/captcha/index.js";
+import { takeShot } from "../browser/capture.js";
 import { cardMask, cardShown } from "../browser/card-mask.js";
 import { cleanStrings } from "../browser/clean-text.js";
 import { CodeFailed, type CodeStore, planScope, runCode } from "../browser/code.js";
@@ -793,7 +794,7 @@ async function serve(
     const c = capture;
     if (!c || page.isClosed() || secretFlow) return null;
     try {
-      const shot = await page.screenshot({
+      const shot = await takeShot(page, {
         type: "jpeg",
         quality: 80,
         scale: "css",
@@ -1110,7 +1111,7 @@ async function serve(
   const shoot = async (): Promise<string> => {
     const file = join(shotsDir, `${String(shotN++).padStart(4, "0")}.png`);
     // A failed shot is an error, never a path to a file that is not there.
-    await page.screenshot({ path: file, mask: cardMask(page) });
+    await takeShot(page, { path: file, mask: cardMask(page) });
     return file;
   };
   const journal = (a: Journaled) => {
@@ -1595,9 +1596,11 @@ async function serve(
     }
     if (receiptOutcome(whole) === "unclear" || stillAsking(whole)) return [];
     const text = redactText(whole).slice(0, 6_000);
-    const png = await page
-      .screenshot({ fullPage: true, timeout: 15_000, mask: cardMask(page) })
-      .catch(() => undefined);
+    const png = await takeShot(page, {
+      fullPage: true,
+      timeout: 15_000,
+      mask: cardMask(page),
+    }).catch(() => undefined);
     const host = new URL(page.url()).host;
     const kept = placedCard
       ? null
