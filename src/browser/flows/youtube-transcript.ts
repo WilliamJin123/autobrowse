@@ -121,16 +121,13 @@ function tickWords(s: Tick | null): string {
 
 /** Ticks merged into spans: "0-12s ad cc:off; 13s skip cc:off; …". */
 export function traceSpans(ticks: { at: number; words: string }[]): string {
-  const out: string[] = [];
-  for (let i = 0; i < ticks.length; ) {
-    let j = i;
-    while (j + 1 < ticks.length && ticks[j + 1].words === ticks[i].words) j++;
-    const a = ticks[i].at;
-    const b = ticks[j].at;
-    out.push(`${a === b ? `${a}s` : `${a}-${b}s`} ${ticks[i].words}`);
-    i = j + 1;
+  const out: { a: number; b: number; words: string }[] = [];
+  for (const t of ticks) {
+    const last = out.at(-1);
+    if (last && last.words === t.words) last.b = t.at;
+    else out.push({ a: t.at, b: t.at, words: t.words });
   }
-  return out.join("; ");
+  return out.map(({ a, b, words }) => `${a === b ? `${a}s` : `${a}-${b}s`} ${words}`).join("; ");
 }
 
 export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
