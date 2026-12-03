@@ -6,7 +6,7 @@ area: Live view
 replaces: []
 replaced_by: []
 covers: [src/browser/live-hub.ts, native/overlay/src/hub_mac.rs, assets/live-view/hub.html]
-verified: de9143a
+verified: 003690d
 sources: [designs/2026-11-25-live-view.md, WA-1449, WA-1500]
 ---
 ## Problem

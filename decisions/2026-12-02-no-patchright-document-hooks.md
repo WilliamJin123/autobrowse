@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/doc-scripts.ts, src/browser/page-cdp.ts, src/browser/live-view.ts]
-verified: 588bea8
+verified: 003690d
 sources: [how-it-works/document-scripts.md]
 ---
 ## Problem

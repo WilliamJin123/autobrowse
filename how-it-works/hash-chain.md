@@ -1,7 +1,7 @@
 ---
 title: "Hash chain: every ledger row carries the hash of the row before it"
 covers: [src/runs/log.ts, src/app/cli-auth.ts]
-verified: a227c3f
+verified: 003690d
 ---
 ## In one line
 

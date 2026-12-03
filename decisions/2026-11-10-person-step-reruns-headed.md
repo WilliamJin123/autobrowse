@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/flow.ts]
-verified: 588bea8
+verified: 003690d
 sources: [designs/2026-11-10-person-step.md, WA-1028]
 ---
 ## Problem

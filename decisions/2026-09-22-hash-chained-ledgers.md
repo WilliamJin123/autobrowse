@@ -6,7 +6,7 @@ area: Observability
 replaces: []
 replaced_by: []
 covers: [src/runs/log.ts]
-verified: b16131a
+verified: 003690d
 sources: [designs/2026-09-22-observability.md, designs/2026-09-30-runs-and-walks.md]
 ---
 ## Problem

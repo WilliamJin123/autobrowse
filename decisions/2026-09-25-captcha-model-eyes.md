@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/captcha/index.ts]
-verified: b16131a
+verified: 003690d
 sources: [designs/2026-09-25-captcha.md, designs/2026-11-05-captcha-panel.md, designs/2026-10-28-signed-in-reads.md, WA-1095]
 ---
 ## Problem

@@ -1,7 +1,7 @@
 ---
 title: "Live hub protocol: sessions to hub to viewer pane to overlay, over a Unix socket and postMessage"
 covers: [src/browser/live-hub.ts, src/browser/live-view.ts, assets/live-view/hub.html]
-verified: de9143a
+verified: 003690d
 ---
 ## In one line
 
@@ -15,7 +15,7 @@ Hub-and-spoke over local IPC: a long-lived desktop process that sessions registe
 
 1. **Socket.** `~/Library/Caches/autobrowse/live/hub-1.sock`; the version is in the name, so an older hub never serves a newer session. The folder is made 0700 and checked for owner and mode; else no hub. Path cap 103 bytes (`sockaddr_un`).
 2. **Hello.** The session connects; the hub's first line must be `hello {v, pid, build, on, attended}` within 2 s. A line over 1 MB drops the link.
-3. **Session → hub.** `add` (id, site, kind, job), then `url`, `state`, `attention`/`calm` (a person is needed), `clip`, `pick`, `front`, `moved`. `url` is the viewer's `http://127.0.0.1:<port>/?k=<token>` ([screencast](cdp-screencast.md)). `html` is stripped: the hub draws its own text.
+3. **Session → hub.** `add` (id, site, kind, job, topic: `AUTOBROWSE_TOPIC`, the host agent's repo, for the hub's topic filter), then `url`, `state`, `attention`/`calm` (a person is needed), `clip`, `pick`, `front`, `moved`. `url` is the viewer's `http://127.0.0.1:<port>/?k=<token>` ([screencast](cdp-screencast.md)). `html` is stripped: the hub draws its own text.
 4. **Hub → session.** `visible` (the pane shows or hides, drives the screencast), `watch`, `picked`, `opened`, `later`, `pause`, `back`, `closed`.
 5. **Reconnect.** The last `url`, `state`, `attention` and `moved` are kept and replayed after `add`, so a restarted hub shows each session as it was.
 6. **Start.** An `attention` with no hub starts one (detached; it outlives the session). A lazy run (desk, jobs) waits instead: `fs.watch` on the folder plus a 30 s backstop poll, then dials every 200 ms for 15 s. A hub from an older build is renewed at most every 10 min.
