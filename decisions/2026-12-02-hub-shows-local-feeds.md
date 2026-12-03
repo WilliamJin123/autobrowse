@@ -6,7 +6,7 @@ area: Live view
 replaces: []
 replaced_by: []
 covers: [native/overlay/src/hub_mac.rs, assets/live-view/hub.html, src/browser/live-hub.ts]
-verified: 003690d
+verified: dee97c4
 sources: [wren designs/2026-12-02-queue-feed.md, designs/2026-11-25-live-view.md]
 ---
 ## Problem
@@ -28,7 +28,7 @@ Lifetime while paused:
 
 ## Choice
 
-A + b. `tick` stats the folder each second; on mtime change, stats each file and reads changed ones; removed = null. Page renders by shape (status, counts, queue), never by name; computes staleness on its own clock; unknown `v` shows one line. Hub stays behind the front app, never takes focus. WA-1520: sidebar shows next 5 startable jobs, full queue in a sheet; runs tag `JOB_REF` (`HubJob.ref`) so taken jobs leave the queue, matched by id. Job `url` opens via `open-url` (http/https only), read-only.
+A + b. `tick` stats the folder each second; on mtime change, stats each file and reads changed ones; removed = null. Page renders by shape (status, counts, queue), never by name; computes staleness on its own clock; unknown `v` shows one line. Hub stays behind the front app, never takes focus. WA-1520: sidebar shows next 5 startable jobs, full queue in a sheet; runs tag `JOB_REF` (`HubJob.ref`) so taken jobs leave the queue, matched by id. Job `url` opens via `open-url` (http/https only), read-only. WA-1530: a feed and a run carry `topic` (`AUTOBROWSE_TOPIC`); the hub filters both by topic, the polling unchanged.
 
 ## When to switch
 
