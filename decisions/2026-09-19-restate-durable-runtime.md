@@ -15,11 +15,11 @@ Steps sign in, pay or post. A crash mid-run must not repeat a finished act, and 
 
 ## Options
 
-- A: Restate (picked): one binary or Restate Cloud's free plan; Virtual Objects give one writer per key; it pushes each call to the worker or to Lambda.
-- B: Temporal: a server cluster to run (frontend, history, matching, plus a database) or Temporal Cloud, billed per action. Workers are long-lived pollers; Lambda workers came only in a 2026 preview. No keyed single-writer object: a workflow per key plus signals.
-- C: a Postgres job queue (pg-boss, Graphile Worker): retries, but no journal replay, so finished steps run again.
+- A: Restate (picked): push. The server calls each handler over HTTP or as a Lambda invoke; nothing polls. One `ctx` object carries the journal (`ctx.run`), state per key (`ctx.get`/`set`), durable timers (`ctx.sleep`) and delayed sends. One binary with embedded storage, or Restate Cloud's free plan.
+- B: Temporal: poll. Workers long-poll task queues, so a worker process stays up; Lambda workers came only in a 2026 preview. Self-host is a cluster: frontend, history, matching and worker services plus a database. Code splits into deterministic workflows and separate activities; no keyed state object.
+- C: a Postgres job queue (pg-boss, Graphile Worker): poll, and no journal replay, so finished steps run again.
 
-Backfilled 12-02 from the spec's constraints (Lambda worker, one writer per key, free tier); the 09-17 notes kept no comparison.
+Picked for push over poll, the `ctx` object's range and no cluster to run (owner, 12-02), the same as wren.
 
 ## Choice
 
