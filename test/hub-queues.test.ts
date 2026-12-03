@@ -188,6 +188,25 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
+  it("the sidebar menu sets the queue's pause and memory cap from the host feed", async () => {
+    const page = await open({ host: host({ pause: "soft", memMb: 2048, usedMb: 1200 }) });
+    await page.evaluate(() => document.getElementById("menu")?.showPopover());
+    const checked = await page.$$eval('#menu [aria-checked="true"]', (els) =>
+      els.map((e) => (e as HTMLElement).dataset.a),
+    );
+    expect(checked).toEqual(expect.arrayContaining(["q:soft", "q:mem:2048"]));
+    expect(await text(page, "#menu .mh")).toContain("Queue memory cap, 1.2 GB used");
+    await page.click('#menu button[data-a="q:hard"]');
+    await page.evaluate(() => document.getElementById("menu")?.showPopover());
+    await page.click('#menu button[data-a="q:mem:0"]');
+    const ctl = (await sent(page)).filter((m) => m.t === "host-ctl");
+    expect(ctl).toEqual([
+      { t: "host-ctl", pause: "hard", memMb: 2048 },
+      { t: "host-ctl", pause: "hard", memMb: null },
+    ]);
+    await page.close();
+  });
+
   it("a paused host with no reason shows its icon and name; the tooltip says the state", async () => {
     const page = await open({ host: host({ status: { state: "paused", why: null } }) });
     expect(await text(page, ".hl[data-f=host] .y")).toEqual([""]);

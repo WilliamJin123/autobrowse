@@ -462,10 +462,12 @@ fn read_feed(path: &Path, len: u64) -> Value {
     }
 }
 
-/// Fresh (now − updatedAt ≤ 3 × everySec) and paused, in a version we know.
+/// Fresh (now − updatedAt ≤ 3 × everySec) and paused, in a version we know. William's own pause
+/// does not count: he set it, so the hub need not stay up to say why.
 fn host_paused(v: &Value, now: u64) -> bool {
     if v.get("v").and_then(Value::as_u64) != Some(FEED_V)
         || v.pointer("/status/state").and_then(Value::as_str) != Some("paused")
+        || v.get("pause").is_some_and(Value::is_string)
     {
         return false;
     }
@@ -1071,6 +1073,22 @@ impl Hub {
                 }
             }
             "zoom" => self.win.zoom(None),
+            // the host's pause and memory cap (wren designs/2026-12-02-queue-feed.md §6); the agent watches the file
+            "host-ctl" => {
+                let pause = o
+                    .get("pause")
+                    .and_then(Value::as_str)
+                    .filter(|p| *p == "soft" || *p == "hard");
+                let mem = o.get("memMb").and_then(Value::as_f64).filter(|m| *m > 0.0);
+                if let Some(home) = std::env::var_os("HOME") {
+                    let dir = PathBuf::from(home).join(".local/state/host-agent");
+                    let tmp = dir.join("controls.json.tmp");
+                    let body = json!({"pause": pause, "memMb": mem}).to_string();
+                    let _ = std::fs::create_dir_all(&dir)
+                        .and_then(|_| std::fs::write(&tmp, body))
+                        .and_then(|_| std::fs::rename(&tmp, dir.join("controls.json")));
+                }
+            }
             // a queue job's posting: the default browser; web links only (no file:, no app schemes)
             "open-url" => {
                 let url = o.get("url").and_then(Value::as_str).unwrap_or("");
@@ -1831,6 +1849,12 @@ mod tests {
         assert!(!host_paused(&host("paused", 2), at + 1_000));
         // a clock behind the producer's is fresh
         assert!(host_paused(&host("paused", 1), at - 5_000));
+        // William's own pause: the hub may quit
+        let mut mine = host("paused", 1);
+        mine["pause"] = json!("hard");
+        assert!(!host_paused(&mine, at + 1_000));
+        mine["pause"] = Value::Null;
+        assert!(host_paused(&mine, at + 1_000));
         assert!(!host_paused(
             &json!({"v": 1, "status": {"state": "paused"}}),
             at

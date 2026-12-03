@@ -2580,11 +2580,45 @@ function menuItems() {
     { h: 'Speed, all runs' },
     ...PACES.map((k) => ({ a: `pace:${k}`, l: paceName(k), radio: (paceAll ?? 1) === k })),
     null,
+    ...queueItems(),
   ];
   if (m === 'full') out.push({ a: 'rail', l: 'Icon rail', k: collapsedTo === 'rail' }, { a: 'hidden', l: 'Hide sidebar', k: collapsedTo === 'hidden' });
   else out.push({ a: 'full', l: narrow ? 'Show sessions' : 'Full sidebar', k: true }, m === 'rail' ? { a: 'hidden', l: 'Hide sidebar' } : null);
   if (sidew !== WDEF && !narrow) out.push({ a: 'reset', l: 'Reset width' });
   return out.filter((x, i, a) => x || (i > 0 && a[i - 1]));
+}
+// the host's controls (wren designs/2026-12-02-queue-feed.md §6): the feed says what is set; the hub writes controls.json
+const hostFeedOf = () => [...feeds.values()].find((f) => f && f.source === 'host' && f.v === 1);
+const CAPS = [null, 2048, 4096, 6144, 8192];
+const gb = (mb) => `${nf.format(Math.round(mb / 102.4) / 10)} GB`;
+/** the last pick, until the feed says the same: a second pick before the agent's next turn keeps the first */
+let ctlSent = null;
+function ctlNow() {
+  const f = hostFeedOf(), feed = { pause: f?.pause ?? null, memMb: f?.memMb ?? null };
+  if (ctlSent && ctlSent.pause === feed.pause && ctlSent.memMb === feed.memMb) ctlSent = null;
+  return ctlSent ?? feed;
+}
+function queueItems() {
+  const f = hostFeedOf();
+  if (!f) return [];
+  const { pause, memMb: cap } = ctlNow(), used = Number(f.usedMb) || 0;
+  return [
+    { h: 'Queue' },
+    { a: 'q:run', l: 'Running', radio: !pause },
+    { a: 'q:soft', l: 'Pause, let runs finish', radio: pause === 'soft' },
+    { a: 'q:hard', l: 'Pause, stop runs', radio: pause === 'hard' },
+    null,
+    { h: `Queue memory cap${used ? `, ${gb(used)} used` : ''}` },
+    ...CAPS.map((mb) => ({ a: `q:mem:${mb ?? 0}`, l: mb ? gb(mb) : 'No cap', radio: cap === mb })),
+    null,
+  ];
+}
+function setQueue(a) {
+  const ctl = { ...ctlNow() };
+  if (a.startsWith('q:mem:')) ctl.memMb = Number(a.slice(6)) || null;
+  else ctl.pause = a === 'q:run' ? null : a.slice(2);
+  ctlSent = ctl;
+  app({ t: 'host-ctl', ...ctl });
 }
 function fillMenu() {
   menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
@@ -2617,7 +2651,8 @@ menu.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.a;
   if (!a) return;
   menu.hidePopover();
-  if (a.startsWith('topic:')) toggleTopic(a.slice(6), e.altKey);
+  if (a.startsWith('q:')) setQueue(a);
+  else if (a.startsWith('topic:')) toggleTopic(a.slice(6), e.altKey);
   else if (a === 'topics') setTopics(null);
   else if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
   else if (a === 'compact') setCompact(!compact);
