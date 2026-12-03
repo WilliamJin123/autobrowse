@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/explore/target-matches.ts]
-verified: b16131a
+verified: 735eb07
 sources: [designs/2026-11-10-pinchtab-audit.md, WA-1468]
 ---
 ## Problem
