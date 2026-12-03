@@ -6,8 +6,8 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/page-world.ts, scripts/gen-page-world.ts, scripts/page-world.grit]
-verified: 588bea8
-sources: [designs/2026-12-02-page-world.md, commit 588bea8]
+verified: 73dd360
+sources: [designs/2026-12-02-page-world.md, commit 588bea8, commit 75bad63, commit 73dd360]
 ---
 ## Problem
 
@@ -27,7 +27,7 @@ How a snippet reaches the page:
 
 ## Choice
 
-B + a. `pageCall`, `pageCallAll`, `pageWait`, `pageScript`, `pageInit` in `src/browser/page-world.ts` are the only door; `pageRunData` runs agent-written walk JS. `pageInit` runs through [document scripts](2026-12-02-no-patchright-document-hooks.md), never `addInitScript`. A `@main` JSDoc tag puts a function in the main world; patchright gets its `isolatedContext` flag in the method's slot, plain Playwright gets no extra arg. Biome GritQL plugin bans `evaluate` and kin and DOM-global declarations in Node code; an allowlist of unmoved files shrinks per commit. `gen-page-world.ts --check` fails a stale map.
+B + a. `pageCall`, `pageCallAll`, `pageWait`, `pageScript`, `pageInit` in `src/browser/page-world.ts` are the only door; `pageRunData` and `pageRunDataOn` run agent-written JS (a walk step, an explore `eval`). `pageInit` runs through [document scripts](2026-12-02-no-patchright-document-hooks.md), never `addInitScript`. A `@main` JSDoc tag puts a function in the main world; patchright gets its `isolatedContext` flag in the method's slot, plain Playwright gets no extra arg. Biome GritQL plugin bans `evaluate` and kin and DOM-global declarations in Node code; the allowlist is empty since 75bad63: every page function lives in `src/page/` (38 files, 164 functions). `page-script.ts`, `page-fn.ts` and `in-page.ts` are deleted. `gen-page-world.ts --check` fails a stale map.
 
 ## When to switch
 

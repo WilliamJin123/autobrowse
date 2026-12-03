@@ -1,6 +1,6 @@
 # Page world: page code as its own typed project
 
-2026-12-02. WA-1522. Status: building (slice 1). From peer wren v2; William, quoted by the peer: "Sure b makes sense idrc just fix it make sure alle xisting flows work etc".
+2026-12-02. WA-1522. Status: done (all 5 slices, 12-03). From peer wren v2; William, quoted by the peer: "Sure b makes sense idrc just fix it make sure alle xisting flows work etc".
 
 ## Problem
 
@@ -154,6 +154,13 @@ Agreed first with wren v2: a newer build voids a hold that our own code caused. 
 3. Last: delete `in-page.ts`, `page-script.ts` and `page-fn.ts`; the allowlist is empty.
 4. `login --past-hold` (own commit). 5. `guard_stopped` (own commit).
 
+Status (12-03):
+- 1: 388fd4a. 2: x 04147a7; reddit, instagram + threads, tiktok, fb, pinterest/youtube/loom, linkedin d3aa280, explore, the rest 8ad119a; batch B 2c56a61, 8bda5c8; batch C 75bad63 (sign-in, terminal, payment, probe, walk eval). The allowlist is empty.
+- 3: fa45c5d. `page-fn.ts` went in 8bda5c8.
+- 4: `autobrowse login <name> --past-hold`; skill `accounts.md` says when.
+- 5: `guard_stopped`, status 500, exit 70.
+- Each batch: live smoke, same results as before. Known fails on the old code too: x people (cap), threads following, tiktok following, google reviews ("newest" menu), linkedin posts `state`.
+
 ## Risks
 
 - A string script that moves into a page function changes world (main → isolated) unless tagged `@main`. Each family commit checks every moved call for page globals.
@@ -170,3 +177,4 @@ Agreed first with wren v2: a newer build voids a hold that our own code caused. 
 
 - 2026-12-02: B, snippet per call, types expanded by the generator, `@main` tag.
 - 2026-12-02: goldfish review: 43 findings across 3 reviewers (some overlap), 34 applied, 9 rejected. Applied: the world-flag table (handle bug fixed in code, test added), walk JS kept in the main world, the doors and the handle-arg exception, guard scope widened to CDP and `new Function`, error mode with an allowlist, `page-fn.ts` and `in-page.ts` in scope, Risks, the two routes that fail before. Hold rule changed from void-by-build to `--past-hold` (the key could not see an uncommitted fix). Rejected: count disputes, `types.ts` rule (dropped), a second pointer dot (init scripts never run on the current document), the hold-field asks (moot). Open: none.
+- 2026-12-03: done. Batch C found `explore --port --headed`: commander took `--headed` as the port; the session failed after its live view opened and stayed up as a blank pane. `--port` now takes a whole port only; a failed start closes its browser and live view.
