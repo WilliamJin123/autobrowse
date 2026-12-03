@@ -42,6 +42,8 @@ export type ErrorCode =
   | "url_refused"
   /** Our flow threw on the page (a selector, a step): the page likely changed. */
   | "flow_broken"
+  /** Our guard stopped an act before a secret could reach the wrong place (a swapped field, a foreign host, a box of another kind). */
+  | "guard_stopped"
   /** A command failed for a reason its message says (no element matched, no such name). */
   | "failed"
   | AccessCode;

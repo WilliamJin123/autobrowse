@@ -295,8 +295,9 @@ export class LoginFailed extends Error {
     reason: string,
     refused = SITE_REFUSAL.test(reason),
     failCase: FailCase | undefined = refused ? refusalCase(reason) : undefined,
+    opts: { cause?: unknown } = {},
   ) {
-    super(safeUrls(`${site}: ${reason}`));
+    super(safeUrls(`${site}: ${reason}`), "cause" in opts ? { cause: opts.cause } : undefined);
     this.name = "LoginFailed";
     this.refused = refused;
     this.case = failCase;

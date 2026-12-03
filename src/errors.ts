@@ -6,8 +6,11 @@
  * Design: designs/2026-11-09-opencli-audit.md (WA-1251.1).
  */
 import { z } from "zod";
+import { SecretLeak } from "./auth/guard.js";
 import { profileBusyOf } from "./browser/browsers.js";
 import { FlowFailed, FlowInterrupted, isTransientBrowserError } from "./browser/flow.js";
+import { WrongSecretBox } from "./browser/flow-steps.js";
+import { FieldSwapped } from "./browser/human/index.js";
 import { RungBroke } from "./browser/ladder.js";
 import { BrowserNotReady, OwnTabsFull } from "./browser/launch-hygiene.js";
 import { PoolFull } from "./browser/profile-pool.js";
@@ -52,6 +55,8 @@ const HINT: Partial<Record<ErrorCode, string>> = {
   upstream_error: "the site answered an error: read `message`; a 5xx may pass on a retry",
   needs_person: "a person must act on the page: say what the step is and wait",
   gate_refused: "a person said no or has not answered: never work around it",
+  guard_stopped:
+    "a guard stopped the act before a secret could go to the wrong place: read the failure record; the flow or Hands needs a fix, not a repair of the site steps",
   profile_busy: "another browser holds the profile: wait, or see `autobrowse browsers`",
   tabs_full:
     "our tabs in that browser are at their cap: close ours (`autobrowse browsers`) or wait",
@@ -106,13 +111,23 @@ const CODE_STATUS: Partial<Record<ErrorCode, number>> = {
   browser_down: 503,
   flow_broken: 502,
   internal: 500,
+  guard_stopped: 500,
   failed: 500,
 };
 
 /** Both `MAY_HAVE_GONE` (facade) and `sentWords` say it. */
 const mayHaveGone = (m: string) => m.includes(MAY_HAVE_GONE_THROUGH);
 
+/** A guard error on the error or down its `cause` chain (a flow or a sign-in wraps it). */
+function guardOf(err: unknown): boolean {
+  for (let e = err, i = 0; e && i < 4; e = (e as { cause?: unknown }).cause, i++)
+    if (e instanceof FieldSwapped || e instanceof SecretLeak || e instanceof WrongSecretBox)
+      return true;
+  return false;
+}
+
 function codeOf(err: unknown): { code: ErrorCode; status?: number; retryAfter?: number } {
+  if (guardOf(err)) return { code: "guard_stopped" };
   if (err instanceof SiteError)
     return {
       code:
@@ -173,7 +188,7 @@ export function errorOf(err: unknown): ErrorContract {
 
 /**
  * Exit code by class (sysexits), so a script branches without parsing: 2 bad input,
- * 66 not found, 69 the site failed, 75 try later, 77 no access, 78 not set up, 1 other.
+ * 66 not found, 69 the site failed, 70 a guard stopped us, 75 try later, 77 no access, 78 not set up, 1 other.
  */
 export function exitCodeOf(e: Pick<ErrorContract, "code" | "status" | "outcome">): number {
   if (e.outcome === "unknown") return 75;
@@ -209,6 +224,8 @@ export function exitCodeOf(e: Pick<ErrorContract, "code" | "status" | "outcome">
       return 77;
     case "not_configured":
       return 78;
+    case "guard_stopped":
+      return 70;
     default:
       return 1;
   }

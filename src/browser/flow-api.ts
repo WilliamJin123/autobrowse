@@ -283,7 +283,7 @@ export function isTransientBrowserError(err: unknown): boolean {
 export class FlowFailed extends Error {
   readonly artifacts: Artifacts;
   constructor(flow: string, cause: unknown, artifacts: Artifacts) {
-    super(`${flow}: ${cause instanceof Error ? cause.message : String(cause)}`);
+    super(`${flow}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
     this.artifacts = artifacts;
     this.name = "FlowFailed";
   }
