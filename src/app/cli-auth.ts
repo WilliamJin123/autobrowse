@@ -417,11 +417,9 @@ export function registerAuthCommands(
       const store = credentialsFor(settings);
       const cred = await store.get(site);
       if (!cred) throw new Error(`no credential stored for ${site}`);
-      await store.put(site, {
-        ...cred,
-        username: name,
-        codesInbox: cred.codesInbox ?? cred.username,
-      });
+      // a handle-to-handle rename (x) has no inbox to keep: codesInbox stays unset
+      const inbox = cred.codesInbox ?? (cred.username.includes("@") ? cred.username : undefined);
+      await store.put(site, { ...cred, username: name, ...(inbox ? { codesInbox: inbox } : {}) });
       console.log(`${site}: signs in as ${name}; codes still from its inbox; copied to the store`);
       lifted(site, { ...cred, username: name }, cred.username);
     });
