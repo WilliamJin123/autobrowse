@@ -15,20 +15,29 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { RungBroke } from "../ladder.js";
 import { captureJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 
 const WEB = "https://www.threads.com";
 const GRAPHQL = /^https:\/\/www\.threads\.com\/(api\/graphql|graphql\/query)\b/;
-const TO_FOOT = `scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" })`;
 const MISSING = /sorry, this page isn.t available|this profile isn.t available/i;
 
 type Post = Record<string, unknown> & { code: string };
 
 /** The page's JSON scripts that hold posts or the profile user, parsed; a bad one is left. */
-const PAGE_DATA = `[...document.querySelectorAll('script[type="application/json"]')]
-  .filter((s) => s.textContent.includes('"mediaData"') || s.textContent.includes('"follower_count"'))
-  .map((s) => { try { return JSON.parse(s.textContent); } catch { return null; } })
-  .filter(Boolean)`;
+async function pageData(fp: FlowPage): Promise<unknown[]> {
+  const texts = await pageCall(fp.page, "doc.scripts", {
+    sel: 'script[type="application/json"]',
+    has: ['"mediaData"', '"follower_count"'],
+  });
+  return texts.flatMap((t) => {
+    try {
+      return [JSON.parse(t) as unknown].filter(Boolean);
+    } catch {
+      return [];
+    }
+  });
+}
 
 /** Every `mediaData` connection and `data.user` in a tree (an HTML payload or a GraphQL answer). */
 function walkData(
@@ -130,14 +139,14 @@ async function read(fp: FlowPage, username: string, cap: number): Promise<Thread
         gone = true;
         return;
       }
-      html = (await fp.page.evaluate(PAGE_DATA).catch(() => [])) as unknown[];
+      html = await pageData(fp).catch(() => []);
       await scrollCollect(fp, {
         read: async () => threadsPostsOf([...html, ...seen], username),
         key: (p) => p.code,
         max: cap,
         // a page of posts is many screens: screen-sized steps go idle before the next loads
         scroll: async () => {
-          await fp.page.evaluate(TO_FOOT).catch(() => undefined);
+          await pageCall(fp.page, "doc.toFoot").catch(() => undefined);
         },
         settleMs: 2_500,
       });

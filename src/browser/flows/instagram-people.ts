@@ -10,6 +10,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { type Fell, ladder, RungBroke, type Strategy } from "../ladder.js";
 import { captureJson, pagedJson, pageJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { IG_APP_ID } from "./instagram-act.js";
 
 const WEB = "https://www.instagram.com";
@@ -119,11 +120,7 @@ async function readProfile(fp: FlowPage, username: string): Promise<IgProfile | 
       strategy: "ui",
       run: async () => {
         if (SIGNED_OUT.test(fp.url())) throw new RungBroke("signed out");
-        const desc = await fp.page
-          .evaluate(
-            `document.querySelector('meta[name="description"]')?.getAttribute("content") ?? ""`,
-          )
-          .catch(() => "");
+        const desc = await pageCall(fp.page, "doc.meta", "description").catch(() => "");
         const counts = headerCounts(String(desc));
         if (!counts) throw new RungBroke("no header counts");
         return { username, ...counts };

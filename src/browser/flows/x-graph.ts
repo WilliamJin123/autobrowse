@@ -131,7 +131,7 @@ export async function captureOps(
       max: o.max,
       // one answer is ~20 tall cells: screen-sized steps go idle before the next page loads
       scroll: async () => {
-        await pageCall(fp.page, "x.toFoot").catch(() => undefined);
+        await pageCall(fp.page, "doc.toFoot").catch(() => undefined);
       },
       settleMs: 1_800,
     });

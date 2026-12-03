@@ -13,6 +13,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { type Fell, ladder, RungBroke, type Strategy } from "../ladder.js";
 import { captureJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { postCodesOf } from "./instagram-act.js";
 import { pkOf, profileUserOf } from "./instagram-people.js";
@@ -89,8 +90,6 @@ export interface IgPosts {
 }
 
 /** The last tile into view: Instagram pages the grid on that, not on a wheel past it. */
-const LAST_TILE = `(() => { const a = [...document.querySelectorAll(${JSON.stringify(TILES)})]; a.at(-1)?.scrollIntoView({ block: "end", behavior: "smooth" }); return a.length; })()`;
-const TILE_HREFS = `[...document.querySelectorAll(${JSON.stringify(TILES)})].map((a) => a.getAttribute("href") ?? "")`;
 
 type Got = Pick<IgPosts, "user" | "pk" | "posts" | "urls" | "pages">;
 
@@ -123,7 +122,7 @@ async function byGraphql(fp: FlowPage, username: string, cap: number): Promise<G
         key: (m) => m.code,
         max: cap,
         scroll: async () => {
-          await fp.page.evaluate(LAST_TILE);
+          await pageCall(fp.page, "doc.lastInView", TILES);
         },
         settleMs: 2_000,
       });
@@ -139,11 +138,11 @@ async function byGraphql(fp: FlowPage, username: string, cap: number): Promise<G
 
 async function byTiles(fp: FlowPage, cap: number): Promise<Got> {
   const { rows } = await scrollCollect(fp, {
-    read: async () => postCodesOf((await fp.page.evaluate(TILE_HREFS)) as string[]),
+    read: async () => postCodesOf(await pageCall(fp.page, "doc.hrefs", TILES)),
     key: (code) => code,
     max: cap,
     scroll: async () => {
-      await fp.page.evaluate(LAST_TILE);
+      await pageCall(fp.page, "doc.lastInView", TILES);
     },
     settleMs: 2_000,
   });

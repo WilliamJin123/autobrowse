@@ -16,6 +16,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { type Fell, ladder, RungBroke, type Strategy } from "../ladder.js";
 import { captureJson, pagedJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { IG_APP_ID, postCodesOf } from "./instagram-act.js";
 
@@ -26,11 +27,6 @@ const PAUSE_MS: [number, number] = [2_000, 5_000];
 const SIGNED_OUT = /\/accounts\/login\b/;
 const MISSING = /sorry, this page isn.t available|the link you followed may be broken/i;
 const GRAPHQL = /^https:\/\/www\.instagram\.com\/(api\/graphql|graphql\/query)\b/;
-
-/** The little of the DOM the page script touches; the project compiles without lib dom. */
-declare const document: {
-  querySelectorAll(sel: string): Iterable<{ getAttribute(n: string): string | null }>;
-};
 
 export const reelUrl = (code: string) => `${WEB}/reel/${encodeURIComponent(code)}/`;
 
@@ -145,14 +141,7 @@ async function byGraphql(fp: FlowPage, username: string, cap: number): Promise<G
 async function byGrid(fp: FlowPage, username: string, cap: number): Promise<Got> {
   if (!fp.url().includes("/reels")) await fp.open(reelsTab(username));
   const { rows } = await scrollCollect(fp, {
-    read: async () =>
-      postCodesOf(
-        await fp.page.evaluate(() =>
-          [...document.querySelectorAll('main a[href*="/reel/"]')].map(
-            (a) => a.getAttribute("href") ?? "",
-          ),
-        ),
-      ),
+    read: async () => postCodesOf(await pageCall(fp.page, "doc.hrefs", 'main a[href*="/reel/"]')),
     key: (code) => code,
     max: cap,
     settleMs: 2_000,

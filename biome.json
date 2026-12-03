@@ -83,10 +83,6 @@
         "!src/browser/flows/fb-ad-library.ts",
         "!src/browser/flows/fb-marketplace.ts",
         "!src/browser/flows/fingerprint.ts",
-        "!src/browser/flows/instagram-act.ts",
-        "!src/browser/flows/instagram-people.ts",
-        "!src/browser/flows/instagram-posts.ts",
-        "!src/browser/flows/instagram-reels.ts",
         "!src/browser/flows/learn.ts",
         "!src/browser/flows/linkedin-comment.ts",
         "!src/browser/flows/linkedin-create-post.ts",
@@ -95,7 +91,6 @@
         "!src/browser/flows/loom.ts",
         "!src/browser/flows/pinterest.ts",
         "!src/browser/flows/proof-shot.ts",
-        "!src/browser/flows/threads-posts.ts",
         "!src/browser/flows/tiktok-create-post.ts",
         "!src/browser/flows/tiktok-reads.ts",
 

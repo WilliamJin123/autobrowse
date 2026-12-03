@@ -3,6 +3,12 @@ import type { ElementHandle } from "playwright";
 
 /** Each page function: what it runs on, its arg and its result (JSON). */
 export interface PageFns {
+  "doc.cookie": { on: "page"; arg: string; result: null | string };
+  "doc.hrefs": { on: "page"; arg: string; result: (string)[] };
+  "doc.lastInView": { on: "page"; arg: string; result: number };
+  "doc.meta": { on: "page"; arg: string; result: string };
+  "doc.scripts": { on: "page"; arg: { sel: string; has: (string)[] }; result: (string)[] };
+  "doc.toFoot": { on: "page"; arg: undefined; result: undefined };
   "hands.boxWidth": { on: "element"; arg: undefined; result: null | number };
   "hands.dropdownKind": { on: "element"; arg: undefined; result: null | "select" | "list" };
   "hands.fieldPrint": { on: "element"; arg: undefined; result: string };
@@ -23,7 +29,6 @@ export interface PageFns {
   "x.ownHandle": { on: "page"; arg: undefined; result: null | string };
   "x.rail": { on: "page"; arg: undefined; result: { href: null | string; menu: null | string } };
   "x.selectedTab": { on: "page"; arg: undefined; result: string };
-  "x.toFoot": { on: "page"; arg: undefined; result: undefined };
   "x.trendCells": { on: "page"; arg: undefined; result: ((string)[])[] };
   "x.tweets": { on: "page"; arg: undefined; result: ({ user: string; text: string; time: null | string; href: null | string; social: string; metrics: string; photos: (string)[] })[] };
   "x.userCells": { on: "page"; arg: undefined; result: ({ text: string; hrefs: (string)[] })[] };
@@ -31,6 +36,12 @@ export interface PageFns {
 
 /** Each page function's world and its bundled source (an expression that yields the function). */
 export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } = {
+  "doc.cookie": { main: false, src: "(()=>{function cookie(name){for(let part of document.cookie.split(/;\\s*/)){let at=part.indexOf(\"=\");if(at>0&&part.slice(0,at)===name)return part.slice(at+1)}return null}return cookie})()" },
+  "doc.hrefs": { main: false, src: "(()=>{function hrefs(sel){return[...document.querySelectorAll(sel)].map(a=>a.getAttribute(\"href\")??\"\")}return hrefs})()" },
+  "doc.lastInView": { main: false, src: "(()=>{function lastInView(sel){let all=[...document.querySelectorAll(sel)];return all.at(-1)?.scrollIntoView({block:\"end\",behavior:\"smooth\"}),all.length}return lastInView})()" },
+  "doc.meta": { main: false, src: "(()=>{function meta(name){return[...document.querySelectorAll(\"meta[name]\")].find(m=>m.getAttribute(\"name\")===name)?.getAttribute(\"content\")??\"\"}return meta})()" },
+  "doc.scripts": { main: false, src: "(()=>{function scripts(a){return[...document.querySelectorAll(a.sel)].map(s=>s.textContent??\"\").filter(t=>!a.has.length||a.has.some(h=>t.includes(h)))}return scripts})()" },
+  "doc.toFoot": { main: false, src: "(()=>{function toFoot(){scrollTo({top:document.documentElement.scrollHeight,behavior:\"smooth\"})}return toFoot})()" },
   "hands.boxWidth": { main: false, src: "(()=>{function boxWidth(el){let input=el;if(input.maxLength&&input.maxLength>0)return input.maxLength;let label=`${input.id} ${input.name??\"\"} ${input.getAttribute(\"aria-label\")??\"\"}`;return(input.parentElement?.parentElement?.querySelectorAll(\"input\").length??0)>=4&&/code|otp|digit|pin/i.test(label)?1:null}return boxWidth})()" },
   "hands.dropdownKind": { main: false, src: "(()=>{function dropdownKind(el){return el.tagName===\"SELECT\"?\"select\":/^(INPUT|TEXTAREA|LABEL)$/.test(el.tagName)?null:el.getAttribute(\"role\")===\"combobox\"?\"list\":el.isContentEditable||el.querySelector(\"input, textarea, select, [contenteditable]\")?null:\"list\"}return dropdownKind})()" },
   "hands.fieldPrint": { main: false, src: "(()=>{function fieldPrint(el){let f=el;return[f.tagName,f.name??\"\",f.id,f.autocomplete??\"\",f.form?.action??\"\"].join(\"\\0\")}var fieldPrint2=el=>fieldPrint(el);return fieldPrint2})()" },
@@ -51,7 +62,6 @@ export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } 
   "x.ownHandle": { main: false, src: "(()=>{function ownHandle(){let h=document.querySelector('a[data-testid=\"AppTabBar_Profile_Link\"]')?.getAttribute(\"href\");return h?h.replace(/^\\//,\"\"):null}return ownHandle})()" },
   "x.rail": { main: false, src: "(()=>{function rail(){return{href:document.querySelector(\"a[data-testid=AppTabBar_Profile_Link], nav[aria-label=Primary] a[aria-label=Profile]\")?.getAttribute(\"href\")??null,menu:document.querySelector(\"[data-testid=SideNav_AccountSwitcher_Button], button[aria-label='Account menu']\")?.textContent??null}}return rail})()" },
   "x.selectedTab": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function selectedTab(){return text(document.querySelector('[role=tab][aria-selected=\"true\"]')).trim()}return selectedTab})()" },
-  "x.toFoot": { main: false, src: "(()=>{function toFoot(){scrollTo({top:document.documentElement.scrollHeight,behavior:\"smooth\"})}return toFoot})()" },
   "x.trendCells": { main: false, src: "(()=>{function trendCells(){return[...document.querySelectorAll('[data-testid=\"trend\"]')].map(c=>[...c.querySelectorAll('div[dir=\"ltr\"]')].map(d=>(d.textContent??\"\").trim()).filter(Boolean))}return trendCells})()" },
   "x.tweets": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function tweets(){return[...document.querySelectorAll(\"article[data-testid=tweet]\")].map(a=>{let time=a.querySelector(\"time[datetime]\");return{user:text(a.querySelector(\"[data-testid=User-Name]\")),text:text(a.querySelector(\"[data-testid=tweetText]\")),time:time?.getAttribute(\"datetime\")??null,href:time?.closest(\"a\")?.getAttribute(\"href\")??null,social:text(a.querySelector(\"[data-testid=socialContext]\")),metrics:a.querySelector(\"[role=group]\")?.getAttribute(\"aria-label\")??\"\",photos:[...a.querySelectorAll(\"[data-testid=tweetPhoto] img\")].map(i=>i.src)}})}return tweets})()" },
   "x.userCells": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function userCells(){return[...document.querySelectorAll(\"[data-testid=primaryColumn] [data-testid=UserCell]\")].map(c=>({text:text(c),hrefs:[...c.querySelectorAll(\"a[href^='/']\")].map(a=>a.getAttribute(\"href\")??\"\")}))}return userCells})()" },

@@ -69,8 +69,8 @@ describe("x page functions", () => {
   it("trendCells: blank lines dropped", async () => {
     expect(await pageCall(p, "x.trendCells")).toEqual([["1 · Trending", "#Wren", "12K posts"]]);
   });
-  it("toFoot", async () => {
-    await pageCall(p, "x.toFoot");
+  it("doc.toFoot", async () => {
+    await pageCall(p, "doc.toFoot");
     await p.waitForFunction(() => scrollY > 1000);
   });
 });

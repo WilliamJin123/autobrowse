@@ -21,6 +21,7 @@ import { already, markLimited } from "../attempt.js";
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
 import { pagedJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { firstShown, RENDER_MS, SETTLE_MS, scrollList } from "./kit.js";
 
@@ -333,9 +334,7 @@ export function igPostOf(html: string, shortcode: string): IgPost | null {
 }
 
 /** Prefetch blobs holding the post's media record (`xdt_api__v1__media__shortcode__web_info`). */
-const MEDIA_BLOBS = `Array.from(document.querySelectorAll("script[data-sjs]"))
-  .map((s) => s.textContent || "")
-  .filter((t) => t.includes("shortcode__web_info"))`;
+const MEDIA_BLOBS = { sel: "script[data-sjs]", has: ["shortcode__web_info"] };
 
 /**
  * A post by its code. The page embeds its media record (exact counts, views, frames, coauthors);
@@ -349,7 +348,7 @@ export const instagramPost = defineFlow<PostInput, IgPost | { found: false; reas
   async run(fp, { shortcode }) {
     await openIg(fp, postUrl(shortcode));
     for (let i = 0; i < RENDER_MS / SETTLE_MS; i++) {
-      const blobs = await fp.page.evaluate<string[]>(MEDIA_BLOBS).catch(() => [] as string[]);
+      const blobs = await pageCall(fp.page, "doc.scripts", MEDIA_BLOBS).catch(() => [] as string[]);
       for (const b of blobs)
         for (const j of jsonsOf(b)) {
           const full = mediaPostOf(j, shortcode);
@@ -371,14 +370,6 @@ export function postCodesOf(hrefs: readonly string[]): string[] {
   return [...new Set(codes.filter((c): c is string => Boolean(c)))];
 }
 
-/** The little of the DOM the page script touches; the project compiles without lib dom. */
-declare const document: {
-  cookie: string;
-  querySelectorAll(
-    sel: string,
-  ): Iterable<{ getAttribute(n: string): string | null; textContent: string | null }>;
-};
-
 export interface SearchInput {
   /** Words or a #hashtag. */
   q: string;
@@ -396,10 +387,10 @@ export const instagramSearch = defineFlow<SearchInput, { q: string; shortcodes: 
   async run(fp, { q, max }) {
     await openIg(fp, `${WEB}/explore/search/keyword/?${new URLSearchParams({ q })}`);
     for (let i = 0; i < RENDER_MS / SETTLE_MS; i++) {
-      const hrefs = await fp.page.evaluate(() =>
-        [...document.querySelectorAll('main a[href*="/p/"], main a[href*="/reel/"]')].map(
-          (a) => a.getAttribute("href") ?? "",
-        ),
+      const hrefs = await pageCall(
+        fp.page,
+        "doc.hrefs",
+        'main a[href*="/p/"], main a[href*="/reel/"]',
       );
       const codes = postCodesOf(hrefs);
       if (codes.length) return { q, shortcodes: codes.slice(0, max ?? 12) };
@@ -438,7 +429,8 @@ export const instagramFollowing = defineFlow<
   async run(fp, { max }) {
     const cap = Math.min(Math.max(1, max ?? 1000), 1000);
     await openIg(fp, `${WEB}/`);
-    const me = await fp.page.evaluate(() => /ds_user_id=(\d+)/.exec(document.cookie)?.[1] ?? null);
+    const me =
+      /^\d+$/.exec((await pageCall(fp.page, "doc.cookie", "ds_user_id")) ?? "")?.[0] ?? null;
     if (!me)
       return fp.human("Instagram is signed out on this profile: `autobrowse login instagram`");
     // A 429, a sign-in answer or a checkpoint stops with its code; a 404 or HTML is flow_broken.
@@ -664,11 +656,10 @@ export const instagramFeed = defineFlow<
       await openIg(fp, `${WEB}/`);
       const preloaded = async () =>
         (
-          await fp.page.evaluate(() =>
-            [...document.querySelectorAll('script[type="application/json"]')].map(
-              (s) => s.textContent ?? "",
-            ),
-          )
+          await pageCall(fp.page, "doc.scripts", {
+            sel: 'script[type="application/json"]',
+            has: [],
+          })
         ).filter((t) => FEED_DATA.test(t));
       for (let i = 0; i < RENDER_MS / SETTLE_MS; i++) {
         await Promise.all(pending);

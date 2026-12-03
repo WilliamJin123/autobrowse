@@ -73,11 +73,6 @@ export function ownHandle(): string | null {
   return h ? h.replace(/^\//, "") : null;
 }
 
-/** To the page's foot: X's list is virtual but sized for every loaded post, so the foot asks for more. */
-export function toFoot(): void {
-  scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
-}
-
 /** Trend cells' lines (rank and place, name, posts). */
 export function trendCells(): string[][] {
   return [...document.querySelectorAll('[data-testid="trend"]')].map((c) =>
