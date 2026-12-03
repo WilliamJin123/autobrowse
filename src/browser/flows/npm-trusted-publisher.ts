@@ -44,11 +44,16 @@ const USE_KEY = { role: "button", name: "Use security key" } as const;
 
 /** The Trusted Publisher panel only: the sidebar's repository link also reads owner/repo. */
 const panel = (text: string): string => {
-  const from = text.indexOf("Trusted Publisher");
+  // the intro line, not the heading: a "Trusted Publisher connection … deleted" banner reads the same
+  const from = text.indexOf("Establish a trust between your package");
   if (from < 0) return "";
-  const to = text.indexOf("Add trusted publisher", from);
-  return text.slice(from, to < 0 ? undefined : to);
+  const ends = ["Add trusted publisher", "Package access"].map((e) => text.indexOf(e, from));
+  const to = Math.min(...ends.filter((e) => e >= 0));
+  return text.slice(from, Number.isFinite(to) ? to : undefined);
 };
+/** The delete answers with a second passkey prompt, then this banner. */
+const deleted = (text: string): boolean =>
+  /trusted publisher connection successfully deleted/i.test(text);
 /** The panel lists a connection by its repository and workflow file. */
 const listed = (text: string, i: TrustedPublisherInput): boolean =>
   panel(text).includes(`${i.owner}/${i.repo}`) && panel(text).includes(i.workflow);
@@ -83,13 +88,17 @@ export const npmTrustedPublisher = defineFlow<TrustedPublisherInput, TrustedPubl
         goal: "delete the expired connection (npm: delete it and create a new one)",
         irreversible: true,
       });
-      await unlockWithPasskey(fp, USE_KEY);
-      for (let i = 0; i < 10 && listed(shown, input); i++) {
+      for (let i = 0; i < 10 && !deleted(shown); i++) {
+        if (await fp.has(USE_KEY, 500)) await unlockWithPasskey(fp, USE_KEY);
         await fp.wait(1_500);
         shown = await fp.text();
       }
-      if (listed(shown, input))
-        return fp.human(`the expired ${trusted} connection on ${input.package} did not delete`);
+      if (!deleted(shown))
+        return fp.human(
+          /too many requests|\b429\b/i.test(shown)
+            ? `npm rate-limits ${input.package}'s settings (429): wait, then run again`
+            : `the expired ${trusted} connection on ${input.package} did not delete`,
+        );
     }
     if (listed(shown, input)) {
       if (publishes(shown) === want)
@@ -112,7 +121,9 @@ export const npmTrustedPublisher = defineFlow<TrustedPublisherInput, TrustedPubl
       );
       return settle(true);
     }
-    await fp.act({ kind: "click" }, add, { goal: "trust a GitHub Actions workflow" });
+    // with no connection left (a delete), npm opens the form itself
+    if (!(await fp.has({ role: "textbox", name: "Repository*" }, 1_000)))
+      await fp.act({ kind: "click" }, add, { goal: "trust a GitHub Actions workflow" });
     const box = (name: string) => ({ role: "textbox", name });
     await fp.act({ kind: "fill", value: input.owner }, box("Organization or user*"), {
       goal: "the GitHub owner",
