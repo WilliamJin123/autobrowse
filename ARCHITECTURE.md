@@ -82,6 +82,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 ## Run and change
 
 - **AQ-12 Schema evolution** GAP: no card covers migrations of stored formats.
+- **AQ-20 Partitioning** By owner: a process each, resources namespaced [owner](decisions/2026-09-30-one-process-per-owner.md). By Chrome profile: one browser per profile lock [profile lock](decisions/2026-10-06-profile-lock-and-held-sessions.md). By key: one exclusive turn each [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
 - **AQ-13 Integration and failover** Facade: API, else browser [site facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md); each route names its final leg [standing](decisions/2026-11-05-route-states-its-standing.md). Reads fall to DOM on breakage, not after a block [rungs](decisions/2026-11-09-browser-rungs-inside-one-flow.md). An open [circuit breaker](how-it-works/circuit-breaker.md) diverts GETs to browser [breakers](decisions/2026-11-12-kept-reads-and-breakers.md).
 - **AQ-17 Build and deploy** Pull-based deploy: the desk polls its checkout and deploys HEAD every minute; roll forward with the next commit [deploy](decisions/2026-10-03-desk-deploy-by-poll.md). The npm package ships every platform's binary [binaries](decisions/2026-11-04-native-binaries-in-package.md).
 - **AQ-18 Config precedence** `settings.json` for config, env file for secrets only. Process env > `settings.json` > env file > default [settings](decisions/2026-10-26-settings-file-env-for-secrets.md).
