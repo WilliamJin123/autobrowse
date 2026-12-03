@@ -74,6 +74,12 @@ export function hubJobOf(env: NodeJS.ProcessEnv = process.env): HubJob | null {
   };
 }
 
+/** The run's broad topic (`AUTOBROWSE_TOPIC`; wren's host agent sets the pool's repo): the hub's topic filter. */
+export function hubTopicOf(env: NodeJS.ProcessEnv = process.env): string | null {
+  const t = env.AUTOBROWSE_TOPIC?.trim().toLowerCase().slice(0, 40);
+  return t || null;
+}
+
 export interface HubAdd {
   /** One per session, stable across hub restarts. */
   id: string;
@@ -88,6 +94,8 @@ export interface HubAdd {
   back?: boolean | undefined;
   /** A scheduled job runs it (`hubJobOf`). */
   job?: HubJob | undefined;
+  /** Its broad topic (`hubTopicOf`); absent: the hub takes its queue item's feed topic, else "Other". */
+  topic?: string | undefined;
 }
 
 /**

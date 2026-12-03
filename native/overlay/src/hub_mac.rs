@@ -698,7 +698,7 @@ impl Hub {
             }
             let mut add = Map::new();
             for k in [
-                "id", "site", "kind", "profile", "lazy", "pausable", "back", "job",
+                "id", "site", "kind", "profile", "lazy", "pausable", "back", "job", "topic",
             ] {
                 if let Some(v) = o.get(k) {
                     add.insert(k.into(), v.clone());

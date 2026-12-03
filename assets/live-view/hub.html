@@ -152,6 +152,37 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .tab.more[aria-expanded=false] .ti .ic{transform:rotate(-90deg)}
 .row.needs .rb{background:var(--needsbtn);color:inherit}
 /* Raycast's bottom bar: the Enter action of the row in focus, and the keys; the list runs under it */
+/* status lines (the host, WA-1530): pause or play icon, name, reason; no capsule */
+#linesw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
+#linesw.shut{grid-template-rows:0fr;opacity:0}
+#linesw>div{min-height:0;overflow:hidden}
+#lines{padding:6px 6px 0}
+.hl{display:flex;align-items:flex-start;gap:7px;padding:3px 9px;font-size:12px;color:var(--mut);-webkit-user-select:text;user-select:text;transition:opacity .2s}
+.hl .hi{position:relative;flex:none;width:13px;height:13px;margin-top:1px}
+.hl :is(.hp,.hr){position:absolute;inset:0;width:13px;height:13px;transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+.hl .hp{color:var(--held)}
+.hl .hr{color:var(--brand)}
+.hl.run .hp,.hl:not(.run) .hr{opacity:0;transform:scale(.7)}
+.hl.old{opacity:.7}
+.hl.old :is(.hp,.hr){color:var(--mut)}
+.hl .w{min-width:0;overflow-wrap:anywhere}
+.hl b{color:var(--fg);font-weight:500}
+.hl .y:not(:empty)::before{content:" · "}
+.railrows #lines{padding:4px 6px 0}
+.railrows .hl{justify-content:center;width:40px;padding:6px 0}
+.railrows .hl .w{display:none}
+/* the topic filter (WA-1530): Mail's "Filtered by" line over the list; opens and shuts in place */
+#tfw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
+#tfw.shut{grid-template-rows:0fr;opacity:0}
+#tfw>div{min-height:0;overflow:hidden}
+#tf{display:flex;align-items:center;gap:7px;margin:6px 6px 2px;padding:4px 4px 4px 9px;border-radius:8px;background:var(--btn);font-size:12px;color:var(--mut)}
+#tf .ic{flex:none;width:13px;height:13px}
+#tf .w{min-width:0;overflow-wrap:anywhere}
+#tf b{color:var(--fg);font-weight:500}
+#tfh:not(:empty)::before{content:" · "}
+#tf button{flex:none;margin-left:auto;height:22px;padding:0 8px;border-radius:6px;color:var(--fg);font-weight:500;transition:background-color .15s}
+#tf button:hover{background:var(--btnh)}
+.railrows #tfw{display:none}
 #bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* rows fade out above the bar, never a hard cut */
 #list{mask-image:linear-gradient(to top,transparent 36px,#000 54px)}
@@ -288,6 +319,18 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .qr.go:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .qr .qt{font-size:12px;font-weight:500;overflow-wrap:anywhere;text-wrap:pretty}
 .qr .qs{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.qr .qd{color:var(--mut);font-size:12px;white-space:pre-line;overflow-wrap:anywhere;margin-top:2px}
+/* a count that opens: its caret hangs in the marker column, its items take the full width under it */
+.qc .qgt{min-width:0}
+.qg{display:flex;align-items:center;gap:6px;width:calc(100% + 18px);margin-left:-18px;padding:0;color:inherit;text-align:left;transition:color .15s}
+.qg:hover{color:var(--fg)}
+.qc .qg .qcar{flex:none;width:12px;height:12px;transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
+.qc .qg[aria-expanded=true] .qcar{transform:none}
+.qg:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
+.qc .qgw{grid-column:1/-1;margin:0 0 2px;text-align:left;font-weight:400;display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.4,0,.2,1),opacity .18s}
+.qc .qgw.shut{grid-template-rows:0fr;opacity:0;margin:0}
+.qc .qgw>.qgi{min-height:0;overflow:hidden}
+.qc .qgw .qi{margin:0}
 .qr .qx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .qr .qx:empty{display:none}
 .qr .qh{display:inline-block;padding:2px 7px;border-radius:9px;background:var(--heldt);color:var(--held);font-size:11px;font-weight:500;overflow-wrap:anywhere}
@@ -337,6 +380,18 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #qsheet .fl:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
 #qsheet .b{padding:0 10px 10px}
 #qsheet .qi{margin:0}
+/* a feed with counts: one chip per kind (Mail's filter chips), the items in sections under sticky heads */
+#qsheet .qchips{display:flex;flex-wrap:wrap;gap:6px;min-inline-size:0;margin:0;border:0;padding:8px 18px 0}
+#qsheet .qchips[hidden]{display:none}
+#qsheet .qch{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
+#qsheet .qch:hover{background:var(--btnh)}
+#qsheet .qch[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}
+#qsheet .qch b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;transition:color .15s}
+#qsheet .qch[aria-pressed=true] b{color:inherit}
+#qsheet .qch:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+#qsheet .qsh{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;gap:12px;margin:0;padding:10px 8px 4px;background:var(--paper);color:var(--mut);font-size:11px;font-weight:600;-webkit-user-select:none;user-select:none}
+#qsheet .qshn{font-variant-numeric:tabular-nums}
+#qsheet .qsec:first-child .qsh{padding-top:4px}
 #qsheet .qi,#qsheet .qsum{-webkit-user-select:text;user-select:text;cursor:auto}
 #qsheet .qr{margin:0;padding:7px 8px;content-visibility:auto;contain-intrinsic-size:auto 56px}
 #qsheet .qr .qt{font-size:13px}
@@ -344,7 +399,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #qsheet .qr[data-n]::before{top:7px;font-size:13px}
 /* the sheet is wide: the hold sits right of the job, so rows keep one height and holds scan down one edge */
 #qsheet .qr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
-#qsheet .qr :is(.qt,.qs){grid-column:1}
+#qsheet .qr :is(.qt,.qs,.qd){grid-column:1}
 #qsheet .qr .qx{grid-column:2;grid-row:1/span 2;align-self:center;justify-content:flex-end;max-width:240px;margin-top:0}
 #qsheet .none{padding:24px 8px;color:var(--mut);text-align:center}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
@@ -365,7 +420,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
 </div>
 <div id="main">
-  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><ul id="list"></ul>
+  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><div id="linesw" class="shut" inert><div><div id="lines"></div></div></div><div id="tfw" class="shut" inert><div><div id="tf" role="status"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filtered by <b id="tfn"></b><span id="tfh"></span></span><button type="button" id="tfx">Show all</button></div></div></div><ul id="list"></ul>
     <div id="bar" class="off"><span id="barl"></span><span class="sp"></span><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div></div>
     <!-- biome-ignore lint/a11y/useSemanticElements: a focusable splitter (WAI-ARIA window splitter); <hr> is a static rule -->
     <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="0" aria-valuemax="420" aria-valuenow="248" title="Drag to resize; double-click to reset"></div>
@@ -376,7 +431,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 </div>
 <div id="menu" popover role="menu" aria-label="Sidebar actions"></div>
 <div id="keys" class="sheet"><div class="sht" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1"><div class="hd"><svg class="hdm" aria-hidden="true" viewBox="0 0 100 100"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" id="keysx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"></div></div></div>
-<div id="qsheet" class="sheet"><div class="sht" role="dialog" aria-modal="true" aria-labelledby="qsheetn" tabindex="-1"><div class="hd"><span id="qsheetn" dir="auto"></span><span class="sub"></span><button type="button" class="cl" id="qsheetx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="qsum"></div><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="b"><ol class="qi"></ol><div class="none" hidden></div></div></div></div>
+<div id="qsheet" class="sheet"><div class="sht" role="dialog" aria-modal="true" aria-labelledby="qsheetn" tabindex="-1"><div class="hd"><span id="qsheetn" dir="auto"></span><span class="sub"></span><button type="button" class="cl" id="qsheetx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="qsum"></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="b"><div class="qsecs"></div><div class="none" hidden></div></div></div></div>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -486,11 +541,46 @@ const keep = () => Math.max(CAP.grid, CAP.focus);
 const OFF_HOLD_MS = 1500;
 const idOf = (key) => key.split('#')[0];
 
+// --- topics (WA-1530): a run's or feed's broad topic; topics not shown leave the list, Grid and Focus ---
+/** queue item id → its feed's topic: a run on a queue item (`JOB_REF`) takes it when it names none */
+const refTopic = new Map();
+const topicKey = (t) => (typeof t === 'string' ? t.trim().toLocaleLowerCase().slice(0, 40) : '');
+const topicOf = (r) => topicKey(r.topic) || (typeof r.job?.ref === 'string' ? refTopic.get(r.job.ref) ?? '' : '');
+const feedTopic = (f) => topicKey(f?.topic);
+const topicName = (t) => (t ? t[0].toLocaleUpperCase() + t.slice(1) : 'Other');
+/** the topics shown; null: all, a new topic too. A set holds: a topic that comes later stays out */
+let showTopics = null;
+try { const v = JSON.parse(store.get('hub.topics', 'null')); if (Array.isArray(v)) showTopics = new Set(v.map(String)); } catch {}
+const seenTopic = (t) => !showTopics || showTopics.has(t);
+const seen = (id) => { const r = rows.get(id); return !!r && seenTopic(topicOf(r)); };
+/** live runs the filter hides */
+const hiddenRuns = () => [...rows.keys()].filter((id) => !rows.get(id).ended && !seen(id)).length;
+/** every topic on the hub, plus the shown ones; Other last */
+function topics() {
+  const s = new Set([...rows.values()].map(topicOf));
+  for (const f of feeds.values()) { const t = feedTopic(f); if (t) s.add(t); }
+  for (const t of showTopics ?? []) s.add(t);
+  return [...s].sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || a.localeCompare(b));
+}
+function setTopics(next) {
+  showTopics = next;
+  store.set('hub.topics', next ? JSON.stringify([...next]) : 'null');
+  const was = places();
+  fill(); render(); settle(was);
+}
+/** ⌥: only this topic (Finder's ⌥-click); else it turns on or off */
+function toggleTopic(t, only) {
+  if (only) return setTopics(new Set([t]));
+  const s = new Set(showTopics ?? topics());
+  if (s.has(t)) s.delete(t); else s.add(t);
+  setTopics(topics().every((x) => s.has(x)) ? null : s);
+}
+
 function sorted() {
-  return order.filter((id) => rows.has(id)).sort((a, b) => (rows.get(b).needs ? 1 : 0) - (rows.get(a).needs ? 1 : 0));
+  return order.filter(seen).sort((a, b) => (rows.get(b).needs ? 1 : 0) - (rows.get(a).needs ? 1 : 0));
 }
 /** a session that can have a pane now */
-const placeable = (id) => { const r = rows.get(id); return !!r && !!r.url && !r.torn && !r.ended && !r.moved; };
+const placeable = (id) => { const r = rows.get(id); return !!r && !!r.url && !r.torn && !r.ended && !r.moved && seen(id); };
 
 // --- the app's words ----------------------------------------------------------------
 window.hub = {
@@ -1077,11 +1167,12 @@ function render() {
   });
   tellViewers();
   $('empty').classList.toggle('on', cells.length === 0);
-  txt($('empty').querySelector('.h'), rows.size ? 'Pick a session' : 'No sessions');
-  const es = $('empty').querySelector('.s'), want = rows.size ? 'pick' : 'none';
+  const nSeen = order.filter(seen).length, nHid = nSeen ? 0 : hiddenRuns();
+  txt($('empty').querySelector('.h'), nSeen ? 'Pick a session' : 'No sessions');
+  const es = $('empty').querySelector('.s'), want = nSeen ? 'pick' : nHid ? `hid${nHid}` : 'none';
   if (es.dataset.k !== want) {
     es.dataset.k = want;
-    es.innerHTML = rows.size ? 'Open a run from the list, or drag a row here.' : 'Start one with <code>autobrowse explore &lt;site&gt;</code>';
+    es.innerHTML = nSeen ? 'Open a run from the list, or drag a row here.' : nHid ? `${nHid} ${nHid === 1 ? 'run is' : 'runs are'} hidden by the topic filter.` : 'Start one with <code>autobrowse explore &lt;site&gt;</code>';
   }
 }
 
@@ -1122,7 +1213,7 @@ function stateSec(r) {
   return r.lazy && !r.url && !r.moved ? 'lazy' : 'run';
 }
 /** Group by (Linear's Display, PT-17): state sections, a task or an account; keys t:… a:… */
-const GROUPS = [['state', 'State'], ['task', 'Task'], ['account', 'Account']];
+const GROUPS = [['state', 'State'], ['task', 'Task'], ['account', 'Account'], ['topic', 'Topic']];
 let groupBy = store.get('hub.group', 'state');
 if (!GROUPS.some(([k]) => k === groupBy)) groupBy = 'state';
 /** the job, else the flow's label or name, else the kind */
@@ -1136,6 +1227,7 @@ const accountOf = (r) => typeof r.profile !== 'string' || !r.profile ? 'No profi
 function secOf(r) {
   if (groupBy === 'task') return `t:${taskOf(r)}`;
   if (groupBy === 'account') return `a:${accountOf(r)}`;
+  if (groupBy === 'topic') return `p:${topicName(topicOf(r))}`;
   return stateSec(r);
 }
 /** groups in list order, each with its rows; in Task and Account, needs-you rows first and ended rows last */
@@ -1143,7 +1235,7 @@ function groupList() {
   const m = new Map(groupBy === 'state' ? SECS.map(([k, l]) => [k, { k, label: l, ids: [] }]) : []);
   for (const id of order) {
     const r = rows.get(id);
-    if (!r) continue;
+    if (!r || !seen(id)) continue;
     const k = secOf(r);
     if (!m.has(k)) m.set(k, { k, label: k.slice(2), ids: [] });
     m.get(k).ids.push(id);
@@ -1388,7 +1480,19 @@ function renderRows(was = places()) {
   settle(was);
   $('bar').classList.toggle('off', !rows.size);
   bar();
+  fillFilter();
 }
+/** the "Filtered by" line: the topics shown and how many runs it hides */
+function fillFilter() {
+  const w = $('tfw'), on = !!showTopics;
+  w.classList.toggle('shut', !on);
+  if (w.inert === on) w.inert = !on;
+  if (!on) return;
+  txt($('tfn'), [...showTopics].map(topicName).sort().join(', ') || 'no topic');
+  const h = hiddenRuns();
+  txt($('tfh'), h ? `${h} ${h === 1 ? 'run' : 'runs'} hidden` : '');
+}
+$('tfx').addEventListener('click', () => setTopics(null));
 /** rows a person can see, top to bottom: ⌘⌥1–9 and ↑ ↓ walk these */
 const shown = () => live().filter((el) => el.classList.contains('row'));
 /** the bar: the focused row's ↩ action, else the jump keys */
@@ -1453,10 +1557,11 @@ function takeFeeds(m, whole) {
   for (const [k, v] of Object.entries(m && typeof m === 'object' ? m : {})) {
     if (v && typeof v === 'object') feeds.set(k, v); else feeds.delete(k);
   }
-  byRef.clear();
-  for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') byRef.set(it.id, it);
-  // rows too: a run's title comes from its item
-  renderRows();
+  const vis = () => [...rows.keys()].filter(seen).join('\n'), before = vis();
+  byRef.clear(); refTopic.clear();
+  for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') { byRef.set(it.id, it); refTopic.set(it.id, feedTopic(f)); }
+  // rows too: a run's title and topic come from its item; panes move only when a run's topic turned it in or out
+  if (vis() !== before) { fill(); render(); } else renderRows();
   fillQSheet();
 }
 const atOf = (f) => { const t = Date.parse(f.updatedAt); return Number.isFinite(t) ? t : NaN; };
@@ -1487,6 +1592,7 @@ function itemHtml(it, running) {
   const cap = h ? `<span class="qh">${esc(h.why || 'Held')}${cd}</span>` : st ? `<span class="cap${['running', 'submitting'].includes(st) ? ' run' : ''}">${esc(word(st))}</span>` : '';
   return `<div class="qt" dir="auto">${esc(it.title || it.id || 'Job')}</div>`
     + (it.sub ? `<div class="qs" dir="auto">${esc(it.sub)}</div>` : '')
+    + (typeof it.detail === 'string' && it.detail.trim() ? `<div class="qd" dir="auto">${esc(it.detail.trim())}</div>` : '')
     + (cap ? `<div class="qx">${cap}</div>` : '');
 }
 const untilWord = (ms) => until(ms);
@@ -1513,7 +1619,8 @@ function keyed(ol, list, still = new Set()) {
       if (it.ref) el.dataset.ref = it.ref;
     }
     if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
-    if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
+    if (it.n == null) delete el.dataset.n;
+    else if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
     el.classList.toggle('go', !!it.url);
     if (it.url) { el.dataset.url = it.url; attr(el, 'title', `Open the posting: ${it.url}`); el.tabIndex = 0; }
     else { delete el.dataset.url; el.removeAttribute('title'); el.removeAttribute('tabindex'); }
@@ -1547,10 +1654,58 @@ function feedEl(k) {
   return el;
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
-/** the counts as words-and-number pairs */
-function countsHtml(f) {
-  return [...counts(f.status), ...counts(f.runs)].map(([w, n]) => `<dt>${esc(labelOf(f, w))}</dt><dd>${nf.format(n)}</dd>`).join('');
+/** an item filed under a count (`group` = its status key, WA-1530): it lists under that count, never in the queue */
+const groupOf = (it) => (it && typeof it === 'object' && typeof it.group === 'string' && it.group ? it.group : '');
+/** the queue: items under no count; null when every item sits under one */
+function queueOf(all) {
+  if (!all) return null;
+  const q = all.filter((it) => !groupOf(it));
+  return q.length || !all.some(groupOf) ? q : null;
 }
+/** a feed's items under each count, `group` → items */
+function byGroup(f) {
+  const by = new Map();
+  for (const it of Array.isArray(f?.items) ? f.items : []) { const g = groupOf(it); if (g) { if (!by.has(g)) by.set(g, []); by.get(g).push(it); } }
+  return by;
+}
+/** the counts in the feed's key order, then any group with no count: [[key, n]] */
+function countList(f, by) {
+  const list = [...counts(f.status), ...counts(f.runs)];
+  for (const [g, its] of by) if (!list.some(([w]) => w === g)) list.push([g, its.length]);
+  return list;
+}
+/** a status line (WA-1530): no topic, no items; it shows at the sidebar top, not under Queues */
+const lineFeed = (f) => !!f && typeof f.error !== 'string' && !feedTopic(f) && !Array.isArray(f.items);
+/** counts a person opened, `feed\ngroup` → true (kept) */
+let qopen = {};
+try { qopen = JSON.parse(store.get('hub.qopen', '{}')) || {}; } catch {}
+/** the counts as words-and-number pairs; a count with items opens (Finder's outline) to list them */
+function countsHtml(f, k) {
+  const by = byGroup(f);
+  return countList(f, by).map(([w, n]) => {
+    const its = by.get(w);
+    if (!its) return `<dt>${esc(labelOf(f, w))}</dt><dd>${nf.format(n)}</dd>`;
+    const id = `qg-${k}-${w}`.replace(/[^\w-]/g, '_');
+    const li = its.map((it) => { const u = linkOf(it); return `<li class="qr${u ? ' go' : ''}"${u ? ` data-url="${esc(u)}" tabindex="0" title="Open: ${esc(u)}"` : ''}>${itemHtml(it, false)}</li>`; }).join('');
+    return `<dt class="qgt"><button type="button" class="qg" data-g="${esc(w)}" aria-expanded="false" aria-controls="${id}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span>${esc(labelOf(f, w))}</span></button></dt><dd class="qgn">${nf.format(n)}</dd>`
+      + `<dd class="qgw shut" id="${id}" inert><div class="qgi"><ol class="qi">${li}</ol></div></dd>`;
+  }).join('');
+}
+function openGroup(b, on) {
+  attr(b, 'aria-expanded', String(on));
+  const w = document.getElementById(b.getAttribute('aria-controls'));
+  if (!w) return;
+  w.classList.toggle('shut', !on);
+  if (w.inert === on) w.inert = !on;
+}
+list.addEventListener('click', (e) => {
+  const b = e.target.closest('.qg'), k = b?.closest('.qf')?.dataset.f;
+  if (!b || !k) return;
+  const key = `${k}\n${b.dataset.g}`, on = !qopen[key];
+  if (on) qopen[key] = true; else delete qopen[key];
+  store.set('hub.qopen', JSON.stringify(qopen));
+  openGroup(b, on);
+});
 function fillFeed(el, k, f, now, refs) {
   const $q = (c) => el.querySelector(c);
   const bad = typeof f.error === 'string' ? `Unreadable feed file (${f.error})` : f.v !== FEED_V ? `feed v${f.v ?? '?'}: update autobrowse` : '';
@@ -1559,7 +1714,7 @@ function fillFeed(el, k, f, now, refs) {
   el.classList.toggle('old', old);
   const st = f.status && typeof f.status === 'object' ? f.status : {};
   const state = !bad && typeof st.state === 'string' ? st.state : '';
-  const items = !bad && Array.isArray(f.items) ? f.items : null;
+  const items = bad ? null : queueOf(Array.isArray(f.items) ? f.items : null);
   // the state in a capsule: blue runs, amber waits, grey when old; a queue shows its size
   const cap = $q('.qhd .cap');
   cls(cap, `cap${old ? '' : state === 'running' ? ' run' : state ? ' held' : ''}`);
@@ -1574,27 +1729,32 @@ function fillFeed(el, k, f, now, refs) {
   txt($q('.qy'), why);
   $q('.qy').classList.toggle('mut', !!why && !given);
   show1($q('.qy'), !!why);
-  const ch = bad ? '' : countsHtml(f);
+  const ch = bad ? '' : countsHtml(f, k);
   if ($q('.qc').dataset.h !== ch) { $q('.qc').dataset.h = ch; $q('.qc').innerHTML = ch; }
+  for (const b of $q('.qc').querySelectorAll('.qg')) openGroup(b, !!qopen[`${k}\n${b.dataset.g}`]);
   show1($q('.qc'), !!ch);
   // next: jobs that can start (no hold), not running yet
   const next = (items ?? []).filter((it) => { const o = itemOf(it); return !(o.hold && typeof o.hold === 'object') && !refs.has(String(o.id ?? '')); }).slice(0, NEXT);
   txt($q('.qsub'), !items ? '' : !items.length ? 'The queue is empty' : next.length ? `Next ${next.length}` : 'No job can start now');
   show1($q('.qsub'), !!items);
   $q('.qsub').classList.toggle('none', !!items && !next.length);
-  const ol = $q('.qi');
+  const ol = $q('.qbd>.qi');
   keyed(ol, itemRows(next, new Set()), refs);
   show1(ol, next.length > 0);
-  show1($q('.qfoot'), !!items?.length);
+  const grouped = !bad && f.items?.some?.(groupOf);
+  txt($q('.qm'), grouped ? 'View all' : 'View full queue');
+  show1($q('.qfoot'), !!items?.length || !!grouped);
   const open = !qfold[k], hd = $q('.qhd'), bw = $q('.qbw');
   attr(hd, 'aria-expanded', String(open));
   bw.classList.toggle('shut', !open);
   bw.inert = !open;
 }
 /** the Queues section: last in the list, under the sessions; none with no feed */
+const inQueues = (f) => !lineFeed(f) && (!feedTopic(f) || seenTopic(feedTopic(f)));
 function renderQueues(now = Date.now()) {
+  renderLines(now);
   let q = list.querySelector(':scope>.q');
-  if (!feeds.size) { q?.remove(); return; }
+  if (![...feeds.values()].some(inQueues)) { q?.remove(); return; }
   if (!q) {
     q = document.createElement('li');
     q.className = 'q'; q.dataset.k = 'q';
@@ -1609,8 +1769,8 @@ function renderQueues(now = Date.now()) {
   const qb = q.querySelector('.qb');
   show1(qb, open);
   if (!open) return;
-  // status lines first (the host), then queues; by name inside each
-  const ks = [...feeds.keys()].sort((a, b) => (Array.isArray(feeds.get(a).items) ? 1 : 0) - (Array.isArray(feeds.get(b).items) ? 1 : 0) || a.localeCompare(b));
+  // status feeds with a topic first, then queues; by name inside each
+  const ks = [...feeds.keys()].filter((k) => inQueues(feeds.get(k))).sort((a, b) => (Array.isArray(feeds.get(a).items) ? 1 : 0) - (Array.isArray(feeds.get(b).items) ? 1 : 0) || a.localeCompare(b));
   const have = new Map([...qb.children].map((el) => [el.dataset.f, el]));
   const refs = runRefs();
   ks.forEach((k, i) => {
@@ -1620,6 +1780,33 @@ function renderQueues(now = Date.now()) {
     if (qb.children[i] !== el) qb.insertBefore(el, qb.children[i] ?? null);
   });
   for (const el of have.values()) el.remove();
+}
+/** status lines at the sidebar top (the host): a pause or play icon, the name, its reason */
+function renderLines(now = Date.now()) {
+  const box = $('lines'), ks = [...feeds.keys()].filter((k) => lineFeed(feeds.get(k))).sort();
+  const have = new Map([...box.children].map((el) => [el.dataset.f, el]));
+  ks.forEach((k, i) => {
+    let el = have.get(k);
+    have.delete(k);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'hl'; el.dataset.f = k; el.setAttribute('role', 'status');
+      el.innerHTML = `<span class="hi">${icon('pause').replace('class="ic', 'class="ic hp')}${icon('play').replace('class="ic', 'class="ic hr')}</span><span class="w"><b dir="auto"></b><span class="y" dir="auto"></span></span>`;
+    }
+    const f = feeds.get(k), st = f.status && typeof f.status === 'object' ? f.status : {};
+    const state = typeof st.state === 'string' ? st.state : '', old = staleOf(f, now), at = atOf(f);
+    const why = old ? (Number.isFinite(at) ? `Stale since ${clock(at)}` : 'Stale: no update time') : typeof st.why === 'string' ? st.why.trim() : '';
+    el.classList.toggle('run', state === 'running');
+    el.classList.toggle('old', old);
+    txt(el.querySelector('b'), nameOf(f, k));
+    txt(el.querySelector('.y'), why);
+    const runs = counts(f.runs).map(([w, n]) => `${labelOf(f, w)} ${nf.format(n)}`).join(', ');
+    attr(el, 'title', [`${nameOf(f, k)}: ${state ? word(state) : 'no state'}`, why, runs && `Running: ${runs}`].filter(Boolean).join('\n'));
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
+  });
+  for (const el of have.values()) el.remove();
+  const w = $('linesw'), on = box.children.length > 0;
+  w.classList.toggle('shut', !on);
+  if (w.inert === on) w.inert = !on;
 }
 // a job with a link opens its posting in the browser; a drag that selected words does not
 function openJob(e) {
@@ -1633,33 +1820,80 @@ for (const el of [list, $('qsheet')]) { el.addEventListener('click', openJob); e
 // --- the full queue: a window sheet (WA-1520) ---------------------------------------
 /** the feed the sheet shows; null = shut */
 let qsheetOf = null;
+/** the chip picked: a count's key; '' = every kind */
+let qgroup = '';
 const qfilterEl = $('qfilter');
+const hasItems = (f) => Array.isArray(f?.items) && f.items.length > 0;
 function qsheet(k) {
   const was = qsheetOf;
-  qsheetOf = k && feeds.has(k) ? k : null;
-  if (qsheetOf && qsheetOf !== was) qfilterEl.value = '';
+  qsheetOf = k && hasItems(feeds.get(k)) ? k : null;
+  if (qsheetOf && qsheetOf !== was) { qfilterEl.value = ''; qgroup = ''; }
   fillQSheet();
   showSheet('qsheet', !!qsheetOf, () => list.querySelector(`.qf[data-f="${CSS.escape(was ?? '')}"] .qm`)?.focus({ preventScroll: true }));
   if (qsheetOf) qfilterEl.focus({ preventScroll: true });
 }
+/** one section per kind: a sticky head (words, count) over its list */
+function qsecEl(g) {
+  const el = document.createElement('section');
+  el.className = 'qsec'; el.dataset.g = g;
+  el.innerHTML = '<h3 class="qsh"><span dir="auto"></span><span class="qshn"></span></h3><ol class="qi"></ol>';
+  return el;
+}
 function fillQSheet() {
   if (!qsheetOf) return;
   const f = feeds.get(qsheetOf);
-  if (!f || !Array.isArray(f.items)) { qsheet(null); return; }
-  const sh = $('qsheet'), items = f.items, refs = runRefs();
+  if (!hasItems(f)) { qsheet(null); return; }
+  const sh = $('qsheet'), refs = runRefs(), by = byGroup(f), queue = queueOf(f.items) ?? [];
+  const grouped = by.size > 0;
+  if (qgroup && !by.has(qgroup) && !(qgroup === '\n' && queue.length)) qgroup = '';
   txt($('qsheetn'), nameOf(f, qsheetOf));
-  const at = atOf(f), old = staleOf(f);
-  txt(sh.querySelector('.hd .sub'), `${nf.format(items.length)} ${items.length === 1 ? 'job' : 'jobs'}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
-  const sum = counts(f.status).map(([w, n]) => `<span>${esc(labelOf(f, w))} <b>${nf.format(n)}</b></span>`).join('');
-  if (sh.querySelector('.qsum').dataset.h !== sum) { sh.querySelector('.qsum').dataset.h = sum; sh.querySelector('.qsum').innerHTML = sum; }
+  const at = atOf(f), old = staleOf(f), n = f.items.length;
+  txt(sh.querySelector('.hd .sub'), `${nf.format(n)} ${grouped ? (n === 1 ? 'item' : 'items') : (n === 1 ? 'job' : 'jobs')}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
+  // totals with no items behind them; the rest are chips
+  const sum = countList(f, by).filter(([w]) => !by.has(w)).map(([w, c]) => `<span>${esc(labelOf(f, w))} <b>${nf.format(c)}</b></span>`).join('');
+  const qs = sh.querySelector('.qsum');
+  if (qs.dataset.h !== sum) { qs.dataset.h = sum; qs.innerHTML = sum; }
+  show1(qs, !!sum);
+  // sections: the queue (key "\n", never a group key) first, then each count in key order
+  const secs = [...(queue.length ? [['\n', grouped ? 'Queue' : '', queue]] : []), ...countList(f, by).filter(([w]) => by.has(w)).map(([w]) => [w, labelOf(f, w), by.get(w)])];
+  const chips = sh.querySelector('.qchips');
+  const ch = grouped ? [['', 'All', n], ...secs.map(([g, l, its]) => [g, l, its.length])] : [];
+  const chh = ch.map(([g, l, c]) => `<button type="button" class="qch" data-g="${esc(g)}" aria-pressed="false">${esc(l)} <b>${nf.format(c)}</b></button>`).join('');
+  if (chips.dataset.h !== chh) { chips.dataset.h = chh; chips.innerHTML = chh; }
+  for (const b of chips.children) attr(b, 'aria-pressed', String(b.dataset.g === qgroup));
+  show1(chips, grouped);
+  attr(qfilterEl, 'placeholder', grouped ? 'Search every item' : 'Filter by company, role or reason');
+  attr(qfilterEl, 'aria-label', grouped ? 'Search every item' : 'Filter the queue');
   const q = qfilterEl.value.trim().toLocaleLowerCase();
-  const hit = (it) => { const o = itemOf(it); return !q || [o.title, o.sub, o.hold?.why, o.state].some((x) => typeof x === 'string' && x.toLocaleLowerCase().includes(q)); };
-  const shown = itemRows(items, refs).filter((_, i) => hit(items[i]));
-  keyed(sh.querySelector('.qi'), shown);
+  const hit = (it, l) => { const o = itemOf(it); return !q || [o.title, o.sub, o.detail, o.hold?.why, o.state, l].some((x) => typeof x === 'string' && x.toLocaleLowerCase().includes(q)); };
+  const box = sh.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
+  let shown = 0;
+  secs.forEach(([g, l, its], i) => {
+    const el = have.get(g) ?? qsecEl(g);
+    have.delete(g);
+    const rows = itemRows(its, refs).filter((_, j) => hit(its[j], l)).map((r) => (g === '\n' ? r : { ...r, n: null }));
+    const on = (!qgroup || qgroup === g) && rows.length > 0;
+    if (on) shown += rows.length;
+    txt(el.querySelector('.qsh span'), l);
+    txt(el.querySelector('.qshn'), q ? `${nf.format(rows.length)} of ${nf.format(its.length)}` : nf.format(its.length));
+    show1(el.querySelector('.qsh'), !!l);
+    keyed(el.querySelector('.qi'), on ? rows : []);
+    show1(el, on);
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
+  });
+  for (const el of have.values()) el.remove();
   const none = sh.querySelector('.none');
-  txt(none, !items.length ? 'The queue is empty' : `No job matches “${qfilterEl.value.trim()}”`);
-  show1(none, !shown.length);
+  const chip = qgroup ? secs.find(([g]) => g === qgroup)?.[1] : '';
+  txt(none, !q ? 'The queue is empty' : `No ${grouped ? 'item' : 'job'}${chip ? ` in ${chip}` : ''} matches “${qfilterEl.value.trim()}”`);
+  show1(none, !shown);
 }
+$('qsheet').querySelector('.qchips').addEventListener('click', (e) => {
+  const b = e.target.closest('.qch');
+  if (!b) return;
+  qgroup = qgroup === b.dataset.g ? '' : b.dataset.g;
+  fillQSheet();
+  $('qsheet').querySelector('.b').scrollTop = 0;
+});
 $('qsheetx').addEventListener('click', () => qsheet(null));
 qfilterEl.addEventListener('input', fillQSheet);
 // countdowns each second; stale on its own once-a-minute clock (no file change needed)
@@ -1691,7 +1925,7 @@ function act(id, a, d = {}) {
  */
 function show(id, more = false) {
   const r = rows.get(id);
-  if (!r || r.ended) return;
+  if (!r || r.ended || !seen(id)) return;
   if (r.torn) return app({ t: 'tear', id });
   if (r.lazy && !r.url) { if (more) adding.add(id); else adding.delete(id); return act(id, 'watch'); }
   if (!placeable(id)) return;
@@ -2004,7 +2238,10 @@ function menuItems() {
   const m = shownMode(), secs = groupList().filter((g) => g.k !== 'needs');
   const allFolded = secs.length > 0 && secs.every((g) => folded(g.k, g.ids.length)), anyFolded = secs.some((g) => folded(g.k, g.ids.length));
   const narrow = narrowQ.matches;
+  const ts = topics();
   const out = [
+    // a topic filter is worth a menu only once there are two topics, or one is hidden
+    ...(ts.length > 1 || showTopics ? [{ h: 'Show topics' }, ...ts.map((t) => ({ a: `topic:${t}`, l: topicName(t), check: seenTopic(t), tip: `⌥-click: only ${topicName(t)}` })), { a: 'topics', l: 'Show all', off: !showTopics }, null] : []),
     { a: 'collapse', l: 'Collapse all', off: !secs.length || allFolded },
     { a: 'expand', l: 'Expand all', off: !anyFolded },
     { a: 'compact', l: 'Compact rows', check: compact },
@@ -2023,7 +2260,7 @@ function menuItems() {
 }
 function fillMenu() {
   menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
-    : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${x.a}"${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
+    : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
 }
 // placed before the first paint: anchored by its bottom edge, so no measure is needed
 menu.addEventListener('beforetoggle', (e) => {
@@ -2052,7 +2289,9 @@ menu.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.a;
   if (!a) return;
   menu.hidePopover();
-  if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
+  if (a.startsWith('topic:')) toggleTopic(a.slice(6), e.altKey);
+  else if (a === 'topics') setTopics(null);
+  else if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
   else if (a === 'compact') setCompact(!compact);
   else if (a.startsWith('pace:')) {
     const k = Number(a.slice(5));

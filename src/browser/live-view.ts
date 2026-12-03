@@ -23,6 +23,7 @@ import {
   type HubLink,
   type HubOptions,
   hubJobOf,
+  hubTopicOf,
   joinHub,
 } from "./live-hub.js";
 import { type LiveTerm, liveTerms, termAsset } from "./live-term.js";
@@ -346,6 +347,7 @@ export async function startLiveView(
 ): Promise<LiveView> {
   const log = opts.log ?? ((l: string) => console.error(`autobrowse live: ${l}`));
   const job = hubJobOf();
+  const topic = hubTopicOf();
   const token = randomBytes(32).toString("hex");
   const tabs: Tab[] = [];
   const views = new Map<WebSocket, View>();
@@ -432,6 +434,7 @@ export async function startLiveView(
         pausable: opts.hub?.pausable ?? !opts.readOnly,
         ...(opts.hub?.back ? { back: true } : {}),
         ...(job ? { job } : {}),
+        ...(topic ? { topic } : {}),
       },
       { log },
     );
@@ -1599,6 +1602,7 @@ export function watchRun(
 ): RunWatch | null {
   const log = view.log ?? ((l: string) => console.error(`autobrowse live: ${l}`));
   const job = hubJobOf();
+  const topic = hubTopicOf();
   const link = joinHub(
     {
       id: row.id,
@@ -1608,6 +1612,7 @@ export function watchRun(
       lazy: true,
       pausable: false,
       ...(job ? { job } : {}),
+      ...(topic ? { topic } : {}),
     },
     { log, ...hubOpts },
   );
