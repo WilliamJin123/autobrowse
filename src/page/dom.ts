@@ -36,3 +36,7 @@ export function fieldValue(el: Element): string | null {
 
 /** Text a person sees: `innerText` (layout-aware), trimmed; "" when none. */
 export const visibleText = (el: Element): string => ((el as HTMLElement).innerText ?? "").trim();
+
+/** A box that scrolls on its own: content past its height by `slack`, overflow-y auto or scroll. */
+export const scrollsY = (el: Element, slack: number): boolean =>
+  el.scrollHeight > el.clientHeight + slack && /auto|scroll/.test(getComputedStyle(el).overflowY);

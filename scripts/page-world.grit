@@ -2,7 +2,10 @@
 language js
 
 or {
-  `$obj.$m($args)` where {
+  or {
+    `$obj.$m($...)`,
+    `$obj.$m<$t>($...)`
+  } where {
     $m <: r"^(?:evaluate|evaluateAll|evaluateHandle|waitForFunction|addInitScript|\$eval|\$\$eval)$",
     register_diagnostic(span=$m, message="Page code goes in src/page and runs through pageCall (src/browser/page-world.ts).", severity="error")
   },

@@ -31,6 +31,7 @@
  */
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 
 const WEB = "https://www.tiktok.com";
 const UPLOAD = `${WEB}/tiktokstudio/upload`;
@@ -82,25 +83,6 @@ const cookies: Hints = { role: "button", name: "/^decline optional cookies$/i" }
 const showMore: Hints = { text: "Show more" };
 
 /** Every `/video/<id>` link on the page, in page order. */
-const VIDEO_LINKS = `Array.from(document.querySelectorAll('a[href*="/video/"]')).map((a) => a.href)`;
-
-/**
- * The form's checkboxes and switches by the label beside each: ids are random per load. `press` is
- * the control a person clicks (a checkbox's `<label>`, a switch's `.Switch__content`; the input
- * itself is hidden), `shown` whether it is on screen now (the panel starts `hidden`).
- */
-export const TOGGLES = `Array.from(document.querySelectorAll('input[type=checkbox]')).map((i) => {
-  let e = i;
-  for (let k = 0; k < 6 && e && !(e.innerText || '').trim(); k++) e = e.parentElement;
-  const press = i.closest('label') || i.closest('[aria-checked]');
-  const on = (i.closest('[aria-checked]') || i).getAttribute('aria-checked');
-  return {
-    id: i.id,
-    checked: on === 'true' || on === 'false' ? on === 'true' : i.checked,
-    shown: !!press && press.getClientRects().length > 0,
-    label: ((e && e.innerText) || '').replace(/\\s+/g, ' ').trim(),
-  };
-})`;
 
 export interface Toggle {
   id: string;
@@ -132,7 +114,7 @@ async function grid(fp: FlowPage): Promise<{ handle: string | null; ids: string[
   await fp.open(`${WEB}/profile`);
   await fp.wait(2_000);
   const handle = handleOf(fp.url());
-  const links = (await fp.page.evaluate(VIDEO_LINKS).catch(() => [])) as string[];
+  const links = await pageCall(fp.page, "doc.links", 'a[href*="/video/"]').catch(() => []);
   return { handle, ids: videoIdsOf(links) };
 }
 
@@ -152,7 +134,7 @@ async function clearPopups(fp: FlowPage): Promise<void> {
 }
 
 async function toggles(fp: FlowPage): Promise<Toggle[]> {
-  return (await fp.page.evaluate(TOGGLES)) as Toggle[];
+  return pageCall(fp.page, "tiktok.toggles");
 }
 
 /** The control a person clicks for a toggle: its label (checkbox) or switch body, never the hidden input. */
@@ -189,7 +171,7 @@ export async function setToggle(fp: FlowPage, label: string, on: boolean): Promi
   await fp.act({ kind: "click" }, pressOf(t), { goal: `turn ${label} ${on ? "on" : "off"}` });
   if (!(await settled(fp, label, on))) {
     // The body took the click but not the page: the input's own click, hidden or not, is the toggle.
-    await fp.page.evaluate(`document.getElementById(${JSON.stringify(t.id)})?.click()`);
+    await pageCall(fp.page, "doc.clickById", t.id);
     if (await settled(fp, label, on)) return null;
     return `"${label}" did not turn ${on ? "on" : "off"}`;
   }
@@ -206,14 +188,7 @@ async function settled(fp: FlowPage, label: string, on: boolean): Promise<boolea
 }
 
 const isEnabled = (fp: FlowPage) =>
-  fp.page
-    .locator(postButton.css as string)
-    .first()
-    .evaluate(
-      (b: { disabled?: boolean; getAttribute(n: string): string | null }) =>
-        !b.disabled && b.getAttribute("aria-disabled") !== "true",
-    )
-    .catch(() => false);
+  pageCall(fp.page.locator(postButton.css as string).first(), "doc.enabled").catch(() => false);
 
 export const tiktokCreatePost = defineFlow<TikTokPostInput, TikTokPost>({
   site: "tiktok",

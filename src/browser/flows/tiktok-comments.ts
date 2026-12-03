@@ -20,6 +20,7 @@
  */
 import type { Response } from "playwright";
 import { defineFlow } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { scrollList } from "./kit.js";
 import { openVideo } from "./tiktok-video.js";
 
@@ -163,16 +164,8 @@ export function replyParentOf(url: string): string | null {
   }
 }
 
-/** Scrolls the first comment panel that can scroll to its end; false when none can. */
-const SCROLL_SCRIPT = `(() => {
-  const boxes = Array.from(document.querySelectorAll('[class*="CommentList"], [class*="comment-list"]'));
-  const box = boxes.find((el) => el.scrollHeight > el.clientHeight + 10);
-  if (!box) return false;
-  box.scrollTop = box.scrollHeight;
-  return true;
-})()`;
 /** The video's comment button label ("Read or add comments 12 comments"); the video's comes first. */
-const COUNT_SCRIPT = `document.querySelector('[aria-label^="Read or add comments"]')?.getAttribute("aria-label") ?? null`;
+const COUNT_LABEL = { sel: '[aria-label^="Read or add comments"]', name: "aria-label" };
 
 /** The count in a "Read or add comments N comments" label (`1.2K` reads 1200); null when unread. */
 export function commentCountOf(label: string | null): number | null {
@@ -226,9 +219,7 @@ export const tiktokPostComments = defineFlow<PostCommentsInput, PostComments>({
       for (let waited = 0; !bodies.length && waited < FIRST_MS; waited += POLL_MS) {
         await Promise.all(pending);
         if (bodies.length) break;
-        count = commentCountOf(
-          await fp.page.evaluate<string | null>(COUNT_SCRIPT).catch(() => null),
-        );
+        count = commentCountOf(await pageCall(fp.page, "doc.attr", COUNT_LABEL).catch(() => null));
         if (count === 0) break;
         if (waited >= lastTab + TAB_EVERY_MS) {
           lastTab = waited;
@@ -252,7 +243,7 @@ export const tiktokPostComments = defineFlow<PostCommentsInput, PostComments>({
       for (let i = 0; i < SCROLLS && still < STILL_SCROLLS && left() > 0; i++) {
         const before = rows().length;
         if (before >= cap) break;
-        await scrollList(fp, SCROLL_SCRIPT);
+        await scrollList(fp, () => pageCall(fp.page, "tiktok.scrollComments"));
         await settle();
         still = rows().length > before ? 0 : still + 1;
       }

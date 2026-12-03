@@ -7,6 +7,7 @@
  */
 import type { FlowPage } from "./flow.js";
 import { chance, drawLog, drawMs, type Random } from "./human/draw.js";
+import { pageCall } from "./page-world.js";
 
 export interface ScrollCollect<T> {
   /** The rows on screen now, in page order. */
@@ -78,7 +79,7 @@ export async function scrollCollect<T>(fp: Scrollable, o: ScrollCollect<T>): Pro
     if (idle >= (o.idle ?? IDLE)) break;
     if (o.scroll) await o.scroll();
     else {
-      const height = await fp.page.evaluate<number>("innerHeight").catch(() => 800);
+      const height = await pageCall(fp.page, "doc.viewHeight").catch(() => 800);
       if (i > 1 && chance(BACK_ODDS, random)) {
         const back = Math.round(height * drawLog(BACK, random));
         await fp.scroll(-back);

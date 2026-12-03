@@ -12,6 +12,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { type Fell, ladder, RungBroke, type Strategy } from "../ladder.js";
 import { captureJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 
 const WEB = "https://www.tiktok.com";
@@ -23,11 +24,15 @@ const NOTICES = /^https:\/\/www\.tiktok\.com\/api\/notice\/multi\b/;
 const signedOut = (fp: FlowPage) =>
   fp.human("TikTok is signed out on this profile: `autobrowse login tiktok`");
 
-const REHYDRATION = `(() => {
-  const s = document.getElementById("__UNIVERSAL_DATA_FOR_REHYDRATION__");
-  if (!s) return null;
-  try { return JSON.parse(s.textContent || "null"); } catch { return null; }
-})()`;
+/** The page's rehydration data, parsed; null when none or bad. */
+async function rehydration(fp: FlowPage): Promise<unknown> {
+  const text = await pageCall(fp.page, "doc.textById", "__UNIVERSAL_DATA_FOR_REHYDRATION__");
+  try {
+    return JSON.parse(text || "null") as unknown;
+  } catch {
+    return null;
+  }
+}
 
 /** The profile's `userInfo` from the page's rehydration data; null for none or another page. */
 export function userInfoOf(data: unknown): {
@@ -75,7 +80,7 @@ export interface TiktokUser {
 async function openProfile(fp: FlowPage, username: string): Promise<TiktokUser | "signed_out"> {
   await fp.open(`${WEB}/@${encodeURIComponent(username)}`);
   if (SIGNED_OUT.test(fp.url())) return "signed_out";
-  const { info, status } = userInfoOf(await fp.page.evaluate(REHYDRATION).catch(() => null));
+  const { info, status } = userInfoOf(await rehydration(fp).catch(() => null));
   // 10202: no such user; 10221/10222: banned or private shell.
   if (!info) {
     if (status !== null && status !== 0) return { username, found: false, info: null };
@@ -120,11 +125,9 @@ export const tiktokVideos = defineFlow<TiktokVideosInput, TiktokVideos>({
     const seen = new Map<string, Record<string, unknown>>();
     const grid = async () =>
       (
-        (await fp.page
-          .evaluate(
-            `[...document.querySelectorAll('[data-e2e=user-post-item] a[href*="/video/"]')].map((a) => a.href)`,
-          )
-          .catch(() => [])) as string[]
+        await pageCall(fp.page, "doc.links", '[data-e2e=user-post-item] a[href*="/video/"]').catch(
+          () => [],
+        )
       ).filter(Boolean);
     let opened: TiktokUser | "signed_out" | null = null;
     const { result } = await captureJson(

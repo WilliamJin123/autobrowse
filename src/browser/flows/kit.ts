@@ -32,9 +32,9 @@ export async function passCaptcha(fp: FlowPage, frame: Hints, what: string): Pro
   if (!got.solved) fp.human(`${what} is a person's (${got.reason})`);
 }
 
-/** Scroll the list `script` finds to its end (it answers whether it moved one); else the page. */
-export async function scrollList(fp: FlowPage, script: string): Promise<void> {
-  const moved = await fp.page.evaluate<boolean>(script).catch(() => false);
+/** Scroll a list to its end with `move` (it answers whether it moved one); else the page. */
+export async function scrollList(fp: FlowPage, move: () => Promise<boolean>): Promise<void> {
+  const moved = await move().catch(() => false);
   if (!moved) await fp.scroll(1_500);
 }
 

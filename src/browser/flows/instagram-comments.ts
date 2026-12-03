@@ -14,6 +14,7 @@
  */
 import type { Response } from "playwright";
 import { defineFlow } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { igPostOf, type PostInput, postUrl } from "./instagram-act.js";
 import { scrollList } from "./kit.js";
 
@@ -145,12 +146,7 @@ export function mergeIgComments(rows: IgComment[]): IgComment[] {
 }
 
 /** The signed-in account: the nav's Profile link is `/<username>/`. */
-const VIEWER_SCRIPT = `(() => {
-  const a = Array.from(document.querySelectorAll("a[href]")).find(
-    (el) => (el.textContent || "").trim() === "Profile",
-  );
-  return a ? a.getAttribute("href") : null;
-})()`;
+const VIEWER_LINK = { sel: "a[href]", text: "Profile", shown: false };
 
 /** `/<username>/` as the username; null for any other link. */
 export function viewerOf(href: string | null): string | null {
@@ -158,18 +154,7 @@ export function viewerOf(href: string | null): string | null {
 }
 
 /** The page's prefetch blobs that hold comments, as text. */
-const BLOBS_SCRIPT = `Array.from(document.querySelectorAll("script[data-sjs]"))
-  .map((s) => s.textContent || "")
-  .filter((t) => t.includes("${TOP_LIST}"))`;
-
-/** Scrolls the post's comment column (a dialog's too) to its end; false when none scrolls. */
-const SCROLL_SCRIPT = `(() => {
-  const boxes = Array.from(document.querySelectorAll("main *, [role=dialog] *")).filter(
-    (el) => el.scrollHeight > el.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(el).overflowY),
-  );
-  boxes.forEach((el) => { el.scrollTop = el.scrollHeight; });
-  return boxes.length > 0;
-})()`;
+const BLOBS = { sel: "script[data-sjs]", has: [TOP_LIST] };
 
 export const instagramPostComments = defineFlow<
   IgCommentsInput,
@@ -226,15 +211,15 @@ export const instagramPostComments = defineFlow<
         await fp.wait(POLL_MS);
       }
       if (!rendered) return fp.human(`post ${shortcode} did not render (${fp.url()})`);
-      viewer = viewerOf(await fp.page.evaluate<string | null>(VIEWER_SCRIPT).catch(() => null));
-      const blobs = await fp.page.evaluate<string[]>(BLOBS_SCRIPT).catch(() => [] as string[]);
+      viewer = viewerOf(await pageCall(fp.page, "doc.hrefByText", VIEWER_LINK).catch(() => null));
+      const blobs = await pageCall(fp.page, "doc.scripts", BLOBS).catch(() => [] as string[]);
       for (const b of blobs) for (const j of jsonsOf(b)) take(j);
       await Promise.all(pending);
       let still = 0;
       for (let i = 0; i < SCROLLS && more && still < STILL_SCROLLS; i++) {
         const before = merged().length;
         if (before >= cap) break;
-        await scrollList(fp, SCROLL_SCRIPT);
+        await scrollList(fp, () => pageCall(fp.page, "instagram.scrollComments"));
         await settle();
         still = merged().length > before ? 0 : still + 1;
       }

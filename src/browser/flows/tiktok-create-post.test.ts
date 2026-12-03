@@ -3,14 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { FlowPage } from "../flow.js";
 import { instantHands } from "../human/index.js";
 import { type Hints, locate } from "../locate.js";
-import {
-  folded,
-  handleOf,
-  setToggle,
-  TOGGLES,
-  type Toggle,
-  videoIdsOf,
-} from "./tiktok-create-post.js";
+import { pageCall } from "../page-world.js";
+import { folded, handleOf, setToggle, videoIdsOf } from "./tiktok-create-post.js";
 
 describe("tiktok create-post read back", () => {
   it("takes video ids from links, deduped, in page order", () => {
@@ -85,7 +79,7 @@ describe("tiktok create-post toggles on Studio's markup", () => {
   let browser: Browser;
   let page: Page;
   const state = (label: string) =>
-    page.evaluate(TOGGLES).then((r) => (r as Toggle[]).find((t) => t.label === label));
+    pageCall(page, "tiktok.toggles").then((r) => r.find((t) => t.label === label));
   beforeAll(async () => {
     browser = await chromium.launch();
   });

@@ -8,6 +8,7 @@
  * Mapped 2026-10-22 in explore (ours follows nobody yet; rows mapped on a public account).
  */
 import { defineFlow } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { countOf, dialogFollowing, type Followed } from "./dialog-following.js";
 
 const WEB = "https://www.threads.com";
@@ -36,9 +37,11 @@ export const threadsFollowing = defineFlow<
     for (let n = 0; n < RENDER_MS / SETTLE_MS && !me; n++) {
       if (/\/login\b/.test(fp.url()))
         return fp.human("Threads is signed out on this profile: `autobrowse login instagram`");
-      const href = await fp.page.evaluate<string | null>(
-        `[...document.querySelectorAll('a[href^="/@"]')].find((a) => a.innerText.trim() === "Profile")?.getAttribute("href") ?? null`,
-      );
+      const href = await pageCall(fp.page, "doc.hrefByText", {
+        sel: 'a[href^="/@"]',
+        text: "Profile",
+        shown: true,
+      });
       me = (href && /^\/@([\w.]{1,40})$/.exec(href)?.[1]) || null;
       if (!me) await fp.wait(SETTLE_MS);
     }
@@ -56,7 +59,7 @@ export const threadsFollowing = defineFlow<
     if (listed === 0) return { data: [], meta: { result_count: 0, listed } };
     await fp.wait(SETTLE_MS);
     const data = await dialogFollowing(fp, {
-      dialog: `document.querySelector("[role=dialog]")`,
+      dialog: { sel: "[role=dialog]" },
       row: followedOfThreads,
       max,
       listed,

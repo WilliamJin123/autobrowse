@@ -41,3 +41,45 @@ export function lastInView(sel: string): number {
   all.at(-1)?.scrollIntoView({ block: "end", behavior: "smooth" });
   return all.length;
 }
+
+/** Each matching link's resolved URL (`a.href`), "" for a non-link. */
+export function links(sel: string): string[] {
+  return [...document.querySelectorAll(sel)].map((a) => (a as HTMLAnchorElement).href ?? "");
+}
+
+/** The text of the element with this id (a data script); null when none. */
+export function textById(id: string): string | null {
+  return document.getElementById(id)?.textContent ?? null;
+}
+
+/** The element's own `click()`, by id: reaches a hidden input a pointer cannot. */
+export function clickById(id: string): void {
+  document.getElementById(id)?.click();
+}
+
+/** A button takes a press: not `disabled`, not `aria-disabled="true"`. */
+export function enabled(el: Element): boolean {
+  return !(el as HTMLButtonElement).disabled && el.getAttribute("aria-disabled") !== "true";
+}
+
+/** An attribute of the first match; null when no match or no attribute. */
+export function attr(a: { sel: string; name: string }): string | null {
+  return document.querySelector(a.sel)?.getAttribute(a.name) ?? null;
+}
+
+/** The viewport's height in CSS px. */
+export function viewHeight(): number {
+  return innerHeight;
+}
+
+/**
+ * The href of the first `sel` link whose text is `text`. `shown`: the text a person sees
+ * (`innerText`); else all of it (`textContent`, which a collapsed nav label still holds).
+ */
+export function hrefByText(a: { sel: string; text: string; shown: boolean }): string | null {
+  return (
+    [...document.querySelectorAll<HTMLElement>(a.sel)]
+      .find((el) => ((a.shown ? el.innerText : el.textContent) ?? "").trim() === a.text)
+      ?.getAttribute("href") ?? null
+  );
+}

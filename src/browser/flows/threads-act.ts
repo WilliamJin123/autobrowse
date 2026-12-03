@@ -18,6 +18,7 @@ import { THREADS_SEARCH } from "../../sites/facets/sets.js";
 import { already } from "../attempt.js";
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 import { RENDER_MS, SETTLE_MS } from "./kit.js";
 
 const WEB = "https://www.threads.com";
@@ -49,14 +50,6 @@ export function countOf(s: string | undefined): number | null {
   const k = m[2]?.toUpperCase();
   return Math.round(n * (k === "K" ? 1_000 : k === "M" ? 1_000_000 : 1));
 }
-
-/** Each card as plain fields; a reply ("Replying to @x") is left, so is a card with no post link. */
-const CARDS = `(() => [...document.querySelectorAll("[data-pressable-container]")].map((c) => {
-  const post = [...c.querySelectorAll("a[href*='/post/']")].map((a) => a.getAttribute("href")).find(Boolean) ?? "";
-  const spans = [...c.querySelectorAll("span[dir=auto]")].map((s) => s.innerText.trim());
-  const counts = Object.fromEntries([...c.querySelectorAll("[role=button]")].map((b) => [b.querySelector("title")?.textContent ?? "", b.innerText.trim()]));
-  return { post, at: c.querySelector("time")?.getAttribute("datetime") ?? "", spans, counts, text: c.innerText };
-}))()`;
 
 interface Card {
   post: string;
@@ -111,7 +104,7 @@ export const threadsSearch = defineFlow<
     await openThreads(fp, threadsSearchUrl(q, facets));
     const seen = new Map<string, ThreadsPost>();
     const take = async () => {
-      for (const c of await fp.page.evaluate<Card[]>(CARDS).catch(() => [] as Card[])) {
+      for (const c of await pageCall(fp.page, "threads.cards").catch(() => [] as Card[])) {
         const p = postOfCard(c);
         if (p && !seen.has(p.code)) seen.set(p.code, p);
       }

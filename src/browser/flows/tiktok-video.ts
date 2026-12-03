@@ -8,6 +8,7 @@
  */
 import type { FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 import { RENDER_MS, SETTLE_MS } from "./kit.js";
 
 const WEB = "https://www.tiktok.com";
@@ -20,7 +21,7 @@ const browseView: Hints = { css: '[data-e2e="browse-video"]' };
 const ownProfile: Hints = { css: '[data-e2e="nav-profile"]' };
 
 /** The page's own data, as text. */
-export const DATA_SCRIPT = `document.getElementById("__UNIVERSAL_DATA_FOR_REHYDRATION__")?.textContent ?? null`;
+const DATA_ID = "__UNIVERSAL_DATA_FOR_REHYDRATION__";
 
 /** The profile owner's id in a profile page's data (`webapp.user-detail`), or null. */
 export function profileUserIdIn(json: string | null): string | null {
@@ -59,7 +60,7 @@ export async function openVideo(
   await fp.open(`${WEB}/@${encodeURIComponent(handle)}`);
   const who = `@${handle}`;
   const authorId = profileUserIdIn(
-    await fp.page.evaluate<string | null>(DATA_SCRIPT).catch(() => null),
+    await pageCall(fp.page, "doc.textById", DATA_ID).catch(() => null),
   );
   const tile: Hints = { css: `a[href*="/video/${videoId}"]` };
   for (let i = 0; i <= GRID_SCROLLS; i++) {

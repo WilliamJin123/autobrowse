@@ -128,8 +128,9 @@ describe("instagram post comments: the flow and the route", () => {
     fp.page = {
       on: (_e: string, h: Handler) => handlers.add(h),
       off: (_e: string, h: Handler) => handlers.delete(h),
-      evaluate: async (fn: unknown) => {
-        const src = String(fn);
+      // a pageCall: the snippet's source, then its arg (selectors travel there)
+      evaluate: async (fn: unknown, arg?: unknown) => {
+        const src = String(fn) + JSON.stringify(arg ?? null);
         if (src.includes("data-sjs")) return opts.blobs ?? [BLOB];
         if (src.includes("Profile")) return "/our_acct/";
         scrolls++;

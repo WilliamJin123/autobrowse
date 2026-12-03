@@ -14,7 +14,7 @@ import { countOf, dialogFollowing, type Followed } from "./dialog-following.js";
 const WEB = "https://www.tiktok.com";
 const RENDER_MS = 15_000;
 const COUNT = "[data-e2e=following-count]";
-const DIALOG = `[...document.querySelectorAll("section[role=dialog]")].find((x) => /Following/.test(x.innerText))`;
+const DIALOG = { sel: "section[role=dialog]", text: "Following" };
 
 /** One dialog row: its `/@<handle>` href and its text (name, then handle). */
 export function followedOfTiktok(href: string, text: string): Followed | null {

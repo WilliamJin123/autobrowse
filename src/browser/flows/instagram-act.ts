@@ -462,15 +462,6 @@ const FEED_CALL = /\/graphql\b|\/api\/v1\/feed\//;
 const FEED_DATA = /feed__timeline|"feed_items"/;
 /** The home's "Turn on Notifications" prompt: it holds the page still under it. */
 const NOT_NOW: Hints = { role: "button", name: "/^not now$/i" };
-/** The last post into view: the feed asks for its next page when the end comes near. */
-const FEED_END = `(() => {
-  const last = [...document.querySelectorAll("article")].pop();
-  if (!last) return false;
-  last.scrollIntoView({ block: "end" });
-  window.scrollBy(0, innerHeight);
-  return true;
-})()`;
-
 /** JSON text as the page sends it: one object, or one per line (a streamed answer). */
 function jsonsOf(text: string): unknown[] {
   try {
@@ -677,7 +668,7 @@ export const instagramFeed = defineFlow<
         // The next page is a network call, not rows already in the DOM: give it time.
         idle: 5,
         settleMs: 2_000,
-        scroll: () => scrollList(fp, FEED_END),
+        scroll: () => scrollList(fp, () => pageCall(fp.page, "instagram.feedEnd")),
         key: (p) => p.shortcode,
         max: cap,
       });
