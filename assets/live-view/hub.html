@@ -227,6 +227,13 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .pane.nobar .ph{display:none}
 .pane iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
 .pane.strip{cursor:pointer}
+/* corner handles over the panes (a pane clips its own children): a cursor only, no mark */
+#sizers{position:absolute;inset:0;z-index:3;pointer-events:none}
+#sizers .sz{position:absolute;width:12px;height:12px;pointer-events:auto;touch-action:none}
+#sizers .sz[data-c="1,1"],#sizers .sz[data-c="-1,-1"]{cursor:nwse-resize}
+#sizers .sz[data-c="1,-1"],#sizers .sz[data-c="-1,1"]{cursor:nesw-resize}
+.resizing,.resizing *{cursor:inherit}
+html.resizing{user-select:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);opacity:0;pointer-events:none;transition:opacity .15s}
 #empty.on{opacity:1}
 #empty svg{width:56px;height:56px;color:var(--fg);opacity:.85}
@@ -278,7 +285,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 /* a drag: 1:1 with the pointer, so no tweens; frames take no pointer */
 .sizing,.sizing *{cursor:col-resize}
 .sizing #side :is(#sideclip,#sidein),.sizing #stage .pane{transition:none}
-.sizing iframe{pointer-events:none}
+.sizing iframe,.resizing iframe{pointer-events:none}
 /* Focus strip: a press on a tile makes it main; its page never takes that press */
 .pane.strip iframe{pointer-events:none}
 /* a snap mid-drag (rail, hidden, back): the edge leaves the pointer, so it eases */
@@ -434,6 +441,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
     <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="0" aria-valuemax="420" aria-valuenow="248" title="Drag to resize; double-click to reset"></div>
   </nav>
   <div id="stage" class="single">
+    <div id="sizers" aria-hidden="true"></div>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
@@ -818,7 +826,11 @@ function justified(cuts, pg, W, H) {
 }
 /** Focus's strip: its height (a share of the stage, held to a band) and how many tiles fit across at a tile's least width */
 const STRIP_SHARE = .24, STRIP_MIN = 130, STRIP_MAX = 210;
-const stripH = (H) => Math.round(Math.min(STRIP_MAX, Math.max(STRIP_MIN, H * STRIP_SHARE)));
+const stripH = (H) => {
+  // a dragged strip (hub.strip, a share of the stage) holds for every later set of runs
+  const u = Number(store.get('hub.strip', 0));
+  return Math.round(u > 0 ? Math.min(H / 2, Math.max(MIN_H + GAP, u * H)) : Math.min(STRIP_MAX, Math.max(STRIP_MIN, H * STRIP_SHARE)));
+};
 const stripFits = (W = stage.clientWidth) => Math.max(1, Math.floor((W + GAP) / (HUG_MIN + GAP)));
 /** Focus with a strip: the main run above, the others in one row below */
 function stripRects(n, W, H) {
@@ -829,6 +841,8 @@ function stripRects(n, W, H) {
 /** the arrangement shown now (its key), and its cells: arrow keys move over what is drawn */
 let pick = '', shownRects = [];
 function rects(n, W = stage.clientWidth, H = stage.clientHeight, pg = []) {
+  const own = n > 1 ? sized.get(sizeKey()) : null;
+  if (own?.length === n) return own;
   if (layout === 'focus' && n > 1) { pick = 'strip'; return stripRects(n, W, H); }
   if (n <= 1 || !pg.some((x) => x?.fixed)) { pick = ''; return baseRects(n, W, H); }
   // justified rows first: a tie goes to the tightest packing
@@ -853,6 +867,141 @@ function hug([l, t, w, h], pg, single) {
   const bw = Math.min(rw, Math.max(HUG_MIN, Math.round(pg.w * s), Math.round(pg.h * s * TALL_MIN))), bh = Math.round(pg.h * s) + head + ch;
   return [l + Math.round((w - bw) / 2), t + Math.round((h - bh) / 2), bw, bh];
 }
+// --- §Hub resize: drag a pane's corner (WA-1540) ------------------------------------------
+// the drag moves the seams at that corner (VS Code's editor grid); a hugged pane keeps its page's shape, the rest fill what is left
+// in the drag: transforms only (no layout, no viewer resize, never a run resize); one layout at release
+/** a cell never smaller than this (px): the bar's buttons fit, the page still reads */
+const MIN_W = HUG_MIN, MIN_H = 120, EPS = 1e-6;
+/** layout|cells → the rects a drag left (fractions); a new set of panes starts from the automatic layout */
+const sized = new Map();
+const sizeKey = () => `${layout}|${cells.join(',')}`;
+let drag = null, held = false;
+/** each cell's box and its hugged pane, for the rects R */
+function boxesFor(R, W, H, gap, single) {
+  return packRows(cells.map((key, i) => {
+    const cell = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
+    return { cell, fit: hug(cell, pageOf(key, i), single) };
+  }), gap);
+}
+/** the seam on one side of cell i (ax 0: a vertical seam, 1: horizontal): every cell edge on that line moves with it (no cell crosses a seam, so none overlap); null at the stage edge */
+function seamOf(R, i, ax, side) {
+  const a = ax, s = ax + 2;
+  const e = side > 0 ? R[i][a] + R[i][s] : R[i][a];
+  if (e < EPS || e > 1 - EPS) return null;
+  const before = [], after = [];
+  R.forEach((r, j) => {
+    if (Math.abs(r[a] + r[s] - e) < EPS) before.push(j);
+    else if (Math.abs(r[a] - e) < EPS) after.push(j);
+  });
+  return { ax, side, before, after };
+}
+/** move a seam by d (a fraction), held so every cell on it keeps its least size */
+function moveSeam(R, sm, d, U) {
+  const s = sm.ax + 2, a = sm.ax, min = ((sm.ax ? MIN_H : MIN_W) + GAP) / U;
+  // each cell keeps its least size; the seam stays on the stage (a centred row has desk on one side)
+  for (const j of sm.before) d = Math.min(Math.max(d, min - R[j][s]), 1 - R[j][a] - R[j][s]);
+  for (const j of sm.after) d = Math.max(Math.min(d, R[j][s] - min), -R[j][a]);
+  for (const j of sm.before) R[j][s] += d;
+  for (const j of sm.after) { R[j][a] += d; R[j][s] -= d; }
+}
+/** the rects for the hand at (x, y): the corner's pane grows by its page's shape, its seams follow */
+function dragRects(x, y) {
+  const d = drag, R = d.R0.map((r) => [...r]);
+  let dw = d.cx * (x - d.x0), dh = d.cy * (y - d.y0);
+  if (d.fit) { const g = Math.max(dw / d.bw, dh / d.bh); dw = g * d.bw; dh = g * d.bh; }
+  // a seam on the far side grows the pane the other way
+  if (d.sx) moveSeam(R, d.sx, (d.sx.side * dw) / (d.W - GAP), d.W - GAP);
+  if (d.sy) moveSeam(R, d.sy, (d.sy.side * dh) / (d.H - GAP), d.H - GAP);
+  return R;
+}
+const boxArr = (p) => p.box.split(',').map(Number);
+/** every pane from its placed box to its box in R: a transform on the pane, the content scaled whole inside it */
+function preview(R) {
+  const B = boxesFor(R, drag.W, drag.H, GAP, false);
+  cells.forEach((key, i) => {
+    const p = panes.get(key);
+    if (!p?.box) return;
+    const [l, t, w, h] = boxArr(p), [L, T, Wn, Hn] = B[i].fit ?? B[i].cell, sx = Wn / w, sy = Hn / h, u = Math.min(sx, sy);
+    p.el.style.transform = `translate(${L - l}px,${T - t}px) scale(${sx},${sy})`;
+    p.el.firstChild.style.transform = `scale(${u / sx},${u / sy})`;
+  });
+}
+function clearPreview() {
+  for (const p of panes.values()) { p.el.style.transform = ''; p.el.firstChild.style.transform = ''; }
+}
+function endDrag(commit) {
+  const d = drag;
+  if (!d) return;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  document.documentElement.classList.remove('resizing');
+  document.documentElement.style.cursor = '';
+  if (commit && d.R && d.key === sizeKey()) {
+    sized.set(d.key, d.R);
+    if (layout === 'focus') store.set('hub.strip', String(1 - d.R[0][3]));
+  }
+  clearPreview();
+  // the panes stand at their new boxes already: one layout, no sweep
+  held = true; render(); held = false;
+}
+/** four corners per pane; drawn only with two panes or more, out of maximize */
+function placeSizers(boxes, on) {
+  const layer = $('sizers'), want = on ? boxes.length * 4 : 0;
+  while (layer.children.length > want) layer.lastChild.remove();
+  while (layer.children.length < want) { const el = document.createElement('div'); el.className = 'sz'; layer.append(el); }
+  boxes.forEach((b, i) => {
+    if (!on) return;
+    const [l, t, w, h] = b.fit ?? b.cell;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([cx, cy], k) => {
+      const el = layer.children[i * 4 + k], c = `${cx},${cy}`, x = `${(cx > 0 ? l + w : l) - 6}px`, y = `${(cy > 0 ? t + h : t) - 6}px`;
+      // a quiet render writes nothing
+      if (el.dataset.c !== c) el.dataset.c = c;
+      if (el.dataset.i !== String(i)) el.dataset.i = i;
+      if (el.style.left !== x) el.style.left = x;
+      if (el.style.top !== y) el.style.top = y;
+    });
+  });
+}
+$('sizers').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.sz');
+  if (!el || e.button !== 0 || drag) return;
+  const i = Number(el.dataset.i), [cx, cy] = el.dataset.c.split(',').map(Number), key = cells[i], p = panes.get(key);
+  if (!p?.box || shownRects.length !== cells.length) return;
+  e.preventDefault();
+  const W = stage.clientWidth, H = stage.clientHeight, R0 = shownRects.map((r) => [...r]);
+  const [, , bw, bh] = boxArr(p);
+  for (const q of panes.values()) stopSweep(q);
+  drag = {
+    id: e.pointerId, key: sizeKey(), x0: e.clientX, y0: e.clientY, cx, cy, W, H, R0, R: null, raf: 0, bw, bh,
+    fit: p.el.classList.contains('hug'),
+    sx: seamOf(R0, i, 0, cx) ?? seamOf(R0, i, 0, -cx), sy: seamOf(R0, i, 1, cy) ?? seamOf(R0, i, 1, -cy),
+  };
+  el.setPointerCapture(e.pointerId);
+  document.documentElement.classList.add('resizing');
+  document.documentElement.style.cursor = getComputedStyle(el).cursor;
+});
+$('sizers').addEventListener('pointermove', (e) => {
+  const d = drag;
+  if (!d || e.pointerId !== d.id) return;
+  d.x = e.clientX; d.y = e.clientY;
+  // one preview a frame, however many moves
+  d.raf ||= requestAnimationFrame(() => { d.raf = 0; if (drag !== d) return; d.R = dragRects(d.x, d.y); preview(d.R); });
+});
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  $('sizers').addEventListener(t, (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.x !== undefined) drag.R = dragRects(drag.x, drag.y);
+    endDrag(t === 'pointerup');
+  });
+}
+// double-click a corner: the automatic layout again (Focus: the default strip)
+$('sizers').addEventListener('dblclick', (e) => {
+  if (!e.target.closest('.sz')) return;
+  sized.delete(sizeKey());
+  if (layout === 'focus') store.set('hub.strip', '');
+  render();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) { drag.R = null; endDrag(false); } }, true);
 // --- §Hub motion: FLIP --------------------------------------------------------------
 // a pane takes its new box at once (one layout, one page resize); a transform plays from the old box
 // 300 ms ease-in-out: a pane moves on screen (MV-4, MV-6, MV-9)
@@ -1153,13 +1302,12 @@ function render() {
   // a window resize or a grip drag tracks the hand: no sweep; a sidebar mode change sweeps
   const resized = `${W}x${H}` !== stageWH; stageWH = `${W}x${H}`;
   // reduced motion: no sweep; a moved pane fades in at its new box
-  const morph = (!resized || roomMoved) && !sizing && booted && motionOn(), moves = morph && !reduceQ.matches;
+  // a drag's release: the panes already stand at their new boxes
+  if (drag && drag.key !== sizeKey()) { drag.R = null; endDrag(false); return; }
+  const morph = (!resized || roomMoved) && !sizing && !held && !drag && booted && motionOn(), moves = morph && !reduceQ.matches;
   roomMoved = false;
   const at = moves ? stage.getBoundingClientRect() : null, cuts = [];
-  const boxes = packRows(cells.map((key, i) => {
-    const cell = boxOf(max ? [0, 0, 1, 1] : R[i], W, H, gap);
-    return { cell, fit: hug(cell, pageOf(key, i), single) };
-  }), gap);
+  const boxes = boxesFor(R, W, H, gap, single);
   cells.forEach((key, i) => {
     const p = pane(key);
     const r = rows.get(idOf(key));
@@ -1216,6 +1364,8 @@ function render() {
     if (i >= keep() || !placeable(idOf(k))) drop(k);
     else if (!p.el.classList.contains('off')) { p.el.classList.add('off'); stopSweep(p); p.outAt = Date.now(); if (morph) fade(p, false); }
   });
+  placeSizers(boxes, !single && !max && cells.length > 1);
+  if (drag?.R) preview(drag.R);
   tellViewers();
   $('empty').classList.toggle('on', cells.length === 0);
   const nSeen = order.filter(seen).length, nHid = nSeen ? 0 : hiddenRuns();

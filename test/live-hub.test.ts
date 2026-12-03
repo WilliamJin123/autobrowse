@@ -1363,3 +1363,135 @@ describe("hub page: fast switches (WA-1526)", () => {
     }
   }, 30_000);
 });
+
+describe("hub page: corner resize (WA-1540)", () => {
+  it("a corner drag moves transforms only; release lays out once with no overlap; a double-click resets; Focus keeps its strip", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const row = (id: string) => ({
+        id,
+        site: `${id}.test`,
+        kind: "flow",
+        since: Date.now() - 5_000,
+        state: { title: "t" },
+        lazy: false,
+        url: `about:blank#${id}`,
+      });
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      type Box = { l: number; t: number; w: number; h: number; tf: string };
+      const boxes = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>(".pane:not(.off)")].map((p) => ({
+            l: p.offsetLeft,
+            t: p.offsetTop,
+            w: p.offsetWidth,
+            h: p.offsetHeight,
+            tf: p.style.transform,
+          })),
+        );
+      const corner = (i: number, c: string) =>
+        page.evaluate(
+          ([i, c]) => {
+            const el = [...document.querySelectorAll<HTMLElement>("#sizers .sz")].find(
+              (e) => e.dataset.i === String(i) && e.dataset.c === c,
+            );
+            const r = (el as HTMLElement).getBoundingClientRect();
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          },
+          [i, c] as const,
+        );
+      const dragBy = async (
+        from: { x: number; y: number },
+        dx: number,
+        dy: number,
+        mid?: () => Promise<void>,
+      ) => {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        for (let k = 1; k <= 10; k++) {
+          await page.mouse.move(from.x + (dx * k) / 10, from.y + (dy * k) / 10);
+          await page.waitForTimeout(20);
+        }
+        await mid?.();
+        await page.mouse.up();
+      };
+      const overlap = (a: Box, b: Box) =>
+        a.l < b.l + b.w && b.l < a.l + a.w && a.t < b.t + b.h && b.t < a.t + a.h;
+
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "grid", hubMotion: false },
+        rows: ["a", "b", "c", "d"].map(row),
+      });
+      await page.waitForFunction(
+        () => document.querySelectorAll(".pane.in:not(.off)").length === 4,
+      );
+      expect(await page.locator("#sizers .sz").count()).toBe(16);
+      const start = await boxes();
+      // in the drag: every pane keeps its layout box; the dragged one moves by transform
+      await dragBy(await corner(0, "1,1"), 150, 100, async () => {
+        const mid = await boxes();
+        expect(mid.map(({ l, t, w, h }) => [l, t, w, h])).toEqual(
+          start.map(({ l, t, w, h }) => [l, t, w, h]),
+        );
+        expect(mid[0]?.tf).toMatch(/scale/);
+      });
+      const after = await boxes();
+      expect(after.every((b) => b.tf === "")).toBe(true);
+      expect(after[0]?.w).toBeGreaterThan((start[0]?.w ?? 0) + 100);
+      expect(after[0]?.h).toBeGreaterThan((start[0]?.h ?? 0) + 60);
+      for (const [i, a] of after.entries()) {
+        expect(a.w).toBeGreaterThanOrEqual(220);
+        expect(a.h).toBeGreaterThanOrEqual(120);
+        for (const b of after.slice(i + 1)) expect(overlap(a, b)).toBe(false);
+      }
+      // a corner as far as it goes: the others hold their least size
+      await dragBy(await corner(0, "1,1"), 900, 700);
+      for (const b of await boxes()) {
+        expect(b.w).toBeGreaterThanOrEqual(220);
+        expect(b.h).toBeGreaterThanOrEqual(120);
+      }
+      // double-click: the automatic layout again
+      const c = await corner(0, "1,1");
+      await page.mouse.dblclick(c.x, c.y);
+      expect((await boxes()).map(({ l, t, w, h }) => [l, t, w, h])).toEqual(
+        start.map(({ l, t, w, h }) => [l, t, w, h]),
+      );
+
+      // Focus: the main pane's corner moves the strip; the share holds for the next set of runs
+      await send({ t: "prefs", prefs: { hubLayout: "focus", hubMotion: false } });
+      await page.waitForFunction(
+        () => document.querySelectorAll(".pane.strip:not(.off)").length === 3,
+      );
+      const f0 = await boxes();
+      await dragBy(await corner(0, "1,1"), 0, -150);
+      const f1 = await boxes();
+      expect(f1[0]?.h).toBeLessThan((f0[0]?.h ?? 0) - 100);
+      expect(f1[1]?.h).toBeGreaterThan((f0[1]?.h ?? 0) + 100);
+      const share = await page.evaluate(() => Number(localStorage.getItem("hub.strip")));
+      expect(share).toBeGreaterThan(0.3);
+      await page.reload();
+      await send({
+        t: "all",
+        visible: true,
+        prefs: { hubLayout: "focus", hubMotion: false },
+        rows: ["a", "b", "c"].map(row),
+      });
+      await page.waitForFunction(
+        () => document.querySelectorAll(".pane.strip:not(.off)").length === 2,
+      );
+      expect((await boxes())[1]?.h).toBeGreaterThan((f0[1]?.h ?? 0) + 100);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+});
