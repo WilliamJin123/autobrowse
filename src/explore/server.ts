@@ -2803,6 +2803,11 @@ async function serve(
       }
       case "url":
         return { url: page.url() };
+      case "reload": {
+        // no journal row: a recording replays the steps, not the looks between them
+        await page.reload({ waitUntil: "domcontentloaded" });
+        return { url: page.url(), ...(await wallAndCaptcha()) };
+      }
       case "errors": {
         const errors = pageErrors.log.slice(-(c.last ?? 30));
         const total = pageErrors.count();

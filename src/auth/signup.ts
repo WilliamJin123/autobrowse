@@ -134,7 +134,8 @@ export function signupSecrets(o: SignupSecretsOptions): SecretValues {
  */
 export function loginSecrets(
   store: CredentialStore,
-  sites: readonly string[],
+  /** `"any"`: every stored login, looked up when placed (one stored mid-session too). */
+  sites: readonly string[] | "any",
   rest?: { secrets?: SecretValues; hosts?: (host: string) => boolean },
   o: {
     codes?: { source: CodeSource; since: Date };
@@ -153,9 +154,8 @@ export function loginSecrets(
       name.slice(0, name.lastIndexOf(".")),
       name.slice(name.lastIndexOf(".") + 1),
     ];
-    return sites.includes(site) && (fields.includes(field) || DETAIL_NAME.test(field))
-      ? { site, field }
-      : null;
+    const named = sites === "any" ? LOGIN_NAME.test(site) : sites.includes(site);
+    return named && (fields.includes(field) || DETAIL_NAME.test(field)) ? { site, field } : null;
   };
   return {
     secrets: async (name) => {
@@ -164,6 +164,8 @@ export function loginSecrets(
       if (hit.field === "phone") return phone ?? null;
       if (hit.field === "phoneLocal") return phone ? localPhone(phone) : null;
       const cred = await store.get(hit.site);
+      // a name no login is stored under: not this store's
+      if (!cred && sites === "any") return (await rest?.secrets?.(name)) ?? null;
       if (!fields.includes(hit.field)) {
         const value = cred?.details?.[hit.field];
         if (!value)
@@ -259,6 +261,9 @@ export function sessionHosts(
 /** A second-factor vendor's page: a sign-in's one-time code goes there, never its password. */
 const SECOND_FACTOR_HOSTS = /(^|\.)duosecurity\.com$/i;
 
+/** A login's name in the store: `instagram`, `google@wren`, `outlook@uni`. */
+const LOGIN_NAME = /^[a-z0-9][a-z0-9-]*(@[a-z0-9][a-z0-9._-]*)?$/i;
+
 /**
  * Sites whose signup moves to a parent company's identity page, where the
  * new account's email and password belong too (Trello's form is Atlassian's,
@@ -280,6 +285,8 @@ export const SIGNUP_ALSO_HOSTS: Readonly<Record<string, readonly string[]>> = {
     "account.live.com",
     "account.microsoft.com",
   ],
+  // a Threads profile's password is made and asked in Instagram's Accounts Center
+  threads: ["accountscenter.instagram.com"],
 };
 
 /**

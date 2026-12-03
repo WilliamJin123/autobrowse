@@ -28,6 +28,8 @@ export interface SignInState {
   passwordTyped: boolean;
   /** Our passkey was tried once this try. */
   passkeyTried: boolean;
+  /** A passkey page was passed for the list once, a better way open (`WAY_RANK`). */
+  passkeyPassed: boolean;
   /** Why a way was turned down (our passkey refused): added to the failure. */
   note: string | null;
   /** Times on a list of second steps: a third is a loop, a person's. */
@@ -51,6 +53,7 @@ export const signInState = (site: string): SignInState => ({
   submitted: false,
   passwordTyped: false,
   passkeyTried: false,
+  passkeyPassed: false,
   note: null,
   listed: 0,
   slipped: false,
@@ -216,18 +219,21 @@ export const askPerson = (st: SignInState, ctx: SignInContext, why: string): Pro
 /** The credential's values a login walk's hints may name (`SIGN_IN_VARS`); absent: none. */
 export function signInVars(ctx: SignInContext): Record<string, string> {
   const phone = phoneOf(ctx);
+  // a masked address keeps its domain: "ji•••@gmail.com"
+  const mailDomain = ctx.inbox("email")?.split("@")[1];
   return {
     username: ctx.cred.username,
     address: addressOf(ctx.cred),
     ...(phone ? { phoneTail: phone.replace(/\D/g, "").slice(-2) } : {}),
+    ...(mailDomain ? { mailDomain } : {}),
   };
 }
 
-const VAR = /\{(username|address|phoneTail)\}/g;
+const VAR = /\{(username|address|phoneTail|mailDomain)\}/g;
 const escRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /**
- * Hints with `{username}`, `{address}` and `{phoneTail}` filled in: escaped inside a
+ * Hints with `{username}`, `{address}`, `{phoneTail}` and `{mailDomain}` filled in: escaped inside a
  * `/regex/` or a css string. A value it names that is absent: null, a hint that never matches.
  */
 export function fillVars(h: Hints, vars: Readonly<Record<string, string>>): Hints | null {
@@ -310,6 +316,25 @@ export async function pickAccount(
 /** The failure's words with what turned a way down, when something did. */
 const noted = (st: SignInState, why: string) => (st.note ? `${why}; ${st.note}` : why);
 
+/**
+ * Which second step a sign-in takes, of those the credential answers and the page offers:
+ * nothing to wait on first, then the inbox, the phone, our passkey (sites refuse it most), a person last.
+ */
+export const WAY_RANK: readonly SecondWay["way"][] = [
+  "password",
+  "totp",
+  "email",
+  "sms",
+  "passkey",
+  "push",
+];
+
+/** A way above the passkey this try can still take: the passkey page is passed for the list. */
+function betterThanPasskey(st: SignInState, ctx: SignInContext): boolean {
+  if (!st.passwordTyped && ctx.cred.password) return true;
+  return (["totp", "email", "sms"] as const).some((k) => ctx.offers(k));
+}
+
 /** How long a person gets to approve on their phone. */
 const PUSH_MS = 180_000;
 
@@ -330,8 +355,8 @@ async function clickChoice(fp: FlowPage, hints: Hints, goal: string): Promise<Er
 }
 
 /**
- * A list of second steps: the first way this credential can answer whose choice
- * shows. A code way sends and types under the inbox lock (`enterCode`); push
+ * A list of second steps: of the ways this credential can answer whose choice
+ * shows, the highest in `WAY_RANK`. A code way sends and types under the inbox lock (`enterCode`); push
  * notifies and waits for the phone's yes. The third list in a try is a person's.
  */
 export async function secondStep(
@@ -357,12 +382,15 @@ export async function secondStep(
     return ctx.offers(w.way);
   };
   type Open = { w: SecondWay; choice: Hints | null };
-  const open = ways.flatMap((w): Open[] => {
-    if (!can(w)) return [];
-    if (!w.choice) return [{ w, choice: null }];
-    const choice = fillVars(w.choice as Hints, vars);
-    return choice ? [{ w, choice }] : [];
-  });
+  const open = ways
+    .flatMap((w): Open[] => {
+      if (!can(w)) return [];
+      if (!w.choice) return [{ w, choice: null }];
+      const choice = fillVars(w.choice as Hints, vars);
+      return choice ? [{ w, choice }] : [];
+    })
+    // stable: a site's two choices for one way keep file order
+    .sort((a, b) => WAY_RANK.indexOf(a.w.way) - WAY_RANK.indexOf(b.w.way));
   // the list renders late: each answerable way gets looked for until one shows
   const look = async (): Promise<Open | undefined> => {
     for (let t = 0; open.length && t < RENDER_MS; t += 500) {
@@ -391,6 +419,8 @@ export async function secondStep(
         ),
       );
     const { w, choice } = taken as Open;
+    // the list's own passkey: the next passkey page tries it
+    if (w.way === "passkey") st.passkeyPassed = true;
     if (choice && w.way !== "sms" && w.way !== "email") {
       const goal = w.way === "push" ? "ask the phone" : `second step: ${w.way}`;
       const miss = await clickChoice(fp, choice, goal);
@@ -431,7 +461,8 @@ async function answer(
 }
 
 /**
- * Our passkey: the click starts the ceremony our authenticator completes. With
+ * Our passkey: the click starts the ceremony our authenticator completes. With `other`
+ * and a better way open (`WAY_RANK`), the list first, once. With
  * `leaves` it is tried once; still on that page after 20 s, the site refused our
  * key and `other` is clicked. No key of ours: `other`, else a person's key.
  */
@@ -447,6 +478,11 @@ export async function tryPasskey(
     if (!cred.passkeys.length)
       return personStep(ctx, `${st.site}: the site asks for a security key; none is stored`);
     failSignIn(st, noted(st, "the site asks for our passkey again"));
+  }
+  // a better way open (the password, a code): to the list once; a list that offers none sends us back
+  if (o.other && !st.passkeyPassed && betterThanPasskey(st, ctx)) {
+    st.passkeyPassed = true;
+    return click(fp, o.other, "another way");
   }
   if (!o.leaves) {
     st.submitted = true;

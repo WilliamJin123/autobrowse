@@ -124,6 +124,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     coords: z.boolean().optional(),
   }),
   z.object({ cmd: z.literal("url") }),
+  /** The page loaded again: a re-read, never journaled, so no compiled flow replays it. */
+  z.object({ cmd: z.literal("reload") }),
   /** What the pages threw that nothing caught, every tab, newest last; `clear` empties the log. */
   z.object({
     cmd: z.literal("errors"),
@@ -512,7 +514,7 @@ export const WHOLE_PAGE = new Set<Command["cmd"]>([...LOOKS, "aria", "snapshot",
 export function placeHint(secret: string): string {
   const dot = secret.lastIndexOf(".");
   if (dot > 0)
-    return `${secret} needs the session opened with --login ${secret.slice(0, dot)} (a stored login for that site)`;
+    return `${secret} is a field of the stored login ${secret.slice(0, dot)} (autobrowse creds list; one stored mid-session works at once)`;
   switch (secret) {
     case "phone":
     case "phoneLocal":

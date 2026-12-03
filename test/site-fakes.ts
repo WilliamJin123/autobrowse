@@ -30,10 +30,14 @@ export function fakeSite(states: Record<string, State>, start: string) {
         continue;
       }
       if (h.css) {
-        // `:has-text("…")` parts name the control; a bare selector is a "css:" control.
-        const parts = [...h.css.matchAll(/has-text\("([^"]*)"\)/g)].map((m) => m[1] ?? "");
-        if (parts.length ? role === "css" : role !== "css" || name !== h.css) continue;
-        if (!parts.every((p) => name.toLowerCase().includes(p.toLowerCase()))) continue;
+        // a selector list: any of its selectors
+        const hit = topLevel(h.css).some((one) => {
+          // `:has-text("…")` parts name the control; a bare selector is a "css:" control.
+          const parts = [...one.matchAll(/has-text\("([^"]*)"\)/g)].map((m) => m[1] ?? "");
+          if (parts.length ? role === "css" : role !== "css" || name !== h.css) return false;
+          return parts.every((p) => name.toLowerCase().includes(p.toLowerCase()));
+        });
+        if (!hit) continue;
         return c;
       }
       if (h.role && h.role !== role) continue;
@@ -86,4 +90,26 @@ export function fakeSite(states: Record<string, State>, start: string) {
     state = s;
   };
   return { fp, acts, marked, at: () => state, go };
+}
+
+/** A selector list's selectors: commas outside parens and quotes. */
+function topLevel(css: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let from = 0;
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) {
+      out.push(css.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  out.push(css.slice(from).trim());
+  return out;
 }

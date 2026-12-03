@@ -2374,6 +2374,33 @@ describe("google walk", () => {
     ]);
   });
 
+  it("a passkey we hold, asked before the password: the password first (WA-1543)", async () => {
+    const pk = { rpId: "google.com", credentialId: "c", privateKey: "k", signCount: 1 };
+    const s = siteOf(
+      {
+        pk: {
+          url: `${ACCOUNTS}/challenge/pk?x`,
+          text: "Use your passkey to confirm it's really you Try another way Continue",
+          has: ["button:Try another way", "button:Continue"],
+          on: { "click button:Try another way": "list" },
+        },
+        list: selection(["link:Use your passkey", "link:Enter your password"], {
+          "click link:Enter your password": "pwd",
+        }),
+        pwd: pwd("site"),
+        site,
+      },
+      "pk",
+    );
+    await providerOf("google").signIn(ctxOf(s.fp, ["totp"], { ...base, passkeys: [pk] }));
+    expect(s.acts).toEqual([
+      "click Try another way",
+      "click Enter your password",
+      "fill Password=p",
+      "click Next",
+    ]);
+  });
+
   it("a passkey we hold answers first; when Google refuses it the error says so", async () => {
     const pk = {
       rpId: "google.com",

@@ -96,7 +96,7 @@ Look:
 - `{"cmd":"pages"}` / `{"cmd":"page","index":1}` or `"main"` — OAuth popups; back to main when the popup closes. A tab your command opened closes on `open` or `page main` (`closedTabs`): read it first.
 
 Act (journaled):
-- `{"cmd":"open","url":"https://…"}` — 400+ adds `status`. Answers `wall` (`kind`, `by`: `url` or `text`) if one is there. A captcha wall: one solve first, `wall` if it stayed. The start page again with only `goal`, `note` or `url` since: no second load, `stayed: true` (`"reload":true` loads it). Later opens always load.
+- `{"cmd":"open","url":"https://…"}` — 400+ adds `status`. Answers `wall` (`kind`, `by`: `url` or `text`) if one is there. A captcha wall: one solve first, `wall` if it stayed. The start page again with only `goal`, `note` or `url` since: no second load, `stayed: true`. Later opens load. `{"cmd":"reload"}`: a re-load, not journaled (never a flow step).
 - `{"cmd":"click","hints":{"role":"button","name":"Create"},"goal":"…"}` — adds `tabs` (a tab it opened) or `invalid` (fields a submit was refused on).
 - `{"cmd":"fill","hints":{…},"value":"…"}`, `select`, `press` (`"key":"Enter"`); a date input takes `YYYY-MM-DD`; `hover` (a menu or a control that shows on hover, a tooltip to read), `upload` (`"files":["path"]` or a stored file, below).
 - `{"cmd":"type","text":"…"}`, `{"cmd":"key","key":"Escape"}` — into whatever is focused. `"speed":1.5` types that many times faster (0.5 to 3).

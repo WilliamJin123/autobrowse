@@ -43,13 +43,13 @@ A long worker call you need later, not now: start it as a job, do other work, co
 - William's details are stored: profile `william` (`autobrowse profile list`)
   holds his name, birthday, gender, email, phone, address and tax id. A form asks
   for one: `place{secret:"profile.phone"}` (`.phoneLocal`, `.name`, `.birthday`,
-  `.address1`, signup.md). Never ask William for them. A `--signup` or `--login`
-  session types its account's own `phone` instead.
+  `.address1`, signup.md). Never ask William for them. A `--signup` session, or a
+  `<site>.phone` secret, types its account's own `phone` instead.
 - A site's fixed facts (a member number, a delivery postal code, a home
   store) are details on its credential: `autobrowse creds detail <site>` lists
   them, `place{secret:"<site>.<name>"}` types one on that site's pages.
-- Sign in to a site: `{"cmd":"flow","name":"<site>-login"}` in explore (explore.md). `--login`
-  is only for another site's login typed into a popup on this page.
+- Sign in to a site: `{"cmd":"flow","name":"<site>-login"}` in explore (explore.md). Any
+  stored login is placeable by name (`place{secret:"instagram.password"}`), on its own site's hosts, no flag or restart.
 - Money is William's call. A billing field, a button that spends, or an API
   route that `spends` waits for his yes at the payment gate. A no
   (`{"gate":"payment"}`, exit 1) ends the task: say what was refused. Never

@@ -63,6 +63,13 @@ describe("code sources", () => {
       "482913",
     );
     expect(extractCode("Order 12345678 shipped")).toBe("12345678");
+    // Threads (12-03): eight letters and digits, a space between each
+    expect(
+      extractCode(
+        "Hi itswyyj Use this code to create your password for Threads 7 Q 2 m X p 9 a Thanks, The Threads team.",
+      ),
+    ).toBe("7Q2mXp9a");
+    expect(extractCode("Use this code to sign in: a b c d. Thanks")).toBeNull();
     expect(extractCode("nothing")).toBeNull();
     expect(extractCode("FB-48291 is your Facebook confirmation code")).toBe("48291");
     expect(extractCode("Your confirmation code: 48291")).toBe("48291");

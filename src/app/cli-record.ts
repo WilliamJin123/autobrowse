@@ -152,7 +152,7 @@ export function registerRecordCommands(
     )
     .option(
       "--login <sites>",
-      'other sites whose stored login this session may type, comma separated (a "Connect Instagram" popup): place{secret:"instagram.password"} (also .username, .code from its codes inbox or our phone, .phone/.phoneLocal = our phone, .<detail> from `creds detail`), only on that site\'s hosts; the session\'s own site needs no --login',
+      'not needed any more: every stored login is placeable, looked up when placed (place{secret:"instagram.password"}, also .username, .code, .phone, .phoneLocal, .<detail>), only on that site\'s hosts',
     )
     .option(
       "--files <sets>",
@@ -229,7 +229,7 @@ export function registerRecordCommands(
           idleMinutes: o.hold ? 0 : Number(o.idle),
           owner: claudeOwner(),
           signIn: !o.signup,
-          ...(await withLogins(await exploreSecrets(site, o), o.login, site)),
+          ...(await withLogins(await exploreSecrets(site, o))),
           ...(o.files ? { fileSets: listOf(o.files) } : {}),
           ...(o.lookOnly ? { lookOnly: true } : {}),
           ...(restored ? { tabs: restored.tabs.filter((_, i) => i !== restored.active) } : {}),
@@ -398,7 +398,7 @@ export function registerRecordCommands(
 
   registerTaskCommand(program, settings, {
     open: async (site, port, extra) => (await opener({ live: true }))(site, port, extra),
-    secrets: async (site, o) => withLogins(await exploreSecrets(site, o), undefined, site),
+    secrets: async (site, o) => withLogins(await exploreSecrets(site, o)),
   });
 
   program
@@ -496,31 +496,22 @@ export function registerRecordCommands(
     };
   };
 
-  /** `exploreSecrets` plus other sites' stored logins, each held to its own hosts. */
-  const withLogins = async (
-    base: { secrets?: SecretValues; secretHosts?: (host: string) => boolean },
-    login?: string,
-    /** The session's own site: its details (`costco.memberNumber`) need no `--login`. */
-    own?: string,
-  ): Promise<{
+  /**
+   * `exploreSecrets` plus every stored login, each held to its own hosts: looked up when
+   * placed, so one stored mid-session needs no restart. `--login` names stay accepted.
+   */
+  const withLogins = async (base: {
+    secrets?: SecretValues;
+    secretHosts?: (host: string) => boolean;
+  }): Promise<{
     secrets?: SecretValues;
     secretHosts?: (host: string, secret: string) => boolean;
   }> => {
-    const sites = [
-      ...new Set([
-        ...(own ? [own] : []),
-        ...(login ?? "")
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean),
-      ]),
-    ];
-    if (!sites.length) return base;
     const { loginSecrets } = await import("../auth/signup.js");
     const { codesFor, credentialsFor, gmailFor, ourPhone } = await import("./services.js");
     const l = loginSecrets(
       credentialsFor(settings),
-      sites,
+      "any",
       {
         ...(base.secrets ? { secrets: base.secrets } : {}),
         ...(base.secretHosts ? { hosts: base.secretHosts } : {}),

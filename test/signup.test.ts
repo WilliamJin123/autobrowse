@@ -198,6 +198,19 @@ describe("loginSecrets", () => {
     expect(await l.secrets("instagram.code")).toBeNull();
   });
 
+  it("any stored login, stored after the session began (WA-1543)", async () => {
+    const store = memoryCredentials();
+    const l = loginSecrets(store, "any", { secrets: async (n) => (n === "code" ? "1" : null) });
+    expect(await l.secrets("threads.password")).toBeNull();
+    // stored mid-session: the next place finds it
+    await store.put("threads", { username: "itswyyj", password: "t-pw" });
+    expect(await l.secrets("threads.password")).toBe("t-pw");
+    expect(await l.secrets("code")).toBe("1");
+    expect(l.hosts("accountscenter.instagram.com", "threads.password")).toBe(true);
+    expect(l.hosts("www.instagram.com", "threads.password")).toBe(false);
+    expect(l.hosts("evil.example", "threads.password")).toBe(false);
+  });
+
   it("a stored detail, placed only on its site's hosts (WA-1233)", async () => {
     const store = memoryCredentials();
     await store.put("shop", {

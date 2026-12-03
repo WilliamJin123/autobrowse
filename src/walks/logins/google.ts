@@ -5,9 +5,10 @@
  * The pages come in any order: a chooser, One Tap, a passkey, the list of
  * second steps, a consent, a Workspace account's terms.
  *
- * Second step, by what this system can answer (mapped 2026-09-19): our
- * passkey, then the authenticator code, then a text to our phone (matched by
- * its last two digits), then a person's Yes on their phone.
+ * Second step: the kit's order (`WAY_RANK`): the password, the authenticator
+ * code, a mailed code, a text to our phone (matched by its last two digits),
+ * our passkey, a person's Yes on their phone. A passkey page shown first is
+ * passed for the list while a better way is open.
  */
 
 import type { WalkSpecInput } from "../spec.js";
@@ -24,18 +25,24 @@ const NEXT = { role: "button", name: "/^next$/i" };
 const CODE = { role: "textbox", name: "/code/i" };
 const PHONE = { role: "textbox", name: "/^phone number$/i" };
 const CONTINUE = { role: "button", name: "/^continue$/i" };
-/** "Try another way" on a sign-in, "More ways to verify" on a re-auth. */
-const OTHER_WAY = { text: "/try another way|more ways to verify/i" };
 const MINE = { text: "/{username}/i" };
 
 /** A step on the list: a link on some accounts, a button on others; a greyed one does not count. */
 const choice = (text: string) => ({
   css: `:is(a,button,[role=link],[role=button]):not([aria-disabled="true"]):has-text("${text}")`,
 });
+/**
+ * "Try another way" on a sign-in, "More ways to verify" on a re-auth. The control, not its
+ * text: a click on the inner <span> timed out (12-02), the button's took (12-03).
+ */
+const OTHER_WAY = {
+  css: `${choice("Try another way").css}, ${choice("More ways to verify").css}`,
+};
 /** Google masks each phone to its last two digits and greys one it got minutes ago. */
 const SMS_TAIL = {
   css: `${choice("verification code at").css}:has-text("••{phoneTail}")`,
 };
+const MAIL_TO = { css: `${choice("verification code at").css}:has-text("@{mailDomain}")` };
 const SMS = {
   field: CODE,
   submit: NEXT,
@@ -210,9 +217,12 @@ export default {
           goal: "choose the second step",
           ways: [
             // an account with a passkey is asked for it first; the list offers the password
+            // (file order is the page's; the kit takes them by WAY_RANK)
             { way: "password", choice: choice("Enter your password") },
             { way: "passkey", choice: choice("Use your passkey") },
             { way: "totp", choice: choice("authenticator app") },
+            // the recovery address, masked ("Get a verification code at ji•••@gmail.com"): ours by its domain
+            { way: "email", choice: MAIL_TO, field: CODE, submit: NEXT, hint: "google" },
             { way: "sms", choice: SMS_TAIL, ...SMS },
             // a Workspace user on a new browser: one phone step and no digits (mapped 2026-09-25)
             { way: "sms", choice: choice("verification code sent to your phone"), ...SMS },

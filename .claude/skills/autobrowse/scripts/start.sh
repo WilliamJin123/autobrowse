@@ -37,7 +37,7 @@ fi
 rm -f "$TOKEN"
 if [[ $SITE == desktop:* ]]; then ARGS=(desktop start "${SITE#desktop:}" --port "$PORT"); WHO="desktop start ${SITE#desktop:} --port $PORT"
 else ARGS=(explore "$SITE" --port "$PORT"); [ -n "$URL" ] && ARGS+=(--url "$URL"); WHO="explore $SITE --port $PORT"; fi
-[ $# -gt 3 ] && ARGS+=("${@:4}")  # --signup/--codes/--login/--headed: what place may type
+[ $# -gt 3 ] && ARGS+=("${@:4}")  # --signup/--codes/--headed: what place may type (stored logins need no flag)
 # exec: the forked shell becomes the CLI, so nothing holds our stdout open (`start.sh | tail` returns)
 (cd "$ROOT" && exec nohup "$ROOT/bin/autobrowse" "${ARGS[@]}" </dev/null >"$LOG" 2>&1 &)
 # Tight memory is a warning, not a stop: the CLI wrote it to the log (a block that a blank line ends).
