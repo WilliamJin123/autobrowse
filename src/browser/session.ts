@@ -58,6 +58,7 @@ import { guardMemory, treeOf } from "./memory-guard.js";
 import { notReachable, type OwnBrowser, ownEndpoint, runsInOwn } from "./own.js";
 import { addTab, backgroundTab, dropTab, ownTabsFile, reapTabs } from "./own-tabs.js";
 import { jobArgs } from "./owner.js";
+import { pageCall } from "./page-world.js";
 import { DISK_CACHE_BYTES } from "./profile-trim.js";
 import { listProcs, reapOrphans, reapTempDirs } from "./reap.js";
 import { assertNotReserved, isDesk } from "./reserve.js";
@@ -925,31 +926,18 @@ async function browserbaseSession(bb: Browserbase, contextId: string) {
   return r.body;
 }
 
-/** The page shows a login, captcha or verification wall. */
 /**
  * The page's visible text, cut in the page: only `limit` characters cross
  * the CDP socket, not a whole document read for its first lines. Empty
  * when the page is gone or mid-navigation.
  */
 export async function bodyText(page: Page, limit: number): Promise<string> {
-  return page
-    .evaluate((n) => (document.body ? document.body.innerText : "").slice(0, n), limit)
-    .catch(() => "");
+  return pageCall(page, "doc.bodyText", limit).catch(() => "");
 }
-// The in-page functions above and below run in the browser; this module compiles without the DOM lib.
-declare const document: {
-  body: { innerText: string } | null;
-  documentElement: { outerHTML: string } | null;
-};
 
 /** The page's HTML, cut in the page the same way. */
 export async function pageHtml(page: Page, limit: number): Promise<string> {
-  return page
-    .evaluate(
-      (n) => (document.documentElement ? document.documentElement.outerHTML : "").slice(0, n),
-      limit,
-    )
-    .catch(() => "");
+  return pageCall(page, "doc.htmlCut", limit).catch(() => "");
 }
 
 export interface Wall {
@@ -960,6 +948,7 @@ export interface Wall {
   by: "url" | "text";
 }
 
+/** The page shows a login, captcha or verification wall. */
 export async function looksLikeWall(page: Page): Promise<Wall | null> {
   const url = page.url();
   // A sign-in path segment, not a substring: myaccount's /signinoptions/ is a settings page.

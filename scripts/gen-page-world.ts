@@ -12,8 +12,8 @@ import ts from "typescript";
 const ROOT = join(import.meta.dirname, "..");
 const DIR = join(ROOT, "src/page");
 const OUT = join(ROOT, "src/browser/page-world.gen.ts");
-/** Helpers and data shapes, never called from Node. */
-const NOT_ENTRIES = new Set(["dom.ts", "types.ts"]);
+/** Helpers and data shapes, never called through the doors; mask-hit.ts is also imported by Node (no DOM). */
+const NOT_ENTRIES = new Set(["dom.ts", "types.ts", "mask-hit.ts"]);
 
 const config = ts.getParsedCommandLineOfConfigFile(
   join(DIR, "tsconfig.json"),

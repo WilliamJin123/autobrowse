@@ -28,6 +28,7 @@ import {
 } from "./live-hub.js";
 import { type LiveTerm, liveTerms, termAsset } from "./live-term.js";
 import { pageCdp } from "./page-cdp.js";
+import { pageScript } from "./page-world.js";
 import type { RunType } from "./run-type.js";
 import { tabFocusOf } from "./tab-focus.js";
 
@@ -64,20 +65,8 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
 }
 /** A site icon rides in the hub row as a data URL: bigger ones fall to the next choice. */
 const ICON_MAX = 24 * 1024;
-/** The page's icon links, best first: SVG, then the size nearest 32 px at or above it. Runs in our isolated world. */
-const ICON_LINKS = `(() => {
-  const rank = (l) => {
-    if (/svg/i.test(l.type) || /\\.svg([?#]|$)/i.test(l.href)) return 0;
-    const n = (l.getAttribute('sizes') || '').toLowerCase().split(/\\s+/).map((s) => parseInt(s, 10)).filter((x) => x > 0);
-    if (!n.length) return 500;
-    const up = n.filter((x) => x >= 32);
-    return up.length ? Math.min(...up) - 31 : 1000 - Math.max(...n);
-  };
-  return [...document.querySelectorAll('link[rel~="icon" i][href]')]
-    .filter((l) => !l.media || matchMedia(l.media).matches)
-    .sort((a, b) => rank(a) - rank(b))
-    .map((l) => l.href);
-})()`;
+const ICON_LINKS = pageScript("live.iconLinks");
+const PAINTED = pageScript("live.painted");
 const VIEWER = fileURLToPath(new URL("../../assets/live-view/viewer.html", import.meta.url));
 
 export type LiveViewTheme = "dark" | "light" | "system";
@@ -267,57 +256,7 @@ export function liveViewOf(context: BrowserContext): LiveView | null {
 }
 
 /** The page script, in an isolated world of every frame; acts in the top one only. */
-const PAGE_SCRIPT = `(() => {
-  if (window !== window.top || window.__abLive) return;
-  window.__abLive = true;
-  const send = (m) => { try { ${BINDING}(JSON.stringify(m)); } catch {} };
-  // <select>: headless paints no popup; the viewer draws its own menu
-  let open = null;
-  addEventListener('mousedown', (e) => {
-    const s = e.target instanceof Element ? e.target.closest('select') : null;
-    if (!s || !e.isTrusted || e.button !== 0 || s.multiple || s.size > 1 || s.disabled) return;
-    e.preventDefault();
-    s.focus();
-    open = s;
-    const r = s.getBoundingClientRect();
-    send({ t: 'select', rect: [r.x, r.y, r.width, r.height], at: s.selectedIndex,
-      options: [...s.options].map((o) => ({ label: o.label || o.text, disabled: o.disabled,
-        group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : null })) });
-  }, true);
-  window.__abPick = (i) => {
-    const s = open;
-    open = null;
-    if (!s || i < 0 || i >= s.options.length || s.selectedIndex === i) return;
-    s.selectedIndex = i;
-    s.dispatchEvent(new Event('input', { bubbles: true }));
-    s.dispatchEvent(new Event('change', { bubbles: true }));
-  };
-  // cursor shape: headless draws none
-  const TEXT = 'input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea,[contenteditable=""],[contenteditable=true]';
-  let cursor = '';
-  addEventListener('mousemove', (e) => {
-    const t = e.target;
-    if (!(t instanceof Element)) return;
-    let c = getComputedStyle(t).cursor;
-    if (c === 'auto') c = t.closest(TEXT) ? 'text' : t.closest('a[href]') ? 'pointer' : 'default';
-    if (c !== cursor) { cursor = c; send({ t: 'cursor', c }); }
-  }, { capture: true, passive: true });
-  // copy and cut: what the page put on the clipboard, else the selection
-  const selected = () => {
-    const a = document.activeElement;
-    if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'password'))) {
-      try { if (a.selectionStart != null) return a.value.slice(a.selectionStart, a.selectionEnd); } catch {}
-    }
-    return String(getSelection() || '');
-  };
-  for (const k of ['copy', 'cut']) addEventListener(k, (e) => {
-    const sel = selected();
-    let sent = false;
-    const go = (text) => { if (!sent) { sent = true; send({ t: 'copy', text }); } };
-    addEventListener(k, (e2) => { if (e2 === e) go((e.defaultPrevented && e.clipboardData && e.clipboardData.getData('text/plain')) || sel); }, { once: true });
-    setTimeout(() => go(sel), 0);
-  }, true);
-})();`;
+const PAGE_SCRIPT = pageScript("live.install", BINDING);
 
 /** The viewer's size in CSS px, inside the fingerprint's screen. */
 export function fitViewport(
@@ -688,12 +627,8 @@ export async function startLiveView(
     // A busy page never holds the cast: the queue moves on after BUSY_MS
     await within(
       cdp
-        .send("Runtime.evaluate", {
-          // a hidden tab runs no frames: 300 ms at most
-          expression:
-            "new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 300); })",
-          awaitPromise: true,
-        })
+        // biome-ignore lint/plugin: the expression is pageScript("live.painted"), from src/page
+        .send("Runtime.evaluate", { expression: PAINTED, awaitPromise: true })
         .catch(() => undefined),
       BUSY_MS,
     );
@@ -810,6 +745,7 @@ export async function startLiveView(
       .send("Runtime.addBinding", { name: BINDING, executionContextId: w.executionContextId })
       .catch(() => undefined);
     await cdp
+      // biome-ignore lint/plugin: the expression is pageScript("live.install"), from src/page
       .send("Runtime.evaluate", { expression: PAGE_SCRIPT, contextId: w.executionContextId })
       .catch(() => undefined);
     // a navigation meanwhile: this world is gone with its document
@@ -864,6 +800,7 @@ export async function startLiveView(
     const hrefs: string[] = [];
     if (world) {
       const r = await cdp
+        // biome-ignore lint/plugin: the expression is pageScript("live.iconLinks"), from src/page
         .send("Runtime.evaluate", { expression: ICON_LINKS, contextId: world, returnByValue: true })
         .catch(() => null);
       const v: unknown = r?.result.value;
@@ -1196,7 +1133,11 @@ export async function startLiveView(
         void worldOf(t).then((ctx) =>
           ctx && t.cdp
             ? t.cdp
-                .send("Runtime.evaluate", { expression: `__abPick(${i})`, contextId: ctx })
+                // biome-ignore lint/plugin: the expression is pageScript("live.pick"), from src/page
+                .send("Runtime.evaluate", {
+                  expression: pageScript("live.pick", i),
+                  contextId: ctx,
+                })
                 .catch(() => undefined)
             : undefined,
         );

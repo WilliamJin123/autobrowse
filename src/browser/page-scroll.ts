@@ -4,6 +4,7 @@
  * page grew, so a recording knows a scroll that loaded rows from one that only looked.
  */
 import type { Locator, Page } from "playwright";
+import { type PageResult, pageCall } from "./page-world.js";
 
 export interface Scrolled {
   /** px the pane moved: down plus, up minus; short of the ask at an edge. null: not measured. */
@@ -12,24 +13,7 @@ export interface Scrolled {
   loaded: boolean;
 }
 
-interface Measure {
-  top: number;
-  height: number;
-  nodes: number;
-}
-
-/** The pane that scrolls for `el` (itself or its nearest scrolling parent), else the page. */
-const MEASURE = `(el) => {
-  let pane = document.scrollingElement ?? document.documentElement;
-  for (let e = el; e; e = e.parentElement) {
-    if (/auto|scroll|overlay/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1) {
-      pane = e;
-      break;
-    }
-  }
-  return { top: pane.scrollTop, height: pane.scrollHeight, nodes: document.getElementsByTagName("*").length };
-}`;
-const measureEl = new Function("el", `return (${MEASURE})(el);`) as (el: unknown) => Measure;
+type Measure = PageResult<"scroll.page">;
 
 const POLL_MS = 50;
 const POLLS = 30;
@@ -44,10 +28,9 @@ export async function scrollAndSettle(
   o: { over?: Locator | undefined; settle?: () => Promise<void> } = {},
 ): Promise<Scrolled> {
   const measure = (): Promise<Measure | null> =>
-    (o.over
-      ? o.over.first().evaluate(measureEl)
-      : page.evaluate<Measure>(`(${MEASURE})(null)`)
-    ).catch(() => null);
+    (o.over ? pageCall(o.over.first(), "scroll.paneOf") : pageCall(page, "scroll.page")).catch(
+      () => null,
+    );
   const before = await measure();
   await scroll();
   const start = before?.top ?? 0;

@@ -11,6 +11,7 @@
  * (every tab stays visible, as before) and `test/tab-focus.test.ts` fails.
  */
 import type { BrowserContext, Page } from "playwright";
+import { pageScript } from "./page-world.js";
 
 /** Playwright protocol calls that send input. Reads, evaluate and screenshot work in a hidden tab. */
 const INPUT = new Set([
@@ -47,6 +48,7 @@ const INPUT = new Set([
 ]);
 /** An element's screenshot waits for it to be stable (rAF); a page's does not. */
 const ELEMENT_ONLY = new Set(["screenshot"]);
+const VISIBILITY = pageScript("doc.visibility");
 
 /** Playwright's server objects: only the fields used here. */
 interface CdpClient {
@@ -126,8 +128,9 @@ export function watchTabFocus(context: BrowserContext, first?: Page): TabFocus |
 
   /** Chrome's own answer, past our pin: a tab opened in front (a popup, `newPage`) is the front tab. */
   const inFront = async (p: Page) => {
+    // biome-ignore lint/plugin: the expression is pageScript("doc.visibility"), from src/page
     const got = client(pageOf(p))?.send("Runtime.evaluate", {
-      expression: "document.visibilityState",
+      expression: VISIBILITY,
       returnByValue: true,
     }) as Promise<{ result?: { value?: unknown } }> | undefined;
     const r = await Promise.race([got, new Promise<null>((ok) => setTimeout(ok, 1000, null))]);

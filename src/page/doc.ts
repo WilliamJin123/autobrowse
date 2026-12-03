@@ -236,3 +236,18 @@ export function pickOptions(
     };
   });
 }
+
+/** The body's visible text, cut in the page to `n` characters. */
+export function bodyText(n: number): string {
+  return (document.body ? document.body.innerText : "").slice(0, n);
+}
+
+/** The document's HTML, cut in the page to `n` characters. */
+export function htmlCut(n: number): string {
+  return (document.documentElement ? document.documentElement.outerHTML : "").slice(0, n);
+}
+
+/** The document's visibility: "visible" for the tab in front. */
+export function visibility(): DocumentVisibilityState {
+  return document.visibilityState;
+}

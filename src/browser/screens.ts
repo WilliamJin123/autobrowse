@@ -24,6 +24,7 @@ import { dirname } from "node:path";
 import type { Page } from "playwright";
 import type { FlowPage } from "./flow.js";
 import type { Hints } from "./locate.js";
+import { pageCall } from "./page-world.js";
 import { COMMITTING } from "./repair.js";
 
 /** What a screen's checks and handler get: the page, and whatever the walk carries (a credential). */
@@ -275,25 +276,8 @@ export const landmark = (s: string): string =>
     .trim()
     .slice(0, 60);
 
-/**
- * Visible headings, buttons and fields by their names, headings first. Plain
- * JS: it runs in the page. A field is named by its label, never its value:
- * what a person typed (a password) must not become a landmark.
- */
-const LANDMARK_SCRIPT = `() => {
-  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-  const clean = (s) => (s || "").replace(/\\s+/g, " ").trim();
-  const said = (e) => clean(e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.textContent || (e.type === "submit" || e.type === "button" ? e.value : ""));
-  const label = (e) => clean(e.getAttribute("aria-label") || e.getAttribute("placeholder") || (e.labels && e.labels[0] && e.labels[0].textContent) || e.getAttribute("name") || e.getAttribute("type") || e.tagName.toLowerCase());
-  const out = [];
-  for (const e of document.querySelectorAll("h1, h2, h3, [role=heading]")) if (seen(e) && said(e)) out.push("heading " + said(e));
-  for (const e of document.querySelectorAll("button, [role=button], input[type=submit]")) if (seen(e) && said(e)) out.push("button " + said(e));
-  for (const e of document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]), textarea")) if (seen(e)) out.push("field " + label(e));
-  return out.slice(0, 60);
-}`;
-
 export async function lookAt(page: Page): Promise<PageLook> {
-  const raw = await page.evaluate<string[]>(`(${LANDMARK_SCRIPT})()`).catch(() => [] as string[]);
+  const raw = await pageCall(page, "screens.landmarks").catch(() => [] as string[]);
   return { url: urlShape(page.url()), landmarks: [...new Set(raw.map(landmark))] };
 }
 

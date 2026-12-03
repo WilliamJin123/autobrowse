@@ -5,14 +5,11 @@
  * is boxed whole. Design: designs/2026-10-24-film.md §Film mask.
  */
 import type { CDPSession, ElementHandle, Frame, Page } from "playwright";
+import { type MaskTerms, maskHit } from "../page/mask-hit.js";
 import { pageCdp } from "./page-cdp.js";
+import { pageScript } from "./page-world.js";
 
-export interface MaskTerms {
-  /** Lower case, one space: matched inside a value or a text. */
-  text: string[];
-  /** A phone's digits, with and without its country code. */
-  digits: string[];
-}
+export { type MaskTerms, maskHit };
 
 export interface Box {
   x: number;
@@ -90,77 +87,6 @@ export function maskTerms(values: readonly string[]): MaskTerms {
   return { text: [...text], digits: [...digits] };
 }
 
-/**
- * Whether a text holds a term: case and spaces ignored; a phone by its digits, punctuation between
- * them ignored, a 7+ digit run that ends a listed phone too. One source: Node and the page share it.
- */
-const HIT_BODY = `
-  if (!s) return false;
-  var n = String(s).toLowerCase().replace(/\\s+/g, " ");
-  for (var i = 0; i < terms.text.length; i++) if (n.indexOf(terms.text[i]) >= 0) return true;
-  if (!terms.digits.length) return false;
-  var runs = String(s).replace(/(\\d)[\\s().+\\-\\/]+(?=\\d)/g, "$1").match(/\\d+/g) || [];
-  for (var j = 0; j < terms.digits.length; j++) {
-    var d = terms.digits[j];
-    for (var k = 0; k < runs.length; k++) {
-      var r = runs[k];
-      if (r.indexOf(d) >= 0 || (r.length >= 7 && d.slice(-r.length) === r)) return true;
-    }
-  }
-  return false;
-`;
-
-export const maskHit = new Function("s", "terms", HIT_BODY) as (
-  s: string,
-  terms: MaskTerms,
-) => boolean;
-
-/**
- * Run in a frame's isolated world: fields that hold a value, and the smallest elements whose text
- * holds a term. Ids last an element's life (a WeakMap in the world). Frame CSS px.
- */
-const scanSource = (terms: MaskTerms) => `(() => {
-  var terms = ${JSON.stringify(terms)};
-  var hit = function (s) { ${HIT_BODY} };
-  var g = globalThis;
-  var st = g.__abwMask || (g.__abwMask = { ids: new WeakMap(), n: 0, doc: Math.random().toString(36).slice(2, 8) });
-  var idOf = function (e) { var i = st.ids.get(e); if (!i) { i = st.doc + "-" + ++st.n; st.ids.set(e, i); } return i; };
-  var vw = innerWidth, vh = innerHeight, els = [];
-  var add = function (e, h, r) {
-    // up to a view outside: a field that scrolls in between two samples is boxed on its way
-    if (!(r.width > 0 && r.height > 0) || r.right < -vw || r.bottom < -vh || r.left > 2 * vw || r.top > 2 * vh) return;
-    els.push({ id: idOf(e), hit: h, x: r.left, y: r.top, w: r.width, h: r.height });
-  };
-  var roots = [document];
-  for (var i = 0; i < roots.length; i++) {
-    var all = roots[i].querySelectorAll("*");
-    for (var j = 0; j < all.length; j++) if (all[j].shadowRoot) roots.push(all[j].shadowRoot);
-  }
-  for (var a = 0; a < roots.length; a++) {
-    var fields = roots[a].querySelectorAll("input, textarea, select");
-    for (var b = 0; b < fields.length; b++) {
-      var f = fields[b];
-      if (f.type === "hidden") continue;
-      var v = f.tagName === "SELECT" ? (f.selectedOptions[0] ? f.selectedOptions[0].text : "") : f.value;
-      if (v) add(f, hit(v), f.getBoundingClientRect());
-    }
-  }
-  // the focused field even while empty: its first keys may land between two samples, as it moves
-  var ae = document.activeElement;
-  while (ae && ae.shadowRoot && ae.shadowRoot.activeElement) ae = ae.shadowRoot.activeElement;
-  if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable) && !ae.value && !ae.textContent) add(ae, false, ae.getBoundingClientRect());
-  var visit = function (e) {
-    if (!hit(e.textContent)) return false;
-    var inner = false;
-    for (var c = 0; c < e.children.length; c++) if (visit(e.children[c])) inner = true;
-    if (!inner) { var rg = document.createRange(); rg.selectNodeContents(e); add(e, true, rg.getBoundingClientRect()); }
-    return true;
-  };
-  if (document.body) visit(document.body);
-  for (var s = 1; s < roots.length; s++) for (var t = 0; t < roots[s].children.length; t++) visit(roots[s].children[t]);
-  return { vw: vw, vh: vh, sx: scrollX, sy: scrollY, els: els };
-})()`;
-
 const WORLD = "autobrowse-film-mask";
 /** A sample each this many ms; the next starts when the last ends. */
 export const MASK_EVERY_MS = 100;
@@ -189,7 +115,7 @@ export async function startMaskSampler(
 ): Promise<{ stop(): Promise<MaskSample[]> }> {
   const context = page.context();
   const main = await pageCdp(page);
-  const expression = scanSource(terms);
+  const expression = pageScript("mask.scan", terms);
   const own = new Map<Frame, CDPSession | null>();
   const frameKeys = new WeakMap<Frame, string>();
   let frameN = 0;
@@ -222,6 +148,7 @@ export async function startMaskSampler(
         worlds.set(key, ctx);
       }
       const r = (await s
+        // biome-ignore lint/plugin: the expression is pageScript("mask.scan"), from src/page
         .send("Runtime.evaluate", { contextId: ctx, expression, returnByValue: true })
         .catch(() => null)) as { result?: { value?: Scan }; exceptionDetails?: unknown } | null;
       if (r?.result?.value && !r.exceptionDetails) return r.result.value;

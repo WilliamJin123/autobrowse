@@ -13,10 +13,10 @@ import {
   type Site,
 } from "./flow-api.js";
 import { type Hands, instantHands, pickOption } from "./human/index.js";
-import { inPage } from "./in-page.js";
 import { type Hints, locate, textOf } from "./locate.js";
 import { backgroundPage } from "./own-tabs.js";
 import { scrollAndSettle } from "./page-scroll.js";
+import { pageCall, pageRunData, pageRunDataOn } from "./page-world.js";
 import { looksLikeWall } from "./session.js";
 
 export const ACT_TIMEOUT_MS = 15_000;
@@ -116,36 +116,9 @@ export class WrongSecretBox extends Error {
   }
 }
 
-/**
- * The box's shape, or "" when it takes this secret. A password: `input[type=password]`.
- * A code: a text, tel or number input that reads as a code (one-time-code, numeric, short, or named so).
- * A string, not a function: a bundler's `__name` would not exist in the page.
- */
-const BOX_CHECK = `(el, box) => {
-  const tag = el.tagName.toLowerCase();
-  const type = (el.getAttribute("type") || "text").toLowerCase();
-  const saw = tag === "input" ? "input[type=" + type + "]" : tag;
-  if (tag !== "input") return saw;
-  if (box === "password") return type === "password" ? "" : saw;
-  if (!["text", "tel", "number"].includes(type)) return saw;
-  const words = [el.name, el.id, el.getAttribute("aria-label"), el.placeholder, el.autocomplete].join(" ");
-  if (/user|email|e-mail|search|phone number/i.test(words) && !/code|otp/i.test(words)) return saw + " named " + JSON.stringify(words.trim());
-  const coded =
-    el.autocomplete === "one-time-code" ||
-    el.inputMode === "numeric" ||
-    (el.maxLength > 0 && el.maxLength <= 12) ||
-    /code|otp|pin|token|verif|2fa|mfa|passcode/i.test(words);
-  return coded ? "" : saw + " that reads as no code box";
-}`;
-
-const boxSaw = new Function("el", "box", `return (${BOX_CHECK})(el, box);`) as (
-  el: unknown,
-  box: SecretBox,
-) => string;
-
 /** Refuses a secret's fill into a box not of its kind. */
 async function checkBox(target: Locator, box: SecretBox, timeout: number): Promise<void> {
-  const saw = await target.first().evaluate(boxSaw, box, { timeout });
+  const saw = await pageCall(target.first(), "flow.boxSaw", box, { timeout });
   if (saw) throw new WrongSecretBox(box, saw);
 }
 
@@ -157,23 +130,14 @@ export async function doOp(
   hands: Hands,
 ): Promise<void> {
   if (op.kind === "script" && pageWide(hints)) {
-    await inPage(page, op.js);
+    await pageRunData(page, op.js);
     return;
   }
   const target = locate(page, hints);
   await hands.think(page);
   switch (op.kind) {
     case "script":
-      // A string is an expression to Playwright, never called: wrap it as a function of el.
-      await target
-        .first()
-        .evaluate(
-          new Function("el", `return (${op.js})(el);`) as (el: unknown) => unknown,
-          undefined,
-          {
-            timeout,
-          },
-        );
+      await pageRunDataOn(target.first(), op.js, { timeout });
       return;
     case "click":
       return hands.click(target, { timeout });
@@ -261,13 +225,9 @@ export async function uploadFiles(
   timeout: number,
   hands: Hands,
 ): Promise<void> {
-  const isInput = await target
-    .evaluate(
-      (el) => el.tagName === "INPUT" && (el as { type?: string }).type === "file",
-      undefined,
-      { timeout },
-    )
-    .catch(() => false);
+  const isInput = await pageCall(target, "flow.isFileInput", undefined, { timeout }).catch(
+    () => false,
+  );
   if (isInput) return target.setInputFiles(files, { timeout });
   // Caught here: a click that throws must not leave the wait to reject unhandled.
   const chooser = page.waitForEvent("filechooser", { timeout }).catch((e: unknown) => e);
