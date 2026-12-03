@@ -11,6 +11,7 @@ export interface PageFns {
   "doc.enabled": { on: "element"; arg: undefined; result: boolean };
   "doc.hrefByText": { on: "page"; arg: { sel: string; text: string; shown: boolean }; result: null | string };
   "doc.hrefs": { on: "page"; arg: string; result: (string)[] };
+  "doc.htmlMatch": { on: "page"; arg: (string)[]; result: null | string };
   "doc.lastInView": { on: "page"; arg: string; result: number };
   "doc.links": { on: "page"; arg: string; result: (string)[] };
   "doc.meta": { on: "page"; arg: string; result: string };
@@ -58,6 +59,7 @@ export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } 
   "doc.enabled": { main: false, src: "(()=>{function enabled(el){return!el.disabled&&el.getAttribute(\"aria-disabled\")!==\"true\"}return enabled})()" },
   "doc.hrefByText": { main: false, src: "(()=>{function hrefByText(a){return[...document.querySelectorAll(a.sel)].find(el=>((a.shown?el.innerText:el.textContent)??\"\").trim()===a.text)?.getAttribute(\"href\")??null}return hrefByText})()" },
   "doc.hrefs": { main: false, src: "(()=>{function hrefs(sel){return[...document.querySelectorAll(sel)].map(a=>a.getAttribute(\"href\")??\"\")}return hrefs})()" },
+  "doc.htmlMatch": { main: false, src: "(()=>{function htmlMatch(patterns){let h=document.documentElement.innerHTML;for(let p of patterns){let m=new RegExp(p).exec(h);if(m)return m[1]??null}return null}return htmlMatch})()" },
   "doc.lastInView": { main: false, src: "(()=>{function lastInView(sel){let all=[...document.querySelectorAll(sel)];return all.at(-1)?.scrollIntoView({block:\"end\",behavior:\"smooth\"}),all.length}return lastInView})()" },
   "doc.links": { main: false, src: "(()=>{function links(sel){return[...document.querySelectorAll(sel)].map(a=>a.href??\"\")}return links})()" },
   "doc.meta": { main: false, src: "(()=>{function meta(name){return[...document.querySelectorAll(\"meta[name]\")].find(m=>m.getAttribute(\"name\")===name)?.getAttribute(\"content\")??\"\"}return meta})()" },

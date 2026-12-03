@@ -17,27 +17,13 @@ import { RungBroke } from "../ladder.js";
 import { captureJson } from "../page-json.js";
 import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
+import { jsonScripts } from "./kit.js";
 
 const WEB = "https://www.threads.com";
 const GRAPHQL = /^https:\/\/www\.threads\.com\/(api\/graphql|graphql\/query)\b/;
 const MISSING = /sorry, this page isn.t available|this profile isn.t available/i;
 
 type Post = Record<string, unknown> & { code: string };
-
-/** The page's JSON scripts that hold posts or the profile user, parsed; a bad one is left. */
-async function pageData(fp: FlowPage): Promise<unknown[]> {
-  const texts = await pageCall(fp.page, "doc.scripts", {
-    sel: 'script[type="application/json"]',
-    has: ['"mediaData"', '"follower_count"'],
-  });
-  return texts.flatMap((t) => {
-    try {
-      return [JSON.parse(t) as unknown].filter(Boolean);
-    } catch {
-      return [];
-    }
-  });
-}
 
 /** Every `mediaData` connection and `data.user` in a tree (an HTML payload or a GraphQL answer). */
 function walkData(
@@ -139,7 +125,10 @@ async function read(fp: FlowPage, username: string, cap: number): Promise<Thread
         gone = true;
         return;
       }
-      html = await pageData(fp).catch(() => []);
+      html = await jsonScripts(fp, 'script[type="application/json"]', [
+        '"mediaData"',
+        '"follower_count"',
+      ]).catch(() => []);
       await scrollCollect(fp, {
         read: async () => threadsPostsOf([...html, ...seen], username),
         key: (p) => p.code,

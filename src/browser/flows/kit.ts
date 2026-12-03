@@ -6,6 +6,7 @@ import type { Response } from "playwright";
 import { markLimited } from "../attempt.js";
 import type { FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 
 /** How long a page gets to render, and how often it is looked at meanwhile. */
 export const RENDER_MS = 15_000;
@@ -123,4 +124,17 @@ export async function actAndProve(
     return fp.human(`the site did not keep the ${o.what}: the account may be limited`);
   }
   return "reload";
+}
+
+/** The page's scripts matching `sel` that hold any of `has`, parsed; a bad one is left out. */
+export async function jsonScripts(fp: FlowPage, sel: string, has: string[]): Promise<unknown[]> {
+  const texts = await pageCall(fp.page, "doc.scripts", { sel, has });
+  return texts.flatMap((t) => {
+    try {
+      const v = JSON.parse(t) as unknown;
+      return v ? [v] : [];
+    } catch {
+      return [];
+    }
+  });
 }

@@ -83,3 +83,13 @@ export function hrefByText(a: { sel: string; text: string; shown: boolean }): st
       ?.getAttribute("href") ?? null
   );
 }
+
+/** The first capture group of the first pattern that matches the page's HTML; null when none does. */
+export function htmlMatch(patterns: string[]): string | null {
+  const h = document.documentElement.innerHTML;
+  for (const p of patterns) {
+    const m = new RegExp(p).exec(h);
+    if (m) return m[1] ?? null;
+  }
+  return null;
+}

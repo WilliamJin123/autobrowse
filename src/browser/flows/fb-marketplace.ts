@@ -7,6 +7,7 @@
 
 import { defineFlow } from "../flow.js";
 import { RungBroke } from "../ladder.js";
+import { jsonScripts } from "./kit.js";
 
 const WEB = "https://www.facebook.com";
 
@@ -31,12 +32,6 @@ export function listingsOf(
   for (const r of roots) walk(r, 0);
   return into;
 }
-
-const SCRIPTS = `[...document.querySelectorAll('script[type="application/json"]')]
-  .map((s) => s.textContent || "")
-  .filter((t) => t.includes("marketplace_listing_title"))
-  .map((t) => { try { return JSON.parse(t); } catch { return null; } })
-  .filter(Boolean)`;
 
 export interface MarketplaceInput {
   q: string;
@@ -64,7 +59,9 @@ export const fbMarketplace = defineFlow<MarketplaceInput, Marketplace>({
     );
     let roots: unknown[] = [];
     for (let i = 0; i < 8; i++) {
-      roots = ((await fp.page.evaluate(SCRIPTS).catch(() => [])) as unknown[]) ?? [];
+      roots = await jsonScripts(fp, 'script[type="application/json"]', [
+        "marketplace_listing_title",
+      ]).catch(() => []);
       if (roots.length) break;
       await fp.wait(1_000);
     }

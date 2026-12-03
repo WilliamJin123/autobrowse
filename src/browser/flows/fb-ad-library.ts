@@ -12,7 +12,9 @@
 
 import { defineFlow, type FlowPage } from "../flow.js";
 import { RungBroke } from "../ladder.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
+import { jsonScripts } from "./kit.js";
 
 const WEB = "https://www.facebook.com";
 const PER_PAGE = 30;
@@ -226,23 +228,14 @@ export function pageRef(page: string): { id: string } | { url: string } {
   return { url: `${WEB}/${path.replace(/^\/+/, "")}` };
 }
 
-const PAGE_ID = `(() => {
-  const h = document.documentElement.innerHTML;
-  const m = h.match(/"delegate_page":\\{"id":"(\\d+)"/) || h.match(/"pageID":"(\\d+)"/);
-  return m ? m[1] : null;
-})()`;
-
-const FIRST = `[...document.scripts]
-  .map((s) => s.textContent || "")
-  .filter((t) => t.includes("search_results_connection"))
-  .map((t) => { try { return JSON.parse(t); } catch { return null; } })
-  .filter(Boolean)`;
+/** The Page's id in its HTML: the delegate page's, else `pageID`. */
+const PAGE_ID = [String.raw`"delegate_page":\{"id":"(\d+)"`, String.raw`"pageID":"(\d+)"`];
 
 async function resolvePage(fp: FlowPage, page: string): Promise<string | null> {
   const ref = pageRef(page);
   if ("id" in ref) return ref.id;
   await fp.open(ref.url, SIGNED_OUT_OK);
-  return (await fp.page.evaluate(PAGE_ID).catch(() => null)) as string | null;
+  return pageCall(fp.page, "doc.htmlMatch", PAGE_ID).catch(() => null);
 }
 
 export interface AdLibrary {
@@ -305,7 +298,7 @@ export const fbAdLibrary = defineFlow<LibraryQuery, AdLibrary>({
       );
       let first: unknown[] = [];
       for (let i = 0; i < 10 && !first.length; i++) {
-        first = ((await fp.page.evaluate(FIRST).catch(() => [])) as unknown[]) ?? [];
+        first = await jsonScripts(fp, "script", ["search_results_connection"]).catch(() => []);
         if (!first.length) await fp.wait(800);
       }
       for (const root of first) for (const c of connectionsOf(root)) take(c);

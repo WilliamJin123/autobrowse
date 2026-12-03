@@ -86,8 +86,6 @@
         "!src/browser/flows/aws-cli-login.ts",
         "!src/browser/flows/connector-keys.ts",
         "!src/browser/flows/dialog-following.ts",
-        "!src/browser/flows/fb-ad-library.ts",
-        "!src/browser/flows/fb-marketplace.ts",
         "!src/browser/flows/fingerprint.ts",
         "!src/browser/flows/google-place.ts",
         "!src/browser/flows/google-reviews.ts",
