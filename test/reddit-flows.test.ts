@@ -69,6 +69,7 @@ function redditPage(o: {
   };
   vi.stubGlobal("document", {
     querySelectorAll: (sel: string) => o.dom?.(sel) ?? [],
+    querySelector: (sel: string) => o.dom?.(sel)[0] ?? null,
   });
   vi.stubGlobal("fetch", async (u: string, init: unknown) => {
     fetched.push({ url: u, init });
@@ -83,9 +84,9 @@ function redditPage(o: {
     };
   });
   const page = {
-    // A string is an `inPage` expression: run it in this realm, against the stubs.
-    evaluate: async (fn: string | ((arg: unknown) => unknown), arg?: unknown) =>
-      typeof fn === "string" ? new Function(`return ${fn}`)() : fn(arg),
+    // a pageCall: the function's source is the page snippet; run it here, against the stubs
+    evaluate: async (fn: unknown, arg?: unknown) =>
+      new Function("a", `return (${String(fn)})(a)`)(arg),
     locator: (sel: string) => {
       locators.push(sel);
       return { inputValue: async () => o.srValue ?? "" };

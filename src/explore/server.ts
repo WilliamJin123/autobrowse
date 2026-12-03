@@ -1943,7 +1943,12 @@ async function serve(
       // Cloudflare reloads the page once the box is ticked
       await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
     }
-    const wall = await looksLikeWall(page).catch(() => null);
+    let wall = await looksLikeWall(page).catch(() => null);
+    // ticked: the wall's words go on the page's own time (Cloudflare reloads)
+    for (let t = 0; got.solved && wall?.kind === "captcha" && t < 5_000; t += 500) {
+      await page.waitForTimeout(500);
+      wall = await looksLikeWall(page).catch(() => null);
+    }
     const code = failCode(got);
     const still = wall?.kind === "captcha";
     const left = triesLeft(key);

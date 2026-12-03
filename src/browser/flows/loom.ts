@@ -17,13 +17,7 @@
  */
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
-
-interface El {
-  textContent: string | null;
-  getAttribute(name: string): string | null;
-  querySelectorAll(sel: string): Iterable<El>;
-}
-declare const document: El;
+import { pageCall } from "../page-world.js";
 
 export const LOOM = "https://www.loom.com";
 /** A video's share page: its id is 32 hex characters. */
@@ -150,26 +144,23 @@ async function rename(fp: FlowPage, id: string, title: string): Promise<string> 
   return fp.human(`Loom kept the title "${await shownTitle(fp)}", not "${title}"`);
 }
 
-function shownTitle(fp: FlowPage): Promise<string> {
-  return fp.page.evaluate(
-    () =>
-      [...document.querySelectorAll('button[aria-label^="Rename video"]')][0]
-        ?.getAttribute("aria-label")
-        ?.replace(/^Rename video:\s*/, "") ?? "",
-  );
+async function shownTitle(fp: FlowPage): Promise<string> {
+  const label = await pageCall(fp.page, "doc.attr", {
+    sel: 'button[aria-label^="Rename video"]',
+    name: "aria-label",
+  });
+  return label?.replace(/^Rename video:\s*/, "") ?? "";
 }
 
 async function sharedId(fp: FlowPage): Promise<string | null> {
-  const href = await fp.page.evaluate(
-    () =>
-      [...document.querySelectorAll('[role=dialog] a[href*="/share/"]')][0]?.getAttribute("href") ??
-      "",
-  );
+  const href =
+    (await pageCall(fp.page, "doc.attr", {
+      sel: '[role=dialog] a[href*="/share/"]',
+      name: "href",
+    })) ?? "";
   return ID.exec(href)?.[1] ?? null;
 }
 
 async function dialogText(fp: FlowPage): Promise<string> {
-  return fp.page.evaluate(() =>
-    [...document.querySelectorAll("[role=dialog]")].map((d) => d.textContent ?? "").join(" "),
-  );
+  return (await pageCall(fp.page, "doc.texts", "[role=dialog]")).join(" ");
 }

@@ -52,22 +52,28 @@ function loomPage(o: {
     getAttribute: (x: string) => (x === n ? v : null),
     querySelectorAll: () => [],
   });
+  const all = (sel: string) => {
+    if (sel.includes("/share/")) {
+      polls++;
+      return o.linkAfter !== undefined && polls >= o.linkAfter
+        ? [attr("href", o.href ?? `/share/${ID}`)]
+        : [];
+    }
+    if (sel.startsWith("button[aria-label")) return [attr("aria-label", `Rename video: ${title}`)];
+    if (sel === "[role=dialog]")
+      return [{ textContent: o.dialogText ?? "Uploading 1 file", getAttribute: () => null }];
+    return [];
+  };
   vi.stubGlobal("document", {
-    querySelectorAll: (sel: string) => {
-      if (sel.includes("/share/")) {
-        polls++;
-        return o.linkAfter !== undefined && polls >= o.linkAfter
-          ? [attr("href", o.href ?? `/share/${ID}`)]
-          : [];
-      }
-      if (sel.startsWith("button[aria-label"))
-        return [attr("aria-label", `Rename video: ${title}`)];
-      if (sel === "[role=dialog]")
-        return [{ textContent: o.dialogText ?? "Uploading 1 file", getAttribute: () => null }];
-      return [];
-    },
+    querySelectorAll: all,
+    querySelector: (sel: string) => all(sel)[0] ?? null,
   });
-  const page = { name: "main", evaluate: async (fn: () => unknown) => fn() };
+  // a pageCall: the function's source is the page snippet; run it here with its arg
+  const page = {
+    name: "main",
+    evaluate: async (fn: unknown, arg?: unknown) =>
+      new Function("a", `return (${String(fn)})(a)`)(arg),
+  };
   const popup = {
     name: "popup",
     close: async () => {

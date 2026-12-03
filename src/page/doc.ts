@@ -93,3 +93,8 @@ export function htmlMatch(patterns: string[]): string | null {
   }
   return null;
 }
+
+/** Each match's `textContent`; "" for an empty one. */
+export function texts(sel: string): string[] {
+  return [...document.querySelectorAll(sel)].map((e) => e.textContent ?? "");
+}

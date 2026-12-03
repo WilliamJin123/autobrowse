@@ -17,6 +17,7 @@ export interface PageFns {
   "doc.meta": { on: "page"; arg: string; result: string };
   "doc.scripts": { on: "page"; arg: { sel: string; has: (string)[] }; result: (string)[] };
   "doc.textById": { on: "page"; arg: string; result: null | string };
+  "doc.texts": { on: "page"; arg: string; result: (string)[] };
   "doc.toFoot": { on: "page"; arg: undefined; result: undefined };
   "doc.viewHeight": { on: "page"; arg: undefined; result: number };
   "hands.boxWidth": { on: "element"; arg: undefined; result: null | number };
@@ -47,6 +48,8 @@ export interface PageFns {
   "x.trendCells": { on: "page"; arg: undefined; result: ((string)[])[] };
   "x.tweets": { on: "page"; arg: undefined; result: ({ user: string; text: string; time: null | string; href: null | string; social: string; metrics: string; photos: (string)[] })[] };
   "x.userCells": { on: "page"; arg: undefined; result: ({ text: string; hrefs: (string)[] })[] };
+  "youtube.nudge": { on: "page"; arg: undefined; result: { ad: boolean; skip: boolean; seek: boolean; wall: boolean; captions: boolean; ccOn: boolean; rows: number; open: boolean; unavailable: boolean } };
+  "youtube.segments": { on: "page"; arg: undefined; result: ({ at: string; text: string })[] };
 }
 
 /** Each page function's world and its bundled source (an expression that yields the function). */
@@ -65,6 +68,7 @@ export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } 
   "doc.meta": { main: false, src: "(()=>{function meta(name){return[...document.querySelectorAll(\"meta[name]\")].find(m=>m.getAttribute(\"name\")===name)?.getAttribute(\"content\")??\"\"}return meta})()" },
   "doc.scripts": { main: false, src: "(()=>{function scripts(a){return[...document.querySelectorAll(a.sel)].map(s=>s.textContent??\"\").filter(t=>!a.has.length||a.has.some(h=>t.includes(h)))}return scripts})()" },
   "doc.textById": { main: false, src: "(()=>{function textById(id){return document.getElementById(id)?.textContent??null}return textById})()" },
+  "doc.texts": { main: false, src: "(()=>{function texts(sel){return[...document.querySelectorAll(sel)].map(e=>e.textContent??\"\")}return texts})()" },
   "doc.toFoot": { main: false, src: "(()=>{function toFoot(){scrollTo({top:document.documentElement.scrollHeight,behavior:\"smooth\"})}return toFoot})()" },
   "doc.viewHeight": { main: false, src: "(()=>{function viewHeight(){return innerHeight}return viewHeight})()" },
   "hands.boxWidth": { main: false, src: "(()=>{function boxWidth(el){let input=el;if(input.maxLength&&input.maxLength>0)return input.maxLength;let label=`${input.id} ${input.name??\"\"} ${input.getAttribute(\"aria-label\")??\"\"}`;return(input.parentElement?.parentElement?.querySelectorAll(\"input\").length??0)>=4&&/code|otp|digit|pin/i.test(label)?1:null}return boxWidth})()" },
@@ -95,4 +99,6 @@ export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } 
   "x.trendCells": { main: false, src: "(()=>{function trendCells(){return[...document.querySelectorAll('[data-testid=\"trend\"]')].map(c=>[...c.querySelectorAll('div[dir=\"ltr\"]')].map(d=>(d.textContent??\"\").trim()).filter(Boolean))}return trendCells})()" },
   "x.tweets": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function tweets(){return[...document.querySelectorAll(\"article[data-testid=tweet]\")].map(a=>{let time=a.querySelector(\"time[datetime]\");return{user:text(a.querySelector(\"[data-testid=User-Name]\")),text:text(a.querySelector(\"[data-testid=tweetText]\")),time:time?.getAttribute(\"datetime\")??null,href:time?.closest(\"a\")?.getAttribute(\"href\")??null,social:text(a.querySelector(\"[data-testid=socialContext]\")),metrics:a.querySelector(\"[role=group]\")?.getAttribute(\"aria-label\")??\"\",photos:[...a.querySelectorAll(\"[data-testid=tweetPhoto] img\")].map(i=>i.src)}})}return tweets})()" },
   "x.userCells": { main: false, src: "(()=>{var text=el=>el?.innerText??\"\";function userCells(){return[...document.querySelectorAll(\"[data-testid=primaryColumn] [data-testid=UserCell]\")].map(c=>({text:text(c),hrefs:[...c.querySelectorAll(\"a[href^='/']\")].map(a=>a.getAttribute(\"href\")??\"\")}))}return userCells})()" },
+  "youtube.nudge": { main: false, src: "(()=>{var SEGMENT=\"transcript-segment-view-model, ytd-transcript-segment-renderer\";function nudge(){let skip=document.querySelector(\".ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button, .ytp-ad-skip-button-container button, button[id^=skip-button]\");skip&&skip.click();let ad=!!document.querySelector(\".ad-showing\"),v=document.querySelector(\"#movie_player video.html5-main-video\"),seek=!1;ad&&v&&Number.isFinite(v.duration)&&v.duration>0&&v.currentTime<v.duration-.25&&(v.currentTime=v.duration,seek=!0);let cc=document.querySelector(\".ytp-subtitles-button\");cc&&cc.getAttribute(\"aria-pressed\")===\"false\"&&cc.click();let rows=document.querySelectorAll(SEGMENT).length,open=!1;if(!rows){document.querySelector(\"#description-inline-expander #expand\")?.click();let t=[...document.querySelectorAll(\"ytd-video-description-transcript-section-renderer button, button\")].find(b=>/show transcript/i.test(b.textContent||\"\"));t?.click(),open=!!t}return{ad,skip:!!skip,seek,wall:!!document.querySelector(\"ytd-enforcement-message-view-model\"),captions:!!cc,ccOn:cc?.getAttribute(\"aria-pressed\")===\"true\",rows,open,unavailable:!!document.querySelector(\"ytd-player-error-message-renderer, .ytp-error\")}}return nudge})()" },
+  "youtube.segments": { main: false, src: "(()=>{var SEGMENT=\"transcript-segment-view-model, ytd-transcript-segment-renderer\";function segments(){return[...document.querySelectorAll(SEGMENT)].map(s=>({at:(s.querySelector(\"[class*=Timestamp], .segment-timestamp\")?.textContent||\"\").trim(),text:(s.querySelector(\"[role=text], .segment-text\")?.textContent||\"\").replace(/\\s+/g,\" \").trim()}))}return segments})()" },
 };

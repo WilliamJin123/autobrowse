@@ -9,6 +9,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { type Fell, ladder, RungBroke, type Strategy } from "../ladder.js";
 import { captureJson, parseJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 
 const WEB = "https://www.youtube.com";
 const PANEL = /^https:\/\/www\.youtube\.com\/youtubei\/v1\/get_panel\b/;
@@ -65,47 +66,6 @@ export interface Transcript {
   /** Player state per second, merged into spans, plus timedtext and panel counts. */
   trace: string;
 }
-
-const SEGMENTS = `[...document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer")].map((s) => ({
-  at: (s.querySelector("[class*=Timestamp], .segment-timestamp")?.textContent || "").trim(),
-  text: (s.querySelector("[role=text], .segment-text")?.textContent || "").replace(/\\s+/g, " ").trim(),
-}))`;
-
-/** End an ad (seek to its end, else Skip), turn captions on, open the transcript panel (outside the player: no wait on the ad). */
-const NUDGE = `(() => {
-  const skip = document.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button, .ytp-ad-skip-button-container button, button[id^=skip-button]");
-  if (skip) skip.click();
-  const ad = !!document.querySelector(".ad-showing");
-  // ad plays in the main <video>: jump it to its end
-  const v = document.querySelector("#movie_player video.html5-main-video");
-  let seek = false;
-  if (ad && v && Number.isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.25) {
-    v.currentTime = v.duration;
-    seek = true;
-  }
-  const cc = document.querySelector(".ytp-subtitles-button");
-  if (cc && cc.getAttribute("aria-pressed") === "false") cc.click();
-  const rows = document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer").length;
-  let open = false;
-  if (!rows) {
-    document.querySelector("#description-inline-expander #expand")?.click();
-    const t = [...document.querySelectorAll("ytd-video-description-transcript-section-renderer button, button")]
-      .find((b) => /show transcript/i.test(b.textContent || ""));
-    t?.click();
-    open = !!t;
-  }
-  return {
-    ad,
-    skip: !!skip,
-    seek,
-    wall: !!document.querySelector("ytd-enforcement-message-view-model"),
-    captions: !!cc,
-    ccOn: cc?.getAttribute("aria-pressed") === "true",
-    rows,
-    open,
-    unavailable: !!document.querySelector("ytd-player-error-message-renderer, .ytp-error"),
-  };
-})()`;
 
 interface Tick {
   ad: boolean;
@@ -189,7 +149,7 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
       await fp.open(`${WEB}/watch?v=${encodeURIComponent(videoId)}`);
       const start = Date.now();
       while (Date.now() - start < WAIT_MS) {
-        const s = (await fp.page.evaluate(NUDGE).catch(() => null)) as Tick | null;
+        const s: Tick | null = await pageCall(fp.page, "youtube.nudge").catch(() => null);
         ticks.push({ at: Math.round((Date.now() - start) / 1000), words: tickWords(s) });
         if (s?.unavailable) {
           missing = true;
@@ -239,9 +199,9 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
       {
         strategy: "ui",
         run: async () => {
-          const rows = (
-            (await fp.page.evaluate(SEGMENTS).catch(() => [])) as { at: string; text: string }[]
-          ).filter((r) => r.text);
+          const rows = (await pageCall(fp.page, "youtube.segments").catch(() => [])).filter(
+            (r) => r.text,
+          );
           if (!rows.length) throw new RungBroke(`no transcript rows (${trace})`);
           return rows.map((r, i) => {
             const startMs = clockMs(r.at);

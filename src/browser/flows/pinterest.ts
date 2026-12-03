@@ -14,6 +14,7 @@
 import { defineFlow, type FlowPage } from "../flow.js";
 import { RungBroke } from "../ladder.js";
 import { pageJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 
 const WEB = "https://www.pinterest.com";
 /** Without the handler header the resource calls answer 403 "Invalid Resource Request". */
@@ -36,22 +37,27 @@ const MISSING = /sorry! we couldn.t find that page|page not found/i;
 const capOf = (max: number | undefined, def: number, most: number) =>
   Math.min(Math.max(1, max ?? def), most);
 
-/** `resource name → first entry's data` from the page's initial props. */
-const INITIAL = `(() => {
-  const s = document.getElementById("__PWS_INITIAL_PROPS__");
-  if (!s) return null;
+type Initial = Record<string, { data: unknown; bookmark: string | null }>;
+
+/** `resource name → first entry's data` from the page's initial props; null when none or bad. */
+async function initialOf(fp: FlowPage): Promise<Initial | null> {
+  const text = await pageCall(fp.page, "doc.textById", "__PWS_INITIAL_PROPS__");
+  if (text === null) return null;
   try {
-    const r = JSON.parse(s.textContent || "null")?.initialReduxState?.resources || {};
-    const out = {};
-    for (const [k, v] of Object.entries(r)) {
-      const e = Object.values(v || {})[0];
+    type Entry = { data?: unknown; nextBookmark?: string | null } | undefined;
+    const props = JSON.parse(text || "null") as {
+      initialReduxState?: { resources?: Record<string, Record<string, Entry> | null> };
+    } | null;
+    const out: Initial = {};
+    for (const [k, v] of Object.entries(props?.initialReduxState?.resources ?? {})) {
+      const e = Object.values(v ?? {})[0];
       out[k] = { data: e?.data ?? null, bookmark: e?.nextBookmark ?? null };
     }
     return out;
-  } catch { return null; }
-})()`;
-
-type Initial = Record<string, { data: unknown; bookmark: string | null }>;
+  } catch {
+    return null;
+  }
+}
 
 /** Rows of a resource answer (`resource_response.data`: an array, or `{results}`), by `id`. */
 export function rowsOf(
@@ -95,7 +101,7 @@ export function searchUrl(q: string, bookmark: string | null): string {
 async function initial(fp: FlowPage, url: string): Promise<Initial | null> {
   await fp.open(url, SIGNED_OUT_OK);
   if (MISSING.test(await fp.text().catch(() => ""))) return null;
-  const got = (await fp.page.evaluate(INITIAL).catch(() => null)) as Initial | null;
+  const got = await initialOf(fp).catch(() => null);
   if (!got) throw new RungBroke("no __PWS_INITIAL_PROPS__ on the page");
   return got;
 }
