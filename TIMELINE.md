@@ -85,6 +85,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Error mapper: one contract {code, hint, retryable}, sysexits exit codes](decisions/2026-11-09-one-error-contract-mapper.md)
 - **2026-11-12** Identical GETs repeated (one dead Meta post read 185 times in a month), spending caps and tokens. A failing API kept taking calls.
   → [Read cache (TTL/LRU), request coalescing, circuit breakers on API legs](decisions/2026-11-12-kept-reads-and-breakers.md)
+- **2026-12-03** Three kinds of stored data change shape over time: the runner's SQLite file, sealed records (files, papers), and JSON files with a `v` tag (autotrack). None has a migration runner.
+  → [Stored formats: additive changes, zod tolerant reads, one-off verified moves](decisions/2026-12-03-stored-formats-additive.md)
 
 ## Runtime and jobs
 
