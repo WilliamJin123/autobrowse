@@ -185,9 +185,11 @@ function wwwPage(o: { json?: number; feeds?: Record<string, { status: number; te
   });
   const fp = {
     page: {
-      // A string is an `inPage` expression: run it in this realm, against the stubs.
+      // like Playwright: a string is an expression, a function goes as its source; run here, against the stubs
       evaluate: async (fn: string | ((a: unknown) => unknown), arg?: unknown) =>
-        typeof fn === "string" ? new Function(`return ${fn}`)() : fn(arg),
+        typeof fn === "string"
+          ? new Function(`return ${fn}`)()
+          : new Function(`return (${fn})`)()(arg),
     },
     async open(u: string) {
       opens.push(u);

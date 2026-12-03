@@ -11,6 +11,7 @@
 import type { Page, Request, Response } from "playwright";
 import { checkUrl } from "../reach/net-guard.js";
 import type { PageErrors } from "./page-errors.js";
+import { pageCall } from "./page-world.js";
 
 export const PROOF_WIDTHS = [390, 1280];
 const PROOF_HEIGHT = 900;
@@ -53,50 +54,6 @@ export interface Proof {
   url: string;
   at: string;
   widths: WidthProof[];
-}
-
-/** In the page: overflow and cut text at the current width. */
-export const MEASURE = `(() => {
-  const vw = document.documentElement.clientWidth;
-  const sel = (el) => {
-    let s = el.tagName.toLowerCase();
-    if (el.id) return s + "#" + el.id;
-    const cls = [...el.classList].slice(0, 2);
-    return cls.length ? s + "." + cls.join(".") : s;
-  };
-  const clips = (el) => /(hidden|clip|auto|scroll)/.test(getComputedStyle(el).overflowX);
-  const clipped = (el) => {
-    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement)
-      if (clips(p)) return true;
-    return false;
-  };
-  const words = (el) => (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 60);
-  const over = [], cut = [], seen = new Set();
-  for (const el of document.querySelectorAll("body *")) {
-    const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
-    const s = getComputedStyle(el);
-    if (s.visibility === "hidden" || s.display === "contents") continue;
-    if ((r.right > vw + 1 || r.left < -1) && !clipped(el)) {
-      let inner = false;
-      for (let p = el.parentElement; p; p = p.parentElement) if (seen.has(p)) { inner = true; break; }
-      if (!inner) {
-        seen.add(el);
-        over.push({ sel: sel(el), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) });
-      }
-    }
-    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-    if (hasText && clips(el) && el.scrollWidth > el.clientWidth + 1)
-      cut.push({ sel: sel(el), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: words(el) });
-  }
-  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, over, cut };
-})()`;
-
-interface Measured {
-  pageWidth: number;
-  viewport: number;
-  over: Box[];
-  cut: Box[];
 }
 
 /** A page that never scrolls sideways hides boxes wholly off it (a closed drawer): not a fault. */
@@ -156,7 +113,7 @@ export async function proofPage(
         page.off("response", onResponse);
         page.off("requestfailed", onFailed);
       }
-      const m = (await page.evaluate(MEASURE)) as Measured;
+      const m = await pageCall(page, "proof.overflowBoxes");
       const shot = o.shotPath ? o.shotPath(width) : null;
       if (shot) await page.screenshot({ path: shot, fullPage: true });
       const scrolls = m.pageWidth > m.viewport + 1;

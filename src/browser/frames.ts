@@ -12,23 +12,7 @@
  */
 import type { Frame, Page } from "playwright";
 import { type Hints, locateAll } from "./locate.js";
-
-/** The DOM an iframe element shows us; no DOM lib in this build. */
-interface FrameElement {
-  tagName: string;
-  id: string;
-  title: string;
-  name: string;
-  getAttribute(name: string): string | null;
-  getBoundingClientRect(): { width: number; height: number };
-  ownerDocument: {
-    querySelectorAll(sel: string): Iterable<unknown>;
-    defaultView: {
-      getComputedStyle(e: unknown): { visibility: string; display: string };
-      CSS: { escape(s: string): string };
-    } | null;
-  };
-}
+import { pageCall } from "./page-world.js";
 
 /**
  * Frames nested deeper than this are left out (ads nest; controls do not). A
@@ -45,30 +29,7 @@ const MAX_DEPTH = 5;
 async function selectorOf(frame: Frame): Promise<string | null> {
   const el = await frame.frameElement().catch(() => null);
   if (!el) return null;
-  // No named helpers inside: tsx wraps them in `__name`, which the page does not have.
-  return el
-    .evaluate((node) => {
-      const e = node as unknown as FrameElement;
-      const r = e.getBoundingClientRect();
-      const style = e.ownerDocument.defaultView?.getComputedStyle(e);
-      if (!style) return null;
-      if (r.width < 2 || r.height < 2 || style.visibility === "hidden" || style.display === "none")
-        return null;
-      const tag = e.tagName.toLowerCase();
-      const src = e.getAttribute("src") ?? "";
-      const sel = e.id
-        ? `${tag}#${e.ownerDocument.defaultView?.CSS.escape(e.id) ?? e.id}`
-        : e.title
-          ? `${tag}[title=${JSON.stringify(e.title)}]`
-          : e.name
-            ? `${tag}[name=${JSON.stringify(e.name)}]`
-            : src && !src.startsWith("javascript:")
-              ? `${tag}[src^=${JSON.stringify(src.split("?")[0])}]`
-              : tag;
-      const all = [...e.ownerDocument.querySelectorAll(sel)];
-      const k = all.indexOf(e);
-      return all.length > 1 && k >= 0 ? `${sel} >> nth=${k}` : sel;
-    })
+  return pageCall(el, "frame.frameSelector")
     .catch(() => null)
     .finally(() => el.dispose());
 }

@@ -10,6 +10,7 @@
  * space). `coords` prefixes each line with the box's page position.
  */
 import type { Page } from "playwright";
+import { pageCall } from "./page-world.js";
 
 /** One rendered block of text, in page pixels. `lvl` is a heading's level. */
 export interface Box {
@@ -202,74 +203,9 @@ export function render(tree: Tree, o: LayoutOptions = {}): string[] {
   return walk(tree);
 }
 
-/** Boxes from the page: plain JS, it runs there. A block is the text of one non-inline element between its block children. */
-const BOXES_SCRIPT = `(max) => {
-  const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "HEAD", "TITLE"]);
-  const shown = new Map();
-  const visible = (el) => {
-    if (shown.has(el)) return shown.get(el);
-    const r = el.getBoundingClientRect();
-    const ok = r.width >= 2 && r.height >= 2 &&
-      (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));
-    shown.set(el, ok);
-    return ok;
-  };
-  const display = new Map();
-  const owner = (el) => {
-    let e = el;
-    while (e && e !== document.body) {
-      let d = display.get(e);
-      if (d === undefined) { d = getComputedStyle(e).display; display.set(e, d); }
-      if (!d.startsWith("inline") && d !== "contents") return e;
-      e = e.parentElement;
-    }
-    return document.body;
-  };
-  const sx = window.scrollX, sy = window.scrollY;
-  const groups = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const range = document.createRange();
-  for (let n = walker.nextNode(); n && groups.length < max; n = walker.nextNode()) {
-    const text = n.nodeValue;
-    if (!text) continue;
-    const parent = n.parentElement;
-    // Space between two inline elements: kept in the block it sits in, never a box of its own.
-    if (!text.trim()) {
-      const g = groups[groups.length - 1];
-      if (g && parent && owner(parent) === g.o) g.t.push(" ");
-      continue;
-    }
-    if (!parent || parent.closest("script,style,noscript,template,svg") || SKIP.has(parent.tagName)) continue;
-    if (!visible(parent)) continue;
-    range.selectNodeContents(n);
-    const r = range.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) continue;
-    const o = owner(parent);
-    // Clipped to nothing by its block (a screen-reader-only heading): not on screen.
-    if (o !== parent && !visible(o)) continue;
-    let g = groups[groups.length - 1];
-    if (!g || g.o !== o) {
-      const h = o.closest("h1,h2,h3,h4,h5,h6");
-      g = { o, t: [], l: r.left, t0: r.top, r: r.right, b: r.bottom, lvl: h ? Number(h.tagName[1]) : 0 };
-      groups.push(g);
-    }
-    g.t.push(text);
-    g.l = Math.min(g.l, r.left); g.t0 = Math.min(g.t0, r.top);
-    g.r = Math.max(g.r, r.right); g.b = Math.max(g.b, r.bottom);
-  }
-  return groups.map((g) => {
-    const box = {
-      t: g.t.join("").replace(/\\s+/g, " ").trim(),
-      x: Math.round(g.l + sx), y: Math.round(g.t0 + sy),
-      w: Math.round(g.r - g.l), h: Math.round(g.b - g.t0),
-    };
-    if (g.lvl) box.lvl = g.lvl;
-    return box;
-  }).filter((b) => b.t && b.x + b.w > 0 && b.y + b.h > 0);
-}`;
-
+/** Boxes from the page (src/page/layout.ts). A block is the text of one non-inline element between its block children. */
 export async function pageBoxes(page: Page, max = MAX_BOXES): Promise<Box[]> {
-  return page.evaluate<Box[]>(`(${BOXES_SCRIPT})(${max})`).catch(() => []);
+  return pageCall(page, "layout.textBoxes", max).catch(() => []);
 }
 
 /** Boxes → laid-out text. Pure, so a test needs no browser. */

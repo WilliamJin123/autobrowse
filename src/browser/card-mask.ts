@@ -5,6 +5,7 @@
  * (the frame whole, so a field it draws without markup is covered too).
  */
 import type { Locator, Page } from "playwright";
+import { pageCall } from "./page-world.js";
 
 const named = (words: string[]) =>
   words.flatMap((w) =>
@@ -49,12 +50,10 @@ export const CARD_FRAMES = [
 export const cardMask = (page: Page): Locator[] =>
   page.frames().map((f) => f.locator(`${CARD_FIELDS}, ${CARD_FRAMES}`));
 
-const SHOWN = `[...document.querySelectorAll(${JSON.stringify(CARD_FIELDS)})].some((e) => (e.value ?? "").trim() !== "")`;
-
 /** A card field with a value in it, in any frame: an OS picture of the window would print it. */
 export async function cardShown(page: Page): Promise<boolean> {
   const hits = await Promise.all(
-    page.frames().map((f) => f.evaluate<boolean>(SHOWN).catch(() => false)),
+    page.frames().map((f) => pageCall(f, "card.cardFilled", CARD_FIELDS).catch(() => false)),
   );
   return hits.some(Boolean);
 }

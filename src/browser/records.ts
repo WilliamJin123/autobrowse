@@ -8,6 +8,7 @@
 import type { Page } from "playwright";
 import type { OutlineOp } from "../compiler/outline.js";
 import type { FlowPage } from "./flow.js";
+import { pageRunData } from "./page-world.js";
 import { type Scrollable, scrollCollect } from "./scroll-collect.js";
 
 export type RecordsOp = Extract<OutlineOp, { kind: "records" }>;
@@ -29,10 +30,10 @@ export async function snapshot(page: Page): Promise<string> {
 }
 
 /**
- * Evaluate `expr` over `html` in a fresh headless browser that refuses every
+ * Run `read` on `html` in a fresh headless browser that refuses every
  * request. ponytail: a browser per call (~0.5s); keep one open if feeds get long.
  */
-export async function inSandbox<T>(html: string, expr: string): Promise<T> {
+export async function inSandbox<T>(html: string, read: (page: Page) => Promise<T>): Promise<T> {
   const { chromium } = await import("playwright");
   // page.route misses WebSockets and WebRTC (both leaked in a test, 12-02): dead proxy stops
   // sockets, the flag stops UDP; routeWebSocket did not hold after setContent
@@ -50,7 +51,7 @@ export async function inSandbox<T>(html: string, expr: string): Promise<T> {
     const page = await browser.newPage();
     await page.route("**/*", (r) => r.abort());
     await page.setContent(html, { waitUntil: "domcontentloaded", timeout: SANDBOX_MS });
-    return (await page.evaluate(expr)) as T;
+    return await read(page);
   } catch (err) {
     if (!browser.isConnected()) throw new Error(`the code ran past ${SANDBOX_MS / 1000}s`);
     throw err;
@@ -75,7 +76,8 @@ export async function runExtractor(html: string, op: Pick<RecordsOp, "code" | "f
     return rows.map((r) => Object.fromEntries(Object.entries(r && typeof r === "object" ? r : {})
       .map(([k, v]) => [k, v == null || typeof v === "object" ? null : String(v)])));
   })()`;
-  const got = await inSandbox<Row[] | { notRows: string }>(html, expr);
+  // the model's code is data: pageRunData, never src/page
+  const got = (await inSandbox(html, (p) => pageRunData(p, expr))) as Row[] | { notRows: string };
   if (!Array.isArray(got)) throw new Error(`the code returned ${got.notRows}, not an array`);
   return got.map((r): Row => {
     const row: Row = {};

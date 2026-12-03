@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import type { FlowPage } from "../browser/flow.js";
+import { pageCall } from "../browser/page-world.js";
 import {
   checkRows,
   dedupe,
@@ -54,46 +55,6 @@ Use DOM reads only (querySelectorAll, closest, textContent, innerText, getAttrib
 Pick what holds for every row: ids, data-* and aria attributes, roles, structure and text anchors over class names that look generated.
 Return every row on the page, not just the sample.
 Reply with one JSON object: {"code":"..."}.`;
-
-/** The DOM as short lines: tag, id, classes, the attributes a selector uses, own text; look-alike siblings folded. */
-const SKELETON = `(() => {
-  const SKIP = new Set(["SCRIPT","STYLE","NOSCRIPT","TEMPLATE","SVG","PATH","LINK","META","HEAD"]);
-  const ATTRS = ["role","aria-label","href","datetime","title","alt","name","type"];
-  const cut = (s, n) => s.length > n ? s.slice(0, n) + "…" : s;
-  const own = (el) => cut([...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).filter(Boolean).join(" "), 80);
-  const sig = (el) => el.tagName + "." + [...el.classList].slice(0, 3).join(".");
-  const describe = (el) => {
-    let s = el.tagName.toLowerCase();
-    if (el.id) s += "#" + cut(el.id, 40);
-    for (const c of [...el.classList].slice(0, 4)) s += "." + cut(c, 30);
-    for (const a of el.attributes) {
-      if (ATTRS.includes(a.name) || a.name.startsWith("data-")) s += " [" + a.name + "=" + JSON.stringify(cut(a.value, 80)) + "]";
-    }
-    const t = own(el);
-    return t ? s + " " + JSON.stringify(t) : s;
-  };
-  const bare = (el) => !el.id && !el.classList.length && !own(el) && el.children.length === 1 &&
-    ![...el.attributes].some((a) => ATTRS.includes(a.name) || a.name.startsWith("data-"));
-  const out = [];
-  let left = ${SKELETON_CHARS};
-  const walk = (el, d) => {
-    if (left <= 0 || SKIP.has(el.tagName)) return;
-    if (bare(el)) return walk(el.children[0], d);
-    const line = "  ".repeat(Math.min(d, 24)) + describe(el);
-    out.push(line);
-    left -= line.length + 1;
-    const kids = [...el.children];
-    for (let i = 0; i < kids.length; ) {
-      let j = i;
-      while (j < kids.length && sig(kids[j]) === sig(kids[i])) j++;
-      for (let k = i; k < Math.min(j, i + 2); k++) walk(kids[k], d + 1);
-      if (j - i > 2) out.push("  ".repeat(Math.min(d + 1, 24)) + "(+" + (j - i - 2) + " more like these)");
-      i = j;
-    }
-  };
-  walk(document.body, 0);
-  return out.join("\\n");
-})()`;
 
 const norm = (s: string) =>
   s
@@ -152,7 +113,7 @@ export async function writeRecords(o: WriteRecords): Promise<Written> {
   );
   if (!sample.length) return { error: "the page shows no rows of these fields", usage };
 
-  const skeleton = await inSandbox<string>(html, SKELETON);
+  const skeleton = await inSandbox(html, (p) => pageCall(p, "records.skeleton", SKELETON_CHARS));
   let last: { code: string; problem: string } | null = null;
   for (let round = 0; round < (o.rounds ?? ROUNDS); round++) {
     const wrote = await completeJson<{ code: string }>(

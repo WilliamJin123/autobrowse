@@ -86,3 +86,75 @@ export function uncover(): void {
   document.documentElement.style.setProperty("overflow", "auto", "important");
   document.body.style.setProperty("overflow", "auto", "important");
 }
+
+type OverBox = { sel: string; left: number; right: number; width: number; text?: string };
+
+/** tag#id, or tag.class.class: enough to find it. */
+function selOf(el: Element): string {
+  const s = el.tagName.toLowerCase();
+  if (el.id) return `${s}#${el.id}`;
+  const cls = [...el.classList].slice(0, 2);
+  return cls.length ? `${s}.${cls.join(".")}` : s;
+}
+
+const clips = (el: Element) => /(hidden|clip|auto|scroll)/.test(getComputedStyle(el).overflowX);
+
+/** A parent clips it sideways. */
+function clipped(el: Element): boolean {
+  for (
+    let p = el.parentElement;
+    p && p !== document.body && p !== document.documentElement;
+    p = p.parentElement
+  )
+    if (clips(p)) return true;
+  return false;
+}
+
+/** Boxes past the viewport's sides (outermost only) and text cut by its own box (src/browser/page-proof.ts). */
+export function overflowBoxes(): {
+  pageWidth: number;
+  viewport: number;
+  over: OverBox[];
+  cut: OverBox[];
+} {
+  const vw = document.documentElement.clientWidth;
+  const words = (el: HTMLElement) => (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const over: OverBox[] = [];
+  const cut: OverBox[] = [];
+  const seen = new Set<Element>();
+  for (const el of document.querySelectorAll("body *")) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const s = getComputedStyle(el);
+    if (s.visibility === "hidden" || s.display === "contents") continue;
+    if ((r.right > vw + 1 || r.left < -1) && !clipped(el)) {
+      let inner = false;
+      for (let p = el.parentElement; p; p = p.parentElement)
+        if (seen.has(p)) {
+          inner = true;
+          break;
+        }
+      if (!inner) {
+        seen.add(el);
+        over.push({
+          sel: selOf(el),
+          left: Math.round(r.left),
+          right: Math.round(r.right),
+          width: Math.round(r.width),
+        });
+      }
+    }
+    const hasText = [...el.childNodes].some(
+      (n) => n.nodeType === 3 && (n.textContent ?? "").trim(),
+    );
+    if (hasText && clips(el) && el.scrollWidth > el.clientWidth + 1)
+      cut.push({
+        sel: selOf(el),
+        left: Math.round(r.left),
+        right: Math.round(r.right),
+        width: Math.round(r.width),
+        text: words(el as HTMLElement),
+      });
+  }
+  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, over, cut };
+}

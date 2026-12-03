@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { missedSample, writeRecords } from "../src/agent/records.js";
 import { fieldsOf, metaSignedIn } from "../src/app/cli-runs.js";
 import type { FlowPage } from "../src/browser/flow.js";
+import { pageRunData } from "../src/browser/page-world.js";
 import { checkRows, inSandbox, runExtractor, snapshot } from "../src/browser/records.js";
 import { fakeLlm } from "../src/llm/fake.js";
 
@@ -68,15 +69,17 @@ describe("the records sandbox", () => {
     await new Promise<void>((r) => udp.bind(0, "127.0.0.1", r));
     const tcp = (web.address() as { port: number }).port;
     try {
-      await inSandbox(
-        "<p>x</p>",
-        `(async () => {
+      await inSandbox("<p>x</p>", (p) =>
+        pageRunData(
+          p,
+          `(async () => {
           new WebSocket("ws://127.0.0.1:${tcp}/leak");
           const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:${udp.address().port}" }] });
           pc.createDataChannel("x");
           await pc.setLocalDescription(await pc.createOffer());
           await new Promise((r) => setTimeout(r, 1500));
         })()`,
+        ),
       );
       expect(hits).toEqual([]);
     } finally {

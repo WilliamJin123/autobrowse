@@ -26,6 +26,7 @@ import {
 } from "./film-mask.js";
 import type { HandEvent, HandsLog } from "./human/index.js";
 import { pageCdp } from "./page-cdp.js";
+import { pageCall } from "./page-world.js";
 
 export interface FilmOptions {
   /** The take folder. */
@@ -407,7 +408,7 @@ export async function filmPage(
   return rec;
 }
 
-const innerSize = (page: Page) => page.evaluate<[number, number]>("[innerWidth, innerHeight]");
+const innerSize = (page: Page) => pageCall(page, "frame.innerSize");
 
 /**
  * Grow the window until the page is `size`. `--window-size` counts the window's own frame in

@@ -74,15 +74,7 @@ function shapeOf(t: ts.Type, where: string, elementOk: boolean, depth = 0): stri
   if (f & ts.TypeFlags.String) return "string";
   if (f & ts.TypeFlags.Number) return "number";
   if (f & ts.TypeFlags.Boolean) return "boolean";
-  if (t.isUnion()) {
-    const bools = t.types.filter((p) => p.flags & ts.TypeFlags.BooleanLiteral);
-    const rest = t.types.filter((p) => !(p.flags & ts.TypeFlags.BooleanLiteral));
-    const parts = [
-      ...(bools.length === 2 ? ["boolean"] : bools.map((b) => checker.typeToString(b))),
-      ...rest.map((p) => shapeOf(p, where, elementOk, depth + 1)),
-    ];
-    return [...new Set(parts)].join(" | ");
-  }
+  if (t.isUnion()) return unionOf(t.types, where, elementOk, depth);
   if (elementOk && isElement(t)) return "ElementHandle";
   if (checker.isArrayType(t)) {
     const [el] = checker.getTypeArguments(t as ts.TypeReference);
@@ -107,8 +99,16 @@ function shapeOf(t: ts.Type, where: string, elementOk: boolean, depth = 0): stri
     const props = checker.getPropertiesOfType(t).map((p) => {
       const pt = checker.getTypeOfSymbol(p);
       const opt = p.flags & ts.SymbolFlags.Optional ? "?" : "";
-      const shown = opt ? checker.getNonNullableType(pt) : pt;
-      const v = shapeOf(shown, `${where}.${p.name}`, false, depth + 1);
+      // optional drops `undefined` only; `null` stays a value
+      const v =
+        opt && pt.isUnion()
+          ? unionOf(
+              pt.types.filter((x) => !(x.flags & ts.TypeFlags.Undefined)),
+              `${where}.${p.name}`,
+              false,
+              depth + 1,
+            )
+          : shapeOf(pt, `${where}.${p.name}`, false, depth + 1);
       const k = /^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : JSON.stringify(p.name);
       // absent, never undefined: the Node side runs exactOptionalPropertyTypes
       return `${k}${opt}: ${v}`;
@@ -118,6 +118,16 @@ function shapeOf(t: ts.Type, where: string, elementOk: boolean, depth = 0): stri
   }
   fails.push(`${where}: type ${checker.typeToString(t)} is not JSON data`);
   return "never";
+}
+
+function unionOf(types: ts.Type[], where: string, elementOk: boolean, depth: number): string {
+  const bools = types.filter((p) => p.flags & ts.TypeFlags.BooleanLiteral);
+  const rest = types.filter((p) => !(p.flags & ts.TypeFlags.BooleanLiteral));
+  const parts = [
+    ...(bools.length === 2 ? ["boolean"] : bools.map((b) => checker.typeToString(b))),
+    ...rest.map((p) => shapeOf(p, where, elementOk, depth + 1)),
+  ];
+  return [...new Set(parts)].join(" | ");
 }
 
 function entriesOf(sf: ts.SourceFile): Entry[] {

@@ -12,6 +12,7 @@
  * order Google Chrome of that version sends.
  */
 import type { BrowserContext, Frame, Page } from "playwright";
+import { pageCall } from "./page-world.js";
 
 type Brand = { brand: string; version: string };
 
@@ -85,36 +86,8 @@ export async function learnFingerprint(
     return page.goto(PROBE_URL);
   });
   await page.unroute(PROBE_URL);
-  const seen = await page.evaluate(async () => {
-    const data = (
-      navigator as Navigator & {
-        userAgentData?: { getHighEntropyValues(h: string[]): Promise<Record<string, unknown>> };
-      }
-    ).userAgentData;
-    const high = data
-      ? await data.getHighEntropyValues([
-          "architecture",
-          "bitness",
-          "brands",
-          "formFactors",
-          "fullVersionList",
-          "model",
-          "platformVersion",
-          "uaFullVersion",
-          "wow64",
-        ])
-      : {};
-    return {
-      ua: navigator.userAgent,
-      platform: navigator.platform,
-      languages: [...navigator.languages],
-      high,
-    };
-  });
-  const h = seen.high as Partial<Fingerprint["metadata"]> & {
-    uaFullVersion?: string;
-    formFactors?: string[];
-  };
+  const seen = await pageCall(page, "probe.uaHints");
+  const h = seen.high;
   return {
     headless: seen.ua.includes("HeadlessChrome"),
     fingerprint: {

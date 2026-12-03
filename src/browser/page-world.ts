@@ -12,6 +12,8 @@ type Key = keyof PageFns;
 type On<O> = { [K in Key]: PageFns[K]["on"] extends O ? K : never }[Key];
 type Arg<K extends Key> = PageFns[K]["arg"];
 type Result<K extends Key> = Promise<PageFns[K]["result"]>;
+/** What page function `K` returns, as Node sees it. */
+export type PageResult<K extends Key> = PageFns[K]["result"];
 /** Locator calls wait for the element; this caps the wait. */
 export interface CallOptions {
   timeout?: number;

@@ -10,6 +10,8 @@
  * A pinned key (a tab watcher lives in its browser, `browser/watchers.ts`) is
  * neither: it stays until unpinned, then idles out like any other.
  */
+
+import { pageCall } from "./page-world.js";
 import type { Session } from "./session.js";
 
 export interface ParkOptions {
@@ -44,7 +46,7 @@ export class SessionPark {
     this.parked.delete(key);
     clearTimeout(p.timer);
     const alive = await Promise.race([
-      p.session.page.evaluate("1").then(
+      pageCall(p.session.page, "frame.ping").then(
         () => true,
         () => false,
       ),

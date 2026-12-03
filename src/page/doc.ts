@@ -176,3 +176,63 @@ export function jsonBody(): unknown {
     return null;
   }
 }
+
+/** The element's tag, lower case. */
+export function tag(el: Element): string {
+  return el.tagName.toLowerCase();
+}
+
+/** One fetch from the page, with its cookies (src/browser/page-json.ts); the body whole. */
+export async function fetchText(a: {
+  url: string;
+  o: {
+    method?: "GET" | "POST";
+    headers?: Record<string, string>;
+    body?: string;
+    credentials?: "include" | "omit" | "same-origin";
+  };
+}): Promise<{ status: number; url: string; contentType: string; text: string }> {
+  const { url, o } = a;
+  const r = await fetch(url, {
+    method: o.method ?? "GET",
+    headers: o.headers ?? {},
+    credentials: o.credentials ?? "include",
+    ...(o.body !== undefined ? { body: o.body } : {}),
+  });
+  return {
+    status: r.status,
+    url: r.url,
+    contentType: r.headers.get("content-type") ?? "",
+    text: await r.text(),
+  };
+}
+
+/** Text as rendered: into a shadow root, and a slot's assigned nodes, never both. */
+function deepText(n: Node): string {
+  if (n.nodeType === 3) return n.textContent ?? "";
+  if (n.nodeType !== 1 && n.nodeType !== 11) return "";
+  const el = n as Element;
+  if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return "";
+  if (el.shadowRoot) return deepText(el.shadowRoot);
+  const assigned =
+    el.tagName === "SLOT" ? (el as HTMLSlotElement).assignedNodes({ flatten: true }) : [];
+  return [...(assigned.length ? assigned : n.childNodes)].map(deepText).join(" ");
+}
+
+/** Each checkbox or radio (src/browser/pick.ts): its kind, state and its row's text (or the row's `label` part). */
+export function pickOptions(
+  els: Element[],
+  a: { row: string; label: string },
+): { type: "checkbox" | "radio"; checked: boolean; text: string }[] {
+  return els.map((el) => {
+    const r = el.closest(a.row) ?? el.parentElement;
+    const t = a.label ? r?.querySelector(a.label) : r;
+    const role = el.getAttribute("role");
+    const input = el as { type?: string; checked?: boolean | null };
+    return {
+      type: input.type === "radio" || role === "radio" ? "radio" : "checkbox",
+      checked: input.checked ?? el.getAttribute("aria-checked") === "true",
+      text: t ? deepText(t) : "",
+    };
+  });
+}

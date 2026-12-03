@@ -18,6 +18,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Page } from "playwright";
 import { readTabs } from "./own-tabs.js";
+import { pageCall } from "./page-world.js";
 
 export const LAUNCH_TIMEOUT_MS = 60_000;
 export const READY_TIMEOUT_MS = 15_000;
@@ -46,7 +47,7 @@ export async function readyOrThrow(page: Page, profile: string, ms = READY_TIMEO
     timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000}s`)), ms);
   });
   try {
-    await Promise.race([page.evaluate("1"), late]);
+    await Promise.race([pageCall(page, "frame.ping"), late]);
   } catch (err) {
     throw new BrowserNotReady(
       profile,

@@ -91,3 +91,52 @@ export async function look(): Promise<{
     webrtc,
   };
 }
+
+type Brand = { brand: string; version: string };
+
+/** What a site reads to fingerprint this browser (src/browser/fingerprint.ts): UA and client hints. */
+export async function uaHints(): Promise<{
+  ua: string;
+  platform: string;
+  languages: string[];
+  high: {
+    architecture?: string;
+    bitness?: string;
+    brands?: Brand[];
+    formFactors?: string[];
+    fullVersionList?: Brand[];
+    mobile?: boolean;
+    model?: string;
+    platform?: string;
+    platformVersion?: string;
+    uaFullVersion?: string;
+    wow64?: boolean;
+  };
+}> {
+  const data = (
+    navigator as Navigator & {
+      userAgentData?: {
+        getHighEntropyValues(h: string[]): Promise<Record<string, unknown>>;
+      };
+    }
+  ).userAgentData;
+  const high = data
+    ? await data.getHighEntropyValues([
+        "architecture",
+        "bitness",
+        "brands",
+        "formFactors",
+        "fullVersionList",
+        "model",
+        "platformVersion",
+        "uaFullVersion",
+        "wow64",
+      ])
+    : {};
+  return {
+    ua: navigator.userAgent,
+    platform: navigator.platform,
+    languages: [...navigator.languages],
+    high,
+  };
+}

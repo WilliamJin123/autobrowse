@@ -8,6 +8,7 @@
 import type { Response } from "playwright";
 import type { FlowPage } from "./flow.js";
 import { RungBroke } from "./ladder.js";
+import { pageCall } from "./page-world.js";
 import { AccessRefused } from "./session.js";
 
 export interface PageFetch {
@@ -33,23 +34,7 @@ export function pageFetch(
   url: string,
   o: PageFetch = {},
 ): Promise<Fetched> {
-  return fp.page.evaluate(
-    async ({ url, o }) => {
-      const r = await fetch(url, {
-        method: o.method ?? "GET",
-        headers: o.headers ?? {},
-        credentials: o.credentials ?? "include",
-        ...(o.body !== undefined ? { body: o.body } : {}),
-      });
-      return {
-        status: r.status,
-        url: r.url,
-        contentType: r.headers.get("content-type") ?? "",
-        text: await r.text(),
-      };
-    },
-    { url, o },
-  );
+  return pageCall(fp.page, "doc.fetchText", { url, o });
 }
 
 const SIGN_IN_URL = /\/(accounts\/)?login\b|\/signin\b|\/uas\/login/i;
