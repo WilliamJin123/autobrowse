@@ -7,8 +7,10 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { Locator } from "playwright";
 import { registrable } from "../auth/guard.js";
 import type { Hints } from "../browser/locate.js";
+import { pageCall } from "../browser/page-world.js";
 import type { Amount } from "./spend.js";
 import { amountIn } from "./spend.js";
 
@@ -84,30 +86,13 @@ export function totalIn(text: string): Amount | null {
   return found;
 }
 
-/** The smallest ancestor around an element whose text names a total, capped; "" when none within 8 levels. */
-const TOTAL_BLOCK = `(el) => {
-  let n = el;
-  for (let i = 0; i < 8 && n; i++) {
-    const t = (n.innerText || "").trim();
-    if (t.length > 4000) return "";
-    if (/total|amount due|due (today|now)/i.test(t)) return t;
-    n = n.parentElement;
-  }
-  return "";
-}`;
-
-/** Something with Playwright's `evaluate`: a Locator or ElementHandle. */
-export interface Evaluable {
-  evaluate<R>(fn: string): Promise<R>;
-}
-
 /**
  * The amount the page shows for a spending button that names none: the
  * order total nearest the button (its closest ancestor that says "total").
  * Read once, at the ask; the gate still asks when nothing is found.
  */
-export async function amountNear(el: Evaluable): Promise<Amount | null> {
-  const block = await el.evaluate<string>(TOTAL_BLOCK).catch(() => "");
+export async function amountNear(el: Locator): Promise<Amount | null> {
+  const block = await pageCall(el, "payment.totalBlock").catch(() => "");
   return block ? totalIn(block) : null;
 }
 

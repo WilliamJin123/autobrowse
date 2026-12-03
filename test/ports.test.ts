@@ -12,6 +12,7 @@ import {
   claimFile,
   claimHolder,
   claimPort,
+  portArg,
   portFree,
   releasePort,
 } from "../src/share/ports.js";
@@ -19,6 +20,16 @@ import {
 const fresh = () => mkdtempSync(join(tmpdir(), "ports-"));
 const free = async () => true;
 const alive = (pid: number) => pid !== 999_999;
+
+describe("portArg", () => {
+  it("takes a whole port and stops a flag in the value slot", () => {
+    expect(portArg("9090")).toBe(9090);
+    expect(portArg("0")).toBe(0);
+    expect(() => portArg("--headed")).toThrow(/not a port: "--headed"/);
+    expect(() => portArg("65536")).toThrow(/not a port/);
+    expect(() => portArg("90.5")).toThrow(/not a port/);
+  });
+});
 
 describe("claimPort", () => {
   it("takes the first unclaimed port and writes its pid", async () => {

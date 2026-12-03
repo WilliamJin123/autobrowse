@@ -6,6 +6,7 @@
  */
 
 import type { FlowPage } from "../browser/flow.js";
+import { pageCall } from "../browser/page-world.js";
 // registers GitHub as an identity provider
 import "./github.js";
 // registers Google as an identity provider
@@ -80,9 +81,7 @@ const NPM_USE_KEY = { role: "button", name: "Use security key" } as const;
 
 /** Perplexity's page alone does not say who is signed in; its session endpoint does (perplexity-ask). */
 export const perplexitySignedIn = (fp: FlowPage): Promise<boolean> =>
-  fp.page.evaluate<boolean>(
-    `fetch("/api/auth/session").then((r) => r.json()).then((j) => Boolean(j && j.user)).catch(() => false)`,
-  );
+  pageCall(fp.page, "signin.perplexitySignedIn");
 
 /**
  * Account chores of sites whose sign-in is a walk file (src/walks/logins/):

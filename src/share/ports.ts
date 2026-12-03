@@ -17,6 +17,7 @@ import {
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { InvalidArgumentError } from "commander";
 
 /** Explore, desktop and agent sessions count up from here. */
 export const SESSION_PORT_FROM = 9090;
@@ -153,4 +154,11 @@ function takeClaim(file: string, pid: number, alive: (pid: number) => boolean): 
   } finally {
     rmSync(lock, { recursive: true, force: true });
   }
+}
+
+/** `--port <port>`: a whole number 0–65535; anything else (`--port --headed`) stops at parse, before a browser opens. */
+export function portArg(v: string): number {
+  const n = Number(v);
+  if (!/^\d+$/.test(v) || n > 65535) throw new InvalidArgumentError(`not a port: "${v}"`);
+  return n;
 }

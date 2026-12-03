@@ -18,6 +18,7 @@ import {
   takePanes,
 } from "../browser/film.js";
 import { FILM_PACE, handsFor } from "../browser/human/index.js";
+import { pageCall, pageWait } from "../browser/page-world.js";
 import { holdsSecret } from "../browser/secrets.js";
 import { anyPort } from "../share/ports.js";
 import type { Tape, TapeStep } from "./tape.js";
@@ -154,20 +155,7 @@ export function showsAnew(text: string, mark: string, what: string): boolean {
 
 /** The terminal's text, scrollback and all (10000 lines: a wait counts on it). */
 export function screenText(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const t = (globalThis as unknown as { term?: TermLike }).term;
-    if (!t) return "";
-    const b = t.buffer.active;
-    const lines: string[] = [];
-    for (let i = 0; i < b.length; i++) lines.push(b.getLine(i)?.translateToString(true) ?? "");
-    return lines.join("\n").trimEnd();
-  });
-}
-
-interface TermLike {
-  buffer: {
-    active: { length: number; getLine(i: number): { translateToString(trim: boolean): string } };
-  };
+  return pageCall(page, "term.text");
 }
 
 /** Load the terminal, pad it, and wait for the first prompt. */
@@ -182,12 +170,12 @@ async function open(page: Page, port: number, theme: Tape["theme"]): Promise<voi
       await page.waitForTimeout(200);
     }
   }
-  await page.waitForFunction("window.term");
+  await pageWait(page, "term.ready", undefined);
   await page.addStyleTag({
     content: `html, body { background: ${THEMES[theme].background}; }
       #terminal-container { position: absolute; inset: ${PAD}px; width: auto; height: auto; }`,
   });
-  await page.evaluate("window.dispatchEvent(new Event('resize'))");
+  await pageCall(page, "term.refit");
   const until = Date.now() + 10_000;
   while (!(await screenText(page)).includes("❯")) {
     if (Date.now() > until) throw new Error("film: the shell did not show its prompt");

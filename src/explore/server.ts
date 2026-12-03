@@ -572,6 +572,7 @@ export async function startExplore(opts: ExploreOptions): Promise<Explorer> {
   // A leg run here signs in as its own site (plan.account re-sites it); with `stop` set, not at all.
   const leg: LegLogin = { site: null, stop: null };
   const login = opts.login;
+  let done: Promise<void> = Promise.resolve();
   const ready = new Promise<{ fp: FlowPage; finish: () => void }>((resolve, reject) => {
     const flow = defineFlow<undefined, void>({
       site: opts.site,
@@ -601,10 +602,20 @@ export async function startExplore(opts: ExploreOptions): Promise<Explorer> {
     });
     // A run that fails before the flow starts (the profile held elsewhere) is the opener's
     // error; once started, `ready` has settled and the rejection is a no-op.
-    void runner.run(flow, undefined).catch(reject);
+    done = runner.run(flow, undefined).then(
+      () => undefined,
+      (err) => reject(err),
+    );
   });
   const { fp, finish: finishFlow } = await ready;
-  return serve(opts, fp, finishFlow, files, leg);
+  try {
+    return await serve(opts, fp, finishFlow, files, leg);
+  } catch (err) {
+    // a start that fails after the browser opened (a bad or taken port): close it, live view too
+    finishFlow();
+    await done;
+    throw err;
+  }
 }
 
 /** Command ids kept per session: a resend this far back still gets its first answer. */

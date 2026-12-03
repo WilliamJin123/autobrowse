@@ -140,3 +140,8 @@ export async function uaHints(): Promise<{
     high,
   };
 }
+
+/** What the browser says about itself: user agent and platform. */
+export function who(): { userAgent: string; platform: string } {
+  return { userAgent: navigator.userAgent, platform: navigator.platform };
+}

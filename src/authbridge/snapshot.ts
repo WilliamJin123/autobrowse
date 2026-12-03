@@ -10,6 +10,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { Cipher } from "credvault";
 import type { BrowserContext } from "playwright";
 import { SESSION_COOKIES, sessionOf } from "../auth/session-status.js";
+import { pageCall } from "../browser/page-world.js";
 
 export type BrowserState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -115,10 +116,7 @@ async function whoAmI(context: BrowserContext): Promise<{ userAgent: string; pla
   const open = context.pages().find((p) => !p.isClosed());
   const page = open ?? (await context.newPage());
   try {
-    return await page.evaluate(() => ({
-      userAgent: navigator.userAgent,
-      platform: navigator.platform,
-    }));
+    return await pageCall(page, "probe.who");
   } finally {
     if (!open) await page.close().catch(() => undefined);
   }

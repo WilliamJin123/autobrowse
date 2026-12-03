@@ -9,6 +9,7 @@ import type { Command } from "commander";
 import { expandHome } from "../google/auth.js";
 import { autobrowseVersion } from "../mods/install.js";
 import type { Profile } from "../money/profile.js";
+import { portArg } from "../share/ports.js";
 import { buildWalk } from "../walks/build.js";
 import { DRAFT_OUTCOMES, dropDraft, findDraft, listDrafts } from "../walks/drafts.js";
 import { walkFlowName } from "../walks/flow.js";
@@ -30,7 +31,7 @@ export function registerTeachCommand(program: Command, settings: Settings): void
     .option("--profile <id>", "whose details you typed (default: the only profile)")
     .option("--yes", "take every guess, no review")
     .option("--mod <dir>", "also pack the walk into this mod folder")
-    .option("--port <port>", "loopback port", "9091")
+    .option("--port <port>", "loopback port", portArg, 9091)
     .action(
       async (
         site: string,
@@ -41,13 +42,13 @@ export function registerTeachCommand(program: Command, settings: Settings): void
           profile?: string;
           yes?: boolean;
           mod?: string;
-          port: string;
+          port: number;
         },
       ) => {
         if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`name ${name}: a-z, 0-9, dashes`);
         const { tokenFileFor } = await import("../explore/server.js");
-        const tokenFile = tokenFileFor(Number(o.port));
-        const ex = await explorerOpener(settings, undefined, headed)(site, Number(o.port), {
+        const tokenFile = tokenFileFor(o.port);
+        const ex = await explorerOpener(settings, undefined, headed)(site, o.port, {
           tokenFile,
           idleMinutes: 0,
           driver: "person",

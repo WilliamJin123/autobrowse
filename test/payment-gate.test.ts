@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Locator } from "playwright";
 import { describe, expect, it } from "vitest";
 import { askLine, askOverChannel, paneApprover, paneLine } from "../src/gates/ask.js";
 import {
@@ -13,6 +14,7 @@ import {
   scriptActs,
   totalIn,
 } from "../src/gates/payment.js";
+import { totalBlock } from "../src/page/payment.js";
 
 describe("paymentGate", () => {
   it("gates billing fields and spending buttons, nothing else", () => {
@@ -100,15 +102,25 @@ describe("amount from the page", () => {
   });
 
   it("reads the block around the button and survives an evaluate that fails", async () => {
-    const el = { evaluate: async <R>() => "Subtotal $5\nTotal $6.50\nBuy" as R };
-    expect(await amountNear(el)).toEqual({ value: 6.5, currency: "USD" });
-    const dead = {
-      evaluate: async <R>(): Promise<R> => {
-        throw new Error("detached");
-      },
-    };
+    const loc = (evaluate: () => Promise<unknown>) => ({ evaluate }) as unknown as Locator;
+    expect(await amountNear(loc(async () => "Subtotal $5\nTotal $6.50\nBuy"))).toEqual({
+      value: 6.5,
+      currency: "USD",
+    });
+    const dead = loc(async () => {
+      throw new Error("detached");
+    });
     expect(await amountNear(dead)).toBeNull();
-    expect(await amountNear({ evaluate: async <R>() => "" as R })).toBeNull();
+    expect(await amountNear(loc(async () => ""))).toBeNull();
+  });
+
+  it("totalBlock climbs to the nearest ancestor that names a total", () => {
+    const node = (innerText: string, parentElement: unknown = null) =>
+      ({ innerText, parentElement }) as unknown as Element;
+    const root = node("Subtotal $5\nTotal $6.50\nBuy");
+    expect(totalBlock(node("Buy", node("Buy now", root)))).toBe("Subtotal $5\nTotal $6.50\nBuy");
+    expect(totalBlock(node("Buy"))).toBe("");
+    expect(totalBlock(node("x".repeat(4001)))).toBe("");
   });
 });
 

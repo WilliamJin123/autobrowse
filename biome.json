@@ -70,13 +70,7 @@
         "!src/page/**",
         "!src/browser/page-world.ts",
         "!src/browser/doc-scripts.ts",
-        "!src/**/*.test.ts",
-        "!src/auth/page-login.ts",
-        "!src/auth/sites.ts",
-        "!src/authbridge/snapshot.ts",
-        "!src/film/director.ts",
-        "!src/gates/payment.ts",
-        "!src/walks/flow.ts"
+        "!src/**/*.test.ts"
       ],
       "plugins": ["./scripts/page-world.grit"]
     },

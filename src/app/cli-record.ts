@@ -31,6 +31,7 @@ import { displayOf, headed } from "./display.js";
 const ENGINE_FLAG = "--engine <engine>";
 const ENGINE_HELP = `browser build for this session: ${ENGINES.join(", ")} (default: BROWSER_ENGINE)`;
 
+import { portArg } from "../share/ports.js";
 import { browserOptions, COMPILED_DIR, llmFor } from "./services.js";
 
 /** The Claude Code session this CLI runs under, if any: who an explore session answers to. */
@@ -113,7 +114,7 @@ export function registerRecordCommands(
       "Keep one browser open on the site and take commands over loopback (POST JSON to /); every act that works is journaled; `save` writes a recording",
     )
     .option("--url <url>", "start here")
-    .option("--port <port>", "loopback port (default: the first free from 9090)")
+    .option("--port <port>", "loopback port (default: the first free from 9090)", portArg)
     .option("--headed", "show the browser (default: BROWSER_HEADLESS)")
     .option(ENGINE_FLAG, ENGINE_HELP)
     .option(
@@ -174,7 +175,7 @@ export function registerRecordCommands(
         site: string,
         o: {
           url?: string;
-          port?: string;
+          port?: number;
           headed?: boolean;
           window?: string | true;
           live?: boolean;
@@ -197,11 +198,13 @@ export function registerRecordCommands(
         const recordings = expandHome(settings.recordingsDir);
         const picked = o.port === undefined;
         // No --port: a fresh port, never one with a dead session's journal (that resume is by its port)
-        const port = picked
-          ? await (await import("../share/ports.js")).claimPort({
-              skip: (p) => existsSync(journalFileFor(recordings, site, `port-${p}`)),
-            })
-          : Number(o.port);
+        const port =
+          o.port ??
+          (await (
+            await import("../share/ports.js")
+          ).claimPort({
+            skip: (p) => existsSync(journalFileFor(recordings, site, `port-${p}`)),
+          }));
         if (!picked) refuseClaimed(port, await import("../share/ports.js"));
         const tokenFile = tokenFileFor(port);
         // by memory, not by count: a 16 GB Mac and a 64 GB box each get what they can hold
@@ -373,8 +376,9 @@ export function registerRecordCommands(
     .option(
       "--port <port>",
       "the session's loopback port (default: the task's session, else this Claude session's one session)",
+      portArg,
     )
-    .action(async (json: string, rest: string[], o: { port?: string }) => {
+    .action(async (json: string, rest: string[], o: { port?: number }) => {
       if (json === "finish") {
         const { finishTask } = await import("./task.js");
         return console.log(finishTask(process.env, rest.join(" ")).said);
@@ -382,7 +386,7 @@ export function registerRecordCommands(
       const { tokenFileFor } = await import("../explore/server.js");
       const { minePort } = await import("../explore/stop.js");
       const task = process.env.AUTOBROWSE_TASK_PORT;
-      const port = o.port !== undefined ? Number(o.port) : task ? Number(task) : minePort();
+      const port = o.port !== undefined ? o.port : task ? Number(task) : minePort();
       const tokenFile = tokenFileFor(port);
       if (!existsSync(tokenFile))
         throw new Error(`no explore session on ${port}: autobrowse explore <site> --background`);
@@ -585,7 +589,7 @@ export function registerRecordCommands(
       'an inbox this system reads (autobrowse accounts): the agent may place{secret:"code"} with the code the site emails there',
     )
     .option("--max-steps <n>", "step budget", "25")
-    .option("--port <port>", "loopback port (default: the first free from 9090)")
+    .option("--port <port>", "loopback port (default: the first free from 9090)", portArg)
     .option("--headed", "show the browser (default: BROWSER_HEADLESS)")
     .option(
       "--json <file>",
@@ -616,7 +620,7 @@ export function registerRecordCommands(
           save?: string;
           codes?: string;
           maxSteps: string;
-          port?: string;
+          port?: number;
           headed?: boolean;
           json?: string;
           signIn: boolean;
@@ -647,7 +651,7 @@ export function registerRecordCommands(
           secrets,
           save: o.save ?? slug(goal),
           maxSteps: Number(o.maxSteps),
-          port: o.port === undefined ? undefined : Number(o.port),
+          port: o.port,
           headed: o.headed ?? false,
           signIn: o.signIn,
           desktop: o.os,
@@ -730,7 +734,7 @@ export function registerRecordCommands(
       "the site's signup page has a bot check: open it in your own browser with the password on the clipboard, and wait for the site's first mail",
     )
     .option("--max-steps <n>", "step budget", "40")
-    .option("--port <port>", "loopback port (default: the first free from 9090)")
+    .option("--port <port>", "loopback port (default: the first free from 9090)", portArg)
     .option("--headed", "show the browser (default: BROWSER_HEADLESS)")
     .action(
       async (
@@ -746,7 +750,7 @@ export function registerRecordCommands(
           anyway?: boolean;
           byHand?: boolean;
           maxSteps: string;
-          port?: string;
+          port?: number;
           headed?: boolean;
         },
       ) => {
@@ -881,7 +885,7 @@ export function registerRecordCommands(
           save: `signup-${site}`,
           signIn: false,
           maxSteps: Number(o.maxSteps),
-          port: o.port === undefined ? undefined : Number(o.port),
+          port: o.port,
           headed: o.headed ?? false,
         });
         if (achieved) {
@@ -1009,13 +1013,13 @@ export function registerRecordCommands(
     )
     .option("--input <k=v...>", "named values the goal may use")
     .option("--max-steps <n>", "step budget", "25")
-    .option("--port <port>", "loopback port (default: the first free from 9090)")
+    .option("--port <port>", "loopback port (default: the first free from 9090)", portArg)
     .option("--headed", "show the browser (default: BROWSER_HEADLESS)")
     .action(
       async (
         failure: string,
         goal: string | undefined,
-        o: { input?: string[]; maxSteps: string; port?: string; headed?: boolean },
+        o: { input?: string[]; maxSteps: string; port?: number; headed?: boolean },
       ) => {
         const { readFailure, repairGoal, repairName } = await import("../agent/repair.js");
         const record = readFailure(failure);
@@ -1027,7 +1031,7 @@ export function registerRecordCommands(
           inputs: parseInputs(o.input),
           save: repairName(record),
           maxSteps: Number(o.maxSteps),
-          port: o.port === undefined ? undefined : Number(o.port),
+          port: o.port,
           headed: o.headed ?? false,
         });
       },

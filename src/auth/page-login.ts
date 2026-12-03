@@ -7,6 +7,7 @@
  */
 import type { Credential } from "credvault";
 import type { FlowPage } from "../browser/flow-api.js";
+import { type PageResult, pageCall } from "../browser/page-world.js";
 import { isNameField, isPasswordField } from "../explore/sign-in-keep.js";
 import {
   LoginFailed,
@@ -17,52 +18,10 @@ import {
 } from "./login.js";
 
 /** One visible input on the page, as the field words read it. */
-export interface PageField {
-  i: number;
-  name: string | null;
-  placeholder: string | null;
-  id: string | null;
-  inputType: string;
-  autocomplete: string;
-  /** Index of its form on the page; -1 outside one. */
-  form: number;
-}
+export type PageField = PageResult<"signin.fields">[number];
 
 const MARK = "data-ab-signin";
 const at = (i: number | string) => ({ css: `[${MARK}="${i}"]` });
-
-/** Marks each visible, editable input of the main frame by index; returns their words. */
-const FIELDS_JS = `(() => {
-  const M = ${JSON.stringify(MARK)};
-  for (const e of document.querySelectorAll('[' + M + ']')) e.removeAttribute(M);
-  const shown = (e) => {
-    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
-  };
-  const forms = [...document.forms];
-  const out = [];
-  for (const e of document.querySelectorAll('input')) {
-    if (e.disabled || e.readOnly || ['hidden','submit','button','checkbox','radio','file','image','reset'].includes(e.type) || !shown(e)) continue;
-    const i = out.length;
-    e.setAttribute(M, String(i));
-    out.push({ i, name: e.name || null, placeholder: e.placeholder || null, id: e.id || null,
-      inputType: e.type, autocomplete: (e.getAttribute('autocomplete') || '').toLowerCase(),
-      form: e.form ? forms.indexOf(e.form) : -1 });
-  }
-  return out;
-})()`;
-
-/** Marks the submit control of field `i`'s form (`${MARK}="submit"`); false: none shows. */
-const SUBMIT_JS = (i: number) => `(() => {
-  const M = ${JSON.stringify(MARK)};
-  const f = document.querySelector('[' + M + '="${i}"]')?.form;
-  if (!f) return false;
-  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-  const b = [...f.querySelectorAll('button[type=submit],input[type=submit],button:not([type])')].find(shown);
-  if (!b) return false;
-  b.setAttribute(M, 'submit');
-  return true;
-})()`;
 
 const ac = (f: PageField) => f.autocomplete.split(/\s+/);
 const CODE_AC = "one-time-code";
@@ -103,11 +62,11 @@ export function signInFields(
 const SIGN_IN_URL = /log[-_]?in|sign[-_]?in|signon|auth|session|account/i;
 
 async function fieldsOf(fp: FlowPage): Promise<PageField[]> {
-  return fp.page.evaluate<PageField[]>(FIELDS_JS).catch(() => []);
+  return pageCall(fp.page, "signin.fields", MARK).catch(() => []);
 }
 
 async function submit(fp: FlowPage, from: PageField, goal: string): Promise<void> {
-  if (await fp.page.evaluate<boolean>(SUBMIT_JS(from.i)).catch(() => false))
+  if (await pageCall(fp.page, "signin.markSubmit", { mark: MARK, i: from.i }).catch(() => false))
     await fp.act({ kind: "click" }, at("submit"), { goal });
   else await fp.act({ kind: "press", key: "Enter" }, at(from.i), { goal });
 }
