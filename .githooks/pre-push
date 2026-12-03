@@ -4,6 +4,9 @@
 # Biome sees only the files this push changes, as wren's hook does: a peer's unfinished file
 # elsewhere in the shared checkout never blocks it (12-02). pre-commit checks each commit first.
 set -e
+# Architecture record: name cards whose covered code changed. Warns, never blocks (owner, 12-03).
+R="$HOME/Documents/wren_automation/canon/topics/architecture-record/checks/record.mjs"
+[ -f "$R" ] && [ -d decisions ] && node "$R" . --stale </dev/null >&2 || true
 zero=0000000000000000000000000000000000000000
 base= head=
 while read -r _ lsha _ rsha; do
