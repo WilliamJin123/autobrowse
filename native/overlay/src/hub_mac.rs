@@ -40,7 +40,29 @@ use wry::{WebView, WebViewBuilder};
 
 const VERSION: u64 = 1;
 /// the bundle's stamp (Contents/Resources/stamp): `autobrowse hub` spots a hub from an older build
-static BUILD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// (a page-only Update swaps it in place)
+static BUILD: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+/// the hub page the `abhub` scheme serves; a page-only Update swaps it
+static HUB_HTML: std::sync::RwLock<Vec<u8>> = std::sync::RwLock::new(Vec::new());
+/// a sum of this binary's file at start: the bundle's binary unchanged means Update only reloads the page
+static EXE_SUM: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+
+fn hub_build() -> String {
+    BUILD.read().map(|b| b.clone()).unwrap_or_default()
+}
+
+fn hub_html() -> Vec<u8> {
+    HUB_HTML.read().map(|h| h.clone()).unwrap_or_default()
+}
+
+/// The sum of a file's bytes; None when unreadable.
+fn file_sum(p: &std::path::Path) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let bytes = std::fs::read(p).ok()?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    Some(h.finish())
+}
 /// the bundle's hub.html: its folder holds the stamp a newer run installs (`Hub::update`)
 static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// For `hello` (the socket thread): the hub is on screen, and how many sessions a person may work in
@@ -598,28 +620,38 @@ impl Hub {
     /// A run of a newer build installed it in the bundle (live-hub.ts `renewStale`, `openHub`): only a
     /// build the bundle's stamp now holds, never this hub's own.
     fn offer_update(&mut self, build: &str) {
-        let own = BUILD.get().map_or("", String::as_str);
+        let own = hub_build();
         let staged = PAGE
             .get()
             .and_then(|p| std::path::Path::new(p).parent().map(|d| d.join("stamp")))
             .and_then(|f| std::fs::read_to_string(f).ok())
             .map(|b| b.trim().to_string())
             .unwrap_or_default();
-        if build.is_empty() || build == own || staged != build || self.update.as_deref() == Some(build) {
+        if build.is_empty()
+            || build == own.as_str()
+            || staged != build
+            || self.update.as_deref() == Some(build)
+        {
             return;
         }
         self.update = Some(build.to_string());
         self.page(json!({"t": "update", "build": build}));
     }
 
-    /// The person's Update: a successor from the bundle waits for the lock and comes front; runs rejoin it.
+    /// The person's Update. The bundle's binary unchanged (most builds: a page): the pages reload in
+    /// this window, sessions stay linked. Else a successor from the bundle waits for the lock and comes
+    /// front; runs rejoin it.
     fn relaunch(&mut self) {
+        if self.reload_pages() {
+            return;
+        }
         let (Ok(exe), Some(page)) = (std::env::current_exe(), PAGE.get()) else {
             return;
         };
-        let dir = std::path::Path::new(&self.sock)
-            .parent()
-            .map_or_else(|| std::path::PathBuf::from("/"), std::path::Path::to_path_buf);
+        let dir = std::path::Path::new(&self.sock).parent().map_or_else(
+            || std::path::PathBuf::from("/"),
+            std::path::Path::to_path_buf,
+        );
         let spawned = std::process::Command::new(exe)
             .args(["hub", &self.sock, page, "open", "relaunch"])
             .current_dir(dir)
@@ -632,6 +664,40 @@ impl Hub {
             Ok(_) => std::process::exit(0),
             Err(e) => self.page(json!({"t": "update-failed", "error": e.to_string()})),
         }
+    }
+
+    /// The new pages in place, when this binary is the bundle's; false: a relaunch must take it.
+    fn reload_pages(&mut self) -> bool {
+        let Some(page) = PAGE.get().map(std::path::PathBuf::from) else {
+            return false;
+        };
+        let exe = page
+            .parent()
+            .and_then(std::path::Path::parent)
+            .map(|c| c.join("MacOS").join(env!("CARGO_PKG_NAME")));
+        let same = matches!((exe.and_then(|e| file_sum(&e)), EXE_SUM.get()), (Some(a), Some(b)) if a == *b);
+        if !same {
+            return false;
+        }
+        let (Ok(html), Ok(toast)) = (
+            std::fs::read(&page),
+            std::fs::read_to_string(page.with_file_name("toast.html")),
+        ) else {
+            return false;
+        };
+        let stamp = std::fs::read_to_string(page.with_file_name("stamp")).unwrap_or_default();
+        if let Ok(mut w) = HUB_HTML.write() {
+            *w = html;
+        }
+        if let Ok(mut w) = BUILD.write() {
+            *w = stamp.trim().to_string();
+        }
+        self.toast_page = toast;
+        self.update = None;
+        // the page says `ready` again and gets the whole list
+        self.ready = false;
+        let _ = self.web.load_url("abhub://localhost/");
+        true
     }
 
     /// Only on the person's ask (toast Open, Dock click, a session's `front`): never on a page event.
@@ -1369,7 +1435,7 @@ fn serve(listener: UnixListener) {
             let Ok(mut stream) = stream else { continue };
             n += 1;
             let conn = n;
-            let build = BUILD.get().map_or("", String::as_str);
+            let build = hub_build();
             let hello = json!({
                 "t": "hello", "v": VERSION, "pid": std::process::id(), "build": build,
                 "on": ON.load(std::sync::atomic::Ordering::Relaxed),
@@ -1444,8 +1510,9 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
     if let Some(b) = std::path::Path::new(&page_path)
         .parent()
         .and_then(|d| std::fs::read_to_string(d.join("stamp")).ok())
+        && let Ok(mut w) = BUILD.write()
     {
-        let _ = BUILD.set(b.trim().to_string());
+        *w = b.trim().to_string();
     }
     // one hub per user: the lock lives as long as this process
     let lock = match std::fs::File::options()
@@ -1485,10 +1552,16 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
         }
     };
     let _ = std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600));
+    if let Some(sum) = std::env::current_exe().ok().and_then(|e| file_sum(&e)) {
+        let _ = EXE_SUM.set(sum);
+    }
     let hub_page = std::fs::read(&page_path).unwrap_or_else(|e| {
         eprintln!("the hub page: {e}");
         std::process::exit(1)
     });
+    if let Ok(mut w) = HUB_HTML.write() {
+        *w = hub_page;
+    }
     let toast_path = std::path::Path::new(&page_path).with_file_name("toast.html");
     let toast_page = std::fs::read_to_string(&toast_path).unwrap_or_default();
 
@@ -1540,7 +1613,7 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
                     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; \
                      img-src data:; frame-src http://127.0.0.1:*",
                 )
-                .body(hub_page.clone().into())
+                .body(hub_html().into())
                 .unwrap_or_default()
         })
         .with_ipc_handler(|req| {
