@@ -182,22 +182,79 @@ export const xThread = defineFlow<{ id: string; max?: number }, Captured>({
     }),
 });
 
+export interface People extends Captured {
+  username: string;
+  list: "followers" | "following";
+  /** False: no such account (`UserByScreenName` answered with no user). */
+  found: boolean;
+  /** The account hides its lists from this viewer: no list call. */
+  protected?: true;
+}
+
+type GraphAnswer = { url(): string; status(): number; json(): Promise<unknown> };
+
+/** `UserByScreenName`'s user for `name`; null: the answer has no such user; undefined: no clean answer. */
+async function profileAnswer(
+  r: GraphAnswer,
+  name: string,
+): Promise<Record<string, unknown> | null | undefined> {
+  if (!/\/graphql\/[^/]+\/UserByScreenName\b/.test(r.url()) || r.status() !== 200) return undefined;
+  const b = (await r.json().catch(() => undefined)) as
+    | { data?: unknown; errors?: unknown }
+    | undefined;
+  // an error answer says nothing about the account
+  if (!b || typeof b !== "object" || !b.data || b.errors) return undefined;
+  return userNamed([b], name);
+}
+
+const isProtected = (u: Record<string, unknown>): boolean => {
+  const { privacy, legacy } = u as {
+    privacy?: { protected?: unknown };
+    legacy?: { protected?: unknown };
+  };
+  return privacy?.protected === true || legacy?.protected === true;
+};
+
 /** An account's followers or follows (`Followers`, `Following`). */
 export const xPeople = defineFlow<
   { username: string; list?: "followers" | "following"; max?: number },
-  Captured
+  People
 >({
   site: "x",
   name: "people",
   strategies: ["intercept"],
-  run: (fp, { username, list, max }) => {
+  async run(fp, { username, list, max }) {
     const which = list ?? "followers";
-    return read(fp, {
-      url: `${WEB}/${handle(username)}/${which}`,
-      ops: [which === "followers" ? "Followers" : "Following"],
-      kind: "user",
-      max: capOf(max, 100, 1000),
-    });
+    const name = username.replace(/^@/, "");
+    const base = { username: name, list: which };
+    // the profile answer tells a missing or protected account from a missed list
+    let profile: Record<string, unknown> | null | undefined;
+    const onProfile = (r: GraphAnswer) => {
+      void profileAnswer(r, name).then((p) => {
+        if (p !== undefined) profile = p;
+      });
+    };
+    fp.page.on("response", onProfile);
+    try {
+      const c = await captureOps(fp, {
+        url: `${WEB}/${handle(name)}/${which}`,
+        ops: [which === "followers" ? "Followers" : "Following"],
+        kind: "user",
+        max: capOf(max, 100, 1000),
+        // an answer with no users is an empty list, not a page from memory
+        emptyOk: true,
+      });
+      if (c === "signed_out") return signedOut(fp);
+      return { ...base, found: true, items: c.items, calls: c.calls };
+    } catch (e) {
+      if (!(e instanceof RungBroke)) throw e;
+      if (profile === null) return { ...base, found: false, items: [], calls: 0 };
+      if (profile && isProtected(profile))
+        return { ...base, found: true, protected: true, items: [], calls: 0 };
+      throw e;
+    } finally {
+      fp.page.off("response", onProfile);
+    }
   },
 });
 

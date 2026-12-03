@@ -359,7 +359,7 @@ export const x: SiteApi = {
       path: "/web/{username}/people",
       standing: { waits: "x-paid-reads" },
       summary:
-        "An account's followers (`list=following`: its follows), each user whole (`user_results.result`): `{ items, calls }` (`max`, default 100). Reads only",
+        "An account's followers (`list=following`: its follows), each user whole (`user_results.result`): `{ username, list, found, protected?, items, calls }` (`max`, default 100). `found:false`: no such account; `protected`: its lists are hidden; empty `items` with `found` is an empty list. Reads only",
       request: z.object({
         username: z.string().regex(/^@?\w{1,15}$/, "an X handle"),
         list: z.enum(["followers", "following"]).default("followers"),
