@@ -19,7 +19,7 @@ A sign-in reused by every site that shows its button: `IdentityProvider` in `src
 
 - `PROVIDERS`, `IdentityProvider { site, host, buttons, signIn }`, `registerProvider`, `providerOf` — `src/auth/providers.ts`
 - Google, GitHub, Microsoft: `src/auth/{google,github,microsoft}.ts` register only; `walkInPlace` (`src/auth/providers.ts`) runs the repo walk (`src/walks/logins/{google,github,microsoft}.ts`) in place on the page the button opened. `signInToGoogle` is that walk for a direct caller
-- Google's walk: second step by the kit's `WAY_RANK` (`src/auth/sign-in-kit.ts`): password → TOTP → mailed code (recovery address, matched by `{mailDomain}`) → SMS → passkey → Tap Yes; a passkey page shown first goes to the list once while a better way is open (WA-1543); its apps (gmail, drive, calendar, docs, sheets, google-admin) come from `WALK_APPS.google` in `src/auth/sites.ts`
+- Google's walk: second step by the kit's `WAY_RANK` (`src/auth/sign-in-kit.ts`): password → TOTP → SMS → passkey → Tap Yes (a mailed code ranks above SMS in the kit; Google's is not mapped yet); a passkey page shown first goes to the list once while a better way is open (WA-1543); its apps (gmail, drive, calendar, docs, sheets, google-admin) come from `WALK_APPS.google` in `src/auth/sites.ts`
 
 ## Connected to
 

@@ -147,3 +147,14 @@ describe("commands and failure kinds (Q1, Q5)", () => {
     expect(missCause(e)).toBe("ambiguous");
   });
 });
+
+describe("hints: an unknown key is refused, never dropped (WA-1543)", () => {
+  it("names the keys hints take", () => {
+    const r = commandSchema.safeParse({ cmd: "click", hints: { label: "Name" } });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toMatch(/hints take tag, role, name/);
+    expect(
+      commandSchema.safeParse({ cmd: "click", hints: { role: "button", name: "Go" } }).success,
+    ).toBe(true);
+  });
+});

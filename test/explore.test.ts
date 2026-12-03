@@ -601,6 +601,16 @@ describe("explore mode", () => {
     expect((await send({ cmd: "type", text: "x" })).body).toMatchObject({ journaled: false });
   }, 60_000);
 
+  it("reload loads the page again and journals nothing (WA-1543)", async () => {
+    await send({ cmd: "open", url: PAGE });
+    const count = async () =>
+      ((await send({ cmd: "journal" })).body as { actions: unknown[] }).actions.length;
+    const before = await count();
+    const r = (await send({ cmd: "reload" })).body as { url: string };
+    expect(r.url.startsWith("data:text/html")).toBe(true);
+    expect(await count()).toBe(before);
+  });
+
   it("marks: numbers the controls in view, acts on one by its hints, and redraws when stale", async () => {
     const rows = `data:text/html,${encodeURIComponent(
       `<div>Row A <button onclick="document.title='a'">Save</button></div><div>Row B <button onclick="document.title='b'"><span>Save</span></button></div><div onclick="document.title='card'" style="cursor:pointer">Open card</div><button style="display:none">Hidden</button>`,

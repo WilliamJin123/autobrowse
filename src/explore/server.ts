@@ -2141,6 +2141,19 @@ async function serve(
       get page() {
         return fp.page;
       },
+      // An agent at the console is the person here: the flow answers at once with why, no
+      // silent 5-minute hold for a hand in the window (12-03: it looked like a hang)
+      ...(opts.driver === "person"
+        ? {}
+        : {
+            person: async (reason: string) => {
+              const err = new NeedsHuman(
+                `${flow.site}: ${reason} (at ${fp.page.url().replace(/\?.*/, "")})`,
+              );
+              err.person = true;
+              throw err;
+            },
+          }),
       open: (url, o) =>
         step({ cmd: "open", goal: `open ${url}`, url }, async () => {
           await fp.open(url, o);

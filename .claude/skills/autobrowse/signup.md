@@ -37,7 +37,7 @@ gives it (flags go after the port in `start.sh`):
 | `email`, `password`, `phone` (E.164), `phoneLocal` (no country code), `code` | `--signup <address>` |
 | `code` (newest code that inbox got) | `--codes <inbox>` |
 | `password` | `--new-password <address>` |
-| `<site>.username`, `.password`, `.code`, `.phone`, `.phoneLocal` | none: any stored login, looked up when placed (one stored mid-session works at once); only on that site's hosts |
+| `<site>.username`, `.password`, `.code`, `.phone`, `.phoneLocal` | none: any stored login, looked up when placed (one stored mid-session works at once), only where the host's registrable name is the site's (x.com for `x`). `--login <site>` also allows hosts that contain the name (signin.aws.amazon.com) |
 | `card.number`, `.exp`, `.expMonth`, `.expYear`, `.cvc`, `.name`, `.postal` (`card@<label>.…`) | none: payment-gated |
 | `card.code` (`card@<label>.code`) | none: the bank's 3-D Secure text, from the paired phone's Messages. Only after a `place card.*` this session, inside the payment yes (or a live `spend --grant`), within 10 min of the card. Any host or frame |
 | `profile.taxId`, `.name`, `.firstName`, `.lastName`, `.birthday`, `.gender`, `.email`, `.phone`, `.phoneLocal`, `.address1` … `.countryName` (`profile@<id>.…` picks one) | none: the Mac's wallet profiles; any host |

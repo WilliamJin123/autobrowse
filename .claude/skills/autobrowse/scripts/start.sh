@@ -5,6 +5,9 @@
 # The token lands in $TMPDIR/autobrowse/explore-<port>.token (owner-only); cmd.sh reads it, nothing prints it.
 set -euo pipefail
 SITE=${1:?site}; URL=${2:-}; PORT=${3:-}
+# a flag where the port goes (start.sh x <url> --headed): no port, the flags start there
+if [[ $PORT == --* ]]; then set -- "$1" "$2" "" "${@:3}"; PORT=""; fi
+[[ -z $PORT || $PORT =~ ^[0-9]+$ ]] || { echo "port must be a number or \"\": $PORT"; exit 1; }
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 DIR=${TMPDIR:-/tmp}/autobrowse; mkdir -p "$DIR"; chmod 700 "$DIR"
 NAMED=1
@@ -43,7 +46,7 @@ else ARGS=(explore "$SITE" --port "$PORT"); [ -n "$URL" ] && ARGS+=(--url "$URL"
 # Tight memory is a warning, not a stop: the CLI wrote it to the log (a block that a blank line ends).
 warned() { sed -n '/^warning: /,/^$/p' "$LOG" | sed '/^$/d'; }
 for _ in $(seq 1 120); do
-  [ -f "$TOKEN" ] && { warned; echo "port $PORT"; echo "log $LOG"; echo "when done: autobrowse stop $PORT achieved|failed \"why\""; exit 0; }
+  [ -f "$TOKEN" ] && { warned; echo "port $PORT"; echo "log $LOG"; echo "first: {\"cmd\":\"memory\"} (this site's calls, fields and notes from earlier sessions)"; echo "when done: autobrowse stop $PORT achieved|failed \"why\""; exit 0; }
   if ! pgrep -qf "$WHO"; then sleep 1; [ -f "$TOKEN" ] && { warned; echo "port $PORT"; exit 0; }; echo "${ARGS[0]} exited; log:"; sed 's/[A-Za-z0-9_-]\{30,\}/<tok>/g' "$LOG" | tail -20; exit 1; fi
   sleep 1
 done

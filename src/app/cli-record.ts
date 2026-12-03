@@ -152,7 +152,7 @@ export function registerRecordCommands(
     )
     .option(
       "--login <sites>",
-      'not needed any more: every stored login is placeable, looked up when placed (place{secret:"instagram.password"}, also .username, .code, .phone, .phoneLocal, .<detail>), only on that site\'s hosts',
+      'optional: any stored login is placeable without it (place{secret:"instagram.password"}, also .username, .code, .phone, .phoneLocal, .<detail>), only on hosts whose registrable name is the site\'s; naming it here also allows hosts that merely contain the name (signin.aws.amazon.com for aws)',
     )
     .option(
       "--files <sets>",
@@ -229,7 +229,7 @@ export function registerRecordCommands(
           idleMinutes: o.hold ? 0 : Number(o.idle),
           owner: claudeOwner(),
           signIn: !o.signup,
-          ...(await withLogins(await exploreSecrets(site, o))),
+          ...(await withLogins(await exploreSecrets(site, o), o.login, site)),
           ...(o.files ? { fileSets: listOf(o.files) } : {}),
           ...(o.lookOnly ? { lookOnly: true } : {}),
           ...(restored ? { tabs: restored.tabs.filter((_, i) => i !== restored.active) } : {}),
@@ -398,7 +398,7 @@ export function registerRecordCommands(
 
   registerTaskCommand(program, settings, {
     open: async (site, port, extra) => (await opener({ live: true }))(site, port, extra),
-    secrets: async (site, o) => withLogins(await exploreSecrets(site, o)),
+    secrets: async (site, o) => withLogins(await exploreSecrets(site, o), undefined, site),
   });
 
   program
@@ -497,21 +497,33 @@ export function registerRecordCommands(
   };
 
   /**
-   * `exploreSecrets` plus every stored login, each held to its own hosts: looked up when
-   * placed, so one stored mid-session needs no restart. `--login` names stay accepted.
+   * `exploreSecrets` plus stored logins, each held to its own hosts: the session's site and
+   * `--login` names by name, every other one looked up when placed (no restart) and held to
+   * its registrable name.
    */
-  const withLogins = async (base: {
-    secrets?: SecretValues;
-    secretHosts?: (host: string) => boolean;
-  }): Promise<{
+  const withLogins = async (
+    base: { secrets?: SecretValues; secretHosts?: (host: string) => boolean },
+    login?: string,
+    /** The session's own site: its details (`costco.memberNumber`) need no `--login`. */
+    own?: string,
+  ): Promise<{
     secrets?: SecretValues;
     secretHosts?: (host: string, secret: string) => boolean;
   }> => {
+    const sites = [
+      ...new Set([
+        ...(own ? [own] : []),
+        ...(login ?? "")
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ]),
+    ];
     const { loginSecrets } = await import("../auth/signup.js");
     const { codesFor, credentialsFor, gmailFor, ourPhone } = await import("./services.js");
     const l = loginSecrets(
       credentialsFor(settings),
-      "any",
+      sites,
       {
         ...(base.secrets ? { secrets: base.secrets } : {}),
         ...(base.secretHosts ? { hosts: base.secretHosts } : {}),
@@ -519,6 +531,7 @@ export function registerRecordCommands(
       {
         codes: { source: codesFor(settings, gmailFor(settings)), since: new Date() },
         phone: ourPhone(settings),
+        others: true,
       },
     );
     return { secrets: l.secrets, secretHosts: l.hosts };

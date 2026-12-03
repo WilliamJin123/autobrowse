@@ -22,6 +22,9 @@ const PAGES: Record<string, string> = {
   "/list": `<title>t</title><div role=link onclick="document.title='passkey'">Use your passkey</div><div role=link onclick="document.title='password'">Enter your password</div>`,
   // Google's passkey page shown before the list: Try another way is a button around a span
   "/pk": `<title>t</title><h1>Use your passkey to confirm it's really you</h1><button onclick="document.title='list'"><span>Try another way</span></button><button>Continue</button>`,
+  // a passkey page that answers on load (12-03): gone before Try another way can be clicked
+  "/pk-auto": `<title>t</title><script>location.replace('/signed-in')</script><button disabled style="display:none"><span>Try another way</span></button>`,
+  "/signed-in": `<title>signed in</title><h1>Account</h1>`,
   "/swapped": `<title>t</title>${WIGGLE}<div id=v><a class=w href="#" onclick="document.title='totp';return false">Get a code from the authenticator app</a></div><script>setTimeout(()=>{v.innerHTML='<h1>Check your phone</h1>'},2000)</script>`,
 };
 
@@ -163,4 +166,13 @@ describe("the way order (WA-1543): the password before our passkey", () => {
     expect(st.passkeyPassed).toBe(true);
     expect(st.passkeyTried).toBe(false);
   }, 40_000);
+
+  it("a passkey page our key answers on load: no failure, the walk reads on", async () => {
+    const st = signInState("google");
+    const pk = { start: { css: 'button:has-text("Continue")' }, leaves: /\/pk/, other: OTHER };
+    const { title } = await on("/pk-auto", (ctx) => tryPasskey(st, ctx, pk));
+    expect(title).toBe("signed in");
+    expect(st.submitted).toBe(true);
+    expect(st.passkeyTried).toBe(true);
+  }, 60_000);
 });

@@ -219,21 +219,18 @@ export const askPerson = (st: SignInState, ctx: SignInContext, why: string): Pro
 /** The credential's values a login walk's hints may name (`SIGN_IN_VARS`); absent: none. */
 export function signInVars(ctx: SignInContext): Record<string, string> {
   const phone = phoneOf(ctx);
-  // a masked address keeps its domain: "ji•••@gmail.com"
-  const mailDomain = ctx.inbox("email")?.split("@")[1];
   return {
     username: ctx.cred.username,
     address: addressOf(ctx.cred),
     ...(phone ? { phoneTail: phone.replace(/\D/g, "").slice(-2) } : {}),
-    ...(mailDomain ? { mailDomain } : {}),
   };
 }
 
-const VAR = /\{(username|address|phoneTail|mailDomain)\}/g;
+const VAR = /\{(username|address|phoneTail)\}/g;
 const escRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /**
- * Hints with `{username}`, `{address}`, `{phoneTail}` and `{mailDomain}` filled in: escaped inside a
+ * Hints with `{username}`, `{address}` and `{phoneTail}` filled in: escaped inside a
  * `/regex/` or a css string. A value it names that is absent: null, a hint that never matches.
  */
 export function fillVars(h: Hints, vars: Readonly<Record<string, string>>): Hints | null {
@@ -482,7 +479,15 @@ export async function tryPasskey(
   // a better way open (the password, a code): to the list once; a list that offers none sends us back
   if (o.other && !st.passkeyPassed && betterThanPasskey(st, ctx)) {
     st.passkeyPassed = true;
-    return click(fp, o.other, "another way");
+    try {
+      return await click(fp, o.other, "another way");
+    } catch (err) {
+      // a page that asks on load: our key answered before the click (Google, 12-03); the walk reads on
+      if (await fp.has(o.other, 0)) throw err;
+      st.passkeyTried = true;
+      st.submitted = true;
+      return;
+    }
   }
   if (!o.leaves) {
     st.submitted = true;

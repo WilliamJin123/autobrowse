@@ -134,14 +134,19 @@ export function signupSecrets(o: SignupSecretsOptions): SecretValues {
  */
 export function loginSecrets(
   store: CredentialStore,
-  /** `"any"`: every stored login, looked up when placed (one stored mid-session too). */
-  sites: readonly string[] | "any",
+  /** Named logins: placed on hosts that carry the site's name. */
+  sites: readonly string[],
   rest?: { secrets?: SecretValues; hosts?: (host: string) => boolean },
   o: {
     codes?: { source: CodeSource; since: Date };
     phone?: string | null;
     /** Where an authenticator code comes from (tests pass a fixed clock). */
     totp?: CodeSource;
+    /**
+     * Every other stored login too, looked up when placed (one stored mid-session works at
+     * once); held to hosts whose registrable name is the site's (`hostNamed`), never a substring.
+     */
+    others?: boolean;
   } = {},
 ): { secrets: SecretValues; hosts: (host: string, secret: string) => boolean } {
   const { codes, phone } = o;
@@ -154,8 +159,9 @@ export function loginSecrets(
       name.slice(0, name.lastIndexOf(".")),
       name.slice(name.lastIndexOf(".") + 1),
     ];
-    const named = sites === "any" ? LOGIN_NAME.test(site) : sites.includes(site);
-    return named && (fields.includes(field) || DETAIL_NAME.test(field)) ? { site, field } : null;
+    const named = sites.includes(site);
+    if (!named && !(o.others && LOGIN_NAME.test(site))) return null;
+    return fields.includes(field) || DETAIL_NAME.test(field) ? { site, field, named } : null;
   };
   return {
     secrets: async (name) => {
@@ -165,7 +171,7 @@ export function loginSecrets(
       if (hit.field === "phoneLocal") return phone ? localPhone(phone) : null;
       const cred = await store.get(hit.site);
       // a name no login is stored under: not this store's
-      if (!cred && sites === "any") return (await rest?.secrets?.(name)) ?? null;
+      if (!cred && !hit.named) return (await rest?.secrets?.(name)) ?? null;
       if (!fields.includes(hit.field)) {
         const value = cred?.details?.[hit.field];
         if (!value)
@@ -196,10 +202,11 @@ export function loginSecrets(
     },
     hosts: (host, secret) => {
       const hit = own(secret);
-      if (hit && !fields.includes(hit.field)) return signupHosts(hit.site)(host); // a detail: the site's own hosts only
-      if (hit)
+      const ofSite = hit ? (hit.named ? signupHosts(hit.site) : loginHosts(hit.site)) : null;
+      if (hit && ofSite && !fields.includes(hit.field)) return ofSite(host); // a detail: the site's own hosts only
+      if (hit && ofSite)
         return (
-          signupHosts(hit.site)(host) ||
+          ofSite(host) ||
           orgHost(host, domains.get(hit.site)) ||
           (hit.field === "code" && SECOND_FACTOR_HOSTS.test(host))
         );
@@ -215,6 +222,13 @@ export function loginSecrets(
 function orgHost(host: string, domain: string | undefined): boolean {
   const h = host.toLowerCase();
   return !!domain && (h === domain || h.endsWith(`.${domain}`));
+}
+
+/** Where a login no one named may be placed: the site's registrable name, or its listed extra hosts. */
+function loginHosts(site: string): (host: string) => boolean {
+  const word = (site.split("@")[0] ?? site).toLowerCase();
+  const also = SIGNUP_ALSO_HOSTS[word] ?? [];
+  return (host) => hostNamed(host, word) || also.some((d) => hostUnder(host, d));
 }
 
 /**

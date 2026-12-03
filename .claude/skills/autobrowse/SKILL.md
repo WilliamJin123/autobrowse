@@ -49,7 +49,7 @@ A long worker call you need later, not now: start it as a job, do other work, co
   store) are details on its credential: `autobrowse creds detail <site>` lists
   them, `place{secret:"<site>.<name>"}` types one on that site's pages.
 - Sign in to a site: `{"cmd":"flow","name":"<site>-login"}` in explore (explore.md). Any
-  stored login is placeable by name (`place{secret:"instagram.password"}`), on its own site's hosts, no flag or restart.
+  stored login is placeable by name (`place{secret:"instagram.password"}`) on its site's own domain, no restart; `--login <site>` for a host that only contains the name.
 - Money is William's call. A billing field, a button that spends, or an API
   route that `spends` waits for his yes at the payment gate. A no
   (`{"gate":"payment"}`, exit 1) ends the task: say what was refused. Never

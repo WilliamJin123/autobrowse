@@ -6,7 +6,7 @@
  * second steps, a consent, a Workspace account's terms.
  *
  * Second step: the kit's order (`WAY_RANK`): the password, the authenticator
- * code, a mailed code, a text to our phone (matched by its last two digits),
+ * code, a text to our phone (matched by its last two digits),
  * our passkey, a person's Yes on their phone. A passkey page shown first is
  * passed for the list while a better way is open.
  */
@@ -42,7 +42,6 @@ const OTHER_WAY = {
 const SMS_TAIL = {
   css: `${choice("verification code at").css}:has-text("••{phoneTail}")`,
 };
-const MAIL_TO = { css: `${choice("verification code at").css}:has-text("@{mailDomain}")` };
 const SMS = {
   field: CODE,
   submit: NEXT,
@@ -221,8 +220,7 @@ export default {
             { way: "password", choice: choice("Enter your password") },
             { way: "passkey", choice: choice("Use your passkey") },
             { way: "totp", choice: choice("authenticator app") },
-            // the recovery address, masked ("Get a verification code at ji•••@gmail.com"): ours by its domain
-            { way: "email", choice: MAIL_TO, field: CODE, submit: NEXT, hint: "google" },
+            // a mailed code to the recovery address: not mapped yet (no account here offers one), so not listed
             { way: "sms", choice: SMS_TAIL, ...SMS },
             // a Workspace user on a new browser: one phone step and no digits (mapped 2026-09-25)
             { way: "sms", choice: choice("verification code sent to your phone"), ...SMS },

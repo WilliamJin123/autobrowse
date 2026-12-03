@@ -3,28 +3,34 @@ import { z } from "zod";
 import { desktopActSchema } from "../desktop/types.js";
 import type { LocatorHints } from "../recorder/types.js";
 
-const hintsSchema = z.object({
-  tag: z.string().nullable().optional(),
-  role: z.string().nullable().optional(),
-  name: z.string().nullable().optional(),
-  text: z.string().nullable().optional(),
-  placeholder: z.string().nullable().optional(),
-  id: z.string().nullable().optional(),
-  testId: z.string().nullable().optional(),
-  href: z.string().nullable().optional(),
-  inputType: z.string().nullable().optional(),
-  css: z.string().nullable().optional(),
-  nth: z.number().int().nonnegative().nullable().optional(),
-  /** Inside an iframe: its selector chain from the page, as `aria` names it. */
-  frame: z.string().nullable().optional(),
-  /** A number from the last `marks` picture, in place of the rest: the act journals its hints. */
-  mark: z.number().int().positive().optional(),
-  /** A ref from the last `aria` (`e12`, `f1e3` in a frame), in place of the rest: the act journals its hints. */
-  ref: z
-    .string()
-    .regex(/^(?:f\d+)?e\d+$/)
-    .optional(),
-});
+/** An unknown key is refused, never dropped: a `label` hint once matched nothing, silently (12-03). */
+const HINT_KEYS =
+  "tag, role, name, text, placeholder, id, testId, href, inputType, css, nth, frame, mark, ref";
+const hintsSchema = z.strictObject(
+  {
+    tag: z.string().nullable().optional(),
+    role: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
+    text: z.string().nullable().optional(),
+    placeholder: z.string().nullable().optional(),
+    id: z.string().nullable().optional(),
+    testId: z.string().nullable().optional(),
+    href: z.string().nullable().optional(),
+    inputType: z.string().nullable().optional(),
+    css: z.string().nullable().optional(),
+    nth: z.number().int().nonnegative().nullable().optional(),
+    /** Inside an iframe: its selector chain from the page, as `aria` names it. */
+    frame: z.string().nullable().optional(),
+    /** A number from the last `marks` picture, in place of the rest: the act journals its hints. */
+    mark: z.number().int().positive().optional(),
+    /** A ref from the last `aria` (`e12`, `f1e3` in a frame), in place of the rest: the act journals its hints. */
+    ref: z
+      .string()
+      .regex(/^(?:f\d+)?e\d+$/)
+      .optional(),
+  },
+  { error: (i) => (i.code === "unrecognized_keys" ? `hints take ${HINT_KEYS}` : undefined) },
+);
 
 /** What an act points at: the same hints a flow uses (`css` and `nth` included). */
 export const targetSchema = z.object({ hints: hintsSchema });
@@ -427,6 +433,7 @@ export const LOOKS = new Set<Command["cmd"]>([
  */
 export const LOOK_ONLY = new Set<Command["cmd"]>([
   "open",
+  "reload",
   "scroll",
   "aria",
   "snapshot",

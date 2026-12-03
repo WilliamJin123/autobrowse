@@ -200,7 +200,12 @@ describe("loginSecrets", () => {
 
   it("any stored login, stored after the session began (WA-1543)", async () => {
     const store = memoryCredentials();
-    const l = loginSecrets(store, "any", { secrets: async (n) => (n === "code" ? "1" : null) });
+    const l = loginSecrets(
+      store,
+      [],
+      { secrets: async (n) => (n === "code" ? "1" : null) },
+      { others: true },
+    );
     expect(await l.secrets("threads.password")).toBeNull();
     // stored mid-session: the next place finds it
     await store.put("threads", { username: "itswyyj", password: "t-pw" });
@@ -209,6 +214,17 @@ describe("loginSecrets", () => {
     expect(l.hosts("accountscenter.instagram.com", "threads.password")).toBe(true);
     expect(l.hosts("www.instagram.com", "threads.password")).toBe(false);
     expect(l.hosts("evil.example", "threads.password")).toBe(false);
+    expect(l.hosts("www.threads.com", "threads.password")).toBe(true);
+    // one nobody named: its registrable name only, never a host that merely contains it
+    await store.put("x", { username: "itswyyj", password: "x-pw" });
+    expect(l.hosts("x.com", "x.password")).toBe(true);
+    expect(l.hosts("example.com", "x.password")).toBe(false);
+    expect(l.hosts("x.com.evil.example", "x.password")).toBe(false);
+    // named at start: the old, wider fence (signin.aws.amazon.com for aws)
+    await store.put("aws", { username: "w", password: "a-pw" });
+    const named = loginSecrets(store, ["aws"], undefined, { others: true });
+    expect(named.hosts("signin.aws.amazon.com", "aws.password")).toBe(true);
+    expect(l.hosts("signin.aws.amazon.com", "aws.password")).toBe(false);
   });
 
   it("a stored detail, placed only on its site's hosts (WA-1233)", async () => {
