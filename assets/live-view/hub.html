@@ -76,6 +76,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row{--rowfill:transparent;--rowbg:var(--sidebg);background:var(--rowfill)}
 .row:hover{--rowfill:var(--rowh);--rowbg:color-mix(in srgb,var(--fg) 5%,var(--sidebg))}
 .row.on{--rowfill:var(--rowon);--rowbg:color-mix(in srgb,var(--fg) 8%,var(--sidebg))}
+.xping .row.on{--rowfill:transparent;--rowbg:var(--sidebg)}
 .row.needs{--rowfill:var(--needs);--rowbg:var(--needs);color:var(--needsfg)}
 .row.ended{opacity:.45}
 .row.out{opacity:0}
@@ -300,81 +301,42 @@ html.resizing{user-select:none}
 #list .row .meta,#list .row .title{transition:opacity .1s}
 .compacting .row :is(.meta,.job,.flow,.title,.tabs){opacity:0}
 .compact #list .row :is(.meta,.job,.flow,.title,.tabs){display:none}
-/* Queues (WA-1520): macOS outline groups under the sessions. The disclosure chevron holds the marker column; the state is a capsule on the right, never a dot */
+/* Queues (WA-1548): a Finder-style tree. A folder per topic, a compact row per feed; folder and feed share one marker column and one text edge, depth by weight. State is a capsule on the right, never a dot */
 #list>.q{position:relative;margin-top:8px}
 .q [hidden]{display:none}
 .q .qb{padding:0 0 4px;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* opens like a folded group's rows: a fade in place */
 @starting-style{.q .qb{opacity:0}}
-/* the words select as text (⌘C); heads, capsules and buttons do not */
-.q .qbd{-webkit-user-select:text;user-select:text;cursor:auto}
-:is(.q,.sheet) :is(button,.cap,.qh){-webkit-user-select:none;user-select:none}
-.qf{padding:1px 0 4px}
-.qhd{width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:28px;padding:4px 8px;border-radius:8px;text-align:left;transition:background-color .15s}
-.qhd:hover{background:var(--rowh)}
-.qhd .qcar{justify-self:center;width:12px;height:12px;color:var(--mut);transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
-.qhd[aria-expanded=true] .qcar{transform:none}
-.qn{font-weight:600;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
-/* a state capsule: tint and word, one meaning per colour (blue runs, amber waits, grey is old or plain data) */
+:is(.q,#xp) :is(button,.cap,.qh){-webkit-user-select:none;user-select:none}
+.qfl{list-style:none;margin:0;padding:0}
+:is(.qfh,.qfr){width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:28px;padding:4px 8px;border-radius:8px;text-align:left;transition:background-color .15s,opacity .2s}
+:is(.qfh,.qfr):hover{background:var(--rowh)}
+.qfh{min-height:24px;color:var(--mut);font-size:11px;font-weight:600}
+.qfh:hover{color:var(--fg)}
+.qfh .qcar{justify-self:center;width:12px;height:12px;transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
+.qfh[aria-expanded=true] .qcar{transform:none}
+.qfr{margin-bottom:1px}
+.qfr[aria-current=page]{background:var(--rowon)}
+.qfr .qfi{display:grid;place-items:center;width:18px;height:18px;color:var(--mut)}
+.qfr[aria-current=page] .qfi{color:var(--fg)}
+.qn{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.qfr .qn{font-weight:500}
+.qfr.old{opacity:.6}
+.qfr.bad .qn{color:var(--mut);font-weight:400}
+/* a state capsule: tint and word, one meaning per colour (blue runs, amber needs you, grey is old or plain data) */
 .cap{display:inline-flex;align-items:center;justify-self:end;height:18px;padding:0 7px;border-radius:9px;background:var(--fill);color:var(--mut);font-size:11px;font-weight:600;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
 .cap:empty{display:none}
 .cap.run{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand)}
 .cap.held{background:var(--heldt);color:var(--held)}
-/* open and shut: the body's row track eases between 0fr and 1fr (Finder's outline), the words fade with it */
+/* open and shut: the body's row track eases between 0fr and 1fr (Finder's outline), the rows fade with it */
 .qbw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.4,0,.2,1),opacity .18s}
 .qbw.shut{grid-template-rows:0fr;opacity:0}
-.qbw>.qbd{min-height:0;overflow:hidden;padding:0 8px 0 36px}
-.qy{font-size:12px;overflow-wrap:anywhere;margin-top:1px}
-.qy.mut,.qst{color:var(--mut)}
-.qst{font-size:12px;margin-top:1px}
-/* counts: words left, numbers right in one column, so 5 and 91 never run together */
-.qc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin:6px 0 0;font-size:12px}
-.qc dt{color:var(--mut);min-width:0;overflow-wrap:anywhere}
-.qc dd{margin:0;text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
-.qsub{color:var(--mut);font-size:11px;font-weight:600;margin-top:12px}
-.qsub.none{font-size:12px;font-weight:400;margin-top:8px}
-.qi{position:relative;list-style:none;margin:2px 0 0;padding:0}
-.qr{position:relative;margin:0 -8px;padding:5px 8px;border-radius:7px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s,box-shadow .2s}
-@starting-style{.qr{opacity:0}}
-.qr.go:hover{background:var(--rowh)}
-.qr.go:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
-.qr .qt{font-size:12px;font-weight:500;overflow-wrap:anywhere;text-wrap:pretty}
-.qr .qs{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
-.qr .qd{color:var(--mut);font-size:12px;white-space:pre-line;overflow-wrap:anywhere;margin-top:2px}
-/* a count that opens: its caret hangs in the marker column, its items take the full width under it */
-.qc .qgt{min-width:0}
-.qg{display:flex;align-items:center;gap:6px;width:calc(100% + 18px);margin-left:-18px;padding:0;color:inherit;text-align:left;transition:color .15s}
-.qg:hover{color:var(--fg)}
-.qc .qg .qcar{flex:none;width:12px;height:12px;transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
-.qc .qg[aria-expanded=true] .qcar{transform:none}
-.qg:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
-.qc .qgw{grid-column:1/-1;margin:0 0 2px;text-align:left;font-weight:400;display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.4,0,.2,1),opacity .18s}
-.qc .qgw.shut{grid-template-rows:0fr;opacity:0;margin:0}
-.qc .qgw>.qgi{min-height:0;overflow:hidden}
-.qc .qgw .qi{margin:0}
-.qr .qx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.qr .qx:empty{display:none}
-.qr .qh{display:inline-block;padding:2px 7px;border-radius:9px;background:var(--heldt);color:var(--held);font-size:11px;font-weight:500;overflow-wrap:anywhere}
-.qr .cd{font-variant-numeric:tabular-nums}
-/* place in line: a marker column, the text on one edge after it; not selectable, so a copied job has no number */
-.qr[data-n]{padding-left:calc(14px + var(--nw,1ch) + .4ch)}
-.qr[data-n]::before{content:attr(data-n) ".";position:absolute;left:8px;top:5px;width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
-/* sidebar: the number hangs in the caret column; job text keeps the section's content edge */
-#list .qr[data-n]{margin-left:calc(-14px - var(--nw,1ch) - .4ch)}
-/* a queue row on its way out: out of the flow, fading, while the rest slide up */
-.qr.gone{position:absolute;margin:0;opacity:0;pointer-events:none}
-.qfoot{margin-top:6px}
-.qm{height:24px;padding:0 10px;border-radius:7px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s}
-.qm:hover{background:var(--btnh)}
-/* stale: old data dims; the grey line says since when */
-.qf.old .qbd>:not(.qst){opacity:.7}
-.qf.old .cd{display:none}
+.qbw>.qbd{min-height:0;overflow:hidden}
 .railrows #list .q .qb{display:none}
-.compact #list .qr .qs{display:none}
-/* a row in flight between sections, or a queue job flying into its run's row: it lifts over the rows it passes (a tile, not text over text) */
+/* a row in flight between sections: it lifts over the rows it passes (a tile, not text over text) */
 #list .lift{z-index:2;box-shadow:var(--raise)}
 #list .lift:not(.needs){background:var(--paper)}
-/* window sheets (⌘/ keys, the full queue): one per window, centred on both axes over everything (macOS sheet; Raycast's panel). Scrim + scale 0.97 → 1 */
+/* window sheets (⌘/ keys): one per window, centred on both axes over everything (macOS sheet; Raycast's panel). Scrim + scale 0.97 → 1 */
 .sheet{position:fixed;inset:0;z-index:30;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;padding:24px;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .12s cubic-bezier(.16,1,.3,1)}
 .sheet.on{opacity:1;pointer-events:auto;transition-duration:.16s}
 .sheet>.sht{display:flex;flex-direction:column;width:min(460px,100%);max-height:min(760px,100%);overflow:hidden;border-radius:14px;background:var(--paper);box-shadow:var(--raise),var(--lift);font-size:13px;transform:scale(.97);transition:transform .2s cubic-bezier(.16,1,.3,1)}
@@ -392,37 +354,60 @@ html.resizing{user-select:none}
 #keys .r+.r{border-top:1px solid var(--line)}
 #keys .k{display:flex;gap:4px;flex:none;align-items:center;color:var(--mut);font-size:11px}
 #keys kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;font-size:12px;color:var(--fg)}
-/* the full queue: name and totals, a filter, every job */
-#qsheet>.sht{width:min(600px,100%);height:min(760px,100%)}
-#qsheet .hd .sub{color:var(--mut);font-size:12px;font-weight:400}
-#qsheet .qsum{display:flex;flex-wrap:wrap;gap:2px 14px;padding:0 18px;color:var(--mut);font-size:12px}
-#qsheet .qsum b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
-#qsheet .fl{margin:10px 18px 6px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--fill);color:var(--fg);font:inherit;font-size:13px;outline:none;-webkit-user-select:text;user-select:text}
-#qsheet .fl:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
-#qsheet .b{padding:0 10px 10px}
-#qsheet .qi{margin:0}
-/* a feed with counts: one chip per kind (Mail's filter chips), the items in sections under sticky heads */
-#qsheet .qchips{display:flex;flex-wrap:wrap;gap:6px;min-inline-size:0;margin:0;border:0;padding:8px 18px 0}
-#qsheet .qchips[hidden]{display:none}
-#qsheet .qch{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
-#qsheet .qch:hover{background:var(--btnh)}
-#qsheet .qch[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}
-#qsheet .qch b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;transition:color .15s}
-#qsheet .qch[aria-pressed=true] b{color:inherit}
-#qsheet .qch:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#qsheet .qsh{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;gap:12px;margin:0;padding:10px 8px 4px;background:var(--paper);color:var(--mut);font-size:11px;font-weight:600;-webkit-user-select:none;user-select:none}
-#qsheet .qshn{font-variant-numeric:tabular-nums}
-#qsheet .qsec:first-child .qsh{padding-top:4px}
-#qsheet .qi,#qsheet .qsum{-webkit-user-select:text;user-select:text;cursor:auto}
-#qsheet .qr{margin:0;padding:7px 8px;content-visibility:auto;contain-intrinsic-size:auto 56px}
-#qsheet .qr .qt{font-size:13px}
-#qsheet .qr[data-n]{padding-left:calc(14px + var(--nw,1ch) + .4ch)}
-#qsheet .qr[data-n]::before{top:7px;font-size:13px}
-/* the sheet is wide: the hold sits right of the job, so rows keep one height and holds scan down one edge */
-#qsheet .qr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
-#qsheet .qr :is(.qt,.qs,.qd){grid-column:1}
-#qsheet .qr .qx{grid-column:2;grid-row:1/span 2;align-self:center;justify-content:flex-end;max-width:240px;margin-top:0}
-#qsheet .none{padding:24px 8px;color:var(--mut);text-align:center}
+/* the explorer (WA-1548): a feed as a window over the panes, inset by the desk gap. The panes keep their places under it. Opens with a fade and an 8 px rise (200 ms), shuts with a fade (150 ms) */
+#xp{position:absolute;inset:10px;z-index:4;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--win-r);background:var(--paper);box-shadow:var(--frame);font-size:13px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),visibility 0s .15s}
+#xp.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+#xp [hidden]{display:none}
+#xp:focus{outline:none}
+#xp .hd{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px 6px 18px;box-shadow:inset 0 -1px 0 var(--line)}
+#xp .path{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;font-weight:600}
+#xp .pf{color:var(--mut);font-weight:500;white-space:nowrap}
+#xp .sep{width:12px;height:12px;color:var(--mut)}
+#xp #xpn{min-width:0;overflow-wrap:anywhere}
+#xp .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* the folder's feeds: the Grid/Focus segmented control, with words */
+#xp .xsw{display:flex;margin:0;border:0;padding:2px;border-radius:8px;background:var(--seg)}
+#xp .xsw button{height:24px;padding:0 12px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;white-space:nowrap;transition:background-color .15s,color .15s,box-shadow .15s}
+#xp .xsw button:hover{color:var(--fg)}
+#xp .xsw button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#xp .hd .sub{margin-left:auto;color:var(--mut);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#xp .cl{flex:none;border-radius:6px}
+#xp .b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#xp .in{padding:6px 10px 24px}
+#xp .qy{margin:8px 8px 0;font-size:13px;overflow-wrap:anywhere}
+#xp .qy.mut{color:var(--mut)}
+#xp .qsum{display:flex;flex-wrap:wrap;gap:2px 14px;margin:8px 8px 0;color:var(--mut);font-size:12px}
+#xp .qsum b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+#xp .fl{display:block;width:calc(100% - 16px);margin:12px 8px 4px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--fill);color:var(--fg);font:inherit;font-size:13px;outline:none;-webkit-user-select:text;user-select:text}
+#xp .fl:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
+#xp .qchips{display:flex;flex-wrap:wrap;gap:6px;min-inline-size:0;margin:0;border:0;padding:12px 8px 0}
+#xp .qch{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
+#xp .qch:hover{background:var(--btnh)}
+#xp .qch[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}
+#xp .qch b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;transition:color .15s}
+#xp .qch[aria-pressed=true] b{color:inherit}
+#xp .qch:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+#xp .qsh{position:sticky;top:0;z-index:1;display:flex;gap:6px;margin:0;padding:14px 8px 4px;background:var(--paper);color:var(--mut);font-size:11px;font-weight:600;-webkit-user-select:none;user-select:none}
+#xp .qshn{font-variant-numeric:tabular-nums}
+#xp :is(.qi,.qsum,.qy){-webkit-user-select:text;user-select:text;cursor:auto}
+.qi{position:relative;list-style:none;margin:0;padding:0}
+/* a job: title, role, detail left; its hold or state right. The place number hangs in a marker column; not selectable, so a copied job has no number */
+.qr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:7px 8px;border-radius:7px;content-visibility:auto;contain-intrinsic-size:auto 56px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s}
+@starting-style{.qr{opacity:0}}
+.qr.go:hover{background:var(--rowh)}
+.qr.go:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.qr :is(.qt,.qs,.qd){grid-column:1}
+.qr .qt{font-size:13px;font-weight:500;overflow-wrap:anywhere;text-wrap:pretty}
+.qr .qs{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.qr .qd{color:color-mix(in srgb,var(--fg) 78%,transparent);font-size:12px;white-space:pre-line;overflow-wrap:anywhere;margin-top:2px}
+.qr .qx{grid-column:2;grid-row:1/span 2;align-self:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:240px}
+.qr .qx:empty{display:none}
+.qr .qh{display:inline-block;padding:2px 7px;border-radius:9px;background:var(--heldt);color:var(--held);font-size:11px;font-weight:500;overflow-wrap:anywhere}
+.qr .cd{font-variant-numeric:tabular-nums}
+.qr[data-n],.num .qr{padding-left:calc(14px + var(--nw,1ch) + .4ch)}
+.qr[data-n]::before{content:attr(data-n) ".";position:absolute;left:8px;top:7px;width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+#xp .none{padding:32px 8px;color:var(--mut);text-align:center}
+@media (max-width:759px){#xp .hd{flex-wrap:wrap}#xp .hd .sub{order:3;flex-basis:100%;margin-left:0;padding-bottom:4px}#xp .in{padding:4px 10px 20px}}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
 </style>
 </head>
@@ -449,12 +434,12 @@ html.resizing{user-select:none}
   </nav>
   <div id="stage" class="single">
     <div id="sizers" aria-hidden="true"></div>
+    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><span id="xpn" dir="auto"></span><fieldset class="xsw" aria-label="Feeds in this folder" hidden></fieldset></div><span class="sub"></span><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"><div class="in"><div class="qy" hidden></div><div class="qsum" hidden></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div></section>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
 <div id="menu" popover role="menu" aria-label="Sidebar actions"></div>
 <div id="keys" class="sheet"><div class="sht" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1"><div class="hd"><svg class="hdm" aria-hidden="true" viewBox="0 0 100 100"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" id="keysx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"></div></div></div>
-<div id="qsheet" class="sheet"><div class="sht" role="dialog" aria-modal="true" aria-labelledby="qsheetn" tabindex="-1"><div class="hd"><span id="qsheetn" dir="auto"></span><span class="sub"></span><button type="button" class="cl" id="qsheetx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="qsum"></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="b"><div class="qsecs"></div><div class="none" hidden></div></div></div></div>
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -573,6 +558,10 @@ const keep = () => Math.max(CAP.grid, CAP.focus);
 /** a pane out of view streams this long before its viewer hears `on:false`: a quick switch back never restarts the run's stream */
 const OFF_HOLD_MS = 1500;
 const idOf = (key) => key.split('#')[0];
+/** the explorer (WA-1548): the feed it shows (null = shut), and when it opened (0 = shut) */
+let xpOf = null, xpAt = 0;
+/** a pane under the explorer: off once it has been covered OFF_HOLD_MS (a quick look restarts no stream) */
+const xpCovers = (now = Date.now()) => !!xpAt && now - xpAt >= OFF_HOLD_MS;
 
 // --- topics (WA-1530): a run's or feed's broad topic; topics not shown leave the list, Grid and Focus ---
 /** queue item id → its feed's topic: a run on a queue item (`JOB_REF`) takes it when it names none */
@@ -723,6 +712,7 @@ function autoOpen(cap) {
 }
 function setLayout(l) {
   if (!CAP[l]) return;
+  xpOpen(null);
   switchLayout(l); max = false; store.set('hub.layout', l);
   fill(); render();
 }
@@ -1112,17 +1102,19 @@ function packRows(items, gap) {
 function embedOf(key) {
   const i = cells.indexOf(key), p = panes.get(key);
   // out of the layout: its last look holds (no chrome flip on return); off after OFF_HOLD_MS
-  if (i < 0) return { ...(p?.look ?? { t: 'embed', tile: true, zoom: 0, bare: true }), on: hubOn && !!p?.outAt && Date.now() - p.outAt < OFF_HOLD_MS };
+  if (i < 0) return { ...(p?.look ?? { t: 'embed', tile: true, zoom: 0, bare: true }), on: hubOn && !xpCovers() && !!p?.outAt && Date.now() - p.outAt < OFF_HOLD_MS };
   const single = max ? i === cur : cells.length === 1 && layout === 'focus';
   const look = { t: 'embed', tile: true, zoom: 0, bare: !single };
   if (p) p.look = look;
-  return { ...look, on: hubOn && (!max || i === cur) };
+  return { ...look, on: hubOn && !xpCovers() && (!max || i === cur) };
 }
 /** each viewer hears only a change (each message makes it re-send `visible` to its session); at a sweep's start, so its bars change inside the motion */
 let offT = 0;
 function tellViewers() {
   clearTimeout(offT);
-  let wait = Infinity;
+  // the explorer covers the panes: they go off when its hold ends
+  let wait = xpAt ? xpAt + OFF_HOLD_MS - Date.now() : Infinity;
+  if (!(wait > 0)) wait = Infinity;
   for (const [k, p] of panes) {
     const left = p.outAt ? p.outAt + OFF_HOLD_MS - Date.now() : 0;
     if (left > 0) wait = Math.min(wait, left);
@@ -1241,40 +1233,29 @@ const MOVE = { id: 'move', duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' }, F
 /** a running move's offset now; laid-out place = seen place − this */
 const dyOf = (el) => (el.getAnimations().some((a) => a.id === 'move') ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 : 0);
 /** what moves: list items, and the Queues jobs (against their section, which moves on its own) */
-function movers() {
-  const q = list.querySelector(':scope>.q:not(.gone)');
-  return [...slid(), ...(q ? q.querySelectorAll('.qr:not(.gone)') : [])];
-}
-/** each mover's place now, read before any write: seen (with its move) and laid out (without); queue jobs by id, for the flight to their run */
+const movers = () => slid();
+/** each mover's place now, read before any write: seen (with its move) and laid out (without) */
 function places() {
-  const at = new Map(), refs = new Map();
+  const at = new Map();
   for (const el of movers()) {
     // not drawn (a shut section): no place to move from
     if (!el.getClientRects().length) continue;
     const top = el.getBoundingClientRect().top;
     at.set(el, { top, lay: top - dyOf(el), off: el.offsetTop });
-    if (el.classList.contains('qr') && el.dataset.ref) refs.set(el.dataset.ref, top);
   }
-  return { at, refs };
+  return { at };
 }
 /** after the DOM change: each item moves from its seen place; a running move retargets only if its own layout changed; a far move lifts over the rest */
 function settle(was) {
   if (!was || !motionOn()) return;
-  const els = movers(), now = new Map(els.map((el) => [el, el.getBoundingClientRect().top - dyOf(el)]));
-  const q = list.querySelector(':scope>.q:not(.gone)'), q0 = q && was.at.get(q), qy = q && now.get(q);
-  const go = [];
+  const els = movers(), go = [];
   for (const el of els) {
-    const w = was.at.get(el), qr = el.classList.contains('qr');
-    let d, lift = false;
-    if (w) {
-      if (qr && !q0) continue;
-      const lay = qr ? now.get(el) - qy : now.get(el), wLay = qr ? w.lay - q0.lay : w.lay;
-      if (Math.abs(lay - wLay) < 0.5) continue;
-      d = (qr ? w.top - q0.top : w.top) - lay;
-    } else if (el.dataset.ref && was.refs.has(el.dataset.ref)) {
-      d = was.refs.get(el.dataset.ref) - now.get(el); lift = true;
-    } else continue;
-    if (Math.abs(d) >= 0.5) go.push([el, d, lift || Math.abs(d) > FAR]);
+    const w = was.at.get(el);
+    if (!w) continue;
+    const lay = el.getBoundingClientRect().top - dyOf(el);
+    if (Math.abs(lay - w.lay) < 0.5) continue;
+    const d = w.top - lay;
+    if (Math.abs(d) >= 0.5) go.push([el, d, Math.abs(d) > FAR]);
   }
   // reduced motion: no travel; a moved tile fades in at its new place (MO-27)
   if (reduceQ.matches) { for (const [el] of go) el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 150, easing: 'cubic-bezier(.16,1,.3,1)' }); return; }
@@ -1520,9 +1501,6 @@ function fillRow(el, r, onIds) {
   el.classList.toggle('needs', !!r.needs && !r.ended);
   el.classList.toggle('ended', !!r.ended);
   el.classList.toggle('on', onIds.has(r.id) && hubOn);
-  // the queue job this run took (JOB_REF): its tile flies here
-  const ref = typeof r.job?.ref === 'string' ? r.job.ref : '';
-  if ((el.dataset.ref ?? '') !== ref) { if (ref) el.dataset.ref = ref; else delete el.dataset.ref; }
   cls(el.querySelector('.ico .dot'), `dot ${dot}`);
   txt(el.querySelector('.lt'), letterOf(r.site));
   const img = el.querySelector('img'), src = typeof r.state?.icon === 'string' ? r.state.icon : '';
@@ -1563,6 +1541,7 @@ function fillRow(el, r, onIds) {
   txt(el.querySelector('.why'), r.needs && !r.ended ? r.needs : '');
   const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
   // the job it took (company · role · board) beats the page title
+  const ref = typeof r.job?.ref === 'string' ? r.job.ref : '';
   const it = ref ? byRef.get(ref) : null, jt = it ? [it.title, it.sub].filter((x) => typeof x === 'string' && x.trim()).join(' · ') : '';
   txt(el.querySelector('.title'), tl.length ? '' : jt || r.state?.title || '');
   fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
@@ -1689,6 +1668,7 @@ function renderRows(was = places()) {
   // a run that starts takes its job out of the queue: both in one move
   renderQueues();
   settle(was);
+  xpRefresh();
   $('bar').classList.toggle('off', !rows.size);
   bar();
   fillFilter();
@@ -1756,11 +1736,11 @@ setInterval(() => {
 const feeds = new Map();
 /** queue item id → item, every feed: a run row names the job it took */
 const byRef = new Map();
-/** feed versions this page knows; the sidebar shows this many jobs */
+/** feed versions this page knows; Up next holds this many jobs */
 const FEED_V = 1, NEXT = 5;
-/** feeds a person shut (Finder's outline: per group, kept) */
-let qfold = {};
-try { qfold = JSON.parse(store.get('hub.qfold', '{}')) || {}; } catch {}
+/** topic folders a person shut (Finder's outline, kept; WA-1548) */
+let qtree = {};
+try { qtree = JSON.parse(store.get('hub.qtree', '{}')) || {}; } catch {}
 const nf = new Intl.NumberFormat();
 /** the app sends every feed on `all`, and only the changed ones after (null = the file went) */
 function takeFeeds(m, whole) {
@@ -1773,7 +1753,7 @@ function takeFeeds(m, whole) {
   for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') { byRef.set(it.id, it); refTopic.set(it.id, feedTopic(f)); }
   // rows too: a run's title and topic come from its item; panes move only when a run's topic turned it in or out
   if (vis() !== before) { fill(); render(); } else renderRows();
-  fillQSheet();
+  fillXp();
 }
 const atOf = (f) => { const t = Date.parse(f.updatedAt); return Number.isFinite(t) ? t : NaN; };
 /** the hub's rule: stale past 3 × everySec with no write */
@@ -1785,6 +1765,7 @@ function clock(ms) {
   const d = new Date(ms), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${t}`;
 }
+const staleWord = (f) => { const at = atOf(f); return Number.isFinite(at) ? `Stale since ${clock(at)}` : 'Stale: no update time'; };
 const counts = (o) => Object.entries(o && typeof o === 'object' ? o : {}).filter(([, n]) => typeof n === 'number' && n > 0);
 const word = (s) => { const t = String(s ?? '').trim(); return t ? t[0].toLocaleUpperCase() + t.slice(1) : ''; };
 /** a count's words: the feed's `labels`, else its key */
@@ -1792,7 +1773,7 @@ const labelOf = (f, k) => word(f.labels && typeof f.labels === 'object' && typeo
 const nameOf = (f, k) => (typeof f.label === 'string' && f.label.trim() ? f.label.trim() : typeof f.source === 'string' && f.source ? f.source : k);
 const itemOf = (it) => (it && typeof it === 'object' ? it : { title: String(it) });
 const linkOf = (it) => (typeof it.url === 'string' && /^https?:\/\//i.test(it.url) ? it.url : '');
-/** queue item ids with a live run (the run's `JOB_REF`): those show in the sessions, not the queue */
+/** queue item ids with a live run (the run's `JOB_REF`) */
 const runRefs = () => new Set([...rows.values()].filter((r) => !r.ended && typeof r.job?.ref === 'string').map((r) => r.job.ref));
 /** a job: name, role line, then its hold or a state worth a word ("queued" is the list itself) */
 function itemHtml(it, running) {
@@ -1807,72 +1788,41 @@ function itemHtml(it, running) {
     + (cap ? `<div class="qx">${cap}</div>` : '');
 }
 const untilWord = (ms) => until(ms);
-/** rows by id: a row that stays keeps its node, a new one fades in, a leaving one fades out of the flow (`still`: ids that leave at once, flying to their run's row) */
-function keyed(ol, list, still = new Set()) {
-  const old = new Map([...ol.children].filter((el) => !el.classList.contains('gone')).map((el) => [el.dataset.k, el]));
+/** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
+function keyed(ol, list, shared = false) {
+  const old = new Map([...ol.children].map((el) => [el.dataset.k, el]));
   const keep = new Set(list.map((it) => it.k));
-  // places first, then writes: a job made absolute shifts the ones under it
-  const out = [...old].filter(([k]) => !keep.has(k)).map(([k, el]) => [k, el, el.offsetTop, el.offsetLeft, el.offsetWidth]);
-  for (const [k, el, top, left, w] of out) {
-    old.delete(k);
-    if (still.has(el.dataset.ref) || !ol.closest('#list')) { el.remove(); continue; }
-    el.classList.add('gone'); el.style.top = `${top}px`; el.style.left = `${left}px`; el.style.width = `${w}px`;
-    setTimeout(() => el.remove(), 150);
-  }
-  const live = () => [...ol.children].filter((el) => !el.classList.contains('gone'));
+  for (const [k, el] of old) if (!keep.has(k)) { old.delete(k); el.remove(); }
   // number column as wide as the largest place
   const nw = `${String(list.reduce((m, it) => Math.max(m, it.n ?? 0), 0)).length}ch`;
-  if (ol.style.getPropertyValue('--nw') !== nw) ol.style.setProperty('--nw', nw);
+  if (!shared && ol.style.getPropertyValue('--nw') !== nw) ol.style.setProperty('--nw', nw);
   list.forEach((it, i) => {
     let el = old.get(it.k);
-    if (!el) {
-      el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k;
-      if (it.ref) el.dataset.ref = it.ref;
-    }
+    if (!el) { el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k; }
     if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
     if (it.n == null) delete el.dataset.n;
     else if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
     el.classList.toggle('go', !!it.url);
-    if (it.url) { el.dataset.url = it.url; attr(el, 'title', `Open the posting: ${it.url}`); el.tabIndex = 0; }
+    if (it.url) { el.dataset.url = it.url; attr(el, 'title', `Open: ${it.url}`); el.tabIndex = 0; }
     else { delete el.dataset.url; el.removeAttribute('title'); el.removeAttribute('tabindex'); }
-    const at = live()[i];
-    if (at !== el) ol.insertBefore(el, at ?? null);
+    if (ol.children[i] !== el) ol.insertBefore(el, ol.children[i] ?? null);
   });
 }
-/** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n */
-function itemRows(items, refs) {
+/** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
+function itemRows(items, refs, from = 1) {
   const seen = new Map();
   return items.map((raw, i) => {
     const o = itemOf(raw);
     const id = String(o.id ?? o.title ?? ''), n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
-    return { k: n ? `${id}#${n}` : id, ref: n ? '' : id, n: i + 1, url: linkOf(o), html: itemHtml(o, refs.has(id)) };
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, url: linkOf(o), html: itemHtml(o, refs.has(id)), raw };
   });
-}
-/** one feed's block; built once, then filled */
-function feedEl(k) {
-  const el = document.createElement('div');
-  el.className = 'qf'; el.dataset.f = k;
-  const body = `qbd-${k.replace(/[^\w-]/g, '_')}`;
-  el.innerHTML = `<button type="button" class="qhd" aria-expanded="true" aria-controls="${body}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span class="qn" dir="auto"></span><span class="cap"></span></button>`
-    + `<div class="qbw"><div class="qbd" id="${body}"><div class="qst"></div><div class="qy" dir="auto"></div><dl class="qc"></dl><div class="qsub"></div><ol class="qi"></ol><div class="qfoot"><button type="button" class="qm">View full queue</button></div></div></div>`;
-  el.querySelector('.qhd').addEventListener('click', () => {
-    if (qfold[k]) delete qfold[k]; else qfold[k] = true;
-    store.set('hub.qfold', JSON.stringify(qfold));
-    renderQueues();
-  });
-  el.querySelector('.qm').addEventListener('click', () => qsheet(k));
-  return el;
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
 /** an item filed under a count (`group` = its status key, WA-1530): it lists under that count, never in the queue */
 const groupOf = (it) => (it && typeof it === 'object' && typeof it.group === 'string' && it.group ? it.group : '');
-/** the queue: items under no count; null when every item sits under one */
-function queueOf(all) {
-  if (!all) return null;
-  const q = all.filter((it) => !groupOf(it));
-  return q.length || !all.some(groupOf) ? q : null;
-}
+/** the queue: items under no count */
+const queueOf = (all) => all.filter((it) => !groupOf(it));
 /** a feed's items under each count, `group` → items */
 function byGroup(f) {
   const by = new Map();
@@ -1887,81 +1837,29 @@ function countList(f, by) {
 }
 /** a status line (WA-1530): no topic, no items; it shows at the sidebar top, not under Queues */
 const lineFeed = (f) => !!f && typeof f.error !== 'string' && !feedTopic(f) && !Array.isArray(f.items);
-/** counts a person opened, `feed\ngroup` → true (kept) */
-let qopen = {};
-try { qopen = JSON.parse(store.get('hub.qopen', '{}')) || {}; } catch {}
-/** the counts as words-and-number pairs; a count with items opens (Finder's outline) to list them */
-function countsHtml(f, k) {
-  const by = byGroup(f);
-  return countList(f, by).map(([w, n]) => {
-    const its = by.get(w);
-    if (!its) return `<dt>${esc(labelOf(f, w))}</dt><dd>${nf.format(n)}</dd>`;
-    const id = `qg-${k}-${w}`.replace(/[^\w-]/g, '_');
-    const li = its.map((it) => { const u = linkOf(it); return `<li class="qr${u ? ' go' : ''}"${u ? ` data-url="${esc(u)}" tabindex="0" title="Open: ${esc(u)}"` : ''}>${itemHtml(it, false)}</li>`; }).join('');
-    return `<dt class="qgt"><button type="button" class="qg" data-g="${esc(w)}" aria-expanded="false" aria-controls="${id}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span>${esc(labelOf(f, w))}</span></button></dt><dd class="qgn">${nf.format(n)}</dd>`
-      + `<dd class="qgw shut" id="${id}" inert><div class="qgi"><ol class="qi">${li}</ol></div></dd>`;
-  }).join('');
-}
-function openGroup(b, on) {
-  attr(b, 'aria-expanded', String(on));
-  const w = document.getElementById(b.getAttribute('aria-controls'));
-  if (!w) return;
-  w.classList.toggle('shut', !on);
-  if (w.inert === on) w.inert = !on;
-}
-list.addEventListener('click', (e) => {
-  const b = e.target.closest('.qg'), k = b?.closest('.qf')?.dataset.f;
-  if (!b || !k) return;
-  const key = `${k}\n${b.dataset.g}`, on = !qopen[key];
-  if (on) qopen[key] = true; else delete qopen[key];
-  store.set('hub.qopen', JSON.stringify(qopen));
-  openGroup(b, on);
-});
-function fillFeed(el, k, f, now, refs) {
-  const $q = (c) => el.querySelector(c);
-  const bad = typeof f.error === 'string' ? `Unreadable feed file (${f.error})` : f.v !== FEED_V ? `feed v${f.v ?? '?'}: update autobrowse` : '';
-  txt($q('.qn'), typeof f.error === 'string' ? `${k}.json` : nameOf(f, k));
-  const old = !bad && staleOf(f, now);
-  el.classList.toggle('old', old);
-  const st = f.status && typeof f.status === 'object' ? f.status : {};
-  const state = !bad && typeof st.state === 'string' ? st.state : '';
-  const items = bad ? null : queueOf(Array.isArray(f.items) ? f.items : null);
-  // the state in a capsule: blue runs, amber waits, grey when old; a queue shows its size
-  const cap = $q('.qhd .cap');
-  cls(cap, `cap${old ? '' : state === 'running' ? ' run' : state ? ' held' : ''}`);
-  swapText(cap, bad ? '' : state ? word(state) : items?.length ? nf.format(items.length) : '');
-  attr(cap, 'title', items && !state ? `${nf.format(items.length)} in the queue` : '');
-  const at = atOf(f);
-  txt($q('.qst'), old ? (Number.isFinite(at) ? `Stale since ${clock(at)}` : 'Stale: no update time') : '');
-  show1($q('.qst'), old);
-  // a status line's reason; a bad feed's one line
-  const given = state && typeof st.why === 'string' ? st.why.trim() : '';
-  const why = bad || given || (state && state !== 'running' ? 'No reason given' : '');
-  txt($q('.qy'), why);
-  $q('.qy').classList.toggle('mut', !!why && !given);
-  show1($q('.qy'), !!why);
-  const ch = bad ? '' : countsHtml(f, k);
-  if ($q('.qc').dataset.h !== ch) { $q('.qc').dataset.h = ch; $q('.qc').innerHTML = ch; }
-  for (const b of $q('.qc').querySelectorAll('.qg')) openGroup(b, !!qopen[`${k}\n${b.dataset.g}`]);
-  show1($q('.qc'), !!ch);
-  // next: jobs that can start (no hold), not running yet
-  const next = (items ?? []).filter((it) => { const o = itemOf(it); return !(o.hold && typeof o.hold === 'object') && !refs.has(String(o.id ?? '')); }).slice(0, NEXT);
-  txt($q('.qsub'), !items ? '' : !items.length ? 'The queue is empty' : next.length ? `Next ${next.length}` : 'No job can start now');
-  show1($q('.qsub'), !!items);
-  $q('.qsub').classList.toggle('none', !!items && !next.length);
-  const ol = $q('.qbd>.qi');
-  keyed(ol, itemRows(next, new Set()), refs);
-  show1(ol, next.length > 0);
-  const grouped = !bad && f.items?.some?.(groupOf);
-  txt($q('.qm'), grouped ? 'View all' : 'View full queue');
-  show1($q('.qfoot'), !!items?.length || !!grouped);
-  const open = !qfold[k], hd = $q('.qhd'), bw = $q('.qbw');
-  attr(hd, 'aria-expanded', String(open));
-  bw.classList.toggle('shut', !open);
-  bw.inert = !open;
-}
+const badOf = (f) => (typeof f.error === 'string' ? `Unreadable feed file (${f.error})` : f.v !== FEED_V ? `feed v${f.v ?? '?'}: update autobrowse` : '');
+const feedState = (f) => (f.status && typeof f.status === 'object' && typeof f.status.state === 'string' ? f.status.state : '');
+/** a fresh feed in any state but running: amber, it needs you */
+const needsOf = (f, now) => !badOf(f) && !staleOf(f, now) && !!feedState(f) && feedState(f) !== 'running';
 /** the Queues section: last in the list, under the sessions; none with no feed */
 const inQueues = (f) => !lineFeed(f) && (!feedTopic(f) || seenTopic(feedTopic(f)));
+/** a topic's feeds, by name */
+const folderOf = (t) => [...feeds.keys()].filter((k) => inQueues(feeds.get(k)) && feedTopic(feeds.get(k)) === t)
+  .sort((a, b) => nameOf(feeds.get(a), a).localeCompare(nameOf(feeds.get(b), b)) || a.localeCompare(b));
+/** a feed's name in its folder: "Careers queue" in Careers → "Queue" */
+function shortName(f, k) {
+  const n = nameOf(f, k), t = topicName(feedTopic(f));
+  const rest = n.toLocaleLowerCase().startsWith(`${t.toLocaleLowerCase()} `) ? n.slice(t.length + 1).trim() : '';
+  return rest ? word(rest) : n;
+}
+// a list, a tray, a pulse: a queue, a feed whose items sit under counts, a status with no items
+const FEED_ICON = {
+  list: '<path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.01M2.5 8h.01M2.5 11.5h.01"/>',
+  tray: '<path d="M2 9.5 3.6 3.9a1.2 1.2 0 0 1 1.15-.9h6.5a1.2 1.2 0 0 1 1.15.9L14 9.5V12a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>',
+  pulse: '<path d="M1.5 8.5h3l1.75-4.5 3 8.5 1.75-4h3.5"/>',
+};
+const kindOf = (f) => (badOf(f) || !Array.isArray(f.items) ? 'pulse' : f.items.some(groupOf) ? 'tray' : 'list');
+/** the tree under "Queues" (WA-1548): a folder per topic, Other last; a row per feed */
 function renderQueues(now = Date.now()) {
   renderLines(now);
   let q = list.querySelector(':scope>.q');
@@ -1980,17 +1878,70 @@ function renderQueues(now = Date.now()) {
   const qb = q.querySelector('.qb');
   show1(qb, open);
   if (!open) return;
-  // status feeds with a topic first, then queues; by name inside each
-  const ks = [...feeds.keys()].filter((k) => inQueues(feeds.get(k))).sort((a, b) => (Array.isArray(feeds.get(a).items) ? 1 : 0) - (Array.isArray(feeds.get(b).items) ? 1 : 0) || a.localeCompare(b));
-  const have = new Map([...qb.children].map((el) => [el.dataset.f, el]));
-  const refs = runRefs();
-  ks.forEach((k, i) => {
-    const el = have.get(k) ?? feedEl(k);
-    have.delete(k);
-    fillFeed(el, k, feeds.get(k), now, refs);
+  const ts = [...new Set([...feeds.values()].filter(inQueues).map(feedTopic))].sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || a.localeCompare(b));
+  const have = new Map([...qb.children].map((el) => [el.dataset.t, el]));
+  ts.forEach((t, i) => {
+    const el = have.get(t) ?? folderEl(t);
+    have.delete(t);
+    fillFolder(el, t, now);
     if (qb.children[i] !== el) qb.insertBefore(el, qb.children[i] ?? null);
   });
   for (const el of have.values()) el.remove();
+}
+function folderEl(t) {
+  const el = document.createElement('div');
+  el.className = 'qd'; el.dataset.t = t;
+  const body = `qt-${t.replace(/[^\w-]/g, '_') || 'other'}`;
+  el.innerHTML = `<button type="button" class="qfh" aria-expanded="true" aria-controls="${body}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span class="qn" dir="auto"></span><span class="cap held"></span></button>`
+    + `<div class="qbw"><div class="qbd"><ul class="qfl" id="${body}"></ul></div></div>`;
+  el.querySelector('.qfh').addEventListener('click', () => {
+    if (qtree[t]) delete qtree[t]; else qtree[t] = true;
+    store.set('hub.qtree', JSON.stringify(qtree));
+    const was = places(); renderQueues(); settle(was);
+  });
+  return el;
+}
+function fillFolder(el, t, now) {
+  const ks = folderOf(t), ul = el.querySelector('.qfl');
+  txt(el.querySelector('.qfh .qn'), topicName(t));
+  const have = new Map([...ul.children].map((li) => [li.dataset.f, li]));
+  ks.forEach((k, i) => {
+    const li = have.get(k) ?? feedRow(k);
+    have.delete(k);
+    fillFeedRow(li, k, feeds.get(k), now);
+    if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] ?? null);
+  });
+  for (const li of have.values()) li.remove();
+  const shut = !!qtree[t], hd = el.querySelector('.qfh'), bw = el.querySelector('.qbw');
+  attr(hd, 'aria-expanded', String(!shut));
+  bw.classList.toggle('shut', shut);
+  if (bw.inert !== shut) bw.inert = shut;
+  // folded: how many feeds inside need you, so a folded folder never hides one
+  const n = ks.filter((k) => needsOf(feeds.get(k), now)).length, cap = hd.querySelector('.cap');
+  swapText(cap, shut && n ? nf.format(n) : '');
+  attr(cap, 'title', shut && n ? `${n} ${n === 1 ? 'feed needs' : 'feeds need'} you` : '');
+}
+function feedRow(k) {
+  const li = document.createElement('li');
+  li.dataset.f = k;
+  li.innerHTML = '<button type="button" class="qfr"><span class="qfi"></span><span class="qn" dir="auto"></span><span class="cap"></span></button>';
+  li.firstChild.addEventListener('click', () => { if (xpOf === k) xpOpen(null, true); else xpOpen(k); });
+  return li;
+}
+/** a feed row: icon, name, a capsule with its size (or its state word with no items) coloured by state */
+function fillFeedRow(li, k, f, now) {
+  const b = li.firstChild, bad = badOf(f), old = !bad && staleOf(f, now), st = bad ? '' : feedState(f);
+  txt(b.querySelector('.qn'), typeof f.error === 'string' ? `${k}.json` : feedTopic(f) ? shortName(f, k) : nameOf(f, k));
+  b.classList.toggle('old', old);
+  b.classList.toggle('bad', !!bad);
+  const kind = kindOf(f), fi = b.querySelector('.qfi');
+  if (fi.dataset.i !== kind) { fi.dataset.i = kind; fi.innerHTML = `<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true">${FEED_ICON[kind]}</svg>`; }
+  const n = !bad && Array.isArray(f.items) ? f.items.length : 0, cap = b.querySelector('.cap');
+  cls(cap, `cap${old ? '' : st === 'running' ? ' run' : st ? ' held' : ''}`);
+  swapText(cap, bad ? '' : n ? nf.format(n) : word(st));
+  const why = bad || (old ? staleWord(f) : st && typeof f.status.why === 'string' ? f.status.why.trim() : '');
+  attr(b, 'title', [nameOf(f, k), why].filter(Boolean).join('\n'));
+  if (xpOf === k) attr(b, 'aria-current', 'page'); else b.removeAttribute('aria-current');
 }
 /** status lines at the sidebar top (the host): a pause or play icon, the name, its reason */
 function renderLines(now = Date.now()) {
@@ -2004,8 +1955,8 @@ function renderLines(now = Date.now()) {
       el.innerHTML = `<span class="hi">${icon('pause').replace('class="ic', 'class="ic hp')}${icon('play').replace('class="ic', 'class="ic hr')}</span><span class="w"><b dir="auto"></b><span class="y" dir="auto"></span></span>`;
     }
     const f = feeds.get(k), st = f.status && typeof f.status === 'object' ? f.status : {};
-    const state = typeof st.state === 'string' ? st.state : '', old = staleOf(f, now), at = atOf(f);
-    const why = old ? (Number.isFinite(at) ? `Stale since ${clock(at)}` : 'Stale: no update time') : typeof st.why === 'string' ? st.why.trim() : '';
+    const state = typeof st.state === 'string' ? st.state : '', old = staleOf(f, now);
+    const why = old ? staleWord(f) : typeof st.why === 'string' ? st.why.trim() : '';
     el.classList.toggle('run', state === 'running');
     el.classList.toggle('old', old);
     txt(el.querySelector('b'), nameOf(f, k));
@@ -2027,21 +1978,31 @@ function openJob(e) {
   if (e.type === 'click' && sel && !sel.isCollapsed && el.contains(sel.anchorNode)) return;
   app({ t: 'open-url', url: el.dataset.url });
 }
-for (const el of [list, $('qsheet')]) { el.addEventListener('click', openJob); el.addEventListener('keydown', openJob); }
-// --- the full queue: a window sheet (WA-1520) ---------------------------------------
-/** the feed the sheet shows; null = shut */
-let qsheetOf = null;
+// --- the explorer (WA-1548): a feed fills the stage as a window over the panes; the panes keep their places ---
+const xpEl = $('xp'), xpBody = xpEl.querySelector('.b'), qfilterEl = $('qfilter');
+xpEl.addEventListener('click', openJob); xpEl.addEventListener('keydown', openJob);
 /** the chip picked: a count's key; '' = every kind */
 let qgroup = '';
-const qfilterEl = $('qfilter');
-const hasItems = (f) => Array.isArray(f?.items) && f.items.length > 0;
-function qsheet(k) {
-  const was = qsheetOf;
-  qsheetOf = k && hasItems(feeds.get(k)) ? k : null;
-  if (qsheetOf && qsheetOf !== was) { qfilterEl.value = ''; qgroup = ''; }
-  fillQSheet();
-  showSheet('qsheet', !!qsheetOf, () => list.querySelector(`.qf[data-f="${CSS.escape(was ?? '')}"] .qm`)?.focus({ preventScroll: true }));
-  if (qsheetOf) qfilterEl.focus({ preventScroll: true });
+/** `back`: focus returns to the feed's row (Esc, ✕, a second click); a way out to a run sends it to the pane */
+function xpOpen(k, back = false) {
+  const was = xpOf;
+  xpOf = k && feeds.has(k) && inQueues(feeds.get(k)) ? k : null;
+  if (xpOf === was) return;
+  xpSig = '';
+  if (xpOf) { qfilterEl.value = ''; qgroup = ''; xpBody.scrollTop = 0; }
+  const on = !!xpOf;
+  if (on !== xpEl.classList.contains('on')) {
+    xpEl.classList.toggle('on', on);
+    document.body.classList.toggle('xping', on);
+    xpEl.inert = !on;
+    xpAt = on ? Date.now() : 0;
+    tellViewers();
+    // the keys go to the explorer (Esc reaches the hub), not to a pane under it
+    if (on) { closeFlyout(); xpEl.focus({ preventScroll: true }); }
+  }
+  fillXp();
+  renderQueues();
+  if (!on && back && was) list.querySelector(`.qd li[data-f="${CSS.escape(was)}"] .qfr`)?.focus({ preventScroll: true });
 }
 /** one section per kind: a sticky head (words, count) over its list */
 function qsecEl(g) {
@@ -2050,66 +2011,107 @@ function qsecEl(g) {
   el.innerHTML = '<h3 class="qsh"><span dir="auto"></span><span class="qshn"></span></h3><ol class="qi"></ol>';
   return el;
 }
-function fillQSheet() {
-  if (!qsheetOf) return;
-  const f = feeds.get(qsheetOf);
-  if (!hasItems(f)) { qsheet(null); return; }
-  const sh = $('qsheet'), refs = runRefs(), by = byGroup(f), queue = queueOf(f.items) ?? [];
-  const grouped = by.size > 0;
-  if (qgroup && !by.has(qgroup) && !(qgroup === '\n' && queue.length)) qgroup = '';
-  txt($('qsheetn'), nameOf(f, qsheetOf));
-  const at = atOf(f), old = staleOf(f), n = f.items.length;
-  txt(sh.querySelector('.hd .sub'), `${nf.format(n)} ${grouped ? (n === 1 ? 'item' : 'items') : (n === 1 ? 'job' : 'jobs')}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
-  // totals with no items behind them; the rest are chips
-  const sum = countList(f, by).filter(([w]) => !by.has(w)).map(([w, c]) => `<span>${esc(labelOf(f, w))} <b>${nf.format(c)}</b></span>`).join('');
-  const qs = sh.querySelector('.qsum');
+/** the explorer follows the runs and the topic filter; refilled only when either moved */
+let xpSig = '';
+function xpRefresh() {
+  if (!xpOf) return;
+  const f = feeds.get(xpOf), sig = `${f && inQueues(f)}|${[...runRefs()].sort().join()}`;
+  if (sig !== xpSig) { xpSig = sig; fillXp(); }
+}
+function fillXp() {
+  if (!xpOf) return;
+  const k = xpOf, f = feeds.get(k);
+  if (!f || !inQueues(f)) { xpOpen(null); return; }
+  const t = feedTopic(f), sibs = folderOf(t), bad = badOf(f);
+  // the path: folder ›, then the folder's feeds as a switch, or the one name
+  txt(xpEl.querySelector('.pf'), topicName(t));
+  const sw = xpEl.querySelector('.xsw');
+  const swh = sibs.length > 1 ? sibs.map((s) => `<button type="button" data-f="${esc(s)}" aria-pressed="false">${esc(shortName(feeds.get(s), s))}</button>`).join('') : '';
+  if (sw.dataset.h !== swh) { sw.dataset.h = swh; sw.innerHTML = swh; }
+  for (const b of sw.children) attr(b, 'aria-pressed', String(b.dataset.f === k));
+  show1(sw, sibs.length > 1);
+  txt($('xpn'), typeof f.error === 'string' ? `${k}.json` : nameOf(f, k));
+  $('xpn').classList.toggle('vh', sibs.length > 1);
+  const all = !bad && Array.isArray(f.items) ? f.items : null, n = all?.length ?? 0;
+  const by = byGroup(f), grouped = by.size > 0, at = atOf(f), old = !bad && staleOf(f);
+  txt(xpEl.querySelector('.hd .sub'), bad || !all ? (old ? staleWord(f) : '') : `${nf.format(n)} ${grouped ? (n === 1 ? 'item' : 'items') : (n === 1 ? 'job' : 'jobs')}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
+  // the why, or the one line a bad feed gets
+  const st = bad ? '' : feedState(f), given = st && typeof f.status.why === 'string' ? f.status.why.trim() : '';
+  const why = bad || given || (st && st !== 'running' ? 'No reason given' : '');
+  const qy = xpEl.querySelector('.qy');
+  txt(qy, why);
+  qy.classList.toggle('mut', !!why && !given);
+  show1(qy, !!why);
+  // totals with no items behind them; the rest are sections
+  const sum = bad ? '' : countList(f, by).filter(([w]) => !by.has(w)).map(([w, c]) => `<span>${esc(labelOf(f, w))} <b>${nf.format(c)}</b></span>`).join('');
+  const qs = xpEl.querySelector('.qsum');
   if (qs.dataset.h !== sum) { qs.dataset.h = sum; qs.innerHTML = sum; }
   show1(qs, !!sum);
-  // sections: the queue (key "\n", never a group key) first, then each count in key order
-  const secs = [...(queue.length ? [['\n', grouped ? 'Queue' : '', queue]] : []), ...countList(f, by).filter(([w]) => by.has(w)).map(([w]) => [w, labelOf(f, w), by.get(w)])];
-  const chips = sh.querySelector('.qchips');
-  const ch = grouped ? [['', 'All', n], ...secs.map(([g, l, its]) => [g, l, its.length])] : [];
+  const refs = runRefs(), queue = all ? queueOf(all) : [];
+  if (qgroup && !by.has(qgroup) && !(qgroup === '\n' && queue.length)) qgroup = '';
+  // sections: [key, words, rows]. A queue: Running, Up next (1–5), Later (on from there); a grouped feed: its queue, then one per count
+  let secs = [];
+  if (grouped) {
+    secs = [...(queue.length ? [['\n', 'Queue', itemRows(queue, refs)]] : []), ...countList(f, by).filter(([w]) => by.has(w)).map(([w]) => [w, labelOf(f, w), itemRows(by.get(w), refs, null)])];
+  } else if (all) {
+    const jobId = (it) => String(itemOf(it).id ?? '');
+    const run = queue.filter((it) => refs.has(jobId(it)));
+    const rest = queue.filter((it) => !refs.has(jobId(it)));
+    const next = rest.filter((it) => !(itemOf(it).hold && typeof itemOf(it).hold === 'object')).slice(0, NEXT), nx = new Set(next);
+    const later = rest.filter((it) => !nx.has(it));
+    secs = [['run', 'Running', itemRows(run, new Set(), null)], ['next', 'Up next', itemRows(next, refs)], ['later', 'Later', itemRows(later, refs, next.length + 1)]];
+  }
+  const chips = xpEl.querySelector('.qchips');
+  const ch = grouped ? [['', 'All', n], ...secs.map(([g, l, rs]) => [g, l, rs.length])] : [];
   const chh = ch.map(([g, l, c]) => `<button type="button" class="qch" data-g="${esc(g)}" aria-pressed="false">${esc(l)} <b>${nf.format(c)}</b></button>`).join('');
   if (chips.dataset.h !== chh) { chips.dataset.h = chh; chips.innerHTML = chh; }
   for (const b of chips.children) attr(b, 'aria-pressed', String(b.dataset.g === qgroup));
   show1(chips, grouped);
+  show1(qfilterEl, n > 0);
   attr(qfilterEl, 'placeholder', grouped ? 'Search every item' : 'Filter by company, role or reason');
   attr(qfilterEl, 'aria-label', grouped ? 'Search every item' : 'Filter the queue');
   const q = qfilterEl.value.trim().toLocaleLowerCase();
   const hit = (it, l) => { const o = itemOf(it); return !q || [o.title, o.sub, o.detail, o.hold?.why, o.state, l].some((x) => typeof x === 'string' && x.toLocaleLowerCase().includes(q)); };
-  const box = sh.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
+  const box = xpEl.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
+  // a queue: one number column for all its sections, as wide as its last place
+  const num = !grouped && !!all, nw = `${String(Math.max(1, ...secs.flatMap(([, , rs]) => rs.map((r) => r.n ?? 0)))).length}ch`;
+  box.classList.toggle('num', num);
+  if (box.style.getPropertyValue('--nw') !== nw) box.style.setProperty('--nw', nw);
   let shown = 0;
-  secs.forEach(([g, l, its], i) => {
+  secs.forEach(([g, l, rs], i) => {
     const el = have.get(g) ?? qsecEl(g);
     have.delete(g);
-    const rows = itemRows(its, refs).filter((_, j) => hit(its[j], l)).map((r) => (g === '\n' ? r : { ...r, n: null }));
-    const on = (!qgroup || qgroup === g) && rows.length > 0;
-    if (on) shown += rows.length;
+    const keep = rs.filter((r) => hit(r.raw, l));
+    const on = (!qgroup || qgroup === g) && keep.length > 0;
+    if (on) shown += keep.length;
     txt(el.querySelector('.qsh span'), l);
-    txt(el.querySelector('.qshn'), q ? `${nf.format(rows.length)} of ${nf.format(its.length)}` : nf.format(its.length));
-    show1(el.querySelector('.qsh'), !!l);
-    keyed(el.querySelector('.qi'), on ? rows : []);
+    txt(el.querySelector('.qshn'), q ? `${nf.format(keep.length)} of ${nf.format(rs.length)}` : nf.format(rs.length));
+    keyed(el.querySelector('.qi'), on ? keep : [], true);
     show1(el, on);
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
   });
   for (const el of have.values()) el.remove();
-  const none = sh.querySelector('.none');
+  const none = xpEl.querySelector('.none');
   const chip = qgroup ? secs.find(([g]) => g === qgroup)?.[1] : '';
   txt(none, !q ? 'The queue is empty' : `No ${grouped ? 'item' : 'job'}${chip ? ` in ${chip}` : ''} matches “${qfilterEl.value.trim()}”`);
-  show1(none, !shown);
+  show1(none, !!all && !shown);
 }
-$('qsheet').querySelector('.qchips').addEventListener('click', (e) => {
+xpEl.querySelector('.qchips').addEventListener('click', (e) => {
   const b = e.target.closest('.qch');
   if (!b) return;
   qgroup = qgroup === b.dataset.g ? '' : b.dataset.g;
-  fillQSheet();
-  $('qsheet').querySelector('.b').scrollTop = 0;
+  fillXp();
+  xpBody.scrollTop = 0;
 });
-$('qsheetx').addEventListener('click', () => qsheet(null));
-qfilterEl.addEventListener('input', fillQSheet);
+xpEl.querySelector('.xsw').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]');
+  if (b && b.dataset.f !== xpOf) { xpOpen(b.dataset.f); b.focus({ preventScroll: true }); }
+});
+$('xpx').addEventListener('click', () => xpOpen(null, true));
+qfilterEl.addEventListener('input', fillXp);
 // countdowns each second; stale on its own once-a-minute clock (no file change needed)
 setInterval(() => { for (const c of document.querySelectorAll('.cd[data-until]')) txt(c, untilWord(Number(c.dataset.until))); }, 1000);
-setInterval(() => { if (!feeds.size) return; const was = places(); renderQueues(); settle(was); fillQSheet(); }, 60_000);
+setInterval(() => { if (!feeds.size) return; const was = places(); renderQueues(); settle(was); fillXp(); }, 60_000);
 
 // --- actions -------------------------------------------------------------------------
 const opening = new Set();
@@ -2137,6 +2139,7 @@ function act(id, a, d = {}) {
 function show(id, more = false) {
   const r = rows.get(id);
   if (!r || r.ended || !seen(id)) return;
+  xpOpen(null);
   if (r.torn) return app({ t: 'tear', id });
   if (r.lazy && !r.url) { if (more) adding.add(id); else adding.delete(id); return act(id, 'watch'); }
   if (!placeable(id)) return;
@@ -2160,7 +2163,7 @@ function focusPane() {
   p.frame.focus();
   p.frame.contentWindow?.postMessage({ hub: { t: 'focus' } }, '*');
 }
-function toggleMax() { if (cells.length > 1 || max) { max = !max; render(); focusPane(); } }
+function toggleMax() { if (cells.length > 1 || max) { xpOpen(null); max = !max; render(); focusPane(); } }
 function move(code) {
   if (cells.length < 2) return;
   const R = shownRects.length === cells.length ? shownRects : rects(cells.length), [x, y, w, h] = R[cur], cx = x + w / 2, cy = y + h / 2;
@@ -2197,7 +2200,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') {
     if (sizing) endSize(false);
     else if (sheetOn('keys')) keys(false);
-    else if (sheetOn('qsheet')) qsheet(null);
+    else if (xpOf) xpOpen(null, true);
     else if (peek || pin) { const inside = sidein.contains(document.activeElement); setPeek(false); if (inside) $('sidebtn').focus(); }
   }
 });
@@ -2282,7 +2285,7 @@ function openKeys() {
 $('keysx').addEventListener('click', () => keys(false));
 $('keysbtn').addEventListener('click', openKeys);
 $('barkeys').addEventListener('click', openKeys);
-for (const id of ['keys', 'qsheet']) $(id).addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) { if (id === 'keys') keys(false); else qsheet(null); } });
+$('keys').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) keys(false); });
 // --- Update (WA-1546): a newer run put its build in the bundle; a click relaunches the hub from it
 function offerUpdate(build) {
   if (typeof build !== 'string' || !build) return;
