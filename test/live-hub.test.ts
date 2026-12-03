@@ -287,8 +287,8 @@ describe("hub page: runs open by themselves", () => {
   }, 30_000);
 });
 
-describe("hub page: Focus picks (WA-1511)", () => {
-  it("shows one run; ⌘/⇧-click adds or drops one; a plain click goes back to one; a lazy pick joins on answer", async () => {
+describe("hub page: Focus main and strip (WA-1535)", () => {
+  it("a row click or a strip press makes a run main; main stays put until the next pick or until it leaves", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -316,39 +316,63 @@ describe("hub page: Focus picks (WA-1511)", () => {
         lazy: false,
         url: `about:blank#${id}`,
       });
-      const lazy = (id: string, url = "") => ({ ...base, id, site: `${id}.test`, lazy: true, url });
-      const shown = () =>
-        page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>(".pane:not(.off) .nm")]
-            .map((el) => el.textContent)
-            .sort(),
-        );
-      const pick = (id: string, more = false) =>
-        page
-          .locator(".row", { has: page.locator(".site", { hasText: `${id}.test` }) })
-          .click({ modifiers: more ? ["Meta"] : [] });
+      // main: the one pane out of the strip; strip: the rest, left to right
+      const look = () =>
+        page.evaluate(() => {
+          const on = [...document.querySelectorAll<HTMLElement>(".pane:not(.off)")];
+          const nm = (el: HTMLElement) => el.querySelector(".nm")?.textContent;
+          const main = on.filter((el) => !el.classList.contains("strip"));
+          const strip = on
+            .filter((el) => el.classList.contains("strip"))
+            .sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x);
+          const m = main[0]?.getBoundingClientRect();
+          return {
+            main: main.map(nm),
+            strip: strip.map(nm),
+            // the strip sits under main, each tile shorter than main
+            below: strip.every((el) => m && el.getBoundingClientRect().y >= m.bottom),
+          };
+        });
+      const row = (id: string) =>
+        page.locator(".row", { has: page.locator(".site", { hasText: `${id}.test` }) });
+      const tile = (id: string) =>
+        page.locator(".pane.strip:not(.off)", {
+          has: page.locator(".nm", { hasText: `${id}.test` }),
+        });
       await send({
         t: "all",
         visible: true,
-        prefs: { hubAutoOpen: false },
-        rows: [run("a"), run("b"), run("c"), lazy("d")],
+        prefs: { hubAutoOpen: false, hubMotion: false },
+        rows: [run("a"), run("b"), run("c")],
       });
-      await pick("a");
-      await expect.poll(shown).toEqual(["a.test"]);
-      await pick("b", true);
-      await expect.poll(shown).toEqual(["a.test", "b.test"]);
-      await pick("c", true);
-      await expect.poll(shown).toEqual(["a.test", "b.test", "c.test"]);
-      // ⌘-click on one shown drops it
-      await pick("a", true);
-      await expect.poll(shown).toEqual(["b.test", "c.test"]);
-      // a plain click: that run alone
-      await pick("c");
-      await expect.poll(shown).toEqual(["c.test"]);
-      // a lazy run picked with ⌘ joins the others when it answers
-      await pick("d", true);
-      await send({ t: "row", row: lazy("d", "about:blank#d") });
-      await expect.poll(shown).toEqual(["c.test", "d.test"]);
+      await expect
+        .poll(look)
+        .toEqual({ main: ["a.test"], strip: ["b.test", "c.test"], below: true });
+      // a row click: that run is main; the old main joins the strip
+      await row("c").click();
+      await expect.poll(look).toMatchObject({ main: ["c.test"] });
+      expect((await look()).strip.sort()).toEqual(["a.test", "b.test"]);
+      // a press on a strip tile (its page never takes it)
+      await tile("b").click();
+      await expect.poll(look).toMatchObject({ main: ["b.test"] });
+      // a new run joins the strip; main never jumps
+      await send({ t: "row", row: run("d") });
+      await expect.poll(async () => (await look()).strip.length).toBe(3);
+      expect((await look()).main).toEqual(["b.test"]);
+      await send({ t: "row", row: { ...run("a"), state: { title: "new step" } } });
+      await page.waitForTimeout(200);
+      expect((await look()).main).toEqual(["b.test"]);
+      // main leaves (its pane shows "ended" for 3 s): a strip run takes its place
+      await send({ t: "gone", id: "b" });
+      await expect
+        .poll(
+          async () => {
+            const l = await look();
+            return { main: l.main.length, all: [...l.main, ...l.strip].sort() };
+          },
+          { timeout: 8_000 },
+        )
+        .toEqual({ main: 1, all: ["a.test", "c.test", "d.test"] });
     } finally {
       await browser.close();
     }
@@ -356,7 +380,7 @@ describe("hub page: Focus picks (WA-1511)", () => {
 });
 
 describe("hub page: pane ring and picks (WA-1513)", () => {
-  it("a click on the desk rings no pane; ⇧-click on bars picks panes; Focus keeps the picked ones", async () => {
+  it("a click on the desk rings no pane; ⇧-click on bars picks panes; Focus makes the front pane main", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -401,16 +425,23 @@ describe("hub page: pane ring and picks (WA-1513)", () => {
       await expect.poll(ringed).toEqual(["c.test"]);
       await bar("b").click({ modifiers: ["Shift"] });
       await expect.poll(ringed).toEqual(["b.test", "c.test"]);
+      // Focus: the pane in front is main; every run stays, the rest in the strip
+      await bar("a").click();
       await page.click("#seg [data-l=focus]");
       await expect
         .poll(() =>
           page.evaluate(() =>
-            [...document.querySelectorAll<HTMLElement>(".pane:not(.off) .nm")]
-              .map((el) => el.textContent)
-              .sort(),
+            [...document.querySelectorAll<HTMLElement>(".pane:not(.off)")].map((el) => [
+              el.querySelector(".nm")?.textContent,
+              el.classList.contains("strip"),
+            ]),
           ),
         )
-        .toEqual(["b.test", "c.test"]);
+        .toEqual([
+          ["a.test", false],
+          ["b.test", true],
+          ["c.test", true],
+        ]);
       // no Split button left: Focus and Grid
       expect(
         await page
@@ -527,9 +558,9 @@ describe("hub page: the person's hub settings", () => {
         rows: [row("a"), row("b"), row("c"), row("d"), row("e", true)],
       });
       await expect.poll(look).toEqual({ panes: 3, still: true, watched: 0 });
-      // the file changes while the hub is open: Focus (one pane), motion back, auto-open on
+      // the file changes while the hub is open: Focus (main + strip, all 4), motion back, auto-open on
       await send({ t: "prefs", prefs: { hubLayout: "focus" } });
-      await expect.poll(look).toEqual({ panes: 1, still: false, watched: 0 });
+      await expect.poll(look).toEqual({ panes: 4, still: false, watched: 1 });
       // back to Grid, 9 panes: the lazy run opens by itself
       await send({ t: "prefs", prefs: { hubLayout: "grid" } });
       await expect.poll(look).toEqual({ panes: 4, still: false, watched: 1 });
@@ -1091,7 +1122,7 @@ describe("hub page: quiet renders", () => {
 });
 
 describe("hub page: windows", () => {
-  it("frames each run in Grid as a window over the desk; Focus stays full-bleed (WA-1493)", async () => {
+  it("frames each run as a window over the desk, in Grid and in Focus (WA-1493, WA-1535)", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -1135,7 +1166,7 @@ describe("hub page: windows", () => {
       expect(grid).toMatchObject({ radius: "10px", framed: true });
       expect(grid.bar).not.toBe(grid.desk);
       await send({ t: "prefs", prefs: { hubLayout: "focus", hubMotion: false } });
-      expect((await look()).radius).toBe("0px");
+      expect(await look()).toMatchObject({ radius: "10px", framed: true });
     } finally {
       await browser.close();
     }
@@ -1203,13 +1234,12 @@ describe("hub page: motion", () => {
       expect(layoutTweens(side)).toEqual([]);
       // the rail rows fade in after the clip closes (about 400 ms)
       await page.waitForTimeout(700);
-      // focus: the panes that leave fade out, never blink
+      // focus: no pane leaves (main + strip); they sweep by transform
       await send({ t: "prefs", prefs: { hubLayout: "focus" } });
-      const leaving = await page.evaluate(() =>
-        [...document.querySelectorAll(".pane.off")].map((e) => e.getAnimations().length),
-      );
-      expect(leaving).toEqual([1, 1]);
-      expect(layoutTweens(await moving())).toEqual([]);
+      expect(await page.locator(".pane.off").count()).toBe(0);
+      const focus = await moving();
+      expect(focus).toContain("transform");
+      expect(layoutTweens(focus)).toEqual([]);
       await page.waitForTimeout(400);
       // motion off: a layout change starts nothing
       await send({ t: "prefs", prefs: { hubLayout: "grid", hubMotion: false } });

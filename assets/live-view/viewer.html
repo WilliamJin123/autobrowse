@@ -285,9 +285,11 @@ if (embed) document.documentElement.classList.add('embed');
 // the page sits 1:1 in CSS px, top left; a fixed device viewport is centred; a hub tile scales it down to fit
 // a run's fixed viewport scales down too: never cropped; so does a page held at the floor (`zoomed`)
 const scaled = () => tile || zoomed;
-const zs = () => ((scaled() || fixed) && view.w && view.h ? Math.min(1, stage.clientWidth / view.w, stage.clientHeight / view.h) : 1);
-const ox = () => (scaled() || fixed ? Math.max(0, Math.round((stage.clientWidth - view.w * zs()) / 2)) : 0);
-const oy = () => (scaled() ? Math.max(0, Math.round((stage.clientHeight - view.h * zs()) / 2)) : 0);
+/** a hub pane whose page is not its stage's size (a tile, a fixed run, a resize in flight): the frame fits the pane whole, centred, up or down (contain) */
+const fits = () => scaled() || fixed || (embed && view.w > 0 && (view.w !== stage.clientWidth || view.h !== stage.clientHeight));
+const zs = () => (fits() && view.w && view.h ? Math.min(stage.clientWidth / view.w, stage.clientHeight / view.h) : 1);
+const ox = () => (fits() ? Math.max(0, Math.round((stage.clientWidth - view.w * zs()) / 2)) : 0);
+const oy = () => (fits() ? Math.max(0, Math.round((stage.clientHeight - view.h * zs()) / 2)) : 0);
 
 // --- socket ---------------------------------------------------------------------
 const tx = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -347,16 +349,15 @@ function paint(bmp, over = false) {
   // never stretch: the frame is view.w CSS px wide; a frame from a size in flight keeps its aspect.
   // scaled: the whole frame inside the box, by both sides (a taller frame never spills off the bottom)
   const k = c.width / (stage.clientWidth || 1);
-  // a hub pane that grew (Grid to Focus): the last frame fills the new width until the page answers, never small in a dark box
-  // (zoomed may still be set: the new size goes out 150 ms later)
-  const grew = embed && !tile && !fixed && view.w > 0 && view.w < stage.clientWidth;
-  let s = grew ? (stage.clientWidth * k) / bmp.width : ((view.w || stage.clientWidth) * zs() * k) / bmp.width;
-  if (!grew && (scaled() || fixed) && view.h) s = Math.min(s, (view.h * zs() * k) / bmp.height);
-  const dw = bmp.width * s, dh = bmp.height * s, dx = grew ? 0 : ox() * k, dy = grew ? 0 : oy() * k;
+  // a pane that changed size before its page did: the frame fits the pane whole (contain), never small in a corner
+  let s = ((view.w || stage.clientWidth) * zs() * k) / bmp.width;
+  if (fits() && view.h) s = Math.min(s, (view.h * zs() * k) / bmp.height);
+  const dw = bmp.width * s, dh = bmp.height * s, dx = ox() * k, dy = oy() * k;
   const gap = dx > 0 || dy > 0 || dw < c.width || dh < c.height;
   if (gap && !over) g.clearRect(0, 0, c.width, c.height);
   g.drawImage(bmp, dx, dy, dw, dh);
-  if (gap && !over && (grew || (!scaled() && !fixed))) edgeFill(dw, dh);
+  // a full viewer's page short of its window: the gap takes the page's corner color, not the dark stage
+  if (gap && !over && !fits()) edgeFill(dw, dh);
 }
 
 // a sized page short of the stage = resize in flight: the gap takes the page's corner color, not the dark stage
@@ -376,8 +377,7 @@ function layout() {
   c.style.width = `${w}px`; c.style.height = `${h}px`;
   const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
   if (c.width !== bw || c.height !== bh) {
-    // a resize clears the canvas: the last frame again, at the new fit (a tile scales it; a full
-    // view keeps it 1:1 top-left until the page answers the resize)
+    // a resize clears the canvas: the last frame again, at the new fit (contain until the page answers the resize)
     c.width = bw; c.height = bh;
     if (last) draw(last);
   }

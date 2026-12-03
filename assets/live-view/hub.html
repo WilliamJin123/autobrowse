@@ -220,7 +220,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .ph .md svg{width:13px;height:13px}
 /* a shrink from Focus: the bar waits for the new box (land()), so the page never resizes mid-sweep */
 .pane.nobar .ph{display:none}
-.pane iframe{flex:1;width:100%;border:0;display:block;background:var(--bg)}
+.pane iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
+.pane.strip{cursor:pointer}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);opacity:0;pointer-events:none;transition:opacity .15s}
 #empty.on{opacity:1}
 #empty svg{width:56px;height:56px;color:var(--fg);opacity:.85}
@@ -273,6 +274,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .sizing,.sizing *{cursor:col-resize}
 .sizing #side :is(#sideclip,#sidein),.sizing #stage .pane{transition:none}
 .sizing iframe{pointer-events:none}
+/* Focus strip: a press on a tile makes it main; its page never takes that press */
+.pane.strip iframe{pointer-events:none}
 /* a snap mid-drag (rail, hidden, back): the edge leaves the pointer, so it eases */
 .sizing.snap #side :is(#sideclip,#sidein){transition:transform .12s cubic-bezier(.16,1,.3,1)}
 /* compact rows: one line; a needs-you reason stays */
@@ -413,7 +416,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
   <span id="segs">
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
   <fieldset id="seg" aria-label="Layout">
-    <button type="button" data-l="focus" title="Focus: one run, or the panes you pick; ⇧-click rows or pane bars for more (⌃⌘1)" aria-label="Focus: one run, or the panes you pick; ⇧-click rows or pane bars for more" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
+    <button type="button" data-l="focus" title="Focus: one main run, the others in a strip; click a strip tile or a row to make it main (⌃⌘1)" aria-label="Focus: one main run, the others in a strip; click a strip tile or a row to make it main" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
     <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘2)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
   </fieldset></span>
   <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
@@ -445,7 +448,7 @@ const stuckIO = new IntersectionObserver((es) => {
 }, { root: list, rootMargin: '-3px 0px 0px 0px', threshold: [1] });
 const app = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.stringify(m)); } catch {} };
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-/** most panes: Grid fills them all; Focus holds only the runs picked (one by default, ⌘-click adds) */
+/** most panes: Grid fills them all; Focus holds the main run plus a strip of the others */
 const CAP = { focus: 9, grid: 9 };
 const ICON = {
   pause: '<rect x="4.25" y="3.25" width="2.6" height="9.5" rx=".9"/><rect x="9.15" y="3.25" width="2.6" height="9.5" rx=".9"/>',
@@ -470,7 +473,7 @@ const ICON = {
 const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
-const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Focus one more run, or one fewer', ['⇧', 'click']], ['Pick panes for Focus', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
+const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Make a run main in Focus', ['click a strip tile or a row']], ['Pick panes', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
 /** the smallest page a pane sizes, CSS px: under it on either side the page keeps this, in the pane's shape, scaled down */
 const SIZE_MIN = { w: 480, h: 600 };
 
@@ -503,13 +506,25 @@ function takePrefs(p, first) {
   const l = prefs.hubLayout;
   if (CAP[l] && (first || l !== was)) { switchLayout(l); max = false; }
 }
-/** into a layout; Focus from Grid keeps the pane in front, alone */
+/** into a layout; Focus from Grid makes the pane in front its main run */
 function switchLayout(l) {
-  if (l === 'focus' && layout !== 'focus' && cells[cur]) {
-    const keep = picked?.size ? cells.filter((k) => picked.has(k)) : [cells[cur]];
-    cur = Math.max(0, keep.indexOf(cells[cur])); cells = keep; picked = null;
-  }
+  if (l === 'focus' && layout !== 'focus') { main = cells[cur] ?? null; cur = 0; picked = null; }
   layout = l;
+  mainFirst();
+}
+/** Focus's big pane: the person's pick, kept until another pick or until it leaves; never moves by itself */
+let main = null;
+/** Focus: the main run first, the strip after it in the order they came */
+function mainFirst() {
+  if (layout !== 'focus' || !cells.length) return;
+  if (!main || !cells.includes(main)) main = cells[0];
+  if (cells[0] !== main) cells = [main, ...cells.filter((k) => k !== main)];
+}
+/** make a strip run Focus's main: the two swap boxes (§Hub motion sweeps them) */
+function promote(key) {
+  if (layout !== 'focus' || main === key || !cells.includes(key)) return;
+  main = key; cur = 0; picked = null; max = false;
+  mainFirst(); render(); focusPane();
 }
 /** ringed panes: null follows `cur`; a set is the person's pick (⇧/⌘-click a bar; a click on the desk clears it); Focus keeps it */
 let picked = null;
@@ -644,15 +659,16 @@ function end(id) {
 }
 
 // --- layout --------------------------------------------------------------------------
-/** fill free cells with sessions not on screen, in row order: Grid every pane, Focus one when none is picked */
+/** fill free cells with sessions not on screen, in row order: Grid every pane, Focus its main plus a strip as wide as fits */
 function fill() {
   cells = cells.filter((k) => placeable(idOf(k)));
-  const cap = CAP[layout], want = layout === 'focus' ? 1 : cap;
+  const cap = layout === 'focus' ? Math.min(CAP.focus, 1 + stripFits()) : CAP[layout], want = cap;
   if (cells.length > cap) cells = cells.slice(0, cap);
   for (const id of sorted()) {
     if (cells.length >= want) break;
     if (placeable(id) && !cells.some((k) => idOf(k) === id)) cells.push(id);
   }
+  mainFirst();
   cur = Math.min(cur, Math.max(0, cells.length - 1));
   if (max && !cells[cur]) max = false;
   autoOpen(want);
@@ -701,6 +717,7 @@ function baseRects(n, W, H) {
   // the column count whose tiles show the most page (a page keeps its shape in a tile)
   let cols = 3, best = -1;
   for (let c = 2; c <= 4; c++) {
+    if (!balanced(n, c)) continue;
     const rn = Math.ceil(n / c);
     let shown = 0;
     for (let r = 0; r < rn; r++) {
@@ -711,6 +728,8 @@ function baseRects(n, W, H) {
   }
   return evenGrid(n, cols);
 }
+/** rows of `cols` whose last row is short by one pane at most: Grid is the even split */
+const balanced = (n, cols) => n % cols === 0 || cols - (n % cols) <= 1;
 /** n cells in rows of `cols`; a short last row spreads wide */
 function evenGrid(n, cols) {
   const rowsN = Math.ceil(n / cols), out = [];
@@ -752,8 +771,14 @@ function pageArea([, , w, h], pg) {
 function arrangements(n) {
   const out = [];
   if (n === 3) out.push(['bento', [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]]], ['bento-stack', [[0, 0, 1, .6], [0, .6, .5, .4], [.5, .6, .5, .4]]]);
-  for (let c = 1; c <= Math.min(n, 5); c++) out.push([`g${c}`, evenGrid(n, c)]);
+  for (let c = 1; c <= Math.min(n, 5); c++) if (balanced(n, c)) out.push([`g${c}`, evenGrid(n, c)]);
   return out;
+}
+/** the rows cut mask `cuts` makes of n panes hold counts that differ by one at most */
+function even(cuts, n) {
+  const lens = [];
+  for (let i = 0, k = 0; i < n; i++) { k++; if (i === n - 1 || cuts & (1 << i)) { lens.push(k); k = 0; } }
+  return Math.max(...lens) - Math.min(...lens) <= 1;
 }
 /** rows in order, one height per row, each pane as wide as its page needs at that height: mixed shapes pack tight */
 const JUSTIFY_MAX = 6;
@@ -784,13 +809,25 @@ function justified(cuts, pg, W, H) {
   });
   return out;
 }
+/** Focus's strip: its height (a share of the stage, held to a band) and how many tiles fit across at a tile's least width */
+const STRIP_SHARE = .24, STRIP_MIN = 130, STRIP_MAX = 210;
+const stripH = (H) => Math.round(Math.min(STRIP_MAX, Math.max(STRIP_MIN, H * STRIP_SHARE)));
+const stripFits = (W = stage.clientWidth) => Math.max(1, Math.floor((W + GAP) / (HUG_MIN + GAP)));
+/** Focus with a strip: the main run above, the others in one row below */
+function stripRects(n, W, H) {
+  const sh = stripH(H) / H, out = [[0, 0, 1, 1 - sh]];
+  for (const [x, , w] of evenGrid(n - 1, n - 1)) out.push([x, 1 - sh, w, sh]);
+  return out;
+}
 /** the arrangement shown now (its key), and its cells: arrow keys move over what is drawn */
 let pick = '', shownRects = [];
 function rects(n, W = stage.clientWidth, H = stage.clientHeight, pg = []) {
+  if (layout === 'focus' && n > 1) { pick = 'strip'; return stripRects(n, W, H); }
   if (n <= 1 || !pg.some((x) => x?.fixed)) { pick = ''; return baseRects(n, W, H); }
   // justified rows first: a tie goes to the tightest packing
   const all = [];
-  if (n <= JUSTIFY_MAX) for (let c = 0; c < 1 << (n - 1); c++) all.push([`j${c}`, justified(c, pg, W, H)]);
+  // Grid is the even split: rows differ by one pane at most (one big pane over a strip is Focus's)
+  if (n <= JUSTIFY_MAX) for (let c = 0; c < 1 << (n - 1); c++) if (even(c, n)) all.push([`j${c}`, justified(c, pg, W, H)]);
   all.push(['base', baseRects(n, W, H)], ...arrangements(n));
   const score = (R) => R.reduce((a, r, i) => a + pageArea(boxOf(r, W, H, GAP), pg[i]), 0);
   const scored = all.map(([k, R]) => [k, R, score(R)]);
@@ -966,6 +1003,10 @@ function pane(key) {
     else if (a === 'x') { cells = cells.filter((k) => k !== key); render(); }
     else render();
   });
+  // Focus: a press on a strip tile (not its buttons) makes it main
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && el.classList.contains('strip') && !e.target.closest('button')) promote(key);
+  });
   dragPane(el, key);
   stage.append(el);
   p = { el, frame, url: r.url, title: '', at: Date.now() };
@@ -1130,6 +1171,7 @@ function render() {
     // the bar is one line: the whole name and title on hover
     attr(p.el.querySelector('.ph'), 'title', `${r.site || 'session'} · ${p.title || r.state?.title || ''}`);
     p.el.classList.toggle('cur', (picked ? picked.has(cells[i]) : i === cur) && cells.length > 1);
+    p.el.classList.toggle('strip', layout === 'focus' && !max && i > 0);
     const off = p.el.classList.contains('off'), hidden = max && i !== cur, back = off && !hidden;
     p.el.classList.toggle('off', hidden);
     if (morph && (back || (hidden && !off))) fade(p, back);
@@ -1930,13 +1972,11 @@ function show(id, more = false) {
   if (r.lazy && !r.url) { if (more) adding.add(id); else adding.delete(id); return act(id, 'watch'); }
   if (!placeable(id)) return;
   const at = cells.findIndex((k) => idOf(k) === id);
-  if (layout === 'focus' && !more) { cells = cells.filter((k) => idOf(k) === id); if (!cells.length) cells = [id]; cur = 0; }
-  else if (layout === 'focus' && at >= 0 && cells.length > 1) {
-    cells = cells.filter((k) => idOf(k) !== id);
-    cur = Math.min(cur, cells.length - 1);
-    max = false;
-    render();
-    return focusPane();
+  if (layout === 'focus') {
+    // a row click makes the run main; a run not shown takes the strip's last place
+    const key = at >= 0 ? cells[at] : id;
+    if (at < 0) { if (cells.length >= Math.min(CAP.focus, 1 + stripFits())) cells.pop(); cells.push(id); }
+    main = key; cur = 0; mainFirst();
   } else if (at >= 0) cur = at;
   else if (cells.length < CAP[layout]) { cells.push(id); cur = cells.length - 1; }
   else cells[cur] = id;
