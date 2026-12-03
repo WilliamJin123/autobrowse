@@ -9,7 +9,7 @@ import {
 import { boardFeedUrl, pageOf, rowsOf, searchUrl } from "../src/browser/flows/pinterest.js";
 import { itemsOf, noticesOf, userInfoOf } from "../src/browser/flows/tiktok-reads.js";
 import { entitiesOf, opsMatch } from "../src/browser/flows/x-graph.js";
-import { clockMs, json3Lines } from "../src/browser/flows/youtube-transcript.js";
+import { clockMs, json3Lines, traceSpans } from "../src/browser/flows/youtube-transcript.js";
 import { foldPath, scanScripts } from "../src/explore/script-scan.js";
 import { bestRoute } from "../src/sites/facade-checks.js";
 
@@ -140,6 +140,19 @@ describe("youtube transcript", () => {
   it("reads panel clocks", () => {
     expect(clockMs("0:04")).toBe(4000);
     expect(clockMs("1:02:03")).toBe(3_723_000);
+  });
+
+  it("merges equal ticks into spans", () => {
+    const t = (at: number, words: string) => ({ at, words });
+    expect(
+      traceSpans([
+        t(0, "ad cc:off"),
+        t(1, "ad cc:off"),
+        t(2, "ad skip cc:off"),
+        t(3, "cc:on rows:9"),
+      ]),
+    ).toBe("0-1s ad cc:off; 2s ad skip cc:off; 3s cc:on rows:9");
+    expect(traceSpans([])).toBe("");
   });
 });
 

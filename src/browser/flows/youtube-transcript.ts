@@ -69,21 +69,69 @@ const SEGMENTS = `[...document.querySelectorAll("transcript-segment-view-model, 
   text: (s.querySelector("[role=text], .segment-text")?.textContent || "").replace(/\\s+/g, " ").trim(),
 }))`;
 
-/** Skip an ad, turn captions on, open the transcript panel; each once it shows. */
+/** Skip an ad, turn captions on, open the transcript panel (outside the player: no wait on the ad). */
 const NUDGE = `(() => {
-  const skip = document.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button-modern");
+  const skip = document.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button, .ytp-ad-skip-button-container button, button[id^=skip-button]");
   if (skip) skip.click();
   const ad = !!document.querySelector(".ad-showing");
   const cc = document.querySelector(".ytp-subtitles-button");
   if (cc && cc.getAttribute("aria-pressed") === "false") cc.click();
-  if (!ad && !document.querySelector("transcript-segment-view-model, ytd-transcript-segment-renderer")) {
+  const rows = document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer").length;
+  let open = false;
+  if (!rows) {
     document.querySelector("#description-inline-expander #expand")?.click();
     const t = [...document.querySelectorAll("ytd-video-description-transcript-section-renderer button, button")]
       .find((b) => /show transcript/i.test(b.textContent || ""));
     t?.click();
+    open = !!t;
   }
-  return { ad, captions: !!cc, unavailable: !!document.querySelector("ytd-player-error-message-renderer, .ytp-error") };
+  return {
+    ad,
+    skip: !!skip,
+    captions: !!cc,
+    ccOn: cc?.getAttribute("aria-pressed") === "true",
+    rows,
+    open,
+    unavailable: !!document.querySelector("ytd-player-error-message-renderer, .ytp-error"),
+  };
 })()`;
+
+interface Tick {
+  ad: boolean;
+  skip: boolean;
+  captions: boolean;
+  ccOn: boolean;
+  rows: number;
+  open: boolean;
+  unavailable: boolean;
+}
+
+/** One tick's state as short words. */
+function tickWords(s: Tick | null): string {
+  if (!s) return "no-page";
+  return [
+    s.ad && "ad",
+    s.skip && "skip",
+    s.captions ? (s.ccOn ? "cc:on" : "cc:off") : "cc:none",
+    s.rows ? `rows:${s.rows}` : s.open ? "panel-btn" : "no-panel-btn",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Ticks merged into spans: "0-12s ad cc:off; 13s skip cc:off; …". */
+export function traceSpans(ticks: { at: number; words: string }[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < ticks.length; ) {
+    let j = i;
+    while (j + 1 < ticks.length && ticks[j + 1].words === ticks[i].words) j++;
+    const a = ticks[i].at;
+    const b = ticks[j].at;
+    out.push(`${a === b ? `${a}s` : `${a}-${b}s`} ${ticks[i].words}`);
+    i = j + 1;
+  }
+  return out.join("; ");
+}
 
 export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
   site: "youtube",
@@ -100,9 +148,18 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
     // This video's json3 answers, each with its url (ads send theirs first, with other ids).
     const own: { url: string; body: unknown }[] = [];
     const pending: Promise<void>[] = [];
+    // Per-tick player state and timedtext seen, for the RungBroke message.
+    const ticks: { at: number; words: string }[] = [];
+    let ownTimed = 0;
+    let otherTimed = 0;
     const watch = (r: { url(): string; text(): Promise<string> }) => {
       const u = r.url();
-      if (!u.startsWith(`${WEB}/api/timedtext?`) || !ownVideo(u)) return;
+      if (!u.startsWith(`${WEB}/api/timedtext?`)) return;
+      if (!ownVideo(u)) {
+        otherTimed++;
+        return;
+      }
+      ownTimed++;
       pending.push(
         r
           .text()
@@ -119,11 +176,8 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
       await fp.open(`${WEB}/watch?v=${encodeURIComponent(videoId)}`);
       const start = Date.now();
       while (Date.now() - start < WAIT_MS) {
-        const s = (await fp.page.evaluate(NUDGE).catch(() => null)) as {
-          ad: boolean;
-          captions: boolean;
-          unavailable: boolean;
-        } | null;
+        const s = (await fp.page.evaluate(NUDGE).catch(() => null)) as Tick | null;
+        ticks.push({ at: Math.round((Date.now() - start) / 1000), words: tickWords(s) });
         if (s?.unavailable) {
           missing = true;
           return;
@@ -147,6 +201,7 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
         panel: null,
       };
     const panel = bodies[0] ?? null;
+    const trace = `timedtext own ${ownTimed}, other ${otherTimed}, panel ${bodies.length}; ${traceSpans(ticks)}`;
     let timedtext: unknown = null;
     let track: Record<string, string> | null = null;
     const climbed = await ladder<Line[]>([
@@ -154,7 +209,7 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
         strategy: "intercept",
         run: async () => {
           const last = own.findLast((o) => json3Lines(o.body)?.length);
-          if (!last) throw new RungBroke("no timedtext answer for this video");
+          if (!last) throw new RungBroke(`no timedtext answer for this video (${trace})`);
           timedtext = last.body;
           const u = new URL(last.url);
           track = Object.fromEntries(
@@ -172,7 +227,7 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
           const rows = (
             (await fp.page.evaluate(SEGMENTS).catch(() => [])) as { at: string; text: string }[]
           ).filter((r) => r.text);
-          if (!rows.length) throw new RungBroke("no transcript rows");
+          if (!rows.length) throw new RungBroke(`no transcript rows (${trace})`);
           return rows.map((r, i) => {
             const startMs = clockMs(r.at);
             const next = rows[i + 1];
