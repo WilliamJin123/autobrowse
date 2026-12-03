@@ -255,14 +255,14 @@ html.resizing{user-select:none}
 #bar #more{justify-content:center;width:26px;padding:0}
 #more[aria-expanded=true]{background:var(--btnh);color:var(--fg)}
 /* the sidebar's actions (Raycast's Actions): a native popover, grown from its button */
-#menu{position:fixed;inset:auto;margin:0;min-width:200px;overflow-y:auto;overscroll-behavior:contain;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--paper);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
-#menu:not(:popover-open){opacity:0;transform:scale(.97);transition-duration:.1s}
-@starting-style{#menu:popover-open{opacity:0;transform:scale(.97)}}
-#menu button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px 0 6px;border-radius:6px;text-align:left;white-space:nowrap;transition:background-color .15s}
-#menu button:hover:not(:disabled){background:var(--btnh)}
+:is(#menu,#xpmenu){position:fixed;inset:auto;margin:0;min-width:200px;overflow-y:auto;overscroll-behavior:contain;padding:5px;border:1px solid transparent;border-radius:10px;background:var(--paper);color:var(--fg);box-shadow:var(--raise),var(--lift);font-size:13px;transform-origin:var(--org,left bottom);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),display .15s allow-discrete,overlay .15s allow-discrete}
+:is(#menu,#xpmenu):not(:popover-open){opacity:0;transform:scale(.97);transition-duration:.1s}
+@starting-style{:is(#menu,#xpmenu):popover-open{opacity:0;transform:scale(.97)}}
+:is(#menu,#xpmenu) button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px 0 6px;border-radius:6px;text-align:left;white-space:nowrap;transition:background-color .15s}
+:is(#menu,#xpmenu) button:hover:not(:disabled),#xpmenu button:focus-visible{background:var(--btnh)}
 #menu button:disabled{opacity:.4;cursor:not-allowed}
-#menu .ck{width:14px;height:14px;opacity:0}
-#menu [aria-checked=true] .ck{opacity:1}
+:is(#menu,#xpmenu) .ck{width:14px;height:14px;opacity:0}
+:is(#menu,#xpmenu) [aria-checked=true] .ck{opacity:1}
 #menu .ks{margin-left:auto;padding-left:16px}
 #menu hr{border:0;height:1px;margin:4px 6px;background:var(--line)}
 #menu .mh{padding:6px 8px 2px 28px;font-size:11px;font-weight:600;color:var(--mut)}
@@ -309,15 +309,17 @@ html.resizing{user-select:none}
 @starting-style{.q .qb{opacity:0}}
 :is(.q,#xp) :is(button,.cap,.qh){-webkit-user-select:none;user-select:none}
 .qfl{list-style:none;margin:0;padding:0}
-:is(.qfh,.qfr){width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:28px;padding:4px 8px;border-radius:8px;text-align:left;transition:background-color .15s,opacity .2s}
+:is(.qfh,.qfr){width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:28px;padding:4px 8px;border-radius:8px;text-align:left;transition:background-color .15s,opacity .2s}
 :is(.qfh,.qfr):hover{background:var(--rowh)}
-.qfh{min-height:24px;color:var(--mut);font-size:11px;font-weight:600}
-.qfh:hover{color:var(--fg)}
-.qfh .qcar{justify-self:center;width:12px;height:12px;transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
+/* the folder (WA-1549): caret leftmost on the heading edge, the topic icon, the name; its feeds one step in, icon under icon, text on its text edge */
+.qfh{grid-template-columns:12px 16px minmax(0,1fr) auto;font-weight:600}
+.qfh .qti{display:grid;place-items:center;width:16px;height:16px;color:var(--mut)}
+.qfr{padding-left:28px}
+.qfh .qcar{justify-self:center;width:12px;height:12px;color:var(--mut);transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
 .qfh[aria-expanded=true] .qcar{transform:none}
 .qfr{margin-bottom:1px}
 .qfr[aria-current=page]{background:var(--rowon)}
-.qfr .qfi{display:grid;place-items:center;width:18px;height:18px;color:var(--mut)}
+.qfr .qfi{display:grid;place-items:center;width:16px;height:18px;color:var(--mut)}
 .qfr[aria-current=page] .qfi{color:var(--fg)}
 .qn{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
 .qfr .qn{font-weight:500}
@@ -354,6 +356,11 @@ html.resizing{user-select:none}
 #keys .r+.r{border-top:1px solid var(--line)}
 #keys .k{display:flex;gap:4px;flex:none;align-items:center;color:var(--mut);font-size:11px}
 #keys kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;font-size:12px;color:var(--fg)}
+/* the folder's feeds (WA-1549): kind icon, name, capsule; grown from the crumb */
+#xpmenu{min-width:220px;max-width:360px;transform-origin:left top}
+#xpmenu .qfi{display:grid;place-items:center;width:16px;color:var(--mut)}
+#xpmenu .qn{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#xpmenu .cap{margin-left:12px}
 /* the explorer (WA-1548): a feed as a window over the panes, inset by the desk gap. The panes keep their places under it. Opens with a fade and an 8 px rise (200 ms), shuts with a fade (150 ms) */
 #xp{position:absolute;inset:10px;z-index:4;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--win-r);background:var(--paper);box-shadow:var(--frame);font-size:13px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),visibility 0s .15s}
 #xp.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
@@ -364,20 +371,24 @@ html.resizing{user-select:none}
 #xp .pf{color:var(--mut);font-weight:500;white-space:nowrap}
 #xp .sep{width:12px;height:12px;color:var(--mut)}
 #xp #xpn{min-width:0;overflow-wrap:anywhere}
+/* the last crumb: the folder's feeds in a menu (WA-1549); plain text with one feed */
+#xp .crumb{display:inline-flex;align-items:center;gap:4px;min-width:0;min-height:28px;text-align:left;margin:0 -2px;padding:0 6px;border-radius:7px;font:inherit;color:var(--fg);transition:background-color .15s}
+#xp .crumb:not(:disabled):hover,#xp .crumb[aria-expanded=true]{background:var(--btnh)}
+#xp .crumb:disabled{cursor:auto;opacity:1}
+#xp .crumb svg{width:12px;height:12px;color:var(--mut)}
+#xp .crumb:disabled svg{display:none}
 #xp .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* the folder's feeds: the Grid/Focus segmented control, with words */
-#xp .xsw{display:flex;margin:0;border:0;padding:2px;border-radius:8px;background:var(--seg)}
-#xp .xsw button{height:24px;padding:0 12px;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;white-space:nowrap;transition:background-color .15s,color .15s,box-shadow .15s}
-#xp .xsw button:hover{color:var(--fg)}
-#xp .xsw button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 #xp .hd .sub{margin-left:auto;color:var(--mut);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #xp .cl{flex:none;border-radius:6px}
 #xp .b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #xp .in{padding:6px 10px 24px}
-#xp .qy{margin:8px 8px 0;font-size:13px;overflow-wrap:anywhere}
-#xp .qy.mut{color:var(--mut)}
-#xp .qsum{display:flex;flex-wrap:wrap;gap:2px 14px;margin:8px 8px 0;color:var(--mut);font-size:12px}
-#xp .qsum b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+#xp .qy{display:flex;align-items:baseline;gap:8px;margin:10px 8px 0;font-size:13px;overflow-wrap:anywhere}
+#xp .qy .cap{flex:none;align-self:center}
+#xp .qy.mut .qyw{color:var(--mut)}
+/* totals: the number leads, bold; the label is the grey */
+#xp .qsum{display:flex;flex-wrap:wrap;gap:4px 22px;margin:12px 8px 0;color:var(--mut);font-size:12px}
+#xp .qsum span{display:inline-flex;align-items:baseline;gap:5px}
+#xp .qsum b{color:var(--fg);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 #xp .fl{display:block;width:calc(100% - 16px);margin:12px 8px 4px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--fill);color:var(--fg);font:inherit;font-size:13px;outline:none;-webkit-user-select:text;user-select:text}
 #xp .fl:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
 #xp .qchips{display:flex;flex-wrap:wrap;gap:6px;min-inline-size:0;margin:0;border:0;padding:12px 8px 0}
@@ -387,27 +398,41 @@ html.resizing{user-select:none}
 #xp .qch b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;transition:color .15s}
 #xp .qch[aria-pressed=true] b{color:inherit}
 #xp .qch:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#xp .qsh{position:sticky;top:0;z-index:1;display:flex;gap:6px;margin:0;padding:14px 8px 4px;background:var(--paper);color:var(--mut);font-size:11px;font-weight:600;-webkit-user-select:none;user-select:none}
-#xp .qshn{font-variant-numeric:tabular-nums}
+#xp .qsh{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:6px;margin:0;padding:18px 8px 6px;background:var(--paper);color:var(--fg);font-size:12px;font-weight:600;-webkit-user-select:none;user-select:none}
+#xp .qshn{color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
 #xp :is(.qi,.qsum,.qy){-webkit-user-select:text;user-select:text;cursor:auto}
 .qi{position:relative;list-style:none;margin:0;padding:0}
 /* a job: title, role, detail left; its hold or state right. The place number hangs in a marker column; not selectable, so a copied job has no number */
-.qr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:7px 8px;border-radius:7px;content-visibility:auto;contain-intrinsic-size:auto 56px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s}
+.qr{--pt:8px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:var(--pt) 8px;border-radius:7px;content-visibility:auto;contain-intrinsic-size:auto 58px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s}
 @starting-style{.qr{opacity:0}}
 .qr.go:hover{background:var(--rowh)}
 .qr.go:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
-.qr :is(.qt,.qs,.qd){grid-column:1}
-.qr .qt{font-size:13px;font-weight:500;overflow-wrap:anywhere;text-wrap:pretty}
-.qr .qs{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
-.qr .qd{color:color-mix(in srgb,var(--fg) 78%,transparent);font-size:12px;white-space:pre-line;overflow-wrap:anywhere;margin-top:2px}
-.qr .qx{grid-column:2;grid-row:1/span 2;align-self:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:240px}
+/* body colour carries the text (WA-1549): title 14/600, the rest at 72%; grey only for labels and numbers */
+.qr{--fg2:color-mix(in srgb,var(--fg) 72%,transparent)}
+.qr :is(.qt,.qs,.qd,.ql){grid-column:1}
+.qr .qt{font-size:14px;font-weight:600;overflow-wrap:anywhere;text-wrap:pretty}
+.qr .qs{margin-top:1px;color:var(--fg2);font-size:12.5px;overflow-wrap:anywhere}
+.qr .qd{color:var(--fg2);font-size:12.5px;white-space:pre-line;overflow-wrap:anywhere;margin-top:2px}
+.qr .qx{grid-column:2;grid-row:1/span 3;align-self:start;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:300px;padding-top:1px}
+/* a tag (the board, the tier) and a due date: neutral chips; a near or past date turns amber with its word */
+.qr :is(.tg,.due){display:inline-block;padding:2px 7px;border-radius:9px;background:var(--fill);color:var(--fg2);font-size:11px;font-weight:500;white-space:nowrap;transition:background-color .2s,color .2s}
+.qr .due.soon{background:var(--heldt);color:var(--held)}
+.qr .el{margin-left:4px;font-weight:500;opacity:.8}
+/* Later: the long tail, one dense line a job; whole text wraps, holds stay */
+:where(.qsec[data-g=later]) .qr{--pt:5px;contain-intrinsic-size:auto 32px}
+.qr .ql{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+.qr .ql .qt{font-size:13px;font-weight:500}
+.qr .ql .qs{margin:0;font-size:12.5px}
 .qr .qx:empty{display:none}
 .qr .qh{display:inline-block;padding:2px 7px;border-radius:9px;background:var(--heldt);color:var(--held);font-size:11px;font-weight:500;overflow-wrap:anywhere}
 .qr .cd{font-variant-numeric:tabular-nums}
 .qr[data-n],.num .qr{padding-left:calc(14px + var(--nw,1ch) + .4ch)}
-.qr[data-n]::before{content:attr(data-n) ".";position:absolute;left:8px;top:7px;width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+.qr[data-n]::before{content:attr(data-n) ".";position:absolute;left:8px;top:calc(var(--pt) + 1px);width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
 #xp .none{padding:32px 8px;color:var(--mut);text-align:center}
-@media (max-width:759px){#xp .hd{flex-wrap:wrap}#xp .hd .sub{order:3;flex-basis:100%;margin-left:0;padding-bottom:4px}#xp .in{padding:4px 10px 20px}}
+/* a narrow list: the right side drops under the text */
+#xp .qsecs{container-type:inline-size}
+@container (max-width:520px){.qsecs .qr{grid-template-columns:minmax(0,1fr)}.qr .qx{grid-column:1;grid-row:auto;justify-content:flex-start;max-width:none;padding-top:5px}}
+@media (max-width:759px){#xp .hd{flex-wrap:wrap}#xp .path{flex:1 1 0}#xp .hd .sub{order:3;flex-basis:100%;margin-left:0;padding-bottom:4px}#xp .in{padding:4px 10px 20px}}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
 </style>
 </head>
@@ -434,11 +459,12 @@ html.resizing{user-select:none}
   </nav>
   <div id="stage" class="single">
     <div id="sizers" aria-hidden="true"></div>
-    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><span id="xpn" dir="auto"></span><fieldset class="xsw" aria-label="Feeds in this folder" hidden></fieldset></div><span class="sub"></span><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"><div class="in"><div class="qy" hidden></div><div class="qsum" hidden></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div></section>
+    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"><div class="in"><div class="qy" hidden><span class="cap"></span><span class="qyw" dir="auto"></span></div><div class="qsum" hidden></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div></section>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
 <div id="menu" popover role="menu" aria-label="Sidebar actions"></div>
+<div id="xpmenu" popover role="menu" aria-label="Feeds in this folder"></div>
 <div id="keys" class="sheet"><div class="sht" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabindex="-1"><div class="hd"><svg class="hdm" aria-hidden="true" viewBox="0 0 100 100"><use href="#mark"/></svg>Keyboard shortcuts<button type="button" class="cl" id="keysx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"></div></div></div>
 <script>
 'use strict';
@@ -1774,18 +1800,41 @@ const nameOf = (f, k) => (typeof f.label === 'string' && f.label.trim() ? f.labe
 const itemOf = (it) => (it && typeof it === 'object' ? it : { title: String(it) });
 const linkOf = (it) => (typeof it.url === 'string' && /^https?:\/\//i.test(it.url) ? it.url : '');
 /** queue item ids with a live run (the run's `JOB_REF`) */
-const runRefs = () => new Set([...rows.values()].filter((r) => !r.ended && typeof r.job?.ref === 'string').map((r) => r.job.ref));
+/** job ref → its run's start (ms, 0 unknown), for each live run that took a job */
+const runRefs = () => new Map([...rows.values()].filter((r) => !r.ended && typeof r.job?.ref === 'string').map((r) => [r.job.ref, Number(r.since) > 0 ? Number(r.since) : 0]));
 /** a job: name, role line, then its hold or a state worth a word ("queued" is the list itself) */
-function itemHtml(it, running) {
+/** `due`: "YYYY-MM-DD" is a local date (Date.parse reads it as UTC), else an ISO time; NaN when bad */
+function dueAt(v) {
+  if (typeof v !== 'string') return NaN;
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
+  return d ? new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3])).getTime() : Date.parse(v);
+}
+const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+/** a due chip: neutral; amber within 3 days; past: amber "Overdue" */
+function dueHtml(v, now = Date.now()) {
+  const at = dueAt(v);
+  if (!Number.isFinite(at)) return '';
+  const day = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
+  const left = day(at) - day(now), dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(v.trim());
+  const over = dateOnly ? left < 0 : at < now;
+  return `<span class="due${over || left <= 3 ? ' soon' : ''}">${over ? `Overdue ${esc(dateFmt.format(at))}` : `Due ${esc(dayFmt.format(at))}`}</span>`;
+}
+/** a job's row: title, sub, detail left; right: its run, its hold or state, its due date, its tags. `since`: the run that holds it (undefined: none) */
+function itemHtml(it, since, dense = false) {
   const h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   const until = h && Date.parse(h.until);
   const cd = Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : '';
+  const running = since !== undefined;
   const st = running ? 'running' : typeof it.state === 'string' && !['queued', 'held'].includes(it.state) ? it.state : '';
-  const cap = h ? `<span class="qh">${esc(h.why || 'Held')}${cd}</span>` : st ? `<span class="cap${['running', 'submitting'].includes(st) ? ' run' : ''}">${esc(word(st))}</span>` : '';
-  return `<div class="qt" dir="auto">${esc(it.title || it.id || 'Job')}</div>`
-    + (it.sub ? `<div class="qs" dir="auto">${esc(it.sub)}</div>` : '')
+  const el = running && since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : '';
+  const cap = h ? `<span class="qh">${esc(h.why || 'Held')}${cd}</span>` : st ? `<span class="cap${['running', 'submitting'].includes(st) ? ' run' : ''}">${esc(word(st))}${el}</span>` : '';
+  const tags = (Array.isArray(it.tags) ? it.tags : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 3).map((x) => `<span class="tg" dir="auto">${esc(x.trim())}</span>`).join('');
+  const right = cap + dueHtml(it.due) + tags;
+  const t = `<div class="qt" dir="auto">${esc(it.title || it.id || 'Job')}</div>`, sub = it.sub ? `<div class="qs" dir="auto">${esc(it.sub)}</div>` : '';
+  return (dense ? `<div class="ql">${t.replace('<div', '<span').replace('</div>', '</span>')}${sub.replace('<div', '<span').replace('</div>', '</span>')}</div>` : t + sub)
     + (typeof it.detail === 'string' && it.detail.trim() ? `<div class="qd" dir="auto">${esc(it.detail.trim())}</div>` : '')
-    + (cap ? `<div class="qx">${cap}</div>` : '');
+    + (right ? `<div class="qx">${right}</div>` : '');
 }
 const untilWord = (ms) => until(ms);
 /** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
@@ -1809,13 +1858,13 @@ function keyed(ol, list, shared = false) {
   });
 }
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
-function itemRows(items, refs, from = 1) {
+function itemRows(items, refs, from = 1, dense = false) {
   const seen = new Map();
   return items.map((raw, i) => {
     const o = itemOf(raw);
     const id = String(o.id ?? o.title ?? ''), n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
-    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, url: linkOf(o), html: itemHtml(o, refs.has(id)), raw };
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, url: linkOf(o), html: itemHtml(o, refs.get(id), dense), raw };
   });
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
@@ -1858,6 +1907,13 @@ const FEED_ICON = {
   tray: '<path d="M2 9.5 3.6 3.9a1.2 1.2 0 0 1 1.15-.9h6.5a1.2 1.2 0 0 1 1.15.9L14 9.5V12a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>',
   pulse: '<path d="M1.5 8.5h3l1.75-4.5 3 8.5 1.75-4h3.5"/>',
 };
+const feedIcon = (kind) => `<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true">${FEED_ICON[kind]}</svg>`;
+// a topic's icon (WA-1549): a fixed map, a folder for any other
+const TOPIC_ICON = {
+  careers: '<rect x="2" y="5" width="12" height="8.5" rx="1.75"/><path d="M5.75 5V3.75c0-.55.45-1 1-1h2.5c.55 0 1 .45 1 1V5M2 9h12"/>',
+  '': '<path d="M2 4.75c0-.69.56-1.25 1.25-1.25h3l1.5 1.75h5c.69 0 1.25.56 1.25 1.25v5.25c0 .69-.56 1.25-1.25 1.25h-9.5C2.56 13 2 12.44 2 11.75z"/>',
+};
+const topicIcon = (t) => `<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true">${TOPIC_ICON[t] ?? TOPIC_ICON['']}</svg>`;
 const kindOf = (f) => (badOf(f) || !Array.isArray(f.items) ? 'pulse' : f.items.some(groupOf) ? 'tray' : 'list');
 /** the tree under "Queues" (WA-1548): a folder per topic, Other last; a row per feed */
 function renderQueues(now = Date.now()) {
@@ -1892,7 +1948,7 @@ function folderEl(t) {
   const el = document.createElement('div');
   el.className = 'qd'; el.dataset.t = t;
   const body = `qt-${t.replace(/[^\w-]/g, '_') || 'other'}`;
-  el.innerHTML = `<button type="button" class="qfh" aria-expanded="true" aria-controls="${body}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span class="qn" dir="auto"></span><span class="cap held"></span></button>`
+  el.innerHTML = `<button type="button" class="qfh" aria-expanded="true" aria-controls="${body}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span class="qti">${topicIcon(t)}</span><span class="qn" dir="auto"></span><span class="cap held"></span></button>`
     + `<div class="qbw"><div class="qbd"><ul class="qfl" id="${body}"></ul></div></div>`;
   el.querySelector('.qfh').addEventListener('click', () => {
     if (qtree[t]) delete qtree[t]; else qtree[t] = true;
@@ -1935,7 +1991,7 @@ function fillFeedRow(li, k, f, now) {
   b.classList.toggle('old', old);
   b.classList.toggle('bad', !!bad);
   const kind = kindOf(f), fi = b.querySelector('.qfi');
-  if (fi.dataset.i !== kind) { fi.dataset.i = kind; fi.innerHTML = `<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true">${FEED_ICON[kind]}</svg>`; }
+  if (fi.dataset.i !== kind) { fi.dataset.i = kind; fi.innerHTML = feedIcon(kind); }
   const n = !bad && Array.isArray(f.items) ? f.items.length : 0, cap = b.querySelector('.cap');
   cls(cap, `cap${old ? '' : st === 'running' ? ' run' : st ? ' held' : ''}`);
   swapText(cap, bad ? '' : n ? nf.format(n) : word(st));
@@ -1988,6 +2044,7 @@ function xpOpen(k, back = false) {
   const was = xpOf;
   xpOf = k && feeds.has(k) && inQueues(feeds.get(k)) ? k : null;
   if (xpOf === was) return;
+  if (!xpOf && xpMenu.matches(':popover-open')) xpMenu.hidePopover();
   xpSig = '';
   if (xpOf) { qfilterEl.value = ''; qgroup = ''; xpBody.scrollTop = 0; }
   const on = !!xpOf;
@@ -2015,7 +2072,7 @@ function qsecEl(g) {
 let xpSig = '';
 function xpRefresh() {
   if (!xpOf) return;
-  const f = feeds.get(xpOf), sig = `${f && inQueues(f)}|${[...runRefs()].sort().join()}`;
+  const f = feeds.get(xpOf), sig = `${f && inQueues(f)}|${[...runRefs().keys()].sort().join()}`;
   if (sig !== xpSig) { xpSig = sig; fillXp(); }
 }
 function fillXp() {
@@ -2023,27 +2080,27 @@ function fillXp() {
   const k = xpOf, f = feeds.get(k);
   if (!f || !inQueues(f)) { xpOpen(null); return; }
   const t = feedTopic(f), sibs = folderOf(t), bad = badOf(f);
-  // the path: folder ›, then the folder's feeds as a switch, or the one name
+  // the path: folder › feed; with 2+ feeds the feed is a menu of the folder's feeds (scales past a switch)
   txt(xpEl.querySelector('.pf'), topicName(t));
-  const sw = xpEl.querySelector('.xsw');
-  const swh = sibs.length > 1 ? sibs.map((s) => `<button type="button" data-f="${esc(s)}" aria-pressed="false">${esc(shortName(feeds.get(s), s))}</button>`).join('') : '';
-  if (sw.dataset.h !== swh) { sw.dataset.h = swh; sw.innerHTML = swh; }
-  for (const b of sw.children) attr(b, 'aria-pressed', String(b.dataset.f === k));
-  show1(sw, sibs.length > 1);
-  txt($('xpn'), typeof f.error === 'string' ? `${k}.json` : nameOf(f, k));
-  $('xpn').classList.toggle('vh', sibs.length > 1);
+  txt($('xpn'), typeof f.error === 'string' ? `${k}.json` : sibs.length > 1 ? shortName(f, k) : nameOf(f, k));
+  const crumb = $('xpc'), many = sibs.length > 1;
+  if (crumb.disabled === many) crumb.disabled = !many;
+  attr(crumb, 'title', many ? 'Feeds in this folder' : '');
+  if (xpMenu.matches(':popover-open')) { if (many) fillXpMenu(); else xpMenu.hidePopover(); }
   const all = !bad && Array.isArray(f.items) ? f.items : null, n = all?.length ?? 0;
   const by = byGroup(f), grouped = by.size > 0, at = atOf(f), old = !bad && staleOf(f);
   txt(xpEl.querySelector('.hd .sub'), bad || !all ? (old ? staleWord(f) : '') : `${nf.format(n)} ${grouped ? (n === 1 ? 'item' : 'items') : (n === 1 ? 'job' : 'jobs')}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
   // the why, or the one line a bad feed gets
   const st = bad ? '' : feedState(f), given = st && typeof f.status.why === 'string' ? f.status.why.trim() : '';
   const why = bad || given || (st && st !== 'running' ? 'No reason given' : '');
-  const qy = xpEl.querySelector('.qy');
-  txt(qy, why);
+  const qy = xpEl.querySelector('.qy'), qc = qy.querySelector('.cap');
+  txt(qy.querySelector('.qyw'), why);
+  cls(qc, `cap${st === 'running' ? ' run' : st ? ' held' : ''}`);
+  txt(qc, st ? word(st) : '');
   qy.classList.toggle('mut', !!why && !given);
   show1(qy, !!why);
   // totals with no items behind them; the rest are sections
-  const sum = bad ? '' : countList(f, by).filter(([w]) => !by.has(w)).map(([w, c]) => `<span>${esc(labelOf(f, w))} <b>${nf.format(c)}</b></span>`).join('');
+  const sum = bad ? '' : countList(f, by).filter(([w]) => !by.has(w)).map(([w, c]) => `<span><b>${nf.format(c)}</b>${esc(labelOf(f, w))}</span>`).join('');
   const qs = xpEl.querySelector('.qsum');
   if (qs.dataset.h !== sum) { qs.dataset.h = sum; qs.innerHTML = sum; }
   show1(qs, !!sum);
@@ -2059,14 +2116,16 @@ function fillXp() {
     const rest = queue.filter((it) => !refs.has(jobId(it)));
     const next = rest.filter((it) => !(itemOf(it).hold && typeof itemOf(it).hold === 'object')).slice(0, NEXT), nx = new Set(next);
     const later = rest.filter((it) => !nx.has(it));
-    secs = [['run', 'Running', itemRows(run, new Set(), null)], ['next', 'Up next', itemRows(next, refs)], ['later', 'Later', itemRows(later, refs, next.length + 1)]];
+    secs = [['run', 'Running', itemRows(run, refs, null)], ['next', 'Up next', itemRows(next, refs)], ['later', 'Later', itemRows(later, refs, next.length + 1, true)]];
   }
   const chips = xpEl.querySelector('.qchips');
   const ch = grouped ? [['', 'All', n], ...secs.map(([g, l, rs]) => [g, l, rs.length])] : [];
   const chh = ch.map(([g, l, c]) => `<button type="button" class="qch" data-g="${esc(g)}" aria-pressed="false">${esc(l)} <b>${nf.format(c)}</b></button>`).join('');
   if (chips.dataset.h !== chh) { chips.dataset.h = chh; chips.innerHTML = chh; }
   for (const b of chips.children) attr(b, 'aria-pressed', String(b.dataset.g === qgroup));
-  show1(chips, grouped);
+  // one kind: its section says it all
+  show1(chips, grouped && secs.length > 1);
+  if (secs.length < 2) qgroup = '';
   show1(qfilterEl, n > 0);
   attr(qfilterEl, 'placeholder', grouped ? 'Search every item' : 'Filter by company, role or reason');
   attr(qfilterEl, 'aria-label', grouped ? 'Search every item' : 'Filter the queue');
@@ -2103,14 +2162,56 @@ xpEl.querySelector('.qchips').addEventListener('click', (e) => {
   fillXp();
   xpBody.scrollTop = 0;
 });
-xpEl.querySelector('.xsw').addEventListener('click', (e) => {
+// the feed menu (WA-1549): built on open; Esc shuts it alone, focus back on the crumb
+const xpMenu = $('xpmenu');
+function fillXpMenu() {
+  const f = feeds.get(xpOf);
+  if (!f) return;
+  const now = Date.now();
+  const h = folderOf(feedTopic(f)).map((s) => {
+    const g = feeds.get(s), bad = badOf(g), old = !bad && staleOf(g, now), st = bad ? '' : feedState(g), n = !bad && Array.isArray(g.items) ? g.items.length : 0;
+    const name = typeof g.error === 'string' ? `${s}.json` : shortName(g, s);
+    return `<button type="button" role="menuitemradio" data-f="${esc(s)}" aria-checked="${s === xpOf}" title="${esc(typeof g.error === 'string' ? name : nameOf(g, s))}">${CHECK}<span class="qfi">${feedIcon(kindOf(g))}</span><span class="qn" dir="auto">${esc(name)}</span><span class="cap${old ? '' : st === 'running' ? ' run' : st ? ' held' : ''}">${esc(bad ? '' : n ? nf.format(n) : word(st))}</span></button>`;
+  }).join('');
+  if (xpMenu.dataset.h !== h) { xpMenu.dataset.h = h; xpMenu.innerHTML = h; }
+}
+// toggle fires a task later: the click sets focus and aria-expanded at once, so a fast key lands in the menu
+function xpMenuShown() {
+  const open = xpMenu.matches(':popover-open');
+  attr($('xpc'), 'aria-expanded', String(open));
+  if (open && !xpMenu.contains(document.activeElement)) (xpMenu.querySelector('[aria-checked=true]') ?? xpMenu.querySelector('button'))?.focus();
+}
+$('xpc').addEventListener('click', () => { if (!$('xpc').disabled) { xpMenu.togglePopover(); xpMenuShown(); } });
+xpMenu.addEventListener('beforetoggle', (e) => {
+  if (e.newState !== 'open') return;
+  fillXpMenu();
+  const r = $('xpc').getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.left, innerWidth - 228));
+  Object.assign(xpMenu.style, { top: `${r.bottom + 4}px`, bottom: 'auto', left: `${left}px`, right: 'auto', maxWidth: `${Math.min(360, innerWidth - left - 8)}px`, maxHeight: `${Math.max(120, Math.min(innerHeight * 0.6, innerHeight - r.bottom - 14))}px` });
+});
+xpMenu.addEventListener('toggle', xpMenuShown);
+xpMenu.addEventListener('keydown', (e) => {
+  const all = [...xpMenu.querySelectorAll('button')], at = all.indexOf(document.activeElement);
+  const to = e.key === 'ArrowDown' ? all[(at + 1) % all.length] : e.key === 'ArrowUp' ? all[(at - 1 + all.length) % all.length]
+    : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null;
+  if (to) { e.preventDefault(); to.focus(); return; }
+  // Esc: the menu only, never the explorer under it
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); xpMenu.hidePopover(); $('xpc').focus(); }
+});
+xpMenu.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f]');
-  if (b && b.dataset.f !== xpOf) { xpOpen(b.dataset.f); b.focus({ preventScroll: true }); }
+  if (!b) return;
+  xpMenu.hidePopover();
+  if (b.dataset.f !== xpOf) xpOpen(b.dataset.f);
+  $('xpc').focus({ preventScroll: true });
 });
 $('xpx').addEventListener('click', () => xpOpen(null, true));
 qfilterEl.addEventListener('input', fillXp);
 // countdowns each second; stale on its own once-a-minute clock (no file change needed)
-setInterval(() => { for (const c of document.querySelectorAll('.cd[data-until]')) txt(c, untilWord(Number(c.dataset.until))); }, 1000);
+setInterval(() => {
+  for (const c of document.querySelectorAll('.cd[data-until]')) txt(c, untilWord(Number(c.dataset.until)));
+  if (xpOf) for (const c of xpEl.querySelectorAll('.el[data-since]')) txt(c, ago(Number(c.dataset.since)));
+}, 1000);
 setInterval(() => { if (!feeds.size) return; const was = places(); renderQueues(); settle(was); fillXp(); }, 60_000);
 
 // --- actions -------------------------------------------------------------------------

@@ -44,8 +44,15 @@ afterAll(async () => {
   await browser?.close();
 });
 
-async function open(feeds: Record<string, unknown>, rows: unknown[] = []): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+async function open(
+  feeds: Record<string, unknown>,
+  rows: unknown[] = [],
+  tz?: string,
+): Promise<Page> {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 860 },
+    ...(tz ? { timezoneId: tz, locale: "en-US" } : {}),
+  });
   await page.clock.install({ time: T0 });
   await page.addInitScript(() => {
     const w = window as unknown as { webkit: unknown; sent: unknown[] };
@@ -111,6 +118,12 @@ const feedKeys = (page: Page) =>
 const xpOn = (page: Page) => page.$eval("#xp", (e) => e.classList.contains("on"));
 /** opens a feed in the explorer from its sidebar row */
 const explore = (page: Page, k: string) => page.click(feedRow(k));
+const menuOpen = (page: Page) => page.$eval("#xpmenu", (e) => e.matches(":popover-open"));
+/** the crumb's menu: open it, pick a feed */
+async function pick(page: Page, k: string) {
+  await page.click("#xpc");
+  await page.click(`#xpmenu button[data-f="${k}"]`);
+}
 const keysIn = (page: Page, sel: string) =>
   page.$$eval(sel, (els) =>
     els
@@ -194,7 +207,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await text(page, "#xp .qy")).toEqual(["feed v2: update autobrowse"]);
     expect(await page.$$("#xp .qr")).toHaveLength(0);
     expect(await text(page, "#xp .qsum")).toEqual([]);
-    await page.click("#xp .xsw button[data-f=bad]");
+    await pick(page, "bad");
     expect(await text(page, "#xp .qy")).toEqual(["Unreadable feed file (not JSON)"]);
     await page.close();
   });
@@ -319,8 +332,8 @@ describe("hub page: explorer (WA-1548)", () => {
       "Later",
     ]);
     expect(await keysIn(page, "#xp .qsec[data-g=run] .qr")).toEqual(["gh:0"]);
-    // the section says Running: no chip; one number column for every section
-    expect(await page.$$("#xp .qsec[data-g=run] .cap")).toHaveLength(0);
+    // the run's row: a Running capsule and its time; one number column for every section
+    expect(await text(page, "#xp .qsec[data-g=run] .cap")).toEqual(["Running1m"]);
     expect(await page.$eval("#xp .qsecs", (e) => e.classList.contains("num"))).toBe(true);
     expect(await keysIn(page, "#xp .qsec[data-g=next] .qr")).toEqual([
       "gh:2",
@@ -341,8 +354,8 @@ describe("hub page: explorer (WA-1548)", () => {
       ),
     ).toEqual(["6", "7", "8"]);
     expect(await page.$$("#xp .qsec[data-g=run] .qr[data-n]")).toHaveLength(0);
-    // totals: word, then number; zero drops
-    expect(await text(page, "#xp .qsum span")).toEqual(["Gated 12", "Held 4"]);
+    // totals: number, then word; zero drops
+    expect(await text(page, "#xp .qsum span")).toEqual(["12Gated", "4Held"]);
     // the run ends: its job is first in line again
     await send(page, {
       t: "row",
@@ -470,11 +483,12 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await text(page, `${sh} .hd .sub`)).toEqual([
       expect.stringMatching(/^3 items, updated /),
     ]);
-    expect(await text(page, `${sh} .qy`)).toEqual(["2 need you"]);
+    expect(await text(page, `${sh} .qy .cap`)).toEqual(["Attention"]);
+    expect(await text(page, `${sh} .qy .qyw`)).toEqual(["2 need you"]);
     expect(await text(page, `${sh} .qch`)).toEqual(["All 3", "Need you 2", "Rejections held 1"]);
     expect(await text(page, `${sh} .qch[aria-pressed=true]`)).toEqual(["All 3"]);
     // a count with no items stays a total
-    expect(await text(page, `${sh} .qsum`)).toEqual(["Assessment 4"]);
+    expect(await text(page, `${sh} .qsum`)).toEqual(["4Assessment"]);
     const heads = () => text(page, `${sh} .qsec:not([hidden]) .qsh span:first-child`);
     expect(await heads()).toEqual(["Need you", "Rejections held"]);
     expect(await text(page, `${sh} .qsec:not([hidden]) .qt`)).toEqual([
@@ -503,6 +517,16 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
+  it("a grouped feed with one kind: no chips", async () => {
+    const page = await open({
+      "careers-mail": mail({ items: [{ id: "m1", group: "needYou", title: "Stripe" }] }),
+    });
+    await explore(page, "careers-mail");
+    expect(await text(page, "#xp .qsec .qsh span:first-child")).toEqual(["Need you"]);
+    expect(await page.$eval("#xp .qchips", (e) => (e as HTMLElement).hidden)).toBe(true);
+    await page.close();
+  });
+
   it("a feed with grouped and plain items: a Queue section, then one per count", async () => {
     const page = await open({
       careers: careers({ items: [...items(2), { id: "g1", group: "held", title: "Held Co" }] }),
@@ -513,25 +537,115 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("the folder's feeds are a switch: short names, one pressed; a switch resets the search", async () => {
+  it("the folder's feeds are a menu on the crumb: short names, one checked; a pick resets the search", async () => {
     const page = await open({ careers: careers({ topic: "careers" }), mail: mail() });
     await explore(page, "careers");
     expect(await text(page, "#xp .pf")).toEqual(["Careers"]);
-    expect(await text(page, "#xp .xsw button")).toEqual(["Mail", "Queue"]);
+    expect(await text(page, "#xpn")).toEqual(["Queue"]);
     // the tree drops the folder's word too; the tooltip keeps the full name
     expect(await text(page, `${feedRow("careers")} .qn`)).toEqual(["Queue"]);
     expect(await page.getAttribute(feedRow("careers"), "title")).toMatch(/^Careers queue/);
-    expect(await text(page, "#xp .xsw button[aria-pressed=true]")).toEqual(["Queue"]);
-    expect(await page.$eval("#xpn", (e) => e.classList.contains("vh"))).toBe(true);
+    await page.click("#xpc");
+    expect(await menuOpen(page)).toBe(true);
+    expect(await page.getAttribute("#xpc", "aria-expanded")).toBe("true");
+    expect(await text(page, "#xpmenu .qn")).toEqual(["Mail", "Queue"]);
+    expect(await text(page, "#xpmenu [aria-checked=true] .qn")).toEqual(["Queue"]);
+    // focus starts on the open feed
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.f)).toBe(
+      "careers",
+    );
+    await page.keyboard.press("Escape");
     await page.fill("#qfilter", "Co 1");
-    await page.click("#xp .xsw button[data-f=mail]");
-    expect(await text(page, "#xp .xsw button[aria-pressed=true]")).toEqual(["Mail"]);
+    await pick(page, "mail");
+    expect(await menuOpen(page)).toBe(false);
+    expect(await text(page, "#xpn")).toEqual(["Mail"]);
     expect(await page.inputValue("#qfilter")).toBe("");
     expect(await page.getAttribute(feedRow("mail"), "aria-current")).toBe("page");
     expect(await page.getAttribute(feedRow("careers"), "aria-current")).toBeNull();
     // a second click on the open feed's row shuts it
     await page.click(feedRow("mail"));
     expect(await xpOn(page)).toBe(false);
+    await page.close();
+  });
+
+  it("the menu: Esc shuts it alone; one feed in a folder has no menu", async () => {
+    const page = await open({
+      careers: careers({ topic: "careers" }),
+      mail: mail(),
+      solo: careers(),
+    });
+    await explore(page, "careers");
+    await page.click("#xpc");
+    await page.keyboard.press("ArrowDown");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.f)).toBe(
+      "mail",
+    );
+    await page.keyboard.press("Escape");
+    expect(await menuOpen(page)).toBe(false);
+    expect(await xpOn(page)).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("xpc");
+    expect(await page.getAttribute("#xpc", "aria-expanded")).toBe("false");
+    // a second Esc shuts the explorer
+    await page.keyboard.press("Escape");
+    expect(await xpOn(page)).toBe(false);
+    await explore(page, "solo");
+    expect(await page.$eval("#xpc", (e) => (e as HTMLButtonElement).disabled)).toBe(true);
+    expect(await text(page, "#xpn")).toEqual(["Careers queue"]);
+    await page.close();
+  });
+
+  it("ten feeds in a folder: the menu lists them all and fits the window", async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [
+        `q${i}`,
+        careers({ topic: "careers", label: `Careers board ${i}`, items: items(i) }),
+      ]),
+    );
+    const page = await open(many);
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await explore(page, "q7");
+    await page.click("#xpc");
+    expect(await page.$$("#xpmenu button[data-f]")).toHaveLength(10);
+    expect(await text(page, "#xpmenu [aria-checked=true] .qn")).toEqual(["Board 7"]);
+    expect(await text(page, '#xpmenu [data-f="q3"] .cap')).toEqual(["3"]);
+    const box = await page.$eval("#xpmenu", (e) => {
+      const r = e.getBoundingClientRect();
+      return { bottom: r.bottom, scroll: e.scrollHeight > e.clientHeight };
+    });
+    expect(box.bottom).toBeLessThanOrEqual(420);
+    expect(box.scroll).toBe(true);
+    await page.keyboard.press("End");
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.f)).toBe(
+      "q9",
+    );
+    await page.keyboard.press("Enter");
+    expect(await text(page, "#xpn")).toEqual(["Board 9"]);
+    await page.close();
+  });
+
+  it("a job's due date and tags: a date is local; a bad date or tag drops", async () => {
+    const list = items(5).map((x, i) => ({
+      ...x,
+      due: ["2026-12-04", "2026-12-01", "2026-12-20", "next week", 5][i],
+      tags:
+        i === 0 ? ["Greenhouse", 3, null, " ", "Tier A", "x", "y"] : i === 1 ? "Tier A" : undefined,
+    }));
+    // 07:00 Dec 2 in LA: "2026-12-04" read as UTC would be Dec 3 there
+    const page = await open({ careers: careers({ items: list }) }, [], "America/Los_Angeles");
+    await explore(page, "careers");
+    const due = (k: string) => text(page, `#xp .qr[data-k="${k}"] .due`);
+    const soon = (k: string) =>
+      page.$eval(`#xp .qr[data-k="${k}"] .due`, (e) => e.classList.contains("soon"));
+    expect(await due("gh:0")).toEqual(["Due Fri, Dec 4"]);
+    expect(await soon("gh:0")).toBe(true);
+    expect(await due("gh:1")).toEqual(["Overdue Dec 1"]);
+    expect(await soon("gh:1")).toBe(true);
+    expect(await due("gh:2")).toEqual(["Due Sun, Dec 20"]);
+    expect(await soon("gh:2")).toBe(false);
+    expect(await due("gh:3")).toEqual([]);
+    expect(await due("gh:4")).toEqual([]);
+    expect(await text(page, '#xp .qr[data-k="gh:0"] .tg')).toEqual(["Greenhouse", "Tier A", "x"]);
+    expect(await text(page, '#xp .qr[data-k="gh:1"] .tg')).toEqual([]);
     await page.close();
   });
 
