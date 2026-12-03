@@ -31,6 +31,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -40,6 +41,8 @@ use wry::{WebView, WebViewBuilder};
 const VERSION: u64 = 1;
 /// the bundle's stamp (Contents/Resources/stamp): `autobrowse hub` spots a hub from an older build
 static BUILD: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// the bundle's hub.html: its folder holds the stamp a newer run installs (`Hub::update`)
+static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// For `hello` (the socket thread): the hub is on screen, and how many sessions a person may work in
 /// (own windows, interactive sessions; an auto-opened run is none). A newer run restarts a stale hub
 /// only when neither (live-hub.ts `renewStale`).
@@ -147,7 +150,10 @@ define_class!(
             }
             // a person opened it: shown behind the front app, never activated (William 11-30)
             with(|h| {
-                if h.opened {
+                if h.relaunched {
+                    // the person clicked Update: the same window, back in front
+                    h.front(None);
+                } else if h.opened {
                     h.show_back();
                 }
             });
@@ -217,6 +223,10 @@ struct Hub {
     pace_all: Value,
     /// the queue feeds (`feeds_dir`), as last read
     feeds: Feeds,
+    /// a newer build sits in the bundle: the page shows Update (WA-1546)
+    update: Option<String>,
+    /// this hub replaced one on the person's Update: it comes front at launch
+    relaunched: bool,
     delegate: Retained<Delegate>,
 }
 
@@ -585,6 +595,45 @@ impl Hub {
         self.visibility();
     }
 
+    /// A run of a newer build installed it in the bundle (live-hub.ts `renewStale`, `openHub`): only a
+    /// build the bundle's stamp now holds, never this hub's own.
+    fn offer_update(&mut self, build: &str) {
+        let own = BUILD.get().map_or("", String::as_str);
+        let staged = PAGE
+            .get()
+            .and_then(|p| std::path::Path::new(p).parent().map(|d| d.join("stamp")))
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .map(|b| b.trim().to_string())
+            .unwrap_or_default();
+        if build.is_empty() || build == own || staged != build || self.update.as_deref() == Some(build) {
+            return;
+        }
+        self.update = Some(build.to_string());
+        self.page(json!({"t": "update", "build": build}));
+    }
+
+    /// The person's Update: a successor from the bundle waits for the lock and comes front; runs rejoin it.
+    fn relaunch(&mut self) {
+        let (Ok(exe), Some(page)) = (std::env::current_exe(), PAGE.get()) else {
+            return;
+        };
+        let dir = std::path::Path::new(&self.sock)
+            .parent()
+            .map_or_else(|| std::path::PathBuf::from("/"), std::path::Path::to_path_buf);
+        let spawned = std::process::Command::new(exe)
+            .args(["hub", &self.sock, page, "open", "relaunch"])
+            .current_dir(dir)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .process_group(0)
+            .spawn();
+        match spawned {
+            Ok(_) => std::process::exit(0),
+            Err(e) => self.page(json!({"t": "update-failed", "error": e.to_string()})),
+        }
+    }
+
     /// Only on the person's ask (toast Open, Dock click, a session's `front`): never on a page event.
     fn front(&mut self, id: Option<&str>) {
         NSRunningApplication::currentApplication()
@@ -741,6 +790,10 @@ impl Hub {
             self.show_back();
             return;
         }
+        if s("t") == "update" {
+            self.offer_update(&s("build"));
+            return;
+        }
         let Some(id) = self.conns.get(&conn).cloned() else {
             return;
         };
@@ -894,10 +947,11 @@ impl Hub {
                     s.icons_sent = true;
                 }
                 self.page(
-                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all()}),
+                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all(), "update": self.update}),
                 );
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
+            "relaunch" => self.relaunch(),
             // a tab line in the sidebar: that tab to the front
             "tab" => {
                 if let Some(n) = o.get("tab").and_then(Value::as_u64) {
@@ -1355,8 +1409,9 @@ pub fn run() {
         eprintln!("usage: overlay-host hub <sock> <page> [open]");
         std::process::exit(2)
     };
-    let opened = args.next().as_deref() == Some("open");
-    serve_hub(sock, page_path, opened)
+    let flags: Vec<String> = args.collect();
+    let has = |f: &str| flags.iter().any(|a| a == f);
+    serve_hub(sock, page_path, has("open"), has("relaunch"))
 }
 
 /// A person launched the app (Spotlight, the Dock, `open`): the socket in its fixed place, the pages
@@ -1381,10 +1436,11 @@ pub fn open() {
         .and_then(|e| e.parent()?.parent().map(|c| c.join("Resources/hub.html")))
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
-    serve_hub(sock, page, true)
+    serve_hub(sock, page, true, false)
 }
 
-fn serve_hub(sock: String, page_path: String, opened: bool) {
+fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
+    let _ = PAGE.set(page_path.clone());
     if let Some(b) = std::path::Path::new(&page_path)
         .parent()
         .and_then(|d| std::fs::read_to_string(d.join("stamp")).ok())
@@ -1404,7 +1460,15 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
             std::process::exit(1)
         }
     };
-    if lock.try_lock().is_err() {
+    // a relaunch: the old hub exits right after the spawn
+    let tries = if relaunched { 50 } else { 1 };
+    let held = (0..tries).any(|i| {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        lock.try_lock().is_ok()
+    });
+    if !held {
         // another hub serves this socket: a person's launch asks it to come front
         if opened && let Ok(mut s) = UnixStream::connect(&sock) {
             let _ = s.write_all(b"{\"t\":\"open\"}\n");
@@ -1533,6 +1597,8 @@ fn serve_hub(sock: String, page_path: String, opened: bool) {
                 .and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok()),
             pace_all: Value::Null,
             feeds: Feeds::default(),
+            update: None,
+            relaunched,
             delegate,
         })
     });

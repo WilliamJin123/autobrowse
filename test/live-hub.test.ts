@@ -223,6 +223,61 @@ describe("hub page: a run's speed (WA-1503)", () => {
   }, 30_000);
 });
 
+describe("hub page: Update (WA-1546)", () => {
+  it("hidden until the app offers a newer build; a click asks to relaunch; a failure gives the button back", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript(() => {
+        const w = window as unknown as { sent: unknown[]; webkit: unknown };
+        w.sent = [];
+        w.webkit = {
+          messageHandlers: { ipc: { postMessage: (m: string) => w.sent.push(JSON.parse(m)) } },
+        };
+      });
+      await page.goto(
+        `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`,
+      );
+      const send = (m: unknown) =>
+        page.evaluate(
+          (x) => (window as unknown as { hub: { recv(m: unknown): void } }).hub.recv(x),
+          m,
+        );
+      const sent = () =>
+        page.evaluate(() =>
+          (window as unknown as { sent: { t: string }[] }).sent.filter((m) => m.t === "relaunch"),
+        );
+      const btn = page.locator("#update");
+      await send({ t: "all", visible: true, rows: [], update: null });
+      expect(await btn.isVisible()).toBe(false);
+      // the bar's other controls hold their place when it shows
+      const seg = await page.locator("#seg").boundingBox();
+      await send({ t: "update", build: "abc dev.2" });
+      await expect.poll(() => btn.isVisible()).toBe(true);
+      expect(await page.locator("#seg").boundingBox()).toEqual(seg);
+      // right of the sidebar button
+      const side = await page.locator("#sidebtn").boundingBox();
+      const up = await btn.boundingBox();
+      expect(up && side && up.x > side.x + side.width - 1 && up.x < side.x + side.width + 12).toBe(
+        true,
+      );
+      await btn.click();
+      expect(await sent()).toEqual([{ t: "relaunch" }]);
+      expect(await btn.textContent()).toBe("Updating…");
+      expect(await btn.isDisabled()).toBe(true);
+      await send({ t: "update-failed", error: "no exe" });
+      expect(await btn.textContent()).toBe("Update");
+      expect(await btn.getAttribute("title")).toContain("no exe");
+      // a page load after the offer: `all` carries it
+      await page.reload();
+      await send({ t: "all", visible: true, rows: [], update: "abc dev.2" });
+      await expect.poll(() => btn.isVisible()).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+});
+
 describe("hub page: runs open by themselves", () => {
   it("watches lazy runs into free panes, on screen or not; never takes the current pane or focus", async () => {
     const browser = await chromium.launch();
@@ -597,8 +652,9 @@ describe("live hub link", () => {
       how: "shown",
       stale: true,
     });
-    await until(() => hub.got.length >= 2);
-    expect(hub.got).toEqual([{ t: "open" }, { t: "open" }]);
+    await until(() => hub.got.length >= 3);
+    // stale: the hub offers Update (WA-1546)
+    expect(hub.got).toEqual([{ t: "open" }, { t: "update", build: "bbb" }, { t: "open" }]);
     expect(started).toBe(0);
     await hub.stop();
     expect(await openHub({ sock, install, start })).toEqual({ how: "started", stale: false });
@@ -783,6 +839,9 @@ describe("live hub link", () => {
     };
     const build = async () => "bbb v0.9.0";
     const front = async () => 1;
+    // the bundle: a stamp the install gives back
+    let staged = "bbb v0.9.0";
+    const install = async () => staged;
     const p1 = old();
     const hello = { t: "hello", v: 1, pid: p1.pid, build: "aaa v0.8.18", on: false, attended: 0 };
     hubs.push(fakeHub(sock, hello));
@@ -798,18 +857,30 @@ describe("live hub link", () => {
       // on screen, or a run shown: left up, and said
       const logs: string[] = [];
       const log = (l: string) => logs.push(l);
-      expect(await renewStale({ ...h, on: true }, { sock, build, start, front, log })).toBe(
+      expect(
+        await renewStale({ ...h, on: true }, { sock, build, start, front, log, install }),
+      ).toBe("in use");
+      expect(logs[0]).toMatch(/older build/);
+      // the new build is in the bundle: the hub is told, and shows Update (WA-1546)
+      await until(() => hubs[0]?.got.find((e) => e.t === "update"));
+      expect(hubs[0]?.got.filter((e) => e.t === "update")).toEqual([
+        { t: "update", build: "bbb v0.9.0" },
+      ]);
+      resetRenew();
+      // an install that did not land: no offer
+      staged = "aaa v0.8.18";
+      expect(await renewStale({ ...h, attended: 1 }, { sock, build, start, front, install })).toBe(
         "in use",
       );
-      expect(logs[0]).toMatch(/older build/);
-      resetRenew();
-      expect(await renewStale({ ...h, attended: 1 }, { sock, build, start, front })).toBe("in use");
+      staged = "bbb v0.9.0";
       resetRenew();
       // a hub before 12-01 says neither: the front app's pid decides
       const before = { pid: h.pid, build: "aaa" };
-      expect(await renewStale(before, { sock, build, start, front: async () => h.pid })).toBe(
-        "in use",
-      );
+      expect(
+        await renewStale(before, { sock, build, start, front: async () => h.pid, install }),
+      ).toBe("in use");
+      await until(() => (hubs[0]?.got.filter((e) => e.t === "update").length ?? 0) >= 2);
+      expect(hubs[0]?.got.filter((e) => e.t === "update").length).toBe(2);
       resetRenew();
       // nobody looks: the old hub quits, a new one starts
       await hubs[0]?.stop();

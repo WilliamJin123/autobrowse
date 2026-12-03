@@ -469,13 +469,7 @@ export async function openHub(
 ): Promise<HubOpened> {
   if (process.platform !== "darwin" && !opts.sock)
     throw new Error("the live hub runs on macOS only");
-  const install =
-    opts.install ??
-    (async () => {
-      await liveBinary();
-      return stampOf(liveApp());
-    });
-  const want = await install();
+  const want = await (opts.install ?? installApp)();
   const start = opts.start ?? ((p: string) => startApp(p, true));
   const path = opts.sock ?? hubSocket();
   const no = ownFolder(path);
@@ -483,12 +477,34 @@ export async function openHub(
   const up = await dial(path, () => undefined);
   const stale = !!up && up.build !== want;
   if (up && !(stale && opts.restart)) {
-    up.s.end(`${JSON.stringify({ t: "open" })}\n`);
+    // stale: the hub shows Update (WA-1546)
+    const lines = [...(stale ? [{ t: "update", build: want }] : []), { t: "open" }];
+    up.s.end(lines.map((l) => `${JSON.stringify(l)}\n`).join(""));
     return { how: "shown", stale };
   }
   if (up) await quit(up);
   await start(path);
   return { how: up ? "restarted" : "started", stale: false };
+}
+
+/** This package's build into the bundle; its stamp. */
+async function installApp(): Promise<string> {
+  await liveBinary();
+  return stampOf(liveApp());
+}
+
+/**
+ * A stale hub a person uses is never restarted under them: the new build goes into the bundle and
+ * the hub shows Update; their click relaunches it (WA-1546).
+ */
+async function offerUpdate(
+  path: string,
+  build: string,
+  install: () => Promise<string>,
+): Promise<void> {
+  if ((await install()) !== build) return;
+  const up = await dial(path, () => undefined);
+  up?.s.end(`${JSON.stringify({ t: "update", build })}\n`);
 }
 
 /** The hub on the line quits (SIGTERM); its runs rejoin the next. */
@@ -540,6 +556,8 @@ export async function renewStale(
     /** starts the new hub (tests: a fake) */
     start?: (sock: string) => Promise<void>;
     front?: () => Promise<number>;
+    /** puts the app in place, gives its stamp (tests: no bundle) */
+    install?: () => Promise<string>;
   } = {},
 ): Promise<"renewed" | "current" | "in use" | "skipped"> {
   if (Date.now() - renewedAt < RENEW_EVERY_MS) return "skipped";
@@ -550,7 +568,8 @@ export async function renewStale(
   if (!buildAbove(mine, hello.build)) return "current";
   renewedAt = Date.now();
   if (await inUse(hello, front)) {
-    log(`live hub: pid ${hello.pid} runs an older build (${hello.build}); left up while in use`);
+    log(`live hub: pid ${hello.pid} runs an older build (${hello.build}); offered Update`);
+    await offerUpdate(path, mine, o.install ?? installApp);
     return "in use";
   }
   const lock = `${path}.renew`;
