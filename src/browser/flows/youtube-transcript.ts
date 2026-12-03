@@ -62,6 +62,8 @@ export interface Transcript {
   timedtext: unknown;
   /** The transcript panel's `get_panel` answer, whole. */
   panel: unknown;
+  /** Player state per second, merged into spans, plus timedtext and panel counts. */
+  trace: string;
 }
 
 const SEGMENTS = `[...document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer")].map((s) => ({
@@ -69,11 +71,18 @@ const SEGMENTS = `[...document.querySelectorAll("transcript-segment-view-model, 
   text: (s.querySelector("[role=text], .segment-text")?.textContent || "").replace(/\\s+/g, " ").trim(),
 }))`;
 
-/** Skip an ad, turn captions on, open the transcript panel (outside the player: no wait on the ad). */
+/** End an ad (seek to its end, else Skip), turn captions on, open the transcript panel (outside the player: no wait on the ad). */
 const NUDGE = `(() => {
   const skip = document.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button, .ytp-ad-skip-button-container button, button[id^=skip-button]");
   if (skip) skip.click();
   const ad = !!document.querySelector(".ad-showing");
+  // ad plays in the main <video>: jump it to its end
+  const v = document.querySelector("#movie_player video.html5-main-video");
+  let seek = false;
+  if (ad && v && Number.isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.25) {
+    v.currentTime = v.duration;
+    seek = true;
+  }
   const cc = document.querySelector(".ytp-subtitles-button");
   if (cc && cc.getAttribute("aria-pressed") === "false") cc.click();
   const rows = document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer").length;
@@ -88,6 +97,8 @@ const NUDGE = `(() => {
   return {
     ad,
     skip: !!skip,
+    seek,
+    wall: !!document.querySelector("ytd-enforcement-message-view-model"),
     captions: !!cc,
     ccOn: cc?.getAttribute("aria-pressed") === "true",
     rows,
@@ -99,6 +110,9 @@ const NUDGE = `(() => {
 interface Tick {
   ad: boolean;
   skip: boolean;
+  seek: boolean;
+  /** YouTube's ad-blocker wall. */
+  wall: boolean;
   captions: boolean;
   ccOn: boolean;
   rows: number;
@@ -112,6 +126,8 @@ function tickWords(s: Tick | null): string {
   return [
     s.ad && "ad",
     s.skip && "skip",
+    s.seek && "seek",
+    s.wall && "adblock-wall",
     s.captions ? (s.ccOn ? "cc:on" : "cc:off") : "cc:none",
     s.rows ? `rows:${s.rows}` : s.open ? "panel-btn" : "no-panel-btn",
   ]
@@ -183,10 +199,12 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
         if (own.some((o) => json3Lines(o.body)?.length) && got.length) return;
         // Past the ad with no captions button: no tracks; the panel may still have rows.
         if (s && !s.ad && !s.captions && Date.now() - start > WAIT_MS / 2) return;
-        await fp.wait(1_000);
+        // ads come in pods: tick fast while one shows
+        await fp.wait(s?.ad ? 250 : 1_000);
       }
     }).finally(() => fp.page.off("response", watch));
     await Promise.all(pending);
+    const trace = `timedtext own ${ownTimed}, other ${otherTimed}, panel ${bodies.length}; ${traceSpans(ticks)}`;
     if (missing)
       return {
         videoId,
@@ -196,9 +214,9 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
         track: null,
         timedtext: null,
         panel: null,
+        trace,
       };
     const panel = bodies[0] ?? null;
-    const trace = `timedtext own ${ownTimed}, other ${otherTimed}, panel ${bodies.length}; ${traceSpans(ticks)}`;
     let timedtext: unknown = null;
     let track: Record<string, string> | null = null;
     const climbed = await ladder<Line[]>([
@@ -246,6 +264,7 @@ export const youtubeTranscript = defineFlow<TranscriptInput, Transcript>({
       track,
       timedtext,
       panel,
+      trace,
     };
   },
 });
