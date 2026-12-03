@@ -11,6 +11,7 @@ import {
   finishTask,
   MARK_ACT,
   onceEnds,
+  promptText,
   readResult,
   runTask,
   STOP_GRACE_MS,
@@ -35,7 +36,7 @@ describe("the task (zod)", () => {
       goal: "g",
       inputs: {},
       budget: { min: 30 },
-      tools: { signIn: true, codes: null, allowDomains: [] },
+      tools: { signIn: true, codes: null, allowDomains: [], commands: [] },
       retry: "once",
       humanWaitMin: 15,
     });
@@ -179,6 +180,12 @@ describe("Claude's session", () => {
       "Bash(autobrowse cmd:*),Read",
       "--strict-mcp-config",
     ]);
+    const own = claudeArgv("/bin/claude", "/x/prompt.md", "t1", [
+      { run: "node /c/tools/answer.mjs --bank", use: "the answer bank" },
+    ]);
+    expect(own[own.indexOf("--allowedTools") + 1]).toBe(
+      "Bash(autobrowse cmd:*),Bash(node /c/tools/answer.mjs --bank:*),Read",
+    );
     expect(
       claudeEnvNames({
         CLAUDECODE: "1",
@@ -190,6 +197,17 @@ describe("Claude's session", () => {
       }),
     ).toEqual(["CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AI_AGENT", "ANTHROPIC_BASE_URL"]);
   });
+  it("names the caller's commands in the prompt", () => {
+    const t = taskSchema(60).parse({
+      id: "t1",
+      goal: "g",
+      tools: { commands: [{ run: "node /c/tools/answer.mjs --bank", use: "the answer bank" }] },
+    });
+    const p = promptText(t, { site: "s", port: 1, skill: "/k.md" });
+    expect(p).toContain("- `node /c/tools/answer.mjs --bank …`: the answer bank");
+    expect(p).toContain("Only `autobrowse cmd …`, the commands below and Read work here.");
+  });
+
   it("answers the folder trust prompt yes (its default is No)", () => {
     const sent: string[][] = [];
     let pane = " ❯ No, exit\n   Yes, I trust this folder\n";

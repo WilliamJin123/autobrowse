@@ -42,6 +42,15 @@ export const taskSchema = (timeoutMin: number) =>
           signIn: z.boolean().default(true),
           codes: z.email().nullable().default(null),
           allowDomains: z.array(z.string().min(1)).default([]),
+          // the caller's own tools: Bash prefixes Claude may run, named in the prompt
+          commands: z
+            .array(
+              z
+                .object({ run: z.string().min(1).max(300), use: z.string().min(1).max(500) })
+                .strict(),
+            )
+            .max(10)
+            .default([]),
         })
         .strict()
         .prefault({}),
@@ -209,7 +218,8 @@ Read ${o.skill} for the commands (aria, click, type, read, open, flow, place…)
 
 ## Tools
 
-Only \`autobrowse cmd …\` and Read work here. Other tools and shell commands are refused.
+Only \`autobrowse cmd …\`${t.tools.commands.length ? ", the commands below" : ""} and Read work here. Other tools and shell commands are refused.
+${t.tools.commands.map((c) => `- \`${c.run} …\`: ${c.use}`).join("\n")}
 
 ## A person step
 
@@ -246,7 +256,12 @@ export const claudeEnvNames = (env: Record<string, string | undefined>): string[
   );
 
 /** Claude Code's argv: the allow-list, `dontAsk` (the user default may be bypassPermissions), no MCP. */
-export function claudeArgv(claude: string, promptFile: string, id: string): string[] {
+export function claudeArgv(
+  claude: string,
+  promptFile: string,
+  id: string,
+  commands: Task["tools"]["commands"] = [],
+): string[] {
   return [
     claude,
     // the prompt first: --tools and --allowedTools take a list
@@ -258,7 +273,7 @@ export function claudeArgv(claude: string, promptFile: string, id: string): stri
     "--tools",
     "Bash,Read",
     "--allowedTools",
-    "Bash(autobrowse cmd:*),Read",
+    ["Bash(autobrowse cmd:*)", ...commands.map((c) => `Bash(${c.run}:*)`), "Read"].join(","),
     "--strict-mcp-config",
   ];
 }
@@ -422,7 +437,7 @@ export async function runTask(
     writeFileSync(
       script,
       runScript({
-        argv: claudeArgv(d.claude, promptFile, t.id),
+        argv: claudeArgv(d.claude, promptFile, t.id, t.tools.commands),
         bin,
         env: {
           AUTOBROWSE_TASK_DIR: taskDir,
