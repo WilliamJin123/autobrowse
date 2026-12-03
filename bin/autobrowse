@@ -2,7 +2,8 @@
 # The autobrowse CLI from this checkout: always its HEAD, no build. Symlink it onto
 # your PATH: ln -s "$PWD/bin/autobrowse" ~/.local/bin/autobrowse
 # Node runs the TypeScript itself (bin/ts-loader.mjs): no tsx, and compiled code is cached per file.
-# `cmd` and `stop` skip the CLI's imports (bin/explore-cmd.mjs, src/explore/stop.ts): ~0.1 s, not ~0.5 s.
+# `cmd`, `stop` and `load --json` skip the CLI's imports (bin/explore-cmd.mjs, src/explore/stop.ts,
+# src/browser/load.ts): ~0.1 s, not ~0.5 s (30 s+ under a launchd daemon's I/O throttle).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 # `cmd finish` and `cmd human` (a task's verbs) need the CLI
@@ -13,6 +14,10 @@ fi
 if [ "${1:-}" = "stop" ]; then
   shift
   exec node --disable-warning=ExperimentalWarning --import "$ROOT/bin/ts-loader.mjs" "$ROOT/src/explore/stop.ts" "$@"
+fi
+# the host agent's probe: a timeout stops every claim
+if [ "${1:-}" = "load" ] && [ "${2:-}" = "--json" ] && [ $# -eq 2 ]; then
+  exec node --disable-warning=ExperimentalWarning --import "$ROOT/bin/ts-loader.mjs" "$ROOT/src/browser/load.ts"
 fi
 # The repo root as cwd, as `pnpm -s autobrowse` gives: compile, env file and recordings resolve there.
 cd "$ROOT"

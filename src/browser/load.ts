@@ -3,6 +3,7 @@
  * profile folder, the job that launched it, and OS memory. No footprint read: it runs often.
  * A person's own browser with no `--user-data-dir` is not counted.
  */
+import { pathToFileURL } from "node:url";
 import { type MemoryNow, memoryNow } from "./browsers.js";
 import { jobsOf } from "./owner.js";
 import { listProcs, type Proc, profileRoots } from "./reap.js";
@@ -42,3 +43,7 @@ export async function loadNow(): Promise<Load> {
   const jobs = await jobsOf(roots, procs).catch(() => new Map<number, string>());
   return loadOf(procs, jobs, memoryNow());
 }
+
+// bin/autobrowse `load --json` fast path
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)
+  console.log(JSON.stringify(await loadNow()));
