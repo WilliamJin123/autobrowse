@@ -16,7 +16,11 @@ wren calls the desk for every signed-in site act. Under Restate Cloud the desk e
 
 ## Options
 
-Not recorded here. The local runner card (11-16) rejects the follow-on: whole engine on wren's door (D).
+- A: a pull-based worker: the desk long-polls wren's `/rt/*` door (picked): no inbound port; calls queue in Postgres while the Mac sleeps.
+- B: push through a tunnel (Cloudflare Tunnel): the Restate-era path, but a public endpoint on the Mac and failed calls while it sleeps.
+- C: a broker queue (SQS, Redis): pull semantics too, but another service when wren's own store already queues.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

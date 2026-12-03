@@ -15,7 +15,11 @@ Sites need an always-on host; some accept only the home IP and real Chrome profi
 
 ## Options
 
-Not recorded.
+- A: split deploy: the `sites` worker in a container on AWS, the desk worker on the Mac (picked): always on, with the home IP only where a site needs it.
+- B: everything on the Mac: one host and the home IP everywhere, but nothing runs while it sleeps (where it went on 11-16).
+- C: everything on AWS with a residential proxy: always on, but proxies cost per GB and some sites still want a real Chrome profile.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

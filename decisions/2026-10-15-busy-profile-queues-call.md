@@ -15,7 +15,11 @@ A profile opens in one browser at a time. A desk call that hit a profile held by
 
 ## Options
 
-Not recorded.
+- A: wait on a durable sleep, then run once; the busy try is a value, not a throw; past the bound, `not sent` with a busy status (picked).
+- B: fail fast and let the scheduler retry: simple, but the scheduler read it as a failed post.
+- C: preempt the holder every time: no wait, but it kills a person's explore or teach session.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

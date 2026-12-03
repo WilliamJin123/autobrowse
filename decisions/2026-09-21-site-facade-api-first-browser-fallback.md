@@ -15,7 +15,11 @@ The caller (wren) needs one client per site and must never choose between API an
 
 ## Options
 
-Not recorded. Replaced the 09-20 rule that API work lives in wren (owner's call).
+- A: one facade per site in the official REST shape, API leg first, browser leg as fallback (picked): the caller never chooses; a granted API swaps in with no caller change.
+- B: a browser-only agent per site: one path, but slow, fragile, and blind to the API where one exists.
+- C: separate API clients and browser flows, the caller picks: no facade to keep, but every caller learns each site's gaps.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

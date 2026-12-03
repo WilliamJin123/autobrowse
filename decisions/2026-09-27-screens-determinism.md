@@ -15,7 +15,11 @@ Sites branch on state (remembered account, new device, A/B test), and linear scr
 
 ## Options
 
-Not recorded. The doc's position: strict determinism over a UI we don't own is impossible.
+- A: a screen state machine: a recognizer and a handler per known page; the LLM acts only on first sight, from a closed set, stored as data (picked).
+- B: a linear script per flow: simple, and breaks on each branch (a remembered account, a new device).
+- C: an LLM agent every run: handles anything, but slow, costly and not repeatable, and a committing act would pass through a model.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

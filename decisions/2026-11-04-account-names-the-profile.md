@@ -15,7 +15,11 @@ A provider wall on another product (Google on YouTube) found no sign-in, because
 
 ## Options
 
-Not recorded. The 10-29 rule "a login URL signs in" was reversed for agent sessions (owner, 11-04: expose the sign-in and accounts, don't auto sign in).
+- A: `plan.account` names the profile; an agent never signs in by itself; one mapper on every run path (picked).
+- B: sign in as the session's site: the original, which missed a Google wall on YouTube.
+- C: sign in to the first account found: no wall, but possibly the wrong account.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

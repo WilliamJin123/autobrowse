@@ -15,7 +15,11 @@ Several businesses share one autobrowse with isolated data, but every account, p
 
 ## Options
 
-Not recorded.
+- A: one process per tenant with namespaced resources (picked): isolation by process; the default owner keeps the old names, so no migration.
+- B: one process, a tenant id on every call and row: fewer processes, but one missed scope leaks across tenants.
+- C: a container or VM per tenant: the strongest wall, but heavy for a Mac and its Chrome profiles.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

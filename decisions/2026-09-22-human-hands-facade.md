@@ -15,7 +15,11 @@ Bot detection: dead-center clicks, teleporting pointer, uniform 50 ms keystrokes
 
 ## Options
 
-Not recorded.
+- A: one input facade with pure planners (paths, pauses, typing rhythm) over Playwright's own acts (picked): actionability checks stay, tests are seeded.
+- B: a stealth library (puppeteer-extra stealth, ghost-cursor): ready made, but per-library tuning, and ghost-cursor only moves the pointer.
+- C: Playwright's plain acts: simplest, and the dead-center clicks and even keystrokes that bot checks flag.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

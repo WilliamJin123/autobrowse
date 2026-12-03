@@ -15,7 +15,11 @@ A Chrome profile opens in one browser only. Orphaned browsers, idle explore sess
 
 ## Options
 
-Not recorded.
+- A: Chrome's own `SingletonLock` pid as the mutex, sessions listed from port files (picked): no second lock to drift from Chrome's.
+- B: an own lock file per profile (flock): portable, but it can disagree with Chrome, which still refuses a second open.
+- C: a session daemon that owns every browser: one list, but a process that must always run, and a crash loses the list.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 

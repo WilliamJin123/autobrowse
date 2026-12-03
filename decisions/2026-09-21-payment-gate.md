@@ -15,7 +15,11 @@ autobrowse reached a buy-credits form on its own (09-21). Owner: payment details
 
 ## Options
 
-Not recorded.
+- A: detect by element (billing fields, spend buttons), then ask a person over a channel they own; no, timeout or no channel means refuse (picked): fail-safe, catches an unmapped checkout.
+- B: a list of payment sites: precise, but an unlisted site's checkout passes.
+- C: a spend cap on a virtual card (Privacy.com): a hard ceiling, but money moves before any question.
+
+Backfilled 12-03 from the card's own constraints; the design docs kept no comparison.
 
 ## Choice
 
