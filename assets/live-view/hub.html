@@ -74,6 +74,13 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row.ended{opacity:.45}
 .row.out{opacity:0}
 /* marker column: the site icon over its letter tile, the state dot a badge on its corner; text on one edge */
+/* the run's site icon, its letter tile until the icon loads (the state word follows the name) */
+.ph .pi{flex:none;position:relative;width:14px;height:14px;margin-right:2px;border-radius:4px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);transition:background-color .15s,box-shadow .15s}
+.ph .pi .lt{position:absolute;inset:0;display:grid;place-items:center;font-size:8.5px;font-weight:600;color:var(--mut);transition:opacity .15s}
+.ph .pi img{position:absolute;inset:0;width:14px;height:14px;object-fit:contain;opacity:0;transition:opacity .15s}
+.ph .pi.has{background:transparent;box-shadow:none}
+.ph .pi:where(.has) img{opacity:1}
+.ph .pi:where(.has) .lt{opacity:0}
 .row .ico{grid-row:1;grid-column:1;position:relative;width:18px;height:18px;flex-shrink:0;border-radius:5px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);transition:background-color .15s,box-shadow .15s}
 .row .ico .lt{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;font-weight:600;color:var(--mut);transition:opacity .15s}
 .row .ico img{position:absolute;inset:1px;width:16px;height:16px;object-fit:contain;opacity:0;transition:opacity .15s}
@@ -85,9 +92,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .dot.held{background:var(--held);border-radius:2px}
 .dot.idle{background:var(--mut);opacity:.6}
 .dot.needs{background:currentColor}
-.ph .dot.needs{background:var(--needsfg)}
 @keyframes breathe{50%{opacity:.35}}
-.ph .dot{margin-right:1px}
 .row .ico .dot{position:absolute;right:-3px;bottom:-3px;width:8px;height:8px;box-shadow:0 0 0 2px var(--rowbg);transition:box-shadow .2s,background-color .2s}
 .row .ico .dot.idle{opacity:1;background:color-mix(in srgb,var(--mut) 60%,var(--sidebg))}
 .row .meta .ic{width:12px;height:12px}
@@ -740,6 +745,10 @@ function evenGrid(n, cols) {
 // --- §Hub fit: a fixed run's pane is its page, scaled whole, plus its bar ------------------
 /** the pane bar's height (.ph); a hugged pane is never narrower than its buttons need */
 const PH = 28, HUG_MIN = 220;
+/** a tall page's pane is at least 3:4 (width:page height): side gutters, room for the viewer's bars */
+const TALL_MIN = .75;
+/** the shape a pane takes for its page: a page taller than TALL_MIN keeps that floor */
+const boxAsp = (p) => (p?.fixed && p.w > 0 && p.h > 0 ? Math.max(TALL_MIN, p.w / p.h) : PAGE);
 /** another arrangement must show this much more page: a window drag never flips at a line */
 const PICK_MARGIN = 1.04;
 /** a lazy row before its viewer reports: a run's usual viewport */
@@ -783,7 +792,7 @@ const JUSTIFY_MAX = 6;
 function justified(cuts, pg, W, H) {
   const n = pg.length, Wu = W - GAP, Hu = H - GAP, rowsOf = [];
   for (let i = 0, r = []; i < n; i++) { r.push(i); if (i === n - 1 || cuts & (1 << i)) { rowsOf.push(r); r = []; } }
-  const asp = (p) => (p?.fixed && p.w > 0 && p.h > 0 ? p.w / p.h : PAGE), ch = (p) => PH + (p?.chrome || 0);
+  const asp = boxAsp, ch = (p) => PH + (p?.chrome || 0);
   // the height a row needs to fill the width: sum (h - bar) * aspect = room
   const need = rowsOf.map((r) => (Wu - r.length * GAP + r.reduce((a, i) => a + ch(pg[i]) * asp(pg[i]), 0)) / r.reduce((a, i) => a + asp(pg[i]), 0));
   const tall = need.reduce((a, h) => a + h + GAP, 0), k = Math.min(1, Hu / tall);
@@ -841,7 +850,7 @@ function hug([l, t, w, h], pg, single) {
   const head = single ? 0 : PH, pad = single ? GAP : 0, ch = pg.chrome || 0;
   const rw = w - 2 * pad, rh = h - 2 * pad - head - ch, s = fitScale(rw, rh, pg);
   if (s <= 0) return null;
-  const bw = Math.min(rw, Math.max(HUG_MIN, Math.round(pg.w * s))), bh = Math.round(pg.h * s) + head + ch;
+  const bw = Math.min(rw, Math.max(HUG_MIN, Math.round(pg.w * s), Math.round(pg.h * s * TALL_MIN))), bh = Math.round(pg.h * s) + head + ch;
   return [l + Math.round((w - bw) / 2), t + Math.round((h - bh) / 2), bw, bh];
 }
 // --- §Hub motion: FLIP --------------------------------------------------------------
@@ -973,7 +982,10 @@ function pane(key) {
   if (p) return p;
   const el = document.createElement('div');
   el.className = 'pane';
-  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><span class="dot idle"></span><span class="md"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div></div>`;
+  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><span class="pi" aria-hidden="true"><span class="lt"></span><img alt=""></span><span class="md"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div></div>`;
+  const pi = el.querySelector('.ph .pi'), pimg = pi.querySelector('img');
+  pimg.addEventListener('load', () => pi.classList.add('has'));
+  pimg.addEventListener('error', () => pi.classList.remove('has'));
   const frame = document.createElement('iframe');
   // the viewer keeps its own token, Host and Origin checks: the frame's origin is the session's
   const u = new URL(r.url);
@@ -1154,8 +1166,11 @@ function render() {
     p.at = Date.now(); p.outAt = 0;
     const nm = p.el.querySelector('.nm');
     txt(nm, r.site || 'session');
-    const [pd, pw] = stateOf(r);
-    cls(p.el.querySelector('.ph .dot'), `dot ${pd}`);
+    const [, pw] = stateOf(r);
+    const pi = p.el.querySelector('.ph .pi'), pimg = pi.querySelector('img'), psrc = typeof r.state?.icon === 'string' ? r.state.icon : '';
+    txt(pi.querySelector('.lt'), letterOf(r.site));
+    if (!psrc) { pi.classList.remove('has'); pimg.removeAttribute('src'); }
+    else if (pimg.getAttribute('src') !== psrc) pimg.src = psrc;
     swapText(p.el.querySelector('.sw'), pw);
     // view only (a watched run) or input reaches the run: the viewer's own chip says the same in Focus
     const md = p.el.querySelector('.md'), mk = r.lazy ? 'eye' : 'pen';

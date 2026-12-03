@@ -473,19 +473,27 @@ export async function startLiveView(
 
   // --- tabs and frames -------------------------------------------------------
   const tabList = () => {
-    const list = tabs.map((t) => ({
-      id: t.id,
-      title: t.title,
-      url: t.page.url() === "about:blank" && t.loading && t.going ? t.going : t.page.url(),
-      main: t.page === opts.main,
-      loading: t.loading,
-    }));
+    // each icon once (a session's tabs share a site); a tab names it by index, -1 = none
+    const icons: string[] = [];
+    const list = tabs.map((t) => {
+      let ic = t.icon ? icons.indexOf(t.icon) : -1;
+      if (t.icon && ic < 0) ic = icons.push(t.icon) - 1;
+      return {
+        id: t.id,
+        title: t.title,
+        url: t.page.url() === "about:blank" && t.loading && t.going ? t.going : t.page.url(),
+        main: t.page === opts.main,
+        loading: t.loading,
+        ic,
+      };
+    });
     for (const v of views.values()) {
       const on = tabOf(v);
       v.ws.send(
         JSON.stringify({
           t: "tabs",
           tabs: list.map((x) => ({ ...x, on: x.id === on?.id })),
+          icons,
           overlay: !!on && on.page === followed,
           accounts: on?.choices ?? null,
         }),
@@ -880,7 +888,8 @@ export async function startLiveView(
     }
     if (seq !== t.iconSeq || closed || icon === t.icon) return;
     t.icon = icon;
-    hub();
+    // the viewer's tab strip and the hub row both show it; tabList ends in hub()
+    tabList();
   };
 
   const onBinding = (t: Tab, payload: string) => {

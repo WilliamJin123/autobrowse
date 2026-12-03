@@ -26,9 +26,13 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 .tab{position:relative;flex:0 1 200px;min-width:120px;height:32px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-radius:9px 9px 0 0;color:var(--mut);transition:background-color .15s,color .15s}
 .tab:hover{background:var(--tabh)}
 .tab.on{background:var(--on);color:var(--fg)}
-.tab .spw{flex:none;width:0;margin-right:-6px;overflow:hidden;opacity:0;transition:width .15s,margin .15s,opacity .15s}
-.tab.ld .spw{width:12px;margin-right:0;opacity:.75}
-.tab .sp{display:block;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
+/* the site icon, as Chrome's tab strip; the spinner takes its place while the tab loads. No icon, not loading: no slot */
+.tab .fv{flex:none;position:relative;width:0;height:16px;margin-right:-6px;overflow:hidden;opacity:0;transition:width .15s,margin .15s,opacity .15s}
+.tab.ld .fv,.tab.ic .fv{width:16px;margin-right:0;opacity:1}
+.tab .fv img{position:absolute;inset:0;width:16px;height:16px;object-fit:contain;opacity:0;transition:opacity .15s}
+.tab.ic:not(.ld) .fv img{opacity:1}
+.tab .sp{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;opacity:0;transition:opacity .15s;animation:spin .7s linear infinite}
+.tab.ld .sp{opacity:.75}
 .tab .t{flex:1;min-width:0;font-size:12px;line-height:14px;max-height:28px;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical}
 .tab .x{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
 .tab:hover .x,.tab.on .x{opacity:.7}
@@ -456,7 +460,7 @@ function msg(m) {
     case 'term': return termState(m.term);
     case 'term-line': T.lines = Array.isArray(m.lines) ? m.lines : []; return stripDraw();
     case 'ghostty': return ghosttySaid(m);
-    case 'tabs': drawTabs(m.tabs, m.overlay); return accounts(m.accounts);
+    case 'tabs': drawTabs(m.tabs, m.overlay, m.icons); return accounts(m.accounts);
     case 'signing': return signingAs(m.as);
     case 'needs': return needs(m.why);
     case 'cursor': c.style.cursor = m.c || 'default'; return;
@@ -513,7 +517,7 @@ const X = '<svg class="ic" aria-hidden="true" viewBox="0 0 16 16" style="width:1
 // a tab the person opened: show it with the address bar ready, as a browser does
 let typeIn = null;
 function newTab() { typeIn = new Set(tabs.map((t) => t.id)); tx({ t: 'new' }); }
-function drawTabs(list, overlay) {
+function drawTabs(list, overlay, icons) {
   tabs = list;
   // instant, no slide: a moving strip would resize the page each frame
   document.documentElement.classList.toggle('many', list.length > 1);
@@ -525,7 +529,7 @@ function drawTabs(list, overlay) {
     if (!n) {
       n = document.createElement('div');
       n.className = 'tab'; n.dataset.id = t.id; n.setAttribute('role', 'tab');
-      n.innerHTML = `<span class="spw" aria-hidden="true"><span class="sp"></span></span><span class="t"></span><button class="x" title="Close tab (⌘W)" aria-label="Close tab">${X}</button>`;
+      n.innerHTML = `<span class="fv" aria-hidden="true"><img alt=""><span class="sp"></span></span><span class="t"></span><button class="x" title="Close tab (⌘W)" aria-label="Close tab">${X}</button>`;
       n.addEventListener('mousedown', (e) => { if (e.button === 1) tx({ t: 'close', id: t.id }); });
       n.addEventListener('click', (e) => { if (e.target.closest('.x')) tx({ t: 'close', id: t.id }); else tx({ t: 'tab', id: t.id }); });
     }
@@ -534,6 +538,13 @@ function drawTabs(list, overlay) {
     n.classList.toggle('on', t.on);
     n.classList.toggle('main', t.main);
     n.classList.toggle('ld', !!t.loading);
+    // a data URL: a new src only when the icon changed; .ic once it has drawn
+    const src = icons?.[t.ic] || '', img = n.querySelector('.fv img');
+    if (img.dataset.src !== src) {
+      img.dataset.src = src;
+      if (src) { img.onload = () => n.classList.add('ic'); img.onerror = () => n.classList.remove('ic'); img.src = src; }
+      else { n.classList.remove('ic'); img.removeAttribute('src'); }
+    }
     n.setAttribute('aria-selected', String(!!t.on));
     if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
     keep.add(t.id);
