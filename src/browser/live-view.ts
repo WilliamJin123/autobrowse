@@ -63,6 +63,40 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
     }),
   ]);
 }
+/**
+ * A Playwright screenshot (device scale, full page) resizes the cast surface for a moment;
+ * the cast sends those frames (measured 12-03, WA-1550). Off-size frames this long: a real resize, kept.
+ */
+const OFF_KEEP_MS = 3_000;
+/** No in-size frame this long after an off-size one: a still page, repainted from a screenshot. */
+const OFF_REPAINT_MS = 300;
+
+/** A JPEG's pixel size from its SOF marker; null when none. */
+export function jpegSize(b: Buffer): { w: number; h: number } | null {
+  let i = 2;
+  while (i + 9 < b.length && b[i] === 0xff) {
+    const m = b[i + 1] as number;
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc)
+      return { w: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+/** A cast frame drawn from the view's own surface: CSS size within 1 px, pixels in its aspect. */
+export function inSize(
+  meta: { deviceWidth: number; deviceHeight: number },
+  px: { w: number; h: number } | null,
+  view: { w: number; h: number },
+): { sized: boolean; aspect: boolean } {
+  const dw = meta.deviceWidth;
+  const dh = meta.deviceHeight;
+  const sized = Math.abs(dw - view.w) <= 1 && Math.abs(dh - view.h) <= 1;
+  // a stale bitmap: one size's pixels under the other's metadata
+  const aspect = !!px && dh > 0 && px.h > 0 && Math.abs(px.w / px.h / (dw / dh) - 1) < 0.02;
+  return { sized, aspect };
+}
+
 /** A site icon rides in the hub row as a data URL: bigger ones fall to the next choice. */
 const ICON_MAX = 24 * 1024;
 const ICON_LINKS = pageScript("live.iconLinks");
@@ -191,6 +225,10 @@ interface Tab {
   opener: number | null;
   /** On a provider's sign-in page: its stored accounts (the account button). */
   choices: SignInChoices | null;
+  /** Cast frames off the view's size since this time (0 = in size); see `offSize`. */
+  offSince: number;
+  /** The repaint after an off-size run: one per run. */
+  offRepaint: NodeJS.Timeout | null;
 }
 
 /** The image type from the bytes; the server's Content-Type is often wrong for icons. */
@@ -565,6 +603,7 @@ export async function startLiveView(
       if (wanted.w === view.w && wanted.h === view.h) return;
       for (const t of streaming.keys()) await stopCast(t);
       streaming.clear();
+      castSize.clear();
       view = wanted;
       await Promise.all(tabs.map(sizeTab));
       // one size for frames, clicks and overlay; the overlay re-places on `moved`
@@ -606,11 +645,13 @@ export async function startLiveView(
           continue;
         }
         streaming.delete(t);
+        castSize.delete(t);
         await stopCast(t);
       }
       for (const [t, size] of want) {
         if (!tabs.includes(t)) continue;
         streaming.set(t, `${size.maxWidth}x${size.maxHeight}`);
+        castSize.set(t, size);
         if (!t.cdp) await castFrames(t, size);
         else await startCast(t, t.cdp, size);
       }
@@ -618,20 +659,10 @@ export async function startLiveView(
     });
     return streamQ;
   };
-  const startCast = async (
-    t: Tab,
-    cdp: CDPSession,
-    size: { maxWidth: number; maxHeight: number },
-  ) => {
-    // a static page sends no frame: one screenshot first, after the paint a resize owes.
-    // A busy page never holds the cast: the queue moves on after BUSY_MS
-    await within(
-      cdp
-        // biome-ignore lint/plugin: the expression is pageScript("live.painted"), from src/page
-        .send("Runtime.evaluate", { expression: PAINTED, awaitPromise: true })
-        .catch(() => undefined),
-      BUSY_MS,
-    );
+  /** Tab → the size its cast runs at. */
+  const castSize = new Map<Tab, { maxWidth: number; maxHeight: number }>();
+  /** One screenshot of the view (base64 JPEG), or null. */
+  const viewShot = async (cdp: CDPSession, size: { maxWidth: number; maxHeight: number }) => {
     const shot = await within(
       cdp
         .send("Page.captureScreenshot", {
@@ -648,7 +679,82 @@ export async function startLiveView(
         .catch(() => null),
       BUSY_MS,
     );
-    if (shot) frame(t, shot.data);
+    return shot?.data ?? null;
+  };
+  /** The page's layout viewport is the view's size. */
+  const surfaceInSize = async (cdp: CDPSession) => {
+    const m = await within(
+      cdp.send("Page.getLayoutMetrics").catch(() => null),
+      BUSY_MS,
+    );
+    const vp = m?.cssLayoutViewport;
+    return (
+      !!vp && Math.abs(vp.clientWidth - view.w) <= 1 && Math.abs(vp.clientHeight - view.h) <= 1
+    );
+  };
+  /**
+   * After the last off-size frame: a still page sends no more, so its last frame stays off.
+   * Shoot the view once the surface is back in size.
+   */
+  const offRepaint = (t: Tab) => {
+    if (t.offRepaint) clearTimeout(t.offRepaint);
+    t.offRepaint = setTimeout(async () => {
+      t.offRepaint = null;
+      const size = castSize.get(t);
+      if (!t.offSince || !t.cdp || !size || closed) return;
+      if (Date.now() - t.offSince > OFF_KEEP_MS) return; // resized on purpose: its frames show it
+      const cdp = t.cdp;
+      if (!(await surfaceInSize(cdp))) {
+        offRepaint(t); // the capture still runs
+        return;
+      }
+      const shot = await viewShot(cdp, size);
+      if (!t.offSince || castSize.get(t) !== size) return;
+      // another capture began meanwhile: try again
+      if (!shot || !(await surfaceInSize(cdp))) {
+        offRepaint(t);
+        return;
+      }
+      t.offSince = 0;
+      frame(t, shot);
+    }, OFF_REPAINT_MS);
+  };
+  /** An off-size cast frame (another capture resized the surface): false = drop it. */
+  const castOk = (t: Tab, meta: { deviceWidth: number; deviceHeight: number }, buf: Buffer) => {
+    const px = jpegSize(buf);
+    const { sized, aspect } = inSize(meta, px, view);
+    if (sized && aspect) {
+      t.offSince = 0;
+      return true;
+    }
+    const now = Date.now();
+    if (!t.offSince) {
+      t.offSince = now;
+      log(
+        `cast: off-size frame ${meta.deviceWidth}x${meta.deviceHeight} (jpeg ${px?.w}x${px?.h}), view ${view.w}x${view.h}: ${t.page.url().slice(0, 120)}`,
+      );
+    }
+    // a page resized on purpose (a proof width, a window): its frames, after a while
+    if (aspect && now - t.offSince > OFF_KEEP_MS) return true;
+    offRepaint(t);
+    return false;
+  };
+  const startCast = async (
+    t: Tab,
+    cdp: CDPSession,
+    size: { maxWidth: number; maxHeight: number },
+  ) => {
+    // a static page sends no frame: one screenshot first, after the paint a resize owes.
+    // A busy page never holds the cast: the queue moves on after BUSY_MS
+    await within(
+      cdp
+        // biome-ignore lint/plugin: the expression is pageScript("live.painted"), from src/page
+        .send("Runtime.evaluate", { expression: PAINTED, awaitPromise: true })
+        .catch(() => undefined),
+      BUSY_MS,
+    );
+    const shot = await viewShot(cdp, size);
+    if (shot) frame(t, shot);
     await cdp
       .send("Page.startScreencast", { format: "jpeg", quality: QUALITY, ...size })
       .catch((e: Error) => log(`screencast: ${e.message.split("\n")[0]}`));
@@ -847,7 +953,8 @@ export async function startLiveView(
   const attachCdp = async (t: Tab, cdp: CDPSession) => {
     cdp.on("Page.screencastFrame", (f) => {
       cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => undefined);
-      frame(t, f.data);
+      const buf = Buffer.from(f.data, "base64");
+      if (castOk(t, f.metadata, buf)) frame(t, buf);
     });
     cdp.on("Runtime.bindingCalled", (b) => {
       if (b.name === BINDING) onBinding(t, b.payload);
@@ -896,6 +1003,8 @@ export async function startLiveView(
       iconSeq: 0,
       opener: null,
       choices: null,
+      offSince: 0,
+      offRepaint: null,
     };
     page.off("request", navStart);
     tabs.push(t);
@@ -903,6 +1012,7 @@ export async function startLiveView(
     page.on("close", () => {
       tabs.splice(tabs.indexOf(t), 1);
       lastFrame.delete(t);
+      if (t.offRepaint) clearTimeout(t.offRepaint);
       for (const v of views.values()) if (v.tab === t) v.tab = null;
       if (shown === t) {
         shown = null;
