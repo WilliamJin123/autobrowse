@@ -1,11 +1,11 @@
 ---
 title: "Click-through overlay: a native panel glued above Chrome's viewport, out of the page"
 covers: [native/overlay/src/core.rs, native/overlay/src/mac.rs, src/explore/overlay-host.ts]
-verified: 4f128a6
+verified: de9143a
 ---
 ## In one line
 
-A Rust process (wry webview) draws the overlay in its own transparent window, kept above one Chrome window's viewport at 30 Hz. The window passes clicks through except over the panel. It is not in the page, so CDP screenshots and CDP input never see it.
+Window mode: a Rust process (wry) draws the overlay in its own transparent window, kept above Chrome's viewport at 30 Hz, click-through except over the panel. CDP screenshots and input never see it. The default live view uses an iframe instead.
 
 ## The pattern
 
@@ -13,6 +13,7 @@ Click-through overlay window: a borderless, transparent, non-activating window s
 
 ## How it works here
 
+0. **Which path.** `isLive()` in `src/browser/session.ts`: headed Chrome with `headedView: "live"` (the default) runs headless in the live view, and the overlay is an iframe over the stream ([live hub protocol](live-hub-protocol.md) step 8). This note's window runs for `HEADED_VIEW=window`, `--window`, a film, a recording or a non-Mac host.
 1. **Process.** `nativeHost()` in `src/explore/overlay-host.ts` spawns `overlay-host`, one per session. It talks JSON lines on stdin/stdout. No `ready` within 15 s (`READY_MS`): no overlay, with the reason. Linux forces `GDK_BACKEND=x11`.
 2. **Binary.** A prebuilt binary per platform in `assets/overlay/bin/<platform>-<arch>/` ([native binaries](../decisions/2026-11-04-native-binaries-in-package.md)). A checkout with none builds it with cargo, writes to a per-pid temp file, then renames.
 3. **Protocol** (`core.rs`):
@@ -41,4 +42,5 @@ Click-through overlay window: a borderless, transparent, non-activating window s
 
 <!-- used-by: made by record.mjs --write; do not edit -->
 - [Agent overlay as a native OS window from one Rust/wry host](../decisions/2026-11-04-overlay-native-window.md)
+- [Live hub protocol: sessions to hub to viewer pane to overlay, over a Unix socket and postMessage](live-hub-protocol.md) (note)
 <!-- /used-by -->

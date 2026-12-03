@@ -6,7 +6,7 @@ area: Runtime and jobs
 replaces: []
 replaced_by: []
 covers: [src/app/task.ts, src/app/cli-task.ts, src/browser/live-term.ts]
-verified: b16131a
+verified: de9143a
 sources: [designs/2026-12-01-agent-task.md]
 ---
 ## Problem
@@ -15,11 +15,13 @@ Some browser work needs agent judgment for a whole task, queued like any job, wa
 
 ## Options
 
-A, command job: picked. Others in the doc. Agent is a headed Claude Code session, not the API agent (owner 12-01: "full control").
+- A, command job under wren's host agent: picked. Pool counts, DLQ and film come by exit code; a crash takes one child.
+- B, durable call to the desk (`do_<owner>/run`): skips the pool counts that keep the Mac alive; one bad page stops the desk.
+- C, new handler in the host agent: a second run path for what A gets free.
 
 ## Choice
 
-One task = one `autobrowse task` command: Claude Code in tmux on an explore session with live view. Pool size 1 (owner). `--permission-mode dontAsk` with only `Bash` and `Read`; the owner's default mode would make `--allowedTools` a no-op. Hub shows the terminal beside Chrome via `@xterm/xterm` + `node-pty` over the live view server.
+One task = one `autobrowse task` command: Claude Code (owner 12-01: "full control") in tmux on an explore session with live view. `--permission-mode dontAsk` with only `Bash` and `Read`. Exits feed wren's DLQ: 75 = glitch, no strike; 1 + `wren:fingerprint` = a strike; known ends exit 0 with `wren:result`. Pool size 1 is wren's host-agent pool, not the desk's 8 claim slots. Hub terminal: `@xterm/xterm` + `node-pty` over the live view server.
 
 ## When to switch
 

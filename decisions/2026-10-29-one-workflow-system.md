@@ -5,6 +5,7 @@ date: 2026-10-29
 area: Workflows
 replaces: []
 replaced_by: []
+extends: [2026-09-30-walks-are-data]
 covers: [src/workflows/toolkit.ts, src/workflows/legs.ts, src/browser/code.ts]
 verified: 9926e04
 sources: [designs/2026-10-29-one-workflow-system.md, designs/2026-10-29-explore-flow.md, WA-959]

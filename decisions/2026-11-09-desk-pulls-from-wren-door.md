@@ -5,6 +5,7 @@ date: 2026-11-09
 area: Runtime and jobs
 replaces: []
 replaced_by: []
+extends: [2026-09-19-restate-durable-runtime]
 covers: [src/app/door-pull.ts, src/app/desk.ts]
 verified: b16131a
 sources: [commit 696e197, wren designs/2026-11-09-own-runtime.md (phase 5), designs/2026-11-16-local-runner.md]

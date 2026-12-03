@@ -5,6 +5,7 @@ date: 2026-09-30
 area: Workflows
 replaces: []
 replaced_by: []
+extends: [2026-09-22-compile-to-typed-module]
 covers: [src/walks/spec.ts, src/walks/flow.ts, src/walks/build.ts]
 verified: 622b100
 sources: [designs/2026-09-30-runs-and-walks.md, designs/2026-10-05-teach-mode.md, designs/2026-10-23-cut-runs.md]

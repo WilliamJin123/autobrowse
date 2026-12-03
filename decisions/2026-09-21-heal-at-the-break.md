@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-Deterministic, then an agent at the break, then deterministic. If neither the cached fix nor the repairer finds the control, an agent starts on the failing page and does that one act. Its act replaces that one op in the outline and one statement in the module. One proof run follows; `healed` requires a pass. If the agent can't finish, the session pauses for a human and nothing is rewritten.
+Deterministic, then an agent at the break, then deterministic ([heal](../how-it-works/heal.md)). If neither the cached fix nor the repairer finds the control, an agent starts on the failing page and does that one act. Its act replaces that one op in the outline and one statement in the module. One proof run follows; `healed` requires a pass. If the agent can't finish, the session pauses for a human and nothing is rewritten.
 
 ## When to switch
 

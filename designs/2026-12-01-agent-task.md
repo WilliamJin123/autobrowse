@@ -1,6 +1,6 @@
 # AgentTask: one queued job that a Claude session does in a browser
 
-2026-12-01. Status: draft for William, after a goldfish review. Builds on wren `designs/2026-12-01-subject-dead-letters.md` (the DLQ: strikes per service and subject, exit 65 known, 75 glitch), wren `designs/2026-11-30-shared-job-runtime.md` (host agent, pools) and `designs/2026-11-25-live-view.md` (headless Chrome, the viewer app, the toast, ⌘⇧O). Nothing is built.
+2026-12-01. Status: draft for William, after a goldfish review. Builds on wren `designs/2026-12-01-subject-dead-letters.md` (the DLQ: strikes per service and subject, exit 65 known, 75 glitch), wren `designs/2026-11-30-shared-job-runtime.md` (host agent, pools) and `designs/2026-11-25-live-view.md` (headless Chrome, the viewer app, the toast, ⌘⇧O). Steps 1-2 built in autobrowse (decision log); steps 3-5 are careers' and wren's.
 
 ## Goal
 

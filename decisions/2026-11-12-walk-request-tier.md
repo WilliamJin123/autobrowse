@@ -5,6 +5,7 @@ date: 2026-11-12
 area: Workflows
 replaces: []
 replaced_by: []
+extends: [2026-09-30-walks-are-data]
 covers: [src/walks/calls.ts]
 verified: b16131a
 sources: [designs/2026-11-12-walk-request-tier.md, designs/2026-11-12-agent-browser-audit.md, WA-1352]

@@ -5,6 +5,7 @@ date: 2026-11-26
 area: Workflows
 replaces: [2026-10-05-sign-in-code-per-site]
 replaced_by: []
+extends: [2026-09-30-walks-are-data]
 covers: [src/walks/login.ts, src/walks/login-heal.ts, src/walks/logins/index.ts]
 verified: b16131a
 sources: [designs/2026-11-26-branching-sign-ins.md]

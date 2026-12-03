@@ -6,7 +6,7 @@ area: Live view
 replaces: [2026-11-25-headed-window-focus-guard]
 replaced_by: []
 covers: [src/browser/live-view.ts, assets/live-view/viewer.html]
-verified: 588bea8
+verified: de9143a
 sources: [designs/2026-11-25-live-view.md, WA-1449]
 ---
 ## Problem
@@ -26,7 +26,7 @@ Frames: Playwright `page.screencast` rejected (one per page, shared with trace a
 
 ## Choice
 
-Chrome headless; session serves the viewer on 127.0.0.1 with a per-session token. Frames ([CDP screencast](../how-it-works/cdp-screencast.md)): `Page.startScreencast` JPEG on its own CDP session, shown tab only, only while visible. Input via Playwright mouse/keyboard. Overlay in an iframe over the stream. What headless can't paint (selects, file chooser, dialogs) the viewer draws; else "open in a window" (⌘⇧O). Non-CDP engines use `page.screencast`. Default `headedView: live` since 11-26.
+Chrome headless; session serves the viewer on 127.0.0.1 with a per-session token. Frames ([CDP screencast](../how-it-works/cdp-screencast.md)): `Page.startScreencast` JPEG on its own CDP session, shown tab only, only while visible. Input via Playwright mouse/keyboard. Overlay in an iframe over the stream ([hub protocol](../how-it-works/live-hub-protocol.md) step 8). What headless can't paint (selects, file chooser, dialogs) the viewer draws; else "open in a window" (⌘⇧O). Non-CDP engines use `page.screencast`. Default `headedView: live` since 11-26.
 
 ## When to switch
 

@@ -1,7 +1,7 @@
 ---
 title: "CDP screencast: streams headless Chrome to the live view as JPEG frames"
 covers: [src/browser/live-view.ts, assets/live-view/viewer.html]
-verified: 588bea8
+verified: de9143a
 ---
 ## In one line
 
@@ -20,7 +20,7 @@ Headless Chrome pushes JPEG frames over the Chrome DevTools Protocol. The sessio
 5. **Each frame.** `attachCdp()` acks each `Page.screencastFrame` at once, then `frame()` decodes the base64 to a Buffer and:
    - keeps it as the tab's `lastFrame`, so a view that joins a still page sees it at once;
    - sends it to each view on that tab whose socket has under `BACKLOG = 2 MB` queued. A view further behind skips the frame.
-6. **Draw.** `viewer.html` sets `binaryType = 'arraybuffer'`. `frame()` decodes one JPEG at a time with `createImageBitmap`. A frame that arrives during a decode replaces the one waiting, so only the newest is drawn. `draw()` fits it to a canvas of CSS size × `devicePixelRatio`, never stretched.
+6. **Draw.** `viewer.html` sets `binaryType = 'arraybuffer'`. `frame()` decodes one JPEG at a time with `createImageBitmap`. A frame that arrives during a decode replaces the one waiting, so only the newest is drawn. `draw()` fits it to a canvas of CSS size × `devicePixelRatio`. Never stretched: the aspect holds. A hub pane that grew (Grid to Focus) scales the last frame to the new width until the page answers. On a size change the old frame fades out over 150 ms (ease-out, 2 px blur).
 7. **Input back.** Canvas mouse, wheel and key events map from screen px to page CSS px in `pos()`: minus the letterbox offset, divided by the zoom. Moves are sent once per animation frame. On the server, `onViewer()` puts each event in one serial queue: `page.mouse.move/down/up`, `page.mouse.wheel`, `page.keyboard`. These reach the page as trusted input.
 8. **Resize.** The viewer sends `size` 150 ms after its last change. `resize()` runs in the one stream queue: stop every cast, resize every tab, send the new size, restart the casts.
 9. **Stop.** When no visible view shows a tab, `stream()` sends `Page.stopScreencast`. A hidden hub sends no frames.
@@ -38,4 +38,5 @@ Headless Chrome pushes JPEG frames over the Chrome DevTools Protocol. The sessio
 
 <!-- used-by: made by record.mjs --write; do not edit -->
 - [Live view: headless Chrome via CDP screencast into a native viewer](../decisions/2026-11-25-live-view-headless-stream.md)
+- [Live hub protocol: sessions to hub to viewer pane to overlay, over a Unix socket and postMessage](live-hub-protocol.md) (note)
 <!-- /used-by -->

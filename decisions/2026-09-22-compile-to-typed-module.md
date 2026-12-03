@@ -19,7 +19,7 @@ A model's run must replay with no model. Each compile needed the same manual las
 
 ## Choice
 
-`compile` = structure, polish, render. The outline (beside the recording) is the editable source; the module renders from it with no model. A model may only finish `index.ts` and its test, judged by tsc and the workflow's own test, 3 rounds max. A failure restores the originals. A guard fails any round that drops a dependency.
+[`compile`](../how-it-works/compile.md) = structure, polish, render. The outline (beside the recording) is the editable source; the module renders from it with no model. A model may only finish `index.ts` and its test, judged by tsc and the workflow's own test, 3 rounds max. A failure restores the originals. A guard fails any round that drops a dependency.
 
 ## When to switch
 
