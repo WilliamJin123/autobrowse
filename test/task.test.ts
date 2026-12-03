@@ -498,3 +498,28 @@ describe("cmd human on the explore session", () => {
     expect(humanAsk()).toBeNull();
   });
 });
+
+// tmux 3.8 refuses "=name" as a set-option target (a pane); the task session must still lose its status line
+describe("tmuxAt", () => {
+  const bin = ["/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux"].find((b) =>
+    existsSync(b),
+  );
+  it.skipIf(!bin)("starts the session with its status line off", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const { tmuxAt } = await import("../src/app/cli-task.js");
+    const n = `ab-test-${process.pid}`;
+    const t = tmuxAt(bin as string);
+    const dir = mkdtempSync(join(tmpdir(), "ab-tmux-"));
+    writeFileSync(join(dir, "run.sh"), "sleep 10\n");
+    t.start(n, dir, join(dir, "run.sh"));
+    try {
+      const out = spawnSync(bin as string, ["show-options", "-t", `=${n}:`, "status"], {
+        encoding: "utf8",
+      });
+      expect(out.stdout.trim()).toBe("status off");
+    } finally {
+      t.kill(n);
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

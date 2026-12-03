@@ -55,8 +55,8 @@ export function tmuxAt(bin: string): Tmux {
         `sh ${sq(script)}`,
       ]);
       if (r.status !== 0) throw new Error(`tmux new-session: ${r.stderr.trim()}`);
-      // the hub's panel and Ghostty show Claude only; the panel's header names the session
-      t(["set-option", "-t", `=${n}`, "status", "off"]);
+      // the hub's panel and Ghostty show Claude only; the panel's header names the session. Target "=name:": tmux 3.8 refuses "=name" here
+      t(["set-option", "-t", `=${n}:`, "status", "off"]);
     },
     kill: (n) => void t(["kill-session", "-t", `=${n}`]),
     capture: (n) => t(["capture-pane", "-p", "-t", `=${n}:`]).stdout ?? "",
