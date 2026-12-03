@@ -848,6 +848,8 @@ export interface LoginOptions {
   /** A walk failed on a page it does not know: write a screen for it. Not awaited. */
   heal?: (ask: SignInHealAsk) => Promise<unknown>;
   now?: () => Date;
+  /** `login <name> --past-hold`: this credential's next sign-in runs once past its hold, logged. */
+  pastHold?: string;
 }
 
 /**
@@ -1125,6 +1127,7 @@ export function signInContext(p: SignInParts): SignInContext {
  */
 export function loginProvider(sites: readonly SiteLogin[], opts: LoginOptions) {
   const now = opts.now ?? (() => new Date());
+  let pastHold = opts.pastHold;
   return async (fp: FlowPage, site: string, account?: string): Promise<LoginOutcome> => {
     let name = site;
     let known = resolveLogin(sites, name);
@@ -1174,15 +1177,20 @@ export function loginProvider(sites: readonly SiteLogin[], opts: LoginOptions) {
     }
     if (!cred) return known ? "no-credential" : "unknown-site";
     const since = now();
+    const hold = opts.holds?.get(name);
+    const held = !!hold && hold.until > since.getTime();
+    // one try past the hold, then the hold rules again
+    const past = held && pastHold === name;
+    if (past) pastHold = undefined;
     const log = (row: Omit<SignInTry, "at" | "name">) =>
       opts.tries?.add({
         at: since.toISOString(),
         name,
         ...row,
         ms: now().getTime() - since.getTime(),
+        ...(past ? { override: "past-hold" as const } : {}),
       });
-    const hold = opts.holds?.get(name);
-    if (hold && hold.until > since.getTime()) {
+    if (hold && held && !past) {
       const why = `${name}: no sign-in till ${new Date(hold.until).toISOString()}, the last one failed (${hold.error})`;
       log({ outcome: "held", ...(hold.case ? { case: hold.case } : {}), error: hold.error });
       // a short hold: the caller tries again then; a strict one (old records too) is a person's

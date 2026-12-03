@@ -471,6 +471,56 @@ describe("loginProvider", () => {
     expect(nextHold("ours", "e", null, 0, () => 0).until).toBe(0.8 * MIN);
     expect(nextHold("ours", "e", null, 0, () => 0.999999).until).toBe(1.2 * MIN);
   });
+  it("--past-hold: one logged try past a strict hold; a success clears it, the next held call stops", async () => {
+    let ok = false;
+    let tries = 0;
+    const s1: SiteLogin = {
+      site: "s",
+      home: "https://site.test/",
+      loggedIn: async () => ok,
+      async signIn() {
+        tries++;
+        if (!ok) throw new LoginFailed("s", "no form on the page");
+      },
+    };
+    const { marks, holds } = memHolds();
+    const t = Date.parse("2026-12-03T00:00:00Z");
+    marks.s = { until: t + DAY_MS, error: "e", case: "password", fails: 1, strict: true };
+    const rows: SignInTry[] = [];
+    const login = loginProvider([s1], {
+      credentials: memoryCredentials({ s: { username: "u", password: "pass-1" } }),
+      codes: totpSource(),
+      holds,
+      tries: { add: (r) => rows.push(r) },
+      random: () => 0.5,
+      now: () => new Date(t),
+      pastHold: "s",
+    });
+    const fp = () => fakePage({ text: [], present: () => true }).fp;
+    // the one try fails: the next rung, as today
+    await expect(login(fp(), "s")).rejects.toThrow(/no form/);
+    expect(tries).toBe(1);
+    expect(rows[0]).toMatchObject({ outcome: "failed", override: "past-hold" });
+    expect(marks.s?.fails).toBe(2);
+    // once only: the hold rules the next call
+    marks.s = { until: t + DAY_MS, error: "e", case: "password", fails: 2, strict: true };
+    await expect(login(fp(), "s")).rejects.toBeInstanceOf(NeedsHuman);
+    expect(tries).toBe(1);
+    expect(rows[1]?.override).toBeUndefined();
+    // a fresh --past-hold that works clears the hold
+    ok = true;
+    const again = loginProvider([s1], {
+      credentials: memoryCredentials({ s: { username: "u", password: "pass-1" } }),
+      codes: totpSource(),
+      holds,
+      tries: { add: (r) => rows.push(r) },
+      now: () => new Date(t),
+      pastHold: "s",
+    });
+    expect(await again(fp(), "s")).toBe("signed-in");
+    expect(marks.s).toBeUndefined();
+    expect(rows.at(-1)).toMatchObject({ override: "past-hold" });
+  });
   it("caps per 24 h: the third unproven password and the sixth code failure hold 24 h for a person", () => {
     let h: Hold | null = null;
     const t0 = Date.parse("2026-11-26T00:00:00Z");

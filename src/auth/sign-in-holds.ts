@@ -100,6 +100,8 @@ export interface SignInTry {
   screens?: string[];
   hold?: { until: string; strict: boolean; fails: number };
   ms?: number;
+  /** `login --past-hold`: this try ran past a hold, by hand. */
+  override?: "past-hold";
 }
 
 export interface SignInLog {

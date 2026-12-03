@@ -16,6 +16,8 @@ through a provider (`creds via <site> google`) signs in as that provider account
 A site with no password, only a code emailed each time (Cap), is
 `creds via <site> email --account <address> --url <login page>`.
 
+A failed sign-in holds the account ("no sign-in till …"). Our code caused it and you fixed it: `autobrowse login <name> --past-hold` tries once past the hold, logged. Never in a loop. An account that pushes to a phone (google@wren) gets a push each try.
+
 ## Credentials (sealed store)
 
 ```sh

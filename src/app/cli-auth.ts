@@ -959,7 +959,11 @@ export function registerAuthCommands(
     );
 
   /** Open the site's home in its profile: a wall there is the sign-in; "signed in" when the home shows signed in. */
-  const checkLogin = async (siteArg: string, headedRun: boolean): Promise<string> => {
+  const checkLogin = async (
+    siteArg: string,
+    headedRun: boolean,
+    pastHold = false,
+  ): Promise<string> => {
     const site = accountSite(siteArg);
     const login = await loginOrVia(settings, site);
     const opts = await browserFor(settings, site, headedRun ? headed : undefined);
@@ -970,7 +974,12 @@ export function registerAuthCommands(
         `no credential for ${site}: \`autobrowse creds set ${credName}\`, or --headed to log in by hand`,
       );
     const runner = flowRunner(opts, {
-      login: loginFor(settings, gmailFor(settings)),
+      login: loginFor(
+        settings,
+        gmailFor(settings),
+        undefined,
+        pastHold ? { pastHold: credName } : {},
+      ),
       captcha: captchaFor(settings),
       learnedScreens: screensFor(settings),
     });
@@ -1038,25 +1047,35 @@ export function registerAuthCommands(
       "--all",
       "every stored account, one after another: the daily check that keeps sessions warm and meets a changed page on a quiet run, not mid-task",
     )
-    .action(async (siteArg: string | undefined, o: { headed?: boolean; all?: boolean }) => {
-      if (!o.all) {
-        if (!siteArg) throw new Error("login <site>, or login --all");
-        console.log(await checkLogin(siteArg, o.headed === true));
-        return;
-      }
-      const store = credentialsFor(settings);
-      let failed = 0;
-      for (const name of await store.list()) {
-        const cred = await store.get(name).catch(() => null);
-        if (!cred || cred.canary) continue;
-        const got = await checkLogin(name, false).catch((err: unknown) => {
-          failed += 1;
-          return `FAILED: ${err instanceof Error ? err.message : String(err)}`;
-        });
-        console.log(`${name}: ${got}`);
-      }
-      if (failed) process.exitCode = 1;
-    });
+    .option(
+      "--past-hold",
+      "one try past a hold left by a failed sign-in (our code, now fixed); logged as override past-hold. An account that pushes to a phone gets a push",
+    )
+    .action(
+      async (
+        siteArg: string | undefined,
+        o: { headed?: boolean; all?: boolean; pastHold?: boolean },
+      ) => {
+        if (o.all && o.pastHold) throw new Error("--past-hold takes one account, never --all");
+        if (!o.all) {
+          if (!siteArg) throw new Error("login <site>, or login --all");
+          console.log(await checkLogin(siteArg, o.headed === true, o.pastHold === true));
+          return;
+        }
+        const store = credentialsFor(settings);
+        let failed = 0;
+        for (const name of await store.list()) {
+          const cred = await store.get(name).catch(() => null);
+          if (!cred || cred.canary) continue;
+          const got = await checkLogin(name, false).catch((err: unknown) => {
+            failed += 1;
+            return `FAILED: ${err instanceof Error ? err.message : String(err)}`;
+          });
+          console.log(`${name}: ${got}`);
+        }
+        if (failed) process.exitCode = 1;
+      },
+    );
 
   group(program, "workspace")
     .command("logo <file>")

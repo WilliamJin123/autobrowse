@@ -274,6 +274,7 @@ export function loginFor(
   settings: Settings,
   gmail: GmailUserClient,
   http = httpClient(),
+  once: { pastHold?: string } = {},
 ): LoginProvider {
   const people = channelsFor(settings, gmail, http).filter((c) => c.note);
   const all = channels(people);
@@ -304,6 +305,7 @@ export function loginFor(
     shots: join(expandHome(settings.artifactsDir), "sign-in-misread"),
     ...(heal ? { heal } : {}),
     ...(notify ? { notify } : {}),
+    ...(once.pastHold ? { pastHold: once.pastHold } : {}),
   });
 }
 
