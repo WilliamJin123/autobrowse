@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import {
+  COMMENTS,
   commentElements,
   commentUrnsOf,
   countsIn,
@@ -9,12 +10,12 @@ import {
   linkedinComment,
   linkedinPostComments,
   linkedinPostStats,
-  READ_BAR,
   replyButtonCss,
   targetOf,
   timeOfId,
 } from "../src/browser/flows/linkedin-comment.js";
 import type { Hints } from "../src/browser/locate.js";
+import { pageCall } from "../src/browser/page-world.js";
 import { BROWSER_FLOWS } from "../src/engine/browser-service.js";
 import { linkedin, wholeRead } from "../src/sites/linkedin.js";
 import { fakePage } from "./auth-fakes.js";
@@ -255,11 +256,15 @@ describe("linkedin post counts from the page", () => {
       await page.setContent(`<main>
         <button aria-label="12 reactions">12</button><button>3 comments</button><span>1 repost</span>
         <article id="replaceableComment_urn:li:comment:(activity:1,2)"><button aria-label="40 reactions">40</button></article></main>`);
-      expect(await page.evaluate(READ_BAR)).toEqual({ reactions: 12, comments: 3, reposts: 1 });
+      expect(await pageCall(page, "linkedin.bar", COMMENTS)).toEqual({
+        reactions: 12,
+        comments: 3,
+        reposts: 1,
+      });
       await page.setContent(
         `<main><span>Ana Test and 4 others</span><span>2 comments</span></main>`,
       );
-      expect(await page.evaluate(READ_BAR)).toEqual({ reactions: 5, comments: 2 });
+      expect(await pageCall(page, "linkedin.bar", COMMENTS)).toEqual({ reactions: 5, comments: 2 });
     } finally {
       await browser.close();
     }
@@ -277,9 +282,17 @@ describe("linkedin post counts from the page", () => {
       await page.setContent(
         `<main><button aria-label="Repost"></button>${bar("1.2K", "2")}${comment}</main>`,
       );
-      expect(await page.evaluate(READ_BAR)).toEqual({ reactions: 1200, comments: 2, reposts: 0 });
+      expect(await pageCall(page, "linkedin.bar", COMMENTS)).toEqual({
+        reactions: 1200,
+        comments: 2,
+        reposts: 0,
+      });
       await page.setContent(`<main>${bar("&#8203;", "")}</main>`);
-      expect(await page.evaluate(READ_BAR)).toEqual({ reactions: 0, comments: 0, reposts: 0 });
+      expect(await pageCall(page, "linkedin.bar", COMMENTS)).toEqual({
+        reactions: 0,
+        comments: 0,
+        reposts: 0,
+      });
     } finally {
       await browser.close();
     }

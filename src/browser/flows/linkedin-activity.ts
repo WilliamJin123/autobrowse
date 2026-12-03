@@ -23,6 +23,7 @@
  * the card hash: `urn:li:card:<hash>`, url the member's activity page.
  */
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { ageAt } from "./linkedin-notifications.js";
 import { go } from "./linkedin-reach.js";
@@ -124,50 +125,6 @@ export function activityOf(raw: RawActivity, now: Date, vanity: string): Activit
   };
 }
 
-/**
- * The page script: every card on screen as a RawActivity. A string, not a
- * function: tsx wraps named helpers in `__name`, which the page lacks.
- * `vanity` finds their own comment block.
- */
-export const readCards = (vanity: string): string => `(() => {
-  const BOX = '[data-testid="expandable-text-box"]';
-  const CMT = '[componentkey^="replaceableComment_urn:li:comment:"]';
-  const REACT = "button[aria-label^='Reaction button state']";
-  const AGE = /^\\s*(\\d+(?:mo|min|yr|hr|s|m|h|d|w|y))\\s*$/;
-  const me = ${JSON.stringify(`/in/${vanity.toLowerCase()}/`)};
-  const num = (el) => {
-    const m = /([\\d.,]+)\\s*([KM])?/i.exec(el ? el.innerText : "");
-    return m ? Math.round(Number(m[1].replace(/,/g, "")) * ({ k: 1e3, m: 1e6 }[(m[2] || "").toLowerCase()] || 1)) : 0;
-  };
-  const first = (root, sel, inside) => [...root.querySelectorAll(sel)].find((e) => e.closest(CMT) === inside) || null;
-  return [...document.querySelectorAll(${JSON.stringify(CARD)})].map((card) => {
-    const key = (card.getAttribute("componentkey") || "").replace(/^update-card-focus/, "").replace(/FeedType_\\w+$/, "");
-    const body = first(card, BOX, null)?.innerText.trim();
-    const block = [...card.querySelectorAll(CMT)].find((k) => {
-      const author = first(k, "a[href*='/in/']", k);
-      return decodeURIComponent(author ? author.href : "").toLowerCase().includes(me);
-    });
-    const age = block && block.innerText.split("\\n").map((l) => AGE.exec(l)?.[1]).find(Boolean);
-    const comment = block && {
-      urn: (block.getAttribute("componentkey") || "").replace(/^replaceableComment_/, ""),
-      ...(age ? { age } : {}),
-      text: first(block, BOX, block)?.innerText.trim() || "",
-      // A comment's counts are words ("2 reactions", "3 replies"), not button numbers.
-      reactions: Number((/([\\d,]+) reactions?\\b/i.exec(block.innerText) || [])[1]?.replace(/,/g, "") || 0),
-      replies: Number((/([\\d,]+) repl(?:y|ies)\\b/i.exec(block.innerText) || [])[1]?.replace(/,/g, "") || 0),
-    };
-    return {
-      key,
-      text: card.innerText,
-      links: [...card.querySelectorAll("a[href]")].map((l) => l.href),
-      ...(body ? { body } : {}),
-      reactions: num(first(card, REACT, null)),
-      comments: num(first(card, "button[aria-label='Comment']", null)),
-      ...(comment ? { comment } : {}),
-    };
-  });
-})()`;
-
 export interface ActivityInput {
   vanity: string;
   /** How many from the top, newest first (default 20). */
@@ -189,7 +146,7 @@ async function readTab(
   const now = new Date();
   const { rows } = await scrollCollect(fp, {
     read: async () =>
-      (await fp.page.evaluate<RawActivity[]>(readCards(vanity)))
+      (await pageCall(fp.page, "linkedin.activity", { card: CARD, vanity }))
         .map((r) => activityOf(r, now, vanity))
         // The all tab may show a comment too; the comments tab is where they are read.
         .filter(

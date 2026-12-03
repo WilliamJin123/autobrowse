@@ -27,21 +27,8 @@ import { defineFlow, type FlowPage } from "../flow.js";
 import { ladder, RungBroke } from "../ladder.js";
 import type { Hints } from "../locate.js";
 import { captureJson, pageFetch, parseJson } from "../page-json.js";
+import { pageCall } from "../page-world.js";
 import { AccessRefused } from "../session.js";
-
-/** The little of the DOM these page scripts touch; the project compiles without lib dom. */
-interface El {
-  innerText: string;
-  href: string;
-  className: string;
-  textContent: string | null;
-  getAttribute(name: string): string | null;
-  nextElementSibling: El | null;
-  querySelector(sel: string): El | null;
-  querySelectorAll(sel: string): Iterable<El>;
-}
-declare const document: El;
-declare const location: { href: string };
 
 const WEB = "https://www.linkedin.com";
 const RENDER_MS = 15_000;
@@ -136,16 +123,7 @@ export const LIST_ITEMS = "main [role=listitem], main li";
  * default). A card nested in another counts once: the innermost one.
  */
 export const rowsOnPage = (fp: FlowPage, cards: string = LIST_ITEMS): Promise<RawRow[]> =>
-  fp.page.evaluate((sel) => {
-    const items = [...document.querySelectorAll(sel)];
-    return items
-      .filter((li) => !li.querySelector(sel))
-      .map((li) => ({
-        text: li.innerText,
-        links: [...li.querySelectorAll("a[href*='/in/']")].map((a) => a.href),
-      }))
-      .filter((r) => r.links.length);
-  }, cards);
+  pageCall(fp.page, "linkedin.rows", cards);
 
 /**
  * LinkedIn's "Allow pages to see that you visited" modal covers every page
@@ -173,13 +151,7 @@ export interface PageShape {
 export const shapeWords = (s: PageShape): string =>
   `main ${s.main ? "yes" : "no"}, ${s.items} list items, ${s.links} profile links, ${s.mainLinks} in main`;
 
-const shapeOf = (fp: FlowPage): Promise<PageShape> =>
-  fp.page.evaluate(() => ({
-    main: Boolean(document.querySelector("main")),
-    items: [...document.querySelectorAll("main [role=listitem], main li")].length,
-    links: [...document.querySelectorAll("a[href*='/in/']")].length,
-    mainLinks: [...document.querySelectorAll("main a[href*='/in/']")].length,
-  }));
+const shapeOf = (fp: FlowPage): Promise<PageShape> => pageCall(fp.page, "linkedin.shape");
 
 /**
  * Rows once the page shows them. A page that says it has none is `[]`; a
@@ -451,19 +423,7 @@ async function readCompany(fp: FlowPage, handle: string): Promise<Company | null
   await go(fp, `${WEB}/company/${encodeURIComponent(id)}/about/`);
   if (!(await fp.has({ css: NAME }, RENDER_MS))) return null;
   await fp.wait(SETTLE_MS);
-  const { url, name, text, fields } = await fp.page.evaluate((sel) => {
-    const fields: Record<string, string> = {};
-    for (const dt of document.querySelectorAll("main dt")) {
-      const dd = dt.nextElementSibling;
-      if (dd) fields[dt.innerText.trim()] = dd.innerText.trim();
-    }
-    return {
-      url: location.href,
-      name: document.querySelector(sel)?.innerText ?? "",
-      text: document.querySelector("main")?.innerText ?? "",
-      fields,
-    };
-  }, NAME);
+  const { url, name, text, fields } = await pageCall(fp.page, "linkedin.company", NAME);
   return companyOf(url, name, { ...aboutFieldsOf(text), ...fields });
 }
 
@@ -475,30 +435,14 @@ export const linkedinProfile = defineFlow<ProfileInput, Profile>({
     await go(fp, `${WEB}/in/${encodeURIComponent(input.vanity)}/`);
     if (!(await fp.has({ css: "main section" }, RENDER_MS)))
       return fp.human(`no profile at ${fp.url()}`);
-    const { top, about } = await fp.page.evaluate(() => {
-      const sections = [...document.querySelectorAll("main section")];
-      return {
-        top: sections[0]?.innerText ?? "",
-        about: sections.find((s) => /^\s*about\b/i.test(s.innerText))?.innerText ?? null,
-      };
-    });
+    const { top, about } = await pageCall(fp.page, "linkedin.profileTop");
     const out = profileOf(input.vanity, top, about);
     if (!out.name) return fp.human(`the profile at ${fp.url()} read no name`);
     if (input.experience || input.company) {
       await go(fp, `${WEB}/in/${encodeURIComponent(input.vanity)}/details/experience/`);
       if (await fp.has({ css: "main a[href*='/company/']" }, RENDER_MS)) {
         await fp.wait(SETTLE_MS);
-        const anchors = await fp.page.evaluate(() =>
-          [...document.querySelectorAll("main a[href*='/company/']")]
-            .map((a) => ({
-              lines: a.innerText
-                .split("\n")
-                .map((l) => l.trim())
-                .filter(Boolean),
-              href: a.href,
-            }))
-            .filter((a) => a.lines.length),
-        );
+        const anchors = await pageCall(fp.page, "linkedin.roleAnchors");
         out.roles = rolesOf(anchors);
       }
     }
@@ -662,10 +606,7 @@ export const linkedinCompanyJobs = defineFlow<CompanyJobsInput, { companyId: str
       await go(fp, `${WEB}/company/${encodeURIComponent(handle)}/about/`);
       let id = /^\d+$/.test(handle) ? handle : null;
       if (!id && (await fp.has({ css: "a[href*='currentCompany'], a[href*='f_C=']" }, RENDER_MS))) {
-        const { url, hrefs } = await fp.page.evaluate(() => ({
-          url: location.href,
-          hrefs: [...document.querySelectorAll("a[href]")].map((a) => a.href),
-        }));
+        const { url, hrefs } = await pageCall(fp.page, "linkedin.pageLinks");
         id = companyIdOf(url, hrefs);
       }
       if (!id) return fp.human(`no company id for ${input.company} (${fp.url()})`);
@@ -801,9 +742,8 @@ export const linkedinMessage = defineFlow<MessageInput, { sent: true }>({
     if (!(await fp.has({ css: "main section" }, RENDER_MS)))
       return fp.human(`no profile at ${fp.url()}`);
     // The Message link carries the member id; the compose page takes it whole.
-    const compose = await fp.page.evaluate(
-      () => document.querySelector("main a[href*='/messaging/compose/']")?.href ?? null,
-    );
+    const compose =
+      (await pageCall(fp.page, "doc.links", "main a[href*='/messaging/compose/']"))[0] || null;
     if (!compose) return fp.human(`${input.vanity} has no Message button for this account`);
     await go(fp, compose);
     if (!(await fp.has(messageBox, RENDER_MS)))
@@ -860,15 +800,7 @@ export const linkedinRelationship = defineFlow<
 async function relationshipOnPage(
   fp: FlowPage,
 ): Promise<{ relationship: Relationship; degree?: string }> {
-  const { buttons, degree } = await fp.page.evaluate(() => {
-    const card = document.querySelector("main section");
-    const labels = [...(card?.querySelectorAll("button, a[href]") ?? [])]
-      .map((b) => (b.getAttribute("aria-label") || b.textContent || "").trim())
-      .filter(Boolean);
-    const text = card?.textContent ?? "";
-    const d = /\b(1st|2nd|3rd\+?)\b/.exec(text)?.[1] ?? null;
-    return { buttons: labels, degree: d };
-  });
+  const { buttons, degree } = await pageCall(fp.page, "linkedin.relationship");
   // An aria label leads with the button's word: "Pending, click to withdraw invitation sent to …".
   const has = (re: RegExp) =>
     buttons.some((b) => re.test(b) || re.test(b.split(/[\s,]+/)[0] ?? ""));
@@ -1248,24 +1180,6 @@ export function conversationsOf(bodies: readonly unknown[], owner: string | null
 const CONVERSATION_CALLS =
   /\/voyager\/api\/voyagerMessagingGraphQL\/graphql\?.*messengerConversations/;
 
-/** The mailbox URN off the page's own conversations call (the signed-in member). */
-const MAILBOX_SCRIPT = `(() => {
-  const u = performance.getEntriesByType("resource").map((e) => e.name)
-    .find((n) => /messengerConversations/.test(n) && /mailboxUrn/.test(n));
-  const m = u && /mailboxUrn:(urn[^,)&]+)/.exec(u);
-  return m ? decodeURIComponent(m[1]) : null;
-})()`;
-
-/** Scrolls the conversation list to its end, so the page asks for its next page. */
-const INBOX_SCROLL = `(() => {
-  const boxes = Array.from(document.querySelectorAll("main *")).filter(
-    (el) => el.scrollHeight > el.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(el).overflowY)
-      && el.querySelector("a[href*='/messaging/thread/']"),
-  );
-  boxes.forEach((el) => { el.scrollTop = el.scrollHeight; });
-  return boxes.length > 0;
-})()`;
-
 /**
  * The messaging inbox's left list, newest first: who, the preview, whether
  * unread. Replies to outreach are caught here, then the conversation is read
@@ -1300,12 +1214,12 @@ export const linkedinInbox = defineFlow<
             for (let i = 0, idle = 0; i < 6 && idle < 2; i++) {
               const before = conversationsOf(seen, null).length;
               if (before >= max || !before) break;
-              await fp.page.evaluate(INBOX_SCROLL).catch(() => false);
+              await pageCall(fp.page, "linkedin.inboxScroll").catch(() => false);
               await fp.wait(SETTLE_MS);
               idle = conversationsOf(seen, null).length > before ? 0 : idle + 1;
             }
           });
-          const owner = await fp.page.evaluate<string | null>(MAILBOX_SCRIPT).catch(() => null);
+          const owner = await pageCall(fp.page, "linkedin.mailbox").catch(() => null);
           const rows = conversationsOf(bodies, owner);
           if (!rows.length)
             throw new RungBroke(`no conversations in ${bodies.length} messaging answers`);
@@ -1329,54 +1243,14 @@ export const linkedinInbox = defineFlow<
   },
 });
 
-const badgeOf = (fp: FlowPage) =>
-  fp.page
-    .evaluate(() =>
-      Number(
-        /\d+/.exec(
-          document.querySelector("a[href*='/messaging/'] .notification-badge__count")
-            ?.textContent ?? "",
-        )?.[0] ?? "0",
-      ),
-    )
-    .catch(() => 0);
+const badgeOf = (fp: FlowPage) => pageCall(fp.page, "linkedin.badge").catch(() => 0);
 
 /** The inbox's left list off the page: the fallback rung. */
 async function inboxOnPage(
   fp: FlowPage,
 ): Promise<{ conversations: Conversation[]; badge: number }> {
   await fp.wait(SETTLE_MS * 2);
-  const got = await fp.page.evaluate(() => {
-    const rows = [...document.querySelectorAll("main li")]
-      .filter((li) => li.querySelector("a[href*='/messaging/thread/']"))
-      .filter((li) => !li.querySelector("li"));
-    const badge = Number(
-      /\d+/.exec(
-        document.querySelector("a[href*='/messaging/'] .notification-badge__count")?.textContent ??
-          "",
-      )?.[0] ?? "0",
-    );
-    return {
-      badge,
-      rows: rows.map((li) => {
-        const a = li.querySelector("a[href*='/messaging/thread/']") as { href: string } | null;
-        const profile = li.querySelector("a[href*='/in/']") as { href: string } | null;
-        const lines =
-          (li as { innerText?: string }).innerText
-            ?.split("\n")
-            .map((l) => l.trim())
-            .filter(Boolean) ?? [];
-        return {
-          url: a?.href ?? "",
-          profile: profile?.href ?? "",
-          lines,
-          unread:
-            /\bunread\b/i.test(li.className) ||
-            Boolean(li.querySelector("[class*='unread'], .notification-badge")),
-        };
-      }),
-    };
-  });
+  const got = await pageCall(fp.page, "linkedin.inbox");
   const conversations: Conversation[] = got.rows.map((r) => {
     const [name = "", ...rest] = r.lines;
     const when =

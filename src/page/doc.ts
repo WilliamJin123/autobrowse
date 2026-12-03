@@ -98,3 +98,39 @@ export function htmlMatch(patterns: string[]): string | null {
 export function texts(sel: string): string[] {
   return [...document.querySelectorAll(sel)].map((e) => e.textContent ?? "");
 }
+
+/** An editor's text, one line per `<p>` child; null when it holds anything else. */
+export function paragraphs(el: Element): string | null {
+  const kids = [...el.children];
+  return kids.length && kids.every((k) => k.tagName === "P")
+    ? kids.map((k) => k.textContent ?? "").join("\n")
+    : null;
+}
+
+/** The element's computed `background-image` ("none" when unset). */
+export function background(el: Element): string {
+  return getComputedStyle(el).backgroundImage;
+}
+
+/** A field's text: an input's `value`, else what it shows (`innerText`). */
+export function valueOrText(el: Element): string {
+  return (el as HTMLInputElement).value ?? (el as HTMLElement).innerText;
+}
+
+/** Each element's id, empty ones left out. */
+export function ids(els: Element[]): string[] {
+  return els.map((e) => e.id).filter(Boolean);
+}
+
+/** Each element's shown text (`innerText`). */
+export function shownTexts(els: Element[]): string[] {
+  return els.map((e) => (e as HTMLElement).innerText);
+}
+
+/** The first match's shown text, one entry per non-blank line. */
+export function lines(sel: string): string[] {
+  return ((document.querySelector<HTMLElement>(sel)?.innerText ?? "") as string)
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}

@@ -17,6 +17,7 @@
  */
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 
 export interface CreatePostInput {
   text: string;
@@ -110,20 +111,14 @@ async function pageName(fp: FlowPage, id: string): Promise<string> {
 /** The composer's text, one line per paragraph; null when the editor has no paragraphs (a fake page). */
 async function composed(fp: { page: FlowPage["page"] }): Promise<string | null> {
   try {
-    return await fp.page
-      .locator("div[role=textbox]")
-      .first()
-      .evaluate(
-        (box) => {
-          type Kid = { tagName: string; textContent: string | null };
-          const kids = Array.from((box as unknown as { children: ArrayLike<Kid> }).children);
-          return kids.length && kids.every((k) => k.tagName === "P")
-            ? kids.map((k) => k.textContent ?? "").join("\n")
-            : null;
-        },
-        undefined,
-        { timeout: 5_000 },
-      );
+    return await pageCall(
+      fp.page.locator("div[role=textbox]").first(),
+      "doc.paragraphs",
+      undefined,
+      {
+        timeout: 5_000,
+      },
+    );
   } catch {
     return null;
   }

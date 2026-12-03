@@ -13,6 +13,7 @@
  */
 import { defineFlow } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { ageAt } from "./linkedin-notifications.js";
 import { go } from "./linkedin-reach.js";
@@ -47,20 +48,6 @@ export interface SavedPost {
   images: string[];
   raw: RawSaved;
 }
-
-/** A string, not a function: tsx wraps named helpers in `__name`, which the page lacks. */
-export const READ_SAVED = `(() => [...document.querySelectorAll(${JSON.stringify(CARD)})].map((card) => {
-  const actor = card.querySelector(".entity-result__content-actor");
-  const summary = card.querySelector(".entity-result__content-summary");
-  return {
-    urn: card.getAttribute("data-chameleon-result-urn") || "",
-    text: card.innerText,
-    actor: actor ? actor.innerText : "",
-    ...(summary ? { summary: summary.innerText.replace(/\\s*…\\s*see more\\s*$/i, "").trim() } : {}),
-    links: [...card.querySelectorAll("a[href]")].map((a) => a.href),
-    images: [...card.querySelectorAll("img")].map((i) => ({ alt: i.alt || "", src: i.src || "" })),
-  };
-}))()`;
 
 const lines = (t: string) =>
   t
@@ -115,7 +102,7 @@ export const linkedinSaved = defineFlow<LinkedinSavedInput, { posts: SavedPost[]
     const now = new Date();
     const { rows } = await scrollCollect(fp, {
       read: async () =>
-        (await fp.page.evaluate<RawSaved[]>(READ_SAVED))
+        (await pageCall(fp.page, "linkedin.saved", CARD))
           .map((r) => savedOf(r, now))
           .filter((p): p is SavedPost => p !== null),
       key: (p) => p.urn,

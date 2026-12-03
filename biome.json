@@ -91,14 +91,6 @@
         "!src/browser/flows/google-reviews.ts",
         "!src/browser/flows/google-search.ts",
         "!src/browser/flows/learn.ts",
-        "!src/browser/flows/linkedin-activity.ts",
-        "!src/browser/flows/linkedin-comment.ts",
-        "!src/browser/flows/linkedin-create-post.ts",
-        "!src/browser/flows/linkedin-developer-app.ts",
-        "!src/browser/flows/linkedin-notifications.ts",
-        "!src/browser/flows/linkedin-posts.ts",
-        "!src/browser/flows/linkedin-reach.ts",
-        "!src/browser/flows/linkedin-saved.ts",
         "!src/browser/flows/open-pages.ts",
         "!src/browser/flows/perplexity-ask.ts",
         "!src/browser/flows/proof-shot.ts",
@@ -127,9 +119,7 @@
         "!src/film/director.ts",
         "!src/gates/payment.ts",
         "!src/recorder/browser.ts",
-        "!src/walks/flow.ts",
-        "!src/workflows/linkedin-page-branding/index.ts",
-        "!src/workflows/linkedin-profile-basics/index.ts"
+        "!src/walks/flow.ts"
       ],
       "plugins": ["./scripts/page-world.grit"]
     },

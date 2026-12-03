@@ -16,6 +16,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
+import { pageCall, pageCallAll } from "../../browser/page-world.js";
 import {
   defineFlow,
   defineWorkflow,
@@ -154,12 +155,7 @@ async function form(fp: FlowPage, url: string): Promise<void> {
 /** A field's text: an input's value or a contenteditable's text. */
 async function fieldText(fp: FlowPage, h: Hints): Promise<string> {
   const el = fp.page.locator(h.css as string).first();
-  return norm(
-    await el.evaluate((e) => {
-      const f = e as unknown as { value?: string; innerText: string };
-      return f.value ?? f.innerText;
-    }),
-  );
+  return norm(await pageCall(el, "doc.valueOrText"));
 }
 
 async function urlsIn(fp: FlowPage): Promise<string[]> {
@@ -186,12 +182,7 @@ async function readAll(fp: FlowPage, at: string): Promise<Profile> {
   const websites = await urlsIn(fp);
   await fp.open(`${at}details/experience/`);
   await fp.wait(5_000);
-  const positions = (
-    await fp.page
-      .locator("main")
-      .getByRole("link")
-      .evaluateAll((els) => els.map((e) => (e as unknown as { innerText: string }).innerText))
-  )
+  const positions = (await pageCallAll(fp.page.locator("main").getByRole("link"), "doc.shownTexts"))
     .map(norm)
     .filter((n) => /\b(19|20)\d\d\b/.test(n));
   return { ...intro, about, websites, positions };

@@ -1,3 +1,4 @@
+import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { FlowRunner } from "../src/browser/flow.js";
 import {
@@ -6,8 +7,8 @@ import {
   linkedinActivity,
   newestFirst,
   type RawActivity,
-  readCards,
 } from "../src/browser/flows/linkedin-activity.js";
+import { pageCall } from "../src/browser/page-world.js";
 import { httpClient } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
 import { BROWSER_FLOWS } from "../src/engine/browser-service.js";
@@ -125,13 +126,37 @@ describe("linkedin activity: a card", () => {
     ).toEqual(["comment", "post", "repost"]);
   });
 
-  it("the page script is plain JS that keys on componentkey, test ids and aria-labels", () => {
-    const js = readCards(ME);
-    expect(() => new Function(`return ${js}`)).not.toThrow();
-    expect(js).toContain("update-card-focus");
-    expect(js).toContain("replaceableComment_urn:li:comment:");
-    expect(js).toContain(`/in/${ME}/`);
-    expect(js).not.toMatch(/__name/);
+  it("the page reader finds our own comment in a card by componentkey, test ids and aria-labels", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`<main><div componentkey="update-card-focusABCFeedType_MAIN">
+        <div data-testid="expandable-text-box">The post</div>
+        <button aria-label="Reaction button state: no reaction">1.2K</button><button aria-label="Comment">3</button>
+        <div componentkey="replaceableComment_urn:li:comment:(activity:1,2)">
+          <a href="https://www.linkedin.com/in/${ME}/">Me</a>
+          <div>2d</div><div data-testid="expandable-text-box">My words</div><span>4 reactions</span>
+        </div></div></main>`);
+      const [card] = await pageCall(page, "linkedin.activity", {
+        card: "main [componentkey^='update-card-focus']",
+        vanity: ME,
+      });
+      expect(card).toMatchObject({
+        key: "ABC",
+        body: "The post",
+        reactions: 1200,
+        comments: 3,
+        comment: {
+          urn: "urn:li:comment:(activity:1,2)",
+          age: "2d",
+          text: "My words",
+          reactions: 4,
+          replies: 0,
+        },
+      });
+    } finally {
+      await browser.close();
+    }
   });
 });
 

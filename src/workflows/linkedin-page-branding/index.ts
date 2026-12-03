@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Dialog } from "playwright";
 import { z } from "zod";
+import { pageCall, pageCallAll } from "../../browser/page-world.js";
 import {
   defineFlow,
   defineWorkflow,
@@ -132,9 +133,6 @@ const FIELD_ERROR = ".artdeco-inline-feedback--error, .artdeco-inline-feedback__
 const NO_WEBSITE = 'input[type=checkbox][id*="website" i]';
 const SAVE_ERROR = /something went wrong|couldn.t (save|update)|try again|failed/i;
 
-/** The page's own, for the banner read (no DOM lib here). */
-declare const getComputedStyle: (e: unknown) => { backgroundImage: string };
-
 /** Same site to a person: scheme, `www.`, case and a trailing slash aside. */
 export const sameUrl = (a: string, b: string) => {
   const norm = (u: string) =>
@@ -189,9 +187,9 @@ async function readImages(fp: FlowPage): Promise<Pick<EditorState, "logo" | "ban
   const logo = await first("img.org-logo-input__logo-image")
     .getAttribute("src", { timeout: 2_000 })
     .catch(() => null);
-  const bg = await first(".org-cropped-image__cover-image")
-    .evaluate((e) => getComputedStyle(e).backgroundImage, undefined, { timeout: 2_000 })
-    .catch(() => "");
+  const bg = await pageCall(first(".org-cropped-image__cover-image"), "doc.background", undefined, {
+    timeout: 2_000,
+  }).catch(() => "");
   return { logo: logo || null, banner: /url\("?([^")]+)"?\)/.exec(bg)?.[1] ?? null };
 }
 
@@ -256,10 +254,10 @@ async function nameField(fp: FlowPage) {
   if (await byId.count()) return byId;
   const byLabel = fp.page.getByLabel(/^\s*name\s*\*?\s*$/i).first();
   if (await byLabel.count()) return byLabel;
-  const ids = await fp.page
-    .locator("input[type=text], input:not([type])")
-    .evaluateAll((es) => es.map((e) => (e as unknown as { id: string }).id).filter(Boolean))
-    .catch(() => [] as string[]);
+  const ids = await pageCallAll(
+    fp.page.locator("input[type=text], input:not([type])"),
+    "doc.ids",
+  ).catch(() => [] as string[]);
   return fp.human(
     `no name field on the editor's info tab (text inputs: ${ids.join(", ") || "none"})`,
   );

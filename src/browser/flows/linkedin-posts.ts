@@ -37,6 +37,7 @@ import { apply, type FacetInput } from "../../sites/facets/core.js";
 import { LINKEDIN_JSON, LINKEDIN_POSTS } from "../../sites/facets/sets.js";
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { AGE_LINE, FEED_URN, HEADER, linesOf } from "./linkedin-activity.js";
 import { ageAt } from "./linkedin-notifications.js";
@@ -44,6 +45,8 @@ import { go } from "./linkedin-reach.js";
 
 const WEB = "https://www.linkedin.com";
 const CARD = "main div.feed-shared-update-v2, main [componentkey^='update-card-focus']";
+/** A card inside `main`, as the page reader matches it. */
+export const OUTER = CARD.replace(/main /g, "");
 const RENDER_MS = 15_000;
 // "No results found" is the search page's; the company phrases are guesses.
 const EMPTY = /no results found|hasn.t posted yet|no posts yet/i;
@@ -220,108 +223,6 @@ function headlineAfter(lines: string[], author: string): string | undefined {
   return undefined;
 }
 
-/**
- * The page script: every outermost card on screen as a RawPost. A string, not
- * a function: tsx wraps named helpers in `__name`, which the page lacks.
- */
-export const READ_POSTS = `(() => {
-  const CARD = ${JSON.stringify(CARD.replace(/main /g, ""))};
-  const URN = /urn:li:(?:activity|ugcPost|share):\\d+/;
-  const CMT = '[componentkey^="replaceableComment_"], .comments-comments-list, .comments-comment-entity';
-  const AUTHOR = /linkedin\\.com\\/(in|company|showcase|school)\\//;
-  const outside = (card, el) => !el.closest(CMT) || !card.contains(el.closest(CMT));
-  const first = (card, sel) => [...card.querySelectorAll(sel)].find((e) => outside(card, e)) || null;
-  const text = (el) => (el ? el.innerText.trim() : "");
-  // The first of these that holds a number: its text, else its aria-label.
-  const count = (card, sels) => {
-    for (const sel of sels)
-      for (const el of card.querySelectorAll(sel)) {
-        if (!outside(card, el)) continue;
-        const t = text(el) || el.getAttribute("aria-label") || "";
-        if (/\\d/.test(t)) return t;
-      }
-    return "";
-  };
-  const ids = (card) => {
-    const keyed = [card, ...card.querySelectorAll("[data-urn], [data-id]")]
-      .flatMap((el) => [el.getAttribute("data-urn"), el.getAttribute("data-id")])
-      .filter((v) => v && URN.test(v));
-    const rest = [card, ...card.querySelectorAll("*")].flatMap((el) =>
-      [...el.attributes].filter((a) => a.name !== "href" && URN.test(a.value)).map((a) => a.value));
-    return [...new Set([...keyed, ...rest])];
-  };
-  // LinkedIn's state keys ("reactionsCount-urn:li:activity:N") in the action buttons' React props.
-  const STATE = /^[A-Za-z]+-urn:li:(?:activity|ugcPost|share):\\d+$/;
-  const state = (card) => {
-    const out = new Set();
-    for (const el of card.querySelectorAll("button")) {
-      if (!outside(card, el)) continue;
-      const key = Object.keys(el).find((k) => k.startsWith("__reactProps$"));
-      if (!key) continue;
-      const seen = new Set();
-      const walk = (o, depth) => {
-        if (!o || typeof o !== "object" || depth > 12 || seen.has(o) || o instanceof Node || seen.size > 2000) return;
-        seen.add(o);
-        for (const k of Object.keys(o)) {
-          if (k === "_owner" || k === "_store") continue;
-          const v = o[k];
-          if (typeof v === "string") { if (STATE.test(v)) out.add(v); }
-          else walk(v, depth + 1);
-        }
-      };
-      walk(el[key], 0);
-      if (out.size) break;
-    }
-    return [...out];
-  };
-  const tools = (card) => [...card.querySelectorAll('[componentkey*="-replaceableCommentTools"]')]
-    .filter((el) => outside(card, el))
-    .map((el) => el.getAttribute("componentkey"));
-  const main = document.querySelector("main") || document;
-  return [...main.querySelectorAll(CARD)]
-    .filter((card) => !(card.parentElement && card.parentElement.closest(CARD)))
-    .map((card) => {
-      const classic = card.matches(".feed-shared-update-v2");
-      const links = [...card.querySelectorAll("a[href]")].map((a) => a.href);
-      const base = { ids: ids(card), text: card.innerText, links };
-      if (classic) {
-        const title = card.querySelector(".update-components-actor__title");
-        const named = title && (title.querySelector("span[aria-hidden=true]") || title);
-        const link = card.querySelector("a.update-components-actor__meta-link, .update-components-actor__container a[href], a.update-components-actor__image");
-        const headline = text(card.querySelector(".update-components-actor__description"));
-        const sub = text(card.querySelector(".update-components-actor__sub-description"));
-        const body = text(card.querySelector(".update-components-text"));
-        return {
-          layout: "classic",
-          ...base,
-          actors: named && text(named) ? [{ name: text(named), url: link ? link.href : "" }] : [],
-          ...(headline ? { headline } : {}),
-          ...(sub ? { sub } : {}),
-          ...(body ? { body } : {}),
-          reactions: count(card, [".social-details-social-counts__reactions-count", ".social-details-social-counts__social-proof-fallback-number", "[aria-label*='reaction']"]),
-          comments: count(card, [".social-details-social-counts__comments", "[aria-label*='comment']"]),
-        };
-      }
-      const actors = [];
-      for (const a of card.querySelectorAll("a[href]")) {
-        const name = text(a);
-        if (outside(card, a) && AUTHOR.test(a.href) && name && !actors.some((x) => x.url === a.href))
-          actors.push({ name, url: a.href });
-      }
-      const body = text(first(card, '[data-testid="expandable-text-box"]'));
-      return {
-        layout: "sdui",
-        ...base,
-        state: state(card),
-        tools: tools(card),
-        actors,
-        ...(body ? { body } : {}),
-        reactions: count(card, ["button[aria-label^='Reaction button state']"]),
-        comments: count(card, ["button[aria-label='Comment']"]),
-      };
-    });
-})()`;
-
 export type SearchPostsInput = {
   keywords: string;
   /** How many from the top, newest first (default 20). */
@@ -342,12 +243,6 @@ export interface Posts {
   /** Where the page stood when the list ran out: at its foot or not, and its last words. */
   foot?: { atFoot: boolean; height: number; tail: string };
 }
-
-const FOOT = `(() => {
-  const e = document.scrollingElement || document.documentElement;
-  const t = document.body.innerText;
-  return { atFoot: e.scrollTop + innerHeight >= e.scrollHeight - 200, height: e.scrollHeight, tail: t.slice(-400) };
-})()`;
 
 /** LinkedIn's own query, its facets JSON-quoted (`datePosted="past-week"`); newest first unless `sortBy`. */
 export const postsSearchUrl = (i: SearchPostsInput): string => {
@@ -404,7 +299,7 @@ export async function readPosts(
   const { rows, ended } = await scrollCollect(fp, {
     read: async () => {
       const out: FeedPost[] = [];
-      for (const raw of await fp.page.evaluate<RawPost[]>(READ_POSTS)) {
+      for (const raw of await pageCall(fp.page, "linkedin.posts", OUTER)) {
         if (!raw.text.trim()) continue;
         const post = postOf(raw, now);
         if (!post) dropped.add(raw.text.trim().slice(0, 300));
@@ -421,9 +316,7 @@ export async function readPosts(
     },
   });
   const foot =
-    ended === "end"
-      ? await fp.page.evaluate<Posts["foot"]>(FOOT).catch(() => undefined)
-      : undefined;
+    ended === "end" ? await pageCall(fp.page, "linkedin.foot").catch(() => undefined) : undefined;
   return { posts: rows, dropped: dropped.size, ended, ...(foot ? { foot } : {}) };
 }
 
@@ -512,7 +405,7 @@ export const linkedinPost = defineFlow<
       return fp.human(`no post at ${fp.url()}`);
     }
     const now = new Date();
-    const posts = (await fp.page.evaluate<RawPost[]>(READ_POSTS)).flatMap((r) => {
+    const posts = (await pageCall(fp.page, "linkedin.posts", OUTER)).flatMap((r) => {
       const p = postOf(r, now);
       return p ? [p] : [];
     });

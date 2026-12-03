@@ -12,14 +12,15 @@ import {
   linkedinFeed,
   linkedinListPosts,
   linkedinSearchPosts,
+  OUTER,
   postOf,
   postsSearchUrl,
   type RawPost,
-  READ_POSTS,
   restPostOf,
   urnOf,
   urnOfTools,
 } from "../src/browser/flows/linkedin-posts.js";
+import { pageCall } from "../src/browser/page-world.js";
 import { httpClient } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
 import { BROWSER_FLOWS } from "../src/engine/browser-service.js";
@@ -208,7 +209,7 @@ describe("linkedin posts: the page script", () => {
       const page = await browser.newPage();
       // Offline: the fixture is set as the page's content; nothing is fetched.
       await page.setContent(PAGE);
-      const raws = await page.evaluate<RawPost[]>(READ_POSTS);
+      const raws = await pageCall(page, "linkedin.posts", OUTER);
       expect(raws.map((r) => r.layout)).toEqual(["classic", "sdui", "sdui"]);
       const posts = raws.map((r) => postOf(r, NOW));
       expect(posts[0]).toMatchObject({
@@ -248,7 +249,7 @@ describe("linkedin posts: the SDUI search page (fixture mapped live 2026-10-07)"
       const page = await browser.newPage();
       // Offline: the fixture is set as the page's content; nothing is fetched.
       await page.setContent(html);
-      const raws = await page.evaluate<RawPost[]>(READ_POSTS);
+      const raws = await pageCall(page, "linkedin.posts", OUTER);
       expect(raws.map((r) => r.layout)).toEqual(["sdui", "sdui", "sdui"]);
       expect(raws[0]?.ids).toEqual([]);
       expect(raws[0]?.state).toEqual([

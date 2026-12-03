@@ -110,7 +110,8 @@ function shapeOf(t: ts.Type, where: string, elementOk: boolean, depth = 0): stri
       const shown = opt ? checker.getNonNullableType(pt) : pt;
       const v = shapeOf(shown, `${where}.${p.name}`, false, depth + 1);
       const k = /^[A-Za-z_$][\w$]*$/.test(p.name) ? p.name : JSON.stringify(p.name);
-      return `${k}${opt}: ${opt && v !== "undefined" ? `${v} | undefined` : v}`;
+      // absent, never undefined: the Node side runs exactOptionalPropertyTypes
+      return `${k}${opt}: ${v}`;
     });
     if (index) props.push(`[k: string]: ${shapeOf(index.type, `${where}[k]`, false, depth + 1)}`);
     return `{ ${props.join("; ")} }`;

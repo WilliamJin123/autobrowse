@@ -14,18 +14,9 @@
  */
 import { createHash } from "node:crypto";
 import { defineFlow, type FlowPage } from "../flow.js";
+import { pageCall } from "../page-world.js";
 import { scrollCollect } from "../scroll-collect.js";
 import { go } from "./linkedin-reach.js";
-
-interface El {
-  innerText: string;
-  href: string;
-  children: Iterable<El>;
-  getAttribute(name: string): string | null;
-  querySelector(sel: string): El | null;
-  querySelectorAll(sel: string): Iterable<El>;
-}
-declare const document: El;
 
 const WEB = "https://www.linkedin.com";
 const LIST = "main [data-testid=lazy-column]";
@@ -139,24 +130,7 @@ export function notificationOf(raw: RawNotification, now: Date): Notification | 
 }
 
 const cardsOnPage = (fp: FlowPage): Promise<RawNotification[]> =>
-  fp.page.evaluate((list) => {
-    const column = document.querySelector(list);
-    return [...(column?.children ?? [])]
-      .map((card) => {
-        const urn =
-          card.getAttribute("data-urn") ??
-          card.querySelector("[data-urn]")?.getAttribute("data-urn");
-        return {
-          text: card.innerText,
-          links: [...card.querySelectorAll("a[href]")].map((a) => a.href),
-          bold: [
-            ...new Set([...card.querySelectorAll("strong, b")].map((b) => b.innerText.trim())),
-          ],
-          ...(urn ? { urn } : {}),
-        };
-      })
-      .filter((c) => c.text.trim());
-  }, LIST);
+  pageCall(fp.page, "linkedin.notifications", LIST);
 
 export interface NotificationsInput {
   /** How many from the top, newest first (default 40). */

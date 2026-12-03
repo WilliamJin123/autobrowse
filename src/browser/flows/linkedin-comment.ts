@@ -18,6 +18,7 @@
 import type { Response } from "playwright";
 import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
+import { pageCall } from "../page-world.js";
 import { go } from "./linkedin-reach.js";
 
 const WEB = "https://www.linkedin.com";
@@ -76,27 +77,21 @@ async function ready(
 /** The editor's text, one line per paragraph; null when it holds anything else (a fake page). */
 async function typed(fp: FlowPage, nth: number): Promise<string | null> {
   try {
-    return await fp.page
-      .locator("[contenteditable=true]")
-      .nth(nth)
-      .evaluate(
-        (el) => {
-          type Kid = { tagName: string; textContent: string | null };
-          const kids = Array.from((el as unknown as { children: ArrayLike<Kid> }).children);
-          return kids.length && kids.every((k) => k.tagName === "P")
-            ? kids.map((k) => k.textContent ?? "").join("\n")
-            : null;
-        },
-        undefined,
-        { timeout: 5_000 },
-      );
+    return await pageCall(
+      fp.page.locator("[contenteditable=true]").nth(nth),
+      "doc.paragraphs",
+      undefined,
+      {
+        timeout: 5_000,
+      },
+    );
   } catch {
     return null;
   }
 }
 
 /** Every comment on the page, and its author link: run in the page. */
-const COMMENTS = '[id^="replaceableComment_urn:li:comment:("]';
+export const COMMENTS = '[id^="replaceableComment_urn:li:comment:("]';
 
 /** The list's own "load more" button; replies' buttons excluded. */
 const LOAD_MORE = /^\s*(?:load|show|see) (?:more|previous) comments\s*$/i;
@@ -104,12 +99,11 @@ const LOAD_MORE = /^\s*(?:load|show|see) (?:more|previous) comments\s*$/i;
 /** Scroll to the last comment so the lazy list loads the next ones; press its "load more" too. */
 async function more(fp: FlowPage): Promise<void> {
   try {
-    await fp.page.evaluate(`(() => {
-      const all = document.querySelectorAll(${JSON.stringify(COMMENTS)});
-      if (all.length) all[all.length - 1].scrollIntoView({ block: "end" });
-      const load = [...document.querySelectorAll("button")].find((b) => ${LOAD_MORE}.test(b.textContent || ""));
-      if (load) load.click();
-    })()`);
+    await pageCall(fp.page, "linkedin.moreComments", {
+      comments: COMMENTS,
+      more: LOAD_MORE.source,
+      flags: LOAD_MORE.flags,
+    });
   } catch {
     // A page without the list (a fake) has nothing more to load.
   }
@@ -299,30 +293,9 @@ export function commentElements(
   });
 }
 
-/** Each comment's id, author link (and how far in it sits), name and words. */
-export const READ_COMMENTS = `(() => [...document.querySelectorAll(${JSON.stringify(COMMENTS)})].map((c) => {
-  const a = c.querySelector('a[href*="/in/"], a[href*="/company/"]');
-  const opts = [...c.querySelectorAll("button")].find((b) => /^View more options for /.test(b.getAttribute("aria-label") || ""));
-  const name = /^View more options for (.+?)(?:’s|'s|’|')? comment/.exec(opts ? opts.getAttribute("aria-label") : "");
-  const box = c.querySelector('[data-testid="expandable-text-box"]');
-  return {
-    ref: c.id.replace(/^replaceableComment_urn:li:comment:\\(/, "").replace(/\\)$/, ""),
-    left: a ? Math.round(a.getBoundingClientRect().left) : 0,
-    href: a ? a.getAttribute("href") : null,
-    name: name ? name[1] : null,
-    text: box ? box.innerText : "",
-  };
-}))()`;
-
-/** The signed-in member's name: the nav's own photo, on every page. */
-export const READ_VIEWER = `(() => {
-  const img = document.querySelector("img.global-nav__me-photo, .global-nav__me img[alt]");
-  return img ? (img.getAttribute("alt") || "").trim() || null : null;
-})()`;
-
 async function viewerName(fp: FlowPage): Promise<string | null> {
   try {
-    return await fp.page.evaluate<string | null>(READ_VIEWER);
+    return await pageCall(fp.page, "linkedin.viewer");
   } catch {
     return null;
   }
@@ -330,7 +303,7 @@ async function viewerName(fp: FlowPage): Promise<string | null> {
 
 async function rawComments(fp: FlowPage): Promise<RawComment[]> {
   try {
-    return await fp.page.evaluate<RawComment[]>(READ_COMMENTS);
+    return await pageCall(fp.page, "linkedin.comments", COMMENTS);
   } catch {
     return [];
   }
@@ -545,45 +518,6 @@ export function countsOwners(texts: string[]): string[] {
   return [...out];
 }
 
-/**
- * The post's counts. The 10-24 layout puts them in the post's own action buttons (the first
- * Reaction button, then Comment and Repost beside it), blank at zero. The older layout has a bar
- * of labels outside every comment, first of each kind: `12 reactions`, `3 comments`.
- */
-export const READ_BAR = `(() => {
-  const like = document.querySelector('button[aria-label^="Reaction button state"]');
-  if (like) {
-    let row = like.parentElement;
-    while (row && !row.querySelector('button[aria-label="Comment"]')) row = row.parentElement;
-    if (row) {
-      const count = (el) => {
-        const m = /([\\d.,]+)\\s*([KkMm])?/.exec((el && el.textContent) || "");
-        if (!m) return 0;
-        const n = Number(m[1].replace(/,/g, ""));
-        return Math.round(m[2] ? n * (/k/i.test(m[2]) ? 1e3 : 1e6) : n);
-      };
-      return {
-        reactions: count(like),
-        comments: count(row.querySelector('button[aria-label="Comment"]')),
-        reposts: count(row.querySelector('button[aria-label="Repost"]')),
-      };
-    }
-  }
-  const out = {};
-  const words = { reaction: "reactions", comment: "comments", repost: "reposts" };
-  for (const el of document.querySelectorAll("button, a, span, li")) {
-    if (el.closest(${JSON.stringify(COMMENTS)})) continue;
-    for (const t of [el.getAttribute("aria-label") || "", el.textContent || ""]) {
-      const m = /^\\s*([\\d,]+)\\s+(reaction|comment|repost)s?\\s*$/i.exec(t);
-      const k = m && words[m[2].toLowerCase()];
-      if (k && !(k in out)) out[k] = Number(m[1].replace(/,/g, ""));
-      const o = /\\band ([\\d,]+) others?\\s*$/i.exec(t);
-      if (o && !("reactions" in out)) out.reactions = Number(o[1].replace(/,/g, "")) + 1;
-    }
-  }
-  return out;
-})()`;
-
 /** Listen to the page's calls while `act` runs; then the post's counts from them, the HTML or the bar. */
 async function withCounts<T>(
   fp: FlowPage,
@@ -625,7 +559,7 @@ async function withCounts<T>(
   }
   let bar: Partial<PostCounts> = {};
   try {
-    bar = await fp.page.evaluate<Partial<PostCounts>>(READ_BAR);
+    bar = await pageCall(fp.page, "linkedin.bar", COMMENTS);
   } catch {
     // A page without the bar (a fake) has none to read.
   }
