@@ -280,11 +280,11 @@ const host = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.s
 const hub = (m) => { if (embed) parent.postMessage({ ab: m }, '*'); };
 let ws = null, view = { w: 0, h: 0 }, fixed = false, tabs = [], shownTab = null, canWindow = false, gone = false, readOnly = false;
 // a pane waits for the hub's first word: tile or not, on screen or not
-let tile = false, floor = null, zoomed = false, onScreen = !embed, placed = !embed, inPane = false, wantUrl = false;
+let tile = false, onScreen = !embed, placed = !embed, inPane = false, wantUrl = false;
 if (embed) document.documentElement.classList.add('embed');
 // the page sits 1:1 in CSS px, top left; a fixed device viewport is centred; a hub tile scales it down to fit
-// a run's fixed viewport scales down too: never cropped; so does a page held at the floor (`zoomed`)
-const scaled = () => tile || zoomed;
+// a run's fixed viewport scales down too: never cropped
+const scaled = () => tile;
 /** a hub pane whose page is not its stage's size (a tile, a fixed run, a resize in flight): the frame fits the pane whole, centred, up or down (contain) */
 const fits = () => scaled() || fixed || (embed && view.w > 0 && (view.w !== stage.clientWidth || view.h !== stage.clientHeight));
 const zs = () => (fits() && view.w && view.h ? Math.min(stage.clientWidth / view.w, stage.clientHeight / view.h) : 1);
@@ -399,21 +399,12 @@ function size(now) {
   layout();
   if (!placed) return;
   clearTimeout(sizeT);
-  // a tile caps the frames at its own device px. A pane that sizes its page, under the hub's floor
-  // on either side: the page at the floor, in the pane's shape, scaled down (a short pane never cuts a form)
+  // a tile (every hub pane) caps the frames at its own device px; only a window of its own sizes its page
   const dpr = devicePixelRatio || 1;
   const send = () => {
     const w = stage.clientWidth, h = stage.clientHeight;
-    const z = floor && w > 0 && h > 0 ? Math.max(1, floor.w / w, floor.h / h) : 1, was = zoomed;
-    zoomed = !tile && z > 1;
-    if (!tile && !zoomed) {
-      // the server drops a plain size while it holds a cap
-      if (was) tx({ t: 'cap', off: true });
-      return tx({ t: 'size', w, h });
-    }
-    if (zoomed) tx({ t: 'size', zoom: true, w: Math.round(w * z), h: Math.round(h * z) });
+    if (!tile) return tx({ t: 'size', w, h });
     tx({ t: 'cap', w: Math.round(w * dpr), h: Math.round(h * dpr) });
-    if (was !== zoomed && last) draw(last);
   };
   if (now) send(); else sizeT = setTimeout(send, 150);
 }
@@ -431,15 +422,15 @@ window.addEventListener('message', (e) => {
   if (!embed || e.source !== parent || !e.data || typeof e.data !== 'object' || !e.data.hub) return;
   const m = e.data.hub;
   if (m.t === 'embed') {
-    const wasTile = tile, wasFloor = JSON.stringify(floor);
-    // the floor a pane that sizes its page keeps: {w, h} CSS px
-    tile = !!m.tile; floor = !tile && m.zoom && m.zoom.w > 0 ? { w: Number(m.zoom.w), h: Number(m.zoom.h) || 0 } : null; onScreen = !!m.on; inPane = !!m.bare;
+    const wasTile = tile;
+    // a hub pane never resizes its run (William, WA-1535): always a tile, whatever an older hub says
+    tile = true; onScreen = !!m.on; inPane = !!m.bare;
     document.documentElement.classList.toggle('tile', tile);
     document.documentElement.classList.toggle('bare', inPane);
     termLayout();
     if (!inPane && wantUrl) { wantUrl = false; requestAnimationFrame(() => urlEl.focus()); }
     // a tile change mid-animation: wait for the pane to settle, so the run reflows once
-    if (!placed || wasTile !== tile || wasFloor !== JSON.stringify(floor)) { const first = !placed; placed = true; if (wasTile && !tile) tx({ t: 'cap', off: true }); size(first); }
+    if (!placed || wasTile !== tile) { const first = !placed; placed = true; size(first); }
     seen();
   } else if (m.t === 'clip') live.clip(m.text);
   else if (m.t === 'focus') focusPage();

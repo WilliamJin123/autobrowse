@@ -1117,8 +1117,8 @@ export async function startLiveView(
         void stream();
         return;
       case "size": {
-        // a tile sizes only as a zoom pane (the hub's narrow first pane)
-        if (opts.fixed || (v.tile && m.zoom !== true)) return;
+        // a hub pane (a tile) never resizes the run; only a window of its own does
+        if (opts.fixed || v.tile) return;
         const next = fitViewport({ w: num(m.w), h: num(m.h) }, opts.screen);
         if (next.w === wanted.w && next.h === wanted.h) return;
         wanted = next;

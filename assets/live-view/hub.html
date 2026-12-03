@@ -474,8 +474,6 @@ const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
 const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Make a run main in Focus', ['click a strip tile or a row']], ['Pick panes', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
-/** the smallest page a pane sizes, CSS px: under it on either side the page keeps this, in the pane's shape, scaled down */
-const SIZE_MIN = { w: 480, h: 600 };
 
 // --- state ------------------------------------------------------------------------
 /** id → row from the app; plus `ended` (ms) once the session left */
@@ -942,17 +940,13 @@ function packRows(items, gap) {
   }
   return items;
 }
-/** what a pane's viewer needs: tiles scale frames; one full pane or a session's first pane sets the viewport, never under SIZE_MIN */
+/** what a pane's viewer needs: every pane is a tile, its frames fit whole (contain); the hub never resizes a run (William, WA-1535) */
 function embedOf(key) {
   const i = cells.indexOf(key), p = panes.get(key);
-  // out of the layout: its last look holds (no chrome flip, no page resize on return); off after OFF_HOLD_MS
+  // out of the layout: its last look holds (no chrome flip on return); off after OFF_HOLD_MS
   if (i < 0) return { ...(p?.look ?? { t: 'embed', tile: true, zoom: 0, bare: true }), on: hubOn && !!p?.outAt && Date.now() - p.outAt < OFF_HOLD_MS };
   const single = max ? i === cur : cells.length === 1 && layout === 'focus';
-  // a session's first pane sizes its page as a split browser does; a second view of it only scales
-  const first = !key.includes('#') && cells.findIndex((k) => idOf(k) === idOf(key)) === i;
-  const w = p?.w ?? 0, owns = !max && first && w > 0, sizes = single || owns;
-  // the viewer knows its stage: under SIZE_MIN on either side it zooms out (no phone layout, no cut form, no bands)
-  const look = { t: 'embed', tile: !sizes, zoom: sizes ? SIZE_MIN : 0, bare: !single };
+  const look = { t: 'embed', tile: true, zoom: 0, bare: !single };
   if (p) p.look = look;
   return { ...look, on: hubOn && (!max || i === cur) };
 }
@@ -2043,7 +2037,8 @@ addEventListener('message', (e) => {
   else if (m.t === 'title' && typeof m.text === 'string') { p.title = m.text; p.el.querySelector('.tt').textContent = m.text; const ph = p.el.querySelector('.ph'); ph.title = `${ph.title.split(' · ')[0]} · ${m.text}`; }
   else if (m.t === 'close') { cells = cells.filter((x) => x !== k); render(); }
   else if (m.t === 'page' && m.w > 0 && m.h > 0) {
-    const pg = { w: +m.w, h: +m.h, fixed: !!m.fixed, chrome: Math.max(0, +m.chrome || 0) };
+    // the hub never sizes a run: every page keeps its own size, so the layout hugs it as a fixed one
+    const pg = { w: +m.w, h: +m.h, fixed: true, chrome: Math.max(0, +m.chrome || 0) };
     p.chromes ??= {};
     p.chromes[m.bare === false ? 'full' : 'bare'] = pg.chrome;
     if (m.bare === false) fullChrome = pg.chrome;

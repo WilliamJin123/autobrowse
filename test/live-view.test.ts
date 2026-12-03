@@ -493,94 +493,16 @@ describe("live view session", () => {
     }
   });
 
-  it("sizes the page to a wide hub pane and keeps that size", async () => {
-    const lv = await start();
-    await page.setContent("<body style=margin:0><p style=text-align:center>static</p>");
-    const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    try {
-      const hub = await shell.newPage();
-      await hub.setContent(
-        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:560px;height:640px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
-      );
-      const pane = await (await hub.$("#p"))?.contentFrame();
-      if (!pane) throw new Error("no pane");
-      await pane.waitForFunction(() => document.getElementById("strip"));
-      app.emit({ t: "visible", on: true });
-      // the hub's first word: a pane among others that sizes its page; the viewer sends size, then visible
-      await hub.evaluate(() =>
-        window.frames[0]?.postMessage(
-          { hub: { t: "embed", tile: false, bare: true, on: true } },
-          "*",
-        ),
-      );
-      const fits = async () => {
-        const sw = await pane.evaluate(() => document.getElementById("stage")?.clientWidth ?? 0);
-        return (await page.evaluate(() => innerWidth)) === sw && sw > 0;
-      };
-      await expect.poll(fits, { timeout: 5_000 }).toBe(true);
-      // and holds it: no late size from a cast puts the old one back
-      await new Promise((r) => setTimeout(r, 800));
-      expect(await fits()).toBe(true);
-    } finally {
-      await shell.close();
-    }
-  });
-
-  // WA-1511: a short pane sized its page to the pane: a 241 px tall page cut Adobe's sign-up form
-  for (const [what, pw, ph] of [
-    ["a narrow first pane", 360, 500],
-    ["a short pane (a small hub)", 700, 300],
-  ] as const)
-    it(`zooms ${what}: the page takes the pane's shape at the 480x600 floor, scaled down`, async () => {
-      const lv = await start();
-      await page.setContent("<body style=margin:0><p>static</p>");
-      const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-      try {
-        const hub = await shell.newPage();
-        await hub.setContent(
-          `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:${pw}px;height:${ph}px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
-        );
-        const pane = await (await hub.$("#p"))?.contentFrame();
-        if (!pane) throw new Error("no pane");
-        await pane.waitForFunction(() => document.getElementById("strip"));
-        app.emit({ t: "visible", on: true });
-        await hub.evaluate(() =>
-          window.frames[0]?.postMessage(
-            { hub: { t: "embed", tile: false, zoom: { w: 480, h: 600 }, bare: true, on: true } },
-            "*",
-          ),
-        );
-        const [sw = 1, sh = 1] = (await pane.evaluate(
-          "[stage.clientWidth, stage.clientHeight]",
-        )) as number[];
-        const z = Math.max(1, 480 / sw, 600 / sh);
-        expect(z).toBeGreaterThan(1);
-        const want = [Math.round(sw * z), Math.round(sh * z)];
-        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual(want);
-        // the frame fills the pane: one scale, no bands
-        await expect
-          .poll(async () => {
-            const [s, x, y] = (await pane.evaluate("[zs(), ox(), oy()]")) as number[];
-            return [
-              Math.abs((s ?? 0) * (want[0] ?? 0) - sw) < 1,
-              Math.abs(x ?? 9) < 1,
-              Math.abs(y ?? 9) < 1,
-            ];
-          })
-          .toEqual([true, true, true]);
-      } finally {
-        await shell.close();
-      }
-    });
-
-  it("a pane at or over the floor sizes its page 1:1", async () => {
+  // WA-1535 (William: never resize or crop a run): a hub pane only scales frames, whatever the hub says
+  it("never sizes the page from a hub pane, even an older hub's sizing pane; the frame fits whole", async () => {
     const lv = await start();
     await page.setContent("<body style=margin:0><p>static</p>");
+    const was = await page.evaluate(() => [innerWidth, innerHeight]);
     const shell = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     try {
       const hub = await shell.newPage();
       await hub.setContent(
-        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:700px;height:700px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
+        `<body style=margin:0><iframe id=p style="position:absolute;left:0;top:0;width:360px;height:500px;border:0" src="http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1"></iframe>`,
       );
       const pane = await (await hub.$("#p"))?.contentFrame();
       if (!pane) throw new Error("no pane");
@@ -592,9 +514,14 @@ describe("live view session", () => {
           "*",
         ),
       );
-      const stage = (await pane.evaluate("[stage.clientWidth, stage.clientHeight]")) as number[];
-      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual(stage);
-      expect(await pane.evaluate("zs()")).toBe(1);
+      await new Promise((r) => setTimeout(r, 800));
+      expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual(was);
+      // contain: the whole page inside the pane, one scale
+      const [sw = 0, sh = 0] = (await pane.evaluate(
+        "[stage.clientWidth, stage.clientHeight]",
+      )) as number[];
+      const z = (await pane.evaluate("zs()")) as number;
+      expect(z).toBeCloseTo(Math.min(sw / (was[0] ?? 1), sh / (was[1] ?? 1)), 5);
     } finally {
       await shell.close();
     }
