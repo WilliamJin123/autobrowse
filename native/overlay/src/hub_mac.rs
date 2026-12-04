@@ -153,14 +153,11 @@ define_class!(
 
         #[unsafe(method(applicationShouldTerminate:))]
         fn should_terminate(&self, _app: &AnyObject) -> usize {
-            // Quit hides: sessions own their runs; the hub leaves on its own once they go
+            // hard quit: runs go on headless; lazy sessions rejoin a later hub
             with(|h| {
-                h.opened = false;
-                h.win.orderOut(None);
-                h.visibility();
+                let _ = std::fs::remove_file(&h.sock);
             });
-            // NSTerminateCancel
-            0
+            std::process::exit(0)
         }
 
         #[unsafe(method(applicationDidFinishLaunching:))]
@@ -1370,7 +1367,7 @@ fn menu_item(
     it
 }
 
-/// App and Edit menus only: without Edit, ⌘C/⌘V/⌘X/⌘A never reach the page; any other key
+/// App (Hide, Quit) and Edit menus only: without Edit, ⌘C/⌘V/⌘X/⌘A never reach the page; any other key
 /// equivalent would eat the viewer's and the hub's keys.
 fn menus(mtm: MainThreadMarker, app: &NSApplication) {
     let bar = NSMenu::new(mtm);
@@ -1385,13 +1382,11 @@ fn menus(mtm: MainThreadMarker, app: &NSApplication) {
     };
     sub(
         "Autobrowse Live",
-        vec![menu_item(
-            mtm,
-            "Hide Autobrowse Live",
-            sel!(hide:),
-            "h",
-            false,
-        )],
+        vec![
+            menu_item(mtm, "Hide Autobrowse Live", sel!(hide:), "h", false),
+            NSMenuItem::separatorItem(mtm),
+            menu_item(mtm, "Quit Autobrowse Live", sel!(terminate:), "q", false),
+        ],
     );
     sub(
         "Edit",
