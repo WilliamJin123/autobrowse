@@ -18,9 +18,39 @@ const ROLE = [
   "Quant Research Internship",
   "Embedded Firmware Intern",
 ];
+// a place list (several cities: the first shows, "+N" the rest) and pay as the producer words it; none: not listed
+const PLACES = [
+  ["Toronto, ON"],
+  ["Remote"],
+  ["Austin, TX", "Seattle, WA", "New York, NY"],
+  ["San Francisco, CA"],
+  ["Waterloo, ON"],
+  ["Charlotte, NC", "Dallas, TX"],
+  ["Chicago, IL"],
+];
+const PAY = [
+  "$45–55/hr",
+  null,
+  "$33/hr CAD",
+  "$120k–150k/yr",
+  "$28.50/hr",
+  null,
+  "$52/hr",
+  "$8,400/mo",
+];
 const SITES = ["Workday", "Greenhouse", "Lever", "iCIMS", "Ashby", "Oracle"];
+const TINT = ["#2f6fde", "#1f9d55", "#7a3fd0", "#c2410c", "#0e7490", "#b91c1c"];
+const ICONS = Object.fromEntries(
+  SITES.map((s, i) => [
+    s,
+    `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="${TINT[i]}"/></svg>`).toString("base64")}`,
+  ]),
+);
 const LONG =
   "Senior Staff Principal Distinguished Software Engineering Internship Program, Infrastructure Reliability and Developer Productivity (Hybrid, 4 days in office), Summer 2027";
+// a 150-character hold (ST-27: holds wrap, never cut)
+const LONG_HOLD =
+  "Waiting for answers: Please describe any export-controlled technology you have handled and list every country of citizenship you have held since birth";
 const iso = (minAgo = 0) => new Date(Date.now() - minAgo * 60_000).toISOString();
 
 function job(i, o = {}) {
@@ -38,11 +68,86 @@ function job(i, o = {}) {
     state: hold ? "held" : "queued",
     hold,
     tier: i % 7 === 0 ? "A" : "B",
+    loc: PLACES[i % PLACES.length],
+    ...(PAY[i % PAY.length] ? { pay: PAY[i % PAY.length] } : {}),
     site,
     url: `https://example.com/jobs/${i}`,
     ...o,
   };
 }
+// the answers feed (wren designs/2026-12-04-feed-replies.md): one item per open question, with its full options
+const QUESTIONS = [
+  [
+    "Graduation Year",
+    "select",
+    ["2025", "2026", "2027", "2028", "2029", "2030", "2031", "2032", "2033", "Other"],
+    14,
+  ],
+  [
+    "Are you willing to relocate for this internship?",
+    "select",
+    ["Yes", "No", "Open to discussion"],
+    9,
+  ],
+  ["Minimum base pay expectation (USD per month)", "text", null, 6],
+  [
+    "How did you hear about this position?",
+    "select",
+    [
+      "Career fair",
+      "Company website",
+      "Employee referral",
+      "Job board",
+      "LinkedIn",
+      "Professor",
+      "Social media",
+      "University career centre",
+      "Other",
+    ],
+    3,
+  ],
+  ["Context", "text", null, 1],
+];
+const LONG_OPT =
+  "I have held a security clearance in the past but it has lapsed, and I am willing to apply for a new one if the role requires it";
+const EDGES = [
+  [
+    "Which clearance applies to you?",
+    "select",
+    ["None", LONG_OPT, "Active Secret", "Active Top Secret"],
+    4,
+  ],
+  [
+    "Which state or province do you live in?",
+    "select",
+    Array.from({ length: 18 }, (_, i) => `Region ${String.fromCharCode(65 + i)}`),
+    7,
+  ],
+  ["Preferred start month", "select", [], 2],
+];
+const answers = (n, qs = QUESTIONS) => ({
+  v: 1,
+  source: "careers-answers",
+  topic: "careers",
+  label: "Careers answers",
+  icon: "ask",
+  updatedAt: iso(),
+  everySec: 60,
+  ordered: false,
+  unit: ["question", "questions"],
+  labels: { title: "Question", sub: "Postings", url: "first posting" },
+  status: {
+    state: n ? "attention" : "read",
+    why: n ? "Each answer applies to every posting that asks it." : "No open questions",
+  },
+  items: qs.slice(0, n).map(([title, kind, options, k], i) => ({
+    id: `ask:${i}`,
+    title,
+    sub: `${k} posting${k === 1 ? "" : "s"}: ${CO.slice(0, Math.min(k, 3)).join(", ")}${k > 3 ? `, ${k - 3} more` : ""}`,
+    url: `https://example.com/jobs/ask-${i}`,
+    ask: options?.length ? { kind, options } : { kind },
+  })),
+});
 const careers = (items, o = {}) => ({
   v: 1,
   source: "careers",
@@ -57,8 +162,11 @@ const careers = (items, o = {}) => ({
   labels: { sent: "in line", noflow: "no live flow" },
   columns: [
     { k: "tier", l: "Tier", tones: { A: "gold", B: "purple" } },
+    { k: "loc", l: "Location", kind: "place" },
+    { k: "pay", l: "Pay", kind: "pay" },
     { k: "site", l: "Site", kind: "site" },
   ],
+  icons: ICONS,
   items,
   ...o,
 });
@@ -91,6 +199,7 @@ const reviewer = (n) => ({
   topic: "careers",
   label: "Careers with reviewer",
   icon: "person",
+  ordered: false,
   updatedAt: iso(),
   everySec: 1800,
   status: { state: n ? "attention" : "read", why: "An agent run stopped on these." },
@@ -167,7 +276,7 @@ const host = (h) => {
   };
 };
 
-/** feeds for one state row; `h` picks the host state */
+/** feeds for one state row; `h` picks the host state; `bad`: an unreadable file and a newer version; `none`: no feed files */
 export function feeds(name = "typical", h = "running") {
   const base = { host: host(h) };
   switch (name) {
@@ -177,6 +286,7 @@ export function feeds(name = "typical", h = "running") {
         careers: careers([]),
         "careers-mail": mail(0),
         "careers-reviewer": reviewer(0),
+        "careers-answers": answers(0),
       };
     case "one":
       return {
@@ -184,6 +294,7 @@ export function feeds(name = "typical", h = "running") {
         careers: careers([job(1)]),
         "careers-mail": mail(1),
         "careers-reviewer": reviewer(1),
+        "careers-answers": answers(1),
       };
     case "many":
       return {
@@ -191,6 +302,7 @@ export function feeds(name = "typical", h = "running") {
         careers: careers(Array.from({ length: 600 }, (_, i) => job(i))),
         "careers-mail": mail(40),
         "careers-reviewer": reviewer(120),
+        "careers-answers": answers(5),
       };
     case "long":
       return {
@@ -200,12 +312,33 @@ export function feeds(name = "typical", h = "running") {
             job(i, {
               title: `${CO[i % CO.length]} International Holdings Incorporated Worldwide`,
               sub: LONG,
+              ...(i % 3 === 1 ? { hold: { why: LONG_HOLD }, state: "held" } : {}),
+              ...(i % 2
+                ? {
+                    loc: [
+                      "Llanfairpwllgwyngyll, Isle of Anglesey, Wales",
+                      ...Array.from({ length: 11 }, (_, k) => `City ${k + 1}, ST`),
+                    ],
+                    pay: "$1,234.50–5,678.75/wk USD",
+                  }
+                : {}),
             }),
           ),
         ),
         "careers-mail": mail(3),
         "careers-reviewer": reviewer(2),
+        "careers-answers": answers(EDGES.length, EDGES),
       };
+    case "bad":
+      return {
+        ...base,
+        careers: { error: "Unexpected token } in JSON at position 812" },
+        "careers-mail": { ...mail(2), v: 3 },
+        "careers-reviewer": reviewer(3),
+        "careers-answers": answers(3),
+      };
+    case "none":
+      return {};
     case "partial":
       return {
         ...base,
@@ -216,6 +349,7 @@ export function feeds(name = "typical", h = "running") {
         ),
         "careers-mail": mail(2),
         "careers-reviewer": reviewer(0),
+        "careers-answers": answers(2),
       };
     case "stale":
       return {
@@ -226,12 +360,14 @@ export function feeds(name = "typical", h = "running") {
         ),
         "careers-mail": { ...mail(2), updatedAt: iso(60 * 30) },
         "careers-reviewer": reviewer(3),
+        "careers-answers": answers(3),
       };
     case "nohost":
       return {
         careers: careers(Array.from({ length: 20 }, (_, i) => job(i))),
         "careers-mail": mail(2),
         "careers-reviewer": reviewer(3),
+        "careers-answers": answers(3),
       };
     default:
       return {
@@ -239,6 +375,7 @@ export function feeds(name = "typical", h = "running") {
         careers: careers(Array.from({ length: 48 }, (_, i) => job(i))),
         "careers-mail": mail(4),
         "careers-reviewer": reviewer(25),
+        "careers-answers": answers(5),
       };
   }
 }

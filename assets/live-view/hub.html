@@ -12,11 +12,14 @@
 </script>
 <style>
 /* wren's workspace glass (wren packages/ui/src/theme.tsx: BASE + GLASS.light, night + GLASS.dark): wall on the desk, glass chrome, paper panes */
-:root{color-scheme:light;--accent:#2450c4;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(20 30 60/.06);--wall:linear-gradient(rgb(244 246 250/.85),rgb(244 246 250/.85)),radial-gradient(70% 90% at 8% 8%,#adc6f4 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#f4c4d8 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#bfe3c6 0,transparent 62%) #e2e6ef;--glass:rgb(255 255 255/.62);--blur:blur(36px) saturate(1.6);--frost:linear-gradient(var(--glass),var(--glass)),var(--wall);--paper:#fff;--bg:var(--paper);--side:var(--glass);--sidebg:#f3f5fa;--fg:#16161a;--mut:color-mix(in srgb,#55555e 68%,#16161a);--rowh:color-mix(in srgb,var(--fg) 5%,transparent);--rowon:color-mix(in srgb,var(--fg) 8%,transparent);--line:color-mix(in srgb,var(--fg) 8%,transparent);--needs:#f9edd3;--needsfg:#74490a;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:color-mix(in srgb,var(--fg) 6%,transparent);--btnh:color-mix(in srgb,var(--fg) 10%,transparent);--seg:color-mix(in srgb,var(--fg) 6%,transparent);--segon:#fff;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgb(20 24 40/.25);--lift:0 12px 40px rgb(40 50 90/.18);--tbar:var(--paper);--card:rgb(255 255 255/.72);--cardhi:rgb(255 255 255/.9);--frame:0 0 0 1px rgb(20 30 60/.10),0 1px 2px rgb(0 0 0/.06),0 10px 30px -10px rgb(40 50 90/.24)}
+:root{color-scheme:light;--accent:#2450c4;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(20 30 60/.06);--wall:linear-gradient(rgb(244 246 250/.55),rgb(244 246 250/.55)),radial-gradient(70% 90% at 8% 8%,#adc6f4 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#f4c4d8 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#bfe3c6 0,transparent 62%) #e2e6ef;--glass:rgb(255 255 255/.62);--blur:blur(36px) saturate(1.6);--frost:linear-gradient(var(--glass),var(--glass)),var(--wall);--paper:#fff;--bg:var(--paper);--side:var(--glass);--sidebg:#f3f5fa;--fg:#16161a;--mut:color-mix(in srgb,#55555e 68%,#16161a);--rowh:rgb(0 0 0/.05);--rowon:color-mix(in srgb,var(--fg) 8%,transparent);--line:color-mix(in srgb,var(--fg) 8%,transparent);--needs:#f9edd3;--needsfg:#74490a;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:color-mix(in srgb,var(--fg) 6%,transparent);--btnh:color-mix(in srgb,var(--fg) 10%,transparent);--seg:color-mix(in srgb,var(--fg) 6%,transparent);--segon:#fff;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgb(20 24 40/.25);--lift:0 12px 40px rgb(40 50 90/.18);--tbar:var(--paper);--card:rgb(255 255 255/.72);--cardhi:rgb(255 255 255/.9);--frame:0 0 0 1px rgb(20 30 60/.12),0 1px 2px rgb(0 0 0/.08),0 18px 40px -12px rgb(40 50 90/.34)}
 :root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#7f9dff;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--wall:linear-gradient(rgb(6 6 8/.8),rgb(6 6 8/.8)),radial-gradient(70% 90% at 8% 8%,#283f86 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#5c2a55 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#17503a 0,transparent 62%) #08080a;--glass:rgb(20 20 23/.78);--paper:#1c1c20;--sidebg:#141418;--fg:#f2f2f2;--mut:color-mix(in srgb,#9a9aa2 68%,#f2f2f2);--needs:#3e3216;--needsfg:#f3dfa8;--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:color-mix(in srgb,var(--fg) 7%,transparent);--btnh:color-mix(in srgb,var(--fg) 12%,transparent);--segon:color-mix(in srgb,#fff 14%,transparent);--mkf:#16161a;--mkt:#a996ff;--card:rgb(38 38 44/.62);--cardhi:rgb(255 255 255/.06);--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
 @media (prefers-reduced-transparency:reduce){:root{--frost:linear-gradient(var(--sidebg),var(--sidebg))}}
 /* tier inks (a feed's column tones), 4.5:1 on the card in each look */
 :root{--t-gold:#8a6400;--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:#b45309}
+/* the explorer: a solid sheet (Linear), a band per section, status inks */
+:root{--sheet:#fff;--band:#f4f4f6;--qhov:rgb(0 0 0/.035);--s-todo:#9a9aa3;--s-run:#2f6fe4;--s-held:#c27c0e}
+:root[data-theme=dark],:root[data-look=dark]{--sheet:#151518;--band:#1e1e23;--qhov:rgb(255 255 255/.04);--s-todo:#6e6e78;--s-run:#6f9bff;--s-held:#f0b45a}
 :root[data-theme=dark],:root[data-look=dark]{--t-gold:#e8c260;--t-silver:#c1c6cf;--t-bronze:#e3a679;--t-purple:#b2a5ff;--over:#f0a070}
 /* a look change crossfades the whole window (MV-29) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
@@ -307,6 +310,9 @@ html.resizing{user-select:none}
 #menu .seg3 button:hover{background:none;color:var(--fg)}
 #menu .seg3 button[aria-checked=true]{color:var(--fg)}
 #menu .seg3 button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+/* Queue pick: no track, a tinted thumb (flatter, 12-04) */
+#menu .seg3.flat{padding:0;background:none}
+#menu .seg3.flat .th{inset:0 auto 0 0;width:calc(100%/3);background:var(--fill);box-shadow:none}
 #menu .hint{margin:6px 2px 0;color:var(--mut);font-size:12px;line-height:1.35}
 #menu .mt{display:grid;grid-template-columns:1fr auto;align-items:baseline;row-gap:7px;font-size:12px}
 #menu .mt[hidden]{display:none}
@@ -318,6 +324,8 @@ html.resizing{user-select:none}
 #menu .bar i{position:absolute;inset:0;border-radius:3px;background:color-mix(in srgb,var(--fg) 45%,transparent);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .3s cubic-bezier(.23,1,.32,1),background-color .3s}
 #menu .sl .bar i{background:var(--accent)}
 #menu .mt.over .bar i{background:var(--over)}
+#menu .ld .bar{overflow-x:clip}
+#menu .ld .bar::after{content:"";position:absolute;inset:-2px 0;background:linear-gradient(var(--fg),var(--fg)) 0 0/2px 100% no-repeat;opacity:.55;pointer-events:none;transform:translateX(calc(var(--l,1) * 100% - 1px));transition:transform .3s cubic-bezier(.23,1,.32,1)}
 #menu .sl{position:relative;display:block;height:18px;overflow-x:clip}
 #menu .sl .bar{position:absolute;inset:6px 0}
 #menu .sl.drag .bar i{transition:none}
@@ -407,12 +415,11 @@ html.resizing{user-select:none}
 .qfl{list-style:none;margin:0;padding:0}
 :is(.qfh,.qfr){width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:28px;padding:4px 8px;border-radius:8px;text-align:left;transition:background-color .15s,opacity .2s}
 :is(.qfh,.qfr):hover{background:var(--rowh)}
-/* a tree as in VS Code (William, 12-03): the topic flush left with its caret, in full colour; each level one 20 px step in, under a guide from the parent's icon */
+/* a tree as in VS Code (William, 12-03): the topic flush left with its caret, in full colour; each level one 20 px step in */
 .qfh{grid-template-columns:12px 16px minmax(0,1fr) auto;padding-left:6px;font-weight:600}
 .qfh .qti{display:grid;place-items:center;width:16px;height:16px;color:var(--fg)}
-.qfr{padding-left:calc(46px + var(--d,0) * 20px)}
-.qfl{position:relative}
-.qfl::before{content:"";position:absolute;left:33px;top:2px;bottom:2px;width:1px;background:var(--hair);pointer-events:none}
+/* the fill starts at the icon (Notion, PT-3) */
+.qfr{width:calc(100% - 18px - var(--d,0) * 20px);margin-left:calc(18px + var(--d,0) * 20px);min-height:28px;padding:4px 8px;border-radius:6px}
 .qfh .qcar{justify-self:center;width:12px;height:12px;color:var(--mut);transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
 .qfh[aria-expanded=true] .qcar{transform:none}
 .qdot{width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--held);opacity:0;transform:scale(.6);transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
@@ -426,15 +433,24 @@ html.resizing{user-select:none}
 .qfr.old{opacity:.6}
 .qfr.bad .qn{color:var(--mut);font-weight:400}
 /* a state capsule: tint and word, one meaning per colour (blue runs, amber needs you, grey is old or plain data) */
-.cap{display:inline-flex;align-items:center;justify-self:end;height:18px;padding:0 7px;border-radius:9px;background:var(--fill);color:var(--mut);font-size:11px;font-weight:600;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
+.cap{display:inline-flex;align-items:center;justify-self:end;height:18px;color:var(--mut);font-size:11px;font-weight:600;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
 .cap:empty{display:none}
-.cap.run{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand)}
-.cap.held{background:var(--heldt);color:var(--held)}
+.cap.run{color:var(--brand)}
+.cap.held{color:var(--held)}
 /* open and shut: the body's row track eases between 0fr and 1fr (Finder's outline), the rows fade with it */
 .qbw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.4,0,.2,1),opacity .18s}
 .qbw.shut{grid-template-rows:0fr;opacity:0}
 .qbw>.qbd{min-height:0;overflow:hidden}
-.railrows #list .q .qb{display:none}
+.railrows #list .q .qb{padding:0}
+/* the rail: a feed is its icon in a 40 px cell, a 6 px dot on its corner when it runs or needs you; the count is in the title; folders open (Linear's collapsed sidebar) */
+.railrows .qfh{display:none}
+.railrows .qbw.shut{grid-template-rows:1fr;opacity:1}
+.railrows .qfr{position:relative;display:flex;justify-content:center;width:40px;min-height:34px;margin:0;padding:0}
+.railrows .qfr .qn{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.railrows .qfr .cap:not(.run,.held){display:none}
+.railrows .qfr .cap{position:absolute;top:5px;right:7px;width:6px;height:6px;padding:0;font-size:0;border-radius:50%;box-shadow:0 0 0 2px var(--sidebg)}
+.railrows .qfr .cap.held{background:var(--held)}
+.railrows .qfr .cap.run{background:var(--brand)}
 /* a row in flight between sections: it lifts over the rows it passes (a tile, not text over text) */
 #list .lift{z-index:2;box-shadow:var(--raise)}
 #list .lift:not(.needs){background:var(--paper)}
@@ -462,7 +478,9 @@ html.resizing{user-select:none}
 #xpmenu .qn{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #xpmenu .cap{margin-left:12px}
 /* the explorer (WA-1548): a feed as a window over the panes, inset by the desk gap. The panes keep their places under it. Opens with a fade and an 8 px rise (200 ms), shuts with a fade (150 ms) */
-#xp{position:absolute;inset:10px;z-index:4;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--win-r);background:var(--frost);box-shadow:var(--frame);font-size:13px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),visibility 0s .15s}
+#xp{position:absolute;inset:10px;z-index:4;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--win-r);background:var(--sheet);box-shadow:var(--frame);font-size:13px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),visibility 0s .15s}
+/* one surface, a hairline edge: no lifted frame (flatter, 12-04) */
+#xp{box-shadow:0 0 0 1px var(--line)}
 #xp.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
 #xp [hidden],#xp .in [hidden]{display:none}
 #xp:focus{outline:none}
@@ -480,13 +498,12 @@ html.resizing{user-select:none}
 #xp .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #xp .hd .sub{margin-left:auto;color:var(--mut);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #xp .cl{flex:none;border-radius:6px}
+#xp .cl kbd{background:none;box-shadow:none;color:var(--mut)}
 #xp .b{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #xp .in{padding:6px 10px 24px}
-#xp .qy{display:flex;align-items:baseline;gap:8px;margin:10px 8px 0;font-size:13px;overflow-wrap:anywhere}
-#xp .qy .cap{flex:none;align-self:center}
-#xp .qy.mut .qyw{color:var(--mut)}
+#xp .qy{display:flex;align-items:baseline;gap:8px;margin:10px 8px 0;color:var(--mut);font-size:13px;overflow-wrap:anywhere}
 /* totals: the number leads, bold; the label is the grey */
-#xp .fl{display:block;width:calc(100% - 16px);margin:12px 8px 4px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--fill);color:var(--fg);font:inherit;font-size:13px;outline:none;-webkit-user-select:text;user-select:text}
+#xp .fl{display:block;width:min(calc(100% - 16px),360px);margin:10px 0 4px;height:30px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;font-size:13px;outline:none;-webkit-user-select:text;user-select:text}
 #xp .fl:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
 #xp .qchips{display:flex;flex-wrap:wrap;gap:6px;min-inline-size:0;margin:0;border:0;padding:12px 8px 0}
 #xp .qch{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s,color .15s}
@@ -495,59 +512,110 @@ html.resizing{user-select:none}
 #xp .qch b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;transition:color .15s}
 #xp .qch[aria-pressed=true] b{color:inherit}
 #xp .qch:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#xp .qsh{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;gap:6px;margin:0;padding:18px 8px 6px;background:color-mix(in srgb,var(--sidebg) 70%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--fg);font-size:12px;font-weight:600;-webkit-user-select:none;user-select:none}
+#xp .qsh{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;height:34px;margin:14px -10px 2px;padding:0 20px;background:var(--band);color:var(--fg);font-size:12.5px;font-weight:600;-webkit-user-select:none;user-select:none}
+#xp .qsec:first-child .qsh{margin-top:8px}
 #xp .qshn{color:var(--mut);font-weight:500;font-variant-numeric:tabular-nums}
 #xp :is(.qi,.qy){-webkit-user-select:text;user-select:text;cursor:auto}
-/* each section a frosted card over the wall: translucent paper, a top highlight, a hairline; no backdrop blur (panes repaint under it) */
-.qi{position:relative;list-style:none;margin:0;padding:3px;border-radius:12px;background:var(--card);box-shadow:inset 0 1px 0 var(--cardhi),0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.05)}
-/* a job: one line in the feed's columns (Linear-style); the place number hangs in a marker column, not selectable */
-.qr{--pt:7px;position:relative;display:grid;grid-template-columns:var(--cols,minmax(0,1fr) auto);align-items:baseline;column-gap:14px;min-height:34px;padding:var(--pt) 10px;border-radius:9px;font-size:13px;content-visibility:auto;contain-intrinsic-size:auto 34px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s}
+/* a section is a plain list: the window's frost is the surface; space and the hover fill group the rows */
+.qi{position:relative;list-style:none;margin:0;padding:0}
+/* a job: one line in the feed's columns (Linear list). Every cell is one line and ends in "…"; the open row shows each field whole (R27). The place number hangs in a marker column */
+.qr .qs.w{grid-column:span 2}
+.qr{--pt:9px;position:relative;display:grid;grid-template-columns:var(--cols,16px minmax(0,1fr) auto);align-items:center;column-gap:14px;min-height:36px;padding:var(--pt) 10px;border-radius:8px;font-size:13px;line-height:18px;content-visibility:auto;contain-intrinsic-size:auto 36px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .12s}
 @starting-style{.qr{opacity:0}}
-.qr:hover,.qr.open{background:var(--rowh)}
-.qr:is(:hover,.open)::after,.qr:is(:hover,.open)+.qr::after{opacity:0}
+.qr:hover,.qr.open{background:var(--qhov)}
+.qr.open{background:var(--band)}
 .qr:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 /* open: every field whole, under the line (MO-16: the row grows in place, the rest reflow) */
-.qr .qm{grid-column:1/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .16s cubic-bezier(.23,1,.32,1)}
+.qr .qm{grid-column:2/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .16s cubic-bezier(.23,1,.32,1)}
 .qr.open .qm{grid-template-rows:1fr;transition-duration:.2s}
 .qr .qmi{min-height:0;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .16s}
 .qr.open .qmi{opacity:1;visibility:visible;transition:opacity .2s,visibility 0s}
-.qr dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:10px 0 4px;font-size:13px}
+.qr dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:10px 0 4px;font-size:13px}
+.qr dl .n{display:none}
+.qr dl:not(:has(>:not(.n))){display:none}
 .qr dt{color:var(--mut);font-size:12px;line-height:18px}
-.qr dd{margin:0;line-height:18px;white-space:pre-line;overflow-wrap:anywhere}
-.qr .qob{display:inline-flex;align-items:center;gap:6px;height:26px;margin:6px 0 4px;padding:0 10px;border-radius:7px;background:var(--btn);font-size:12px;font-weight:500;transition:background-color .15s}
-.qr .qob:hover{background:var(--btnh)}
+.qr dd{margin:0;line-height:18px;white-space:pre-line;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.qr .qob{display:inline-flex;align-items:center;gap:6px;height:24px;margin:4px 0 2px;padding:0;color:var(--brand);font-size:12.5px;font-weight:500;transition:opacity .15s}
+.qr .qob:hover{opacity:.75}
 /* the quick open: shows on hover, holds its room at rest so nothing shifts */
 .qr .qo1{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:var(--mut);opacity:0;transition:opacity .15s,background-color .15s,color .15s}
-.qr:is(:hover,:focus-within,.open) .qo1{opacity:1}
+.qr:is(:hover,:focus-within):not(.open) .qo1{opacity:1}
+.qr.open .qo1{visibility:hidden}
 .qr .qo1:hover{background:var(--btnh);color:var(--fg)}
 .qr :is(.qo1,.qob):focus-visible{outline:2px solid var(--ring);outline-offset:1px;opacity:1}
-.qr{--fg2:color-mix(in srgb,var(--fg) 72%,transparent)}
-.qr>:is(.qt,.qs,.qd,.c){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.qr .qt{font-weight:600}
-.qr :is(.qs,.qd,.c){color:var(--fg2)}
-.qr .qx{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;overflow:hidden}
-.qr .qx:empty{visibility:hidden}
-/* the tier: its ink on the place number and its letter, no box; the site: its favicon and name */
-.qr[data-t]::before,.qr .tn{font-weight:600}
-.qr[data-t=gold]::before,.tn.gold{color:var(--t-gold)}
-.qr[data-t=silver]::before,.tn.silver{color:var(--t-silver)}
-.qr[data-t=bronze]::before,.tn.bronze{color:var(--t-bronze)}
-.qr[data-t=purple]::before,.tn.purple{color:var(--t-purple)}
-.qr .st{display:flex;align-items:center;gap:7px}
-.qr .fav{flex:none;width:16px;height:16px;border-radius:4px}
+.qr{--fg2:color-mix(in srgb,var(--fg) 62%,transparent)}
+.qr>:is(.qt,.qs,.qd,.qh,.c){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* open row: its own cells unclip, so the details never repeat them */
+.qr.open>:is(.qt,.qs,.qd,.qh,.c){white-space:normal;overflow-wrap:anywhere}
+.qr .qt{font-weight:500}
+.qr :is(.qs,.qd){color:var(--fg2)}
+.qr .c{color:var(--fg2);font-size:12.5px}
+/* status (Linear's status circle): to do grey ring, running blue half disc, held amber pause, any other state amber ring with a dot */
+.qr .qst{display:grid;place-items:center;width:16px;height:16px;color:var(--s-todo);transition:color .2s}
+.qr .qst[data-s=run]{color:var(--s-run)}
+.qr .qst:is([data-s=held],[data-s=other]){color:var(--s-held)}
+.qr .qst svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
+.qr .qst .f{fill:currentColor;stroke:none}
+.qr .qx{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+/* the tier: its ink on the place number, or a 6 px dot on a row with no number; never a letter (R15) */
+.qr[data-t]:not([data-n])::before{content:"";position:absolute;left:12px;top:18px;translate:0 -50%;width:6px;height:6px;border-radius:50%;background:currentColor;transition:color .2s}
+.qr[data-t]:not([data-n]){padding-left:26px}
+.qr[data-t]::before,.qr .tn{font-weight:600;transition:color .2s}
+/* a site: favicon and name; a place: a pin and the first place, "+N" names the rest on hover; pay: tabular figures */
+.qr .fav{display:inline-block;width:14px;height:14px;margin-right:7px;border-radius:3px;vertical-align:-2px}
+.qr .pin{display:inline-block;width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:var(--mut);fill:none;stroke:currentColor;stroke-width:1.5}
+.qr .more{margin-left:5px;padding:0 5px;border-radius:5px;background:var(--fill);color:var(--mut);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+.qr .c.pay{font-variant-numeric:tabular-nums;text-align:right}
 /* a tag and a due date: neutral chips; a near or past date turns amber with its word */
 .qr :is(.tg,.due){flex:none;display:inline-block;padding:2px 7px;border-radius:9px;background:var(--fill);color:var(--fg2);font-size:11px;font-weight:500;white-space:nowrap;transition:background-color .2s,color .2s}
 .qr .due.soon{background:var(--heldt);color:var(--held)}
 .qr .el{margin-left:4px;font-weight:500;opacity:.8}
-/* a hold in a table: plain words, ellipsised; the number counts down */
-.qr .qh{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);font-size:12px}
+/* a hold: plain words, one line; the number counts down */
+.qr .qh{color:var(--held);font-size:12.5px}
 .qr .cd{font-variant-numeric:tabular-nums}
-.qr[data-n],.num .qr{padding-left:calc(16px + var(--nw,1ch) + .4ch)}
-.qr[data-n]::before{content:attr(data-n);position:absolute;left:10px;top:17px;translate:0 -50%;width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
-#xp .none{padding:32px 8px;color:var(--mut);text-align:center}
+.qr[data-n],.num .qr{padding-left:calc(18px + var(--nw,1ch) + .4ch)}
+.qr[data-n]::before{content:attr(data-n);position:absolute;left:10px;top:19px;translate:0 -50%;width:calc(var(--nw,1ch) + .4ch);text-align:right;color:var(--mut);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+/* after the muted number: the tier ink wins */
+.qr[data-t=gold]::before,.tn.gold{color:var(--t-gold)}
+.qr[data-t=silver]::before,.tn.silver{color:var(--t-silver)}
+.qr[data-t=bronze]::before,.tn.bronze{color:var(--t-bronze)}
+.qr[data-t=purple]::before,.tn.purple{color:var(--t-purple)}
+/* explorer rows run full width, as the section band (Linear PT-18): one geometry, open or closed */
+#xp .qr{margin-inline:-10px;padding-inline:20px;border-radius:0}
+#xp .qr[data-t]:not([data-n]){padding-left:36px}
+#xp .qr[data-t]:not([data-n])::before{left:22px}
+#xp :is(.qr[data-n],.num .qr){padding-left:calc(28px + var(--nw,1ch) + .4ch)}
+#xp .qr[data-n]::before{left:20px}
+/* a question (R26, PT-47 Linear inbox): the question and its postings whole, on two lines; open: the pick, then Answer */
+.qr.ask{align-items:start}
+.qr.ask>.qt{grid-column:2/-2;grid-row:1;white-space:normal}
+.qr.ask>.qs{grid-column:2/-2;grid-row:2;white-space:normal;font-size:12.5px}
+.qr.ask>.qx{grid-column:-2/-1;grid-row:1}
+.qr.ask>.qst{margin-top:1px}
+.qr.ask>:is(.qt,.qs,.qst){transition:opacity .2s,color .2s}
+.qr.ask.sent>:is(.qt,.qs,.qst){opacity:.5}
+.qa{display:grid;justify-items:start;gap:10px;margin:12px 0 8px}
+.qa .qaf{width:min(100%,280px);height:28px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--fill);color:var(--fg);font:inherit;font-size:12.5px;outline:none;-webkit-user-select:text;user-select:text}
+.qa .qac{display:flex;flex-wrap:wrap;gap:6px;max-width:720px}
+.qa .qao{max-width:100%;min-height:26px;padding:4px 11px;border-radius:13px;background:var(--btn);font-size:12.5px;font-weight:500;line-height:18px;text-align:start;overflow-wrap:anywhere;transition:background-color .15s,color .15s,box-shadow .15s,opacity .2s}
+.qa .qao:hover:not(:disabled){background:var(--btnh)}
+.qa .qao[aria-checked=true]{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,transparent)}
+.qa .qao:disabled{cursor:default}
+.qa .qao:disabled:not([aria-checked=true]){background:var(--fill);color:var(--mut)}
+.qa .qat{width:min(100%,560px);min-height:56px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--fill);color:var(--fg);font:inherit;font-size:13px;line-height:18px;resize:vertical;outline:none;-webkit-user-select:text;user-select:text}
+.qa :is(.qaf,.qat,.qao,.qan):focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.qa .qab{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.qa .qab .qob{margin:0}
+.qa .qan{height:28px;padding:0 14px;border-radius:7px;background:var(--brand);color:var(--paper);font-size:12.5px;font-weight:600;transition:background-color .15s,color .15s}
+.qa .qan:disabled{background:var(--btn);color:var(--mut)}
+.qa .qaw{color:var(--mut);font-size:12.5px;transition:color .2s}
+.qa .qaw.warn{color:var(--held)}
+#xp .none{padding:26vh 8px 32px;color:var(--fg);font-weight:500;text-align:center}
+#xp .none small{display:block;margin-top:4px;color:var(--mut);font-size:12.5px;font-weight:400}
 /* a narrow list: the right side drops under the text */
 #xp .qsecs{container-type:inline-size}
-@container (max-width:620px){.qsecs .qr{grid-template-columns:minmax(0,1fr) auto}.qsecs .qr>:is(.qs,.qd,.c){display:none}}
+/* narrow: status, name and pay on line 1; the hold on line 2 under the name; role, place and site in the open row */
+@container (max-width:620px){.qsecs .qr{grid-template-columns:16px minmax(0,1fr) auto}.qsecs .qr>:is(.qd,.c:not(.pay)){display:none}.qsecs .qr>.qs{grid-column:2/-1;grid-row:2;font-size:12.5px}.qsecs .qr>.qs:empty{display:none}.qsecs .qr .qh{grid-column:2/-1;grid-row:3}.qsecs .qr .qh:empty{display:none}.qsecs .qr .qx{display:none}.qsecs .qr dl{display:grid}.qsecs .qr dl .n{display:block}.qsecs .qr.ask>.qs{display:block}.qsecs .qr:not(.open)>:is(.qs,.qh){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}}
 @media (max-width:759px){#xp .hd{flex-wrap:wrap}#xp .path{flex:1 1 0}#xp .hd .sub{order:3;flex-basis:100%;margin-left:0;padding-bottom:4px}#xp .in{padding:4px 10px 20px}}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
 </style>
@@ -576,7 +644,7 @@ html.resizing{user-select:none}
   </nav>
   <div id="stage" class="single">
     <div id="sizers" aria-hidden="true"></div>
-    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"><div class="in"><div class="qy" hidden><span class="cap"></span><span class="qyw" dir="auto"></span></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div></section>
+    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div></section>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
@@ -775,6 +843,11 @@ window.hub = {
       case 'visible': hubOn = !!m.on; fill(); render(); break;
       case 'prefs': takePrefs(m.prefs, false); fill(); render(); break;
       case 'feeds': takeFeeds(m.feeds, false); break;
+      case 'feed-reply': {
+        const p = picks.get(`${m.source}\n${m.id}`);
+        if (p && m.ok === false) { p.sent = null; p.bad = true; for (const li of xpEl.querySelectorAll('.qr')) askSync(li); }
+        break;
+      }
       case 'pace': {
         // all runs' speed, from the app: every run with hands takes it (their next states say the same)
         paceAll = typeof m.k === 'number' ? m.k : null;
@@ -1911,7 +1984,7 @@ const nf = new Intl.NumberFormat();
 function takeFeeds(m, whole) {
   if (whole) feeds.clear();
   for (const [k, v] of Object.entries(m && typeof m === 'object' ? m : {})) {
-    if (v && typeof v === 'object') feeds.set(k, v); else feeds.delete(k);
+    if (v && typeof v === 'object') { feeds.set(k, v); pickWrites(v); } else feeds.delete(k);
   }
   const vis = () => [...rows.keys()].filter(seen).join('\n'), before = vis();
   byRef.clear(); refTopic.clear();
@@ -1919,6 +1992,7 @@ function takeFeeds(m, whole) {
   // rows too: a run's title and topic come from its item; panes move only when a run's topic turned it in or out
   if (vis() !== before) { fill(); render(); } else renderRows();
   fillXp();
+  for (const li of xpEl.querySelectorAll('.qr.ask')) askSync(li);
 }
 const atOf = (f) => { const t = Date.parse(f.updatedAt); return Number.isFinite(t) ? t : NaN; };
 /** the hub's rule: stale past 3 × everySec with no write */
@@ -1959,10 +2033,14 @@ function dueHtml(v, now = Date.now()) {
   const over = dateOnly ? left < 0 : at < now;
   return `<span class="due${over || left <= 3 ? ' soon' : ''}">${over ? `Overdue ${esc(dateFmt.format(at))}` : `Due ${esc(dayFmt.format(at))}`}</span>`;
 }
-/** a feed's extra columns (`columns`: [{k, l, kind?, tones?}]): up to 3, a key and a label each */
-const colsOf = (f) => (Array.isArray(f?.columns) ? f.columns : []).filter((c) => c && typeof c.k === 'string' && c.k && typeof c.l === 'string').slice(0, 3);
+/** a feed's extra columns (`columns`: [{k, l, kind?: site | place | pay, tones?}]): up to 4, a key and a label each */
+const colsOf = (f) => (Array.isArray(f?.columns) ? f.columns : []).filter((c) => c && typeof c.k === 'string' && c.k && typeof c.l === 'string').slice(0, 4);
+const COL_W = { site: '112px', place: 'minmax(0,150px)', pay: '104px' };
 const TONES = new Set(['gold', 'silver', 'bronze', 'purple']);
-const cellText = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
+// a list value (places): its first, joined whole for the details
+const cellList = (v) => (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim() : '')).filter(Boolean);
+const cellText = (v) => cellList(v).join('; ');
+const PIN = '<svg class="pin" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s4.5-4.2 4.5-7.6a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.4" r="1.6"/></svg>';
 const toneOf = (c, t) => (c.tones && typeof c.tones === 'object' && TONES.has(c.tones[t]) ? c.tones[t] : '');
 /** a site's favicon: the feed's `icons` map, name → a data:image URI (no fetch from the hub) */
 const iconOf = (icons, t) => { const u = icons && typeof icons === 'object' ? icons[t] : null; return typeof u === 'string' && u.startsWith('data:image/') ? u : ''; };
@@ -1973,29 +2051,72 @@ function cellHtml(c, v, icons) {
     const u = iconOf(icons, t);
     return `<span class="c st" title="${esc(t)}">${u ? `<img class="fav" src="${esc(u)}" alt="">` : ''}${esc(t)}</span>`;
   }
+  if (c.kind === 'place') {
+    const [one, ...rest] = cellList(v);
+    return `<span class="c pl" title="${esc(cellList(v).join('\n'))}">${PIN}${esc(one)}${rest.length ? `<span class="more">+${rest.length}</span>` : ''}</span>`;
+  }
+  if (c.kind === 'pay') return `<span class="c pay" title="${esc(`${c.l} ${t}`)}">${esc(t)}</span>`;
   const tone = toneOf(c, t);
   return `<span class="c${tone ? ` tn ${tone}` : ''}" title="${esc(`${c.l} ${t}`)}">${esc(t)}</span>`;
 }
+// Linear's status circles
+const STATUS_IC = {
+  todo: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/></svg>',
+  run: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path class="f" d="M8 4.5a3.5 3.5 0 0 1 0 7z"/></svg>',
+  held: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M6.6 5.9v4.2M9.4 5.9v4.2"/></svg>',
+  other: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><circle class="f" cx="8" cy="8" r="2"/></svg>',
+  ask: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M6.4 6.6a1.65 1.65 0 1 1 2.35 1.5c-.5.25-.75.6-.75 1.1v.2"/><circle class="f" cx="8" cy="11.1" r=".75"/></svg>',
+};
 const OPEN_IC = '<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>';
 /** a job's row, one line in columns: name, role, the feed's columns, the next step, then its run, hold or state and its due date; under it, shut until a click, every field whole. `since`: the run that holds it (undefined: none) */
-function itemHtml(it, since, cols = [], step = false, icons = null) {
+function itemHtml(it, since, cols = [], step = false, f = {}) {
+  const icons = f.icons, lab = f.labels && typeof f.labels === 'object' ? f.labels : {}, ask = askOf(it);
   const h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   const until = h && Date.parse(h.until);
   const cd = Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : '';
   const running = since !== undefined;
   const st = running ? 'running' : typeof it.state === 'string' && !['queued', 'held'].includes(it.state) ? it.state : '';
   const el = running && since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : '';
-  const cap = h ? `<span class="qh" title="${esc(h.why || 'Held')}">${esc(h.why || 'Held')}${cd}</span>` : st ? `<span class="cap${['running', 'submitting'].includes(st) ? ' run' : ''}">${esc(word(st))}${el}</span>` : '';
+  // no hold and no state word: the role takes the hold column
+  const cap = h ? `<span class="qh" title="${esc(h.why || 'Held')}">${esc(h.why || 'Held')}${cd}</span>` : st ? `<span class="qh"><span class="cap${['running', 'submitting'].includes(st) ? ' run' : ''}">${esc(word(st))}${el}</span></span>` : '';
+  const sk = running || st === 'submitting' ? 'run' : it.ask && typeof it.ask === 'object' ? 'ask' : h ? 'held' : st ? 'other' : 'todo';
   const tags = (Array.isArray(it.tags) ? it.tags : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 3).map((x) => `<span class="tg" dir="auto">${esc(x.trim())}</span>`).join('');
   const d = typeof it.detail === 'string' ? it.detail.trim() : '', url = linkOf(it);
-  const more = [['Name', esc(it.title || it.id || 'Job')], ['Role', esc(it.sub || '')], ['Details', esc(d)], ['Held', esc(h?.why || '')], ['Due', dueHtml(it.due)],
-    ...cols.map((c) => { const t = cellText(it[c.k]), tone = toneOf(c, t); return [c.l, tone ? `<span class="tn ${tone}">${esc(t)}</span>` : esc(t)]; })].filter(([, v]) => v);
-  return `<span class="qt" dir="auto">${esc(it.title || it.id || 'Job')}</span><span class="qs" dir="auto"${it.sub ? ` title="${esc(it.sub)}"` : ''}>${esc(it.sub || '')}</span>`
-    + cols.map((c) => cellHtml(c, it[c.k], icons)).join('')
+  const ln = (k, d) => (typeof lab[k] === 'string' && lab[k].trim() ? word(lab[k]) : d);
+  // details: only what the row hides (the open row unclips its own cells): detail, toned columns, places past the first
+  // narrow (under 620 px) hides the cells and due: those rows show there only (`n`)
+  const more = [[step ? '' : 'Details', esc(d)], ['Due', dueHtml(it.due), 1],
+    ...cols.map((c) => {
+      const l = c.kind === 'place' ? cellList(it[c.k]) : [], t = c.kind === 'place' ? l.join('\n') : cellText(it[c.k]), tone = toneOf(c, t);
+      return [c.l, tone ? `<span class="tn ${tone}">${esc(t)}</span>` : esc(t), c.tones || l.length > 1 ? 0 : 1];
+    })].filter(([l, v]) => l && v);
+  // the link button: an ask row keeps it on the Answer line
+  const ob = url ? `<button type="button" class="qo qob" data-url="${esc(url)}">${OPEN_IC}${esc(ln('url', '') ? `Open ${ln('url', '').toLocaleLowerCase()}` : `Open ${hostOf(url)}`)}</button>` : '';
+  const vh = cols.filter((c) => c.tones).map((c) => { const t = cellText(it[c.k]); return t ? `, ${c.l} ${t}` : ''; }).join('');
+  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : h ? 'Held' : word(st || 'queued'))}">${STATUS_IC[sk]}</span>`
+    + `<span class="qt" dir="auto" title="${esc(it.title || it.id || 'Job')}">${esc(it.title || it.id || 'Job')}${vh ? `<span class="vh">${esc(vh)}</span>` : ''}</span><span class="qs${!cap && !step ? ' w' : ''}" dir="auto" title="${esc(it.sub || '')}">${esc(it.sub || '')}</span>`
     + (step ? `<span class="qd" dir="auto"${d ? ` title="${esc(d)}"` : ''}>${esc(d.replace(/\s*\n\s*/g, ' · '))}</span>` : '')
-    + `<span class="qx">${cap}${dueHtml(it.due)}${tags}${url ? `<button type="button" class="qo qo1" data-url="${esc(url)}" title="Open ${esc(hostOf(url))}" aria-label="Open ${esc(hostOf(url))}">${OPEN_IC}</button>` : ''}</span>`
-    + `<div class="qm"><div class="qmi"><dl>${more.map(([l, v]) => `<dt>${esc(l)}</dt><dd dir="auto">${v}</dd>`).join('')}</dl>`
-    + (url ? `<button type="button" class="qo qob" data-url="${esc(url)}">${OPEN_IC}Open ${esc(hostOf(url))}</button>` : '') + '</div></div>';
+    + cap
+    + cols.filter((c) => !c.tones).map((c) => cellHtml(c, it[c.k], icons)).join('')
+    + `<span class="qx">${dueHtml(it.due)}${tags}${url ? `<button type="button" class="qo qo1" data-url="${esc(url)}" title="Open ${esc(hostOf(url))}" aria-label="Open ${esc(hostOf(url))}">${OPEN_IC}</button>` : ''}</span>`
+    + `<div class="qm"><div class="qmi">${ask ? askHtml(it, ask, f.source, ob) : ''}${more.length ? `<dl>${more.map(([l, v, n]) => `<dt${n ? ' class="n"' : ''}>${esc(l)}</dt><dd dir="auto"${n ? ' class="n"' : ''}>${v}</dd>`).join('')}</dl>` : ''}`
+    + (ask ? '' : ob) + '</div></div>';
+}
+/** an item's question (`ask`: {kind, options?}); null when none */
+function askOf(it) {
+  const a = it.ask && typeof it.ask === 'object' ? it.ask : null;
+  if (!a) return null;
+  const options = [...new Set((Array.isArray(a.options) ? a.options : []).filter((o) => typeof o === 'string' && o.trim()).map((o) => o.trim()))];
+  return { options };
+}
+/** the answer form: chips as a radio group (a filter over 12), or a text box; state lives in `picks`, never in this html */
+function askHtml(it, a, src, link = '') {
+  const t = it.title || it.id || 'Question', n = a.options.length;
+  const pick = n
+    ? (n > 12 ? `<input class="qaf" type="search" placeholder="Filter ${nf.format(n)} options" aria-label="Filter options" autocomplete="off" spellcheck="false">` : '')
+      + `<div class="qac" role="radiogroup" aria-label="${esc(t)}">${a.options.map((o) => `<button type="button" class="qao" role="radio" aria-checked="false" data-v="${esc(o)}" dir="auto">${esc(o)}</button>`).join('')}</div>`
+    : `<textarea class="qat" rows="2" placeholder="Your answer" aria-label="${esc(t)}" dir="auto"></textarea>`;
+  return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}">${pick}<div class="qab"><button type="button" class="qan" disabled>Answer</button>${link}<span class="qaw" role="status"></span></div></div>`;
 }
 const untilWord = (ms) => until(ms);
 /** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
@@ -2010,6 +2131,8 @@ function keyed(ol, list, shared = false) {
     let el = old.get(it.k);
     if (!el) { el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k; }
     if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
+    el.classList.toggle('ask', !!it.raw?.ask);
+    if (it.raw?.ask) askSync(el);
     if (it.n == null) delete el.dataset.n;
     else if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
     if (it.t) { if (el.dataset.t !== it.t) el.dataset.t = it.t; } else delete el.dataset.t;
@@ -2022,7 +2145,7 @@ function keyed(ol, list, shared = false) {
   });
 }
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
-function itemRows(items, refs, from = 1, cols = [], step = false, icons = null) {
+function itemRows(items, refs, from = 1, cols = [], step = false, f = {}) {
   const seen = new Map();
   return items.map((raw, i) => {
     const o = itemOf(raw);
@@ -2030,7 +2153,7 @@ function itemRows(items, refs, from = 1, cols = [], step = false, icons = null) 
     seen.set(id, n + 1);
     // the tier's ink on the place number: the first toned column
     const t = cols.map((c) => toneOf(c, cellText(o[c.k]))).find(Boolean) ?? '';
-    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), cols, step, icons), raw };
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), cols, step, f), raw };
   });
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
@@ -2164,9 +2287,9 @@ function fillFeedRow(li, k, f, now) {
   if (fi.dataset.i !== kind) { fi.dataset.i = kind; fi.innerHTML = feedIcon(kind); }
   const n = !bad && Array.isArray(f.items) ? f.items.length : 0, cap = b.querySelector('.cap');
   cls(cap, `cap${old ? '' : st === 'running' ? ' run' : st ? ' held' : ''}`);
-  swapText(cap, bad ? '' : n ? nf.format(n) : word(st));
+  swapText(cap, bad ? '' : n ? nf.format(n) : Array.isArray(f.items) ? '' : word(st));
   const why = bad || (old ? staleWord(f) : st && typeof f.status.why === 'string' ? f.status.why.trim() : '');
-  attr(b, 'title', [nameOf(f, k), why].filter(Boolean).join('\n'));
+  attr(b, 'title', [nameOf(f, k) + (n ? ` (${nf.format(n)})` : ''), why].filter(Boolean).join('\n'));
   if (xpOf === k) attr(b, 'aria-current', 'page'); else b.removeAttribute('aria-current');
 }
 /** the host's line gets its controls: Resume (or Pause, runs finish) and a menu with the pause kind and the memory cap */
@@ -2204,11 +2327,12 @@ function renderLines(now = Date.now()) {
     hostCtl(el, f);
     // a pick the feed has not echoed yet shows at once: the icon and the words in the same frame
     const want = f.source === 'host' && !old && ctlNow().pause, sent = f.source === 'host' && !old && ctlSent && ctlSent.pause !== (f.pause ?? null);
-    const why = old ? staleWord(f) : sent ? (want === 'hard' ? 'Stopping runs' : want ? 'Pausing: runs finish' : 'Resuming') : typeof st.why === 'string' ? st.why.trim() : '';
+    const why = old ? staleWord(f) : sent ? (want === 'hard' ? 'Stopping runs' : want ? 'Pausing: runs finish' : 'Resuming') : typeof st.why === 'string' ? word(st.why) : '';
     el.classList.toggle('run', sent ? !want : state === 'running');
     el.classList.toggle('old', old);
     txt(el.querySelector('b'), nameOf(f, k));
-    txt(el.querySelector('.y'), why);
+    // no reason: the state word, so the line never reads as an icon alone
+    txt(el.querySelector('.y'), why || word(state));
     const runs = counts(f.runs).map(([w, n]) => `${labelOf(f, w)} ${nf.format(n)}`).join(', ');
     attr(el, 'title', [`${nameOf(f, k)}: ${state ? word(state) : 'no state'}`, why, runs && `Running: ${runs}`].filter(Boolean).join('\n'));
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
@@ -2221,6 +2345,39 @@ function renderLines(now = Date.now()) {
 }
 /** open rows, `feed\nrow key`: a feed rewrite keeps them open */
 const rowsOpen = new Set();
+/** answers, `source\nid` → {v, q: filter, sent: feed writes since the send (null: not sent), bad: the send failed} */
+const picks = new Map();
+const pickOf = (qa) => { const k = `${qa.dataset.src}\n${qa.dataset.id}`; if (!picks.has(k)) picks.set(k, { v: '', q: '', sent: null, bad: false }); return picks.get(k); };
+/** a row's form from its pick */
+function askSync(li) {
+  const qa = li.querySelector('.qa');
+  if (!qa) return;
+  const p = pickOf(qa), sent = p.sent != null, late = sent && p.sent >= 3;
+  const q = p.q.trim().toLocaleLowerCase();
+  for (const b of qa.querySelectorAll('.qao')) {
+    attr(b, 'aria-checked', String(b.dataset.v === p.v));
+    b.hidden = !!q && b.dataset.v !== p.v && !b.dataset.v.toLocaleLowerCase().includes(q);
+    b.disabled = sent;
+  }
+  const ta = qa.querySelector('.qat'), qf = qa.querySelector('.qaf');
+  if (ta) { if (ta.value !== p.v && document.activeElement !== ta) ta.value = p.v; ta.readOnly = sent; }
+  if (qf && qf.value !== p.q && document.activeElement !== qf) qf.value = p.q;
+  const btn = qa.querySelector('.qan');
+  btn.disabled = sent || !p.v.trim();
+  swapText(qa.querySelector('.qaw'), p.bad ? 'Not sent. Try again.' : late ? 'Not picked up yet' : sent ? 'Sent' : '');
+  qa.querySelector('.qaw').classList.toggle('warn', p.bad || late);
+  li.classList.toggle('sent', sent);
+}
+/** a feed write: each sent answer from it counts one; an item gone takes its pick */
+function pickWrites(f) {
+  if (!f || typeof f.source !== 'string') return;
+  const live = new Set((Array.isArray(f.items) ? f.items : []).filter((it) => it && it.ask).map((it) => String(it.id)));
+  for (const [k, p] of picks) {
+    const [src, id] = [k.slice(0, k.indexOf('\n')), k.slice(k.indexOf('\n') + 1)];
+    if (src !== f.source) continue;
+    if (!live.has(id)) picks.delete(k); else if (p.sent != null) p.sent++;
+  }
+}
 // a click or ↩ opens a row in place (every field whole); ↗ and Open open the link, as does ⌘↩; a drag that selected words does nothing
 function openJob(e) {
   const go = e.type === 'click' && e.target.closest('.qo');
@@ -2243,6 +2400,22 @@ function openJob(e) {
 // --- the explorer (WA-1548): a feed fills the stage as a window over the panes; the panes keep their places ---
 const xpEl = $('xp'), xpBody = xpEl.querySelector('.b'), qfilterEl = $('qfilter');
 xpEl.addEventListener('click', openJob); xpEl.addEventListener('keydown', openJob);
+const askLi = (e) => e.target.closest('.qr');
+xpEl.addEventListener('click', (e) => {
+  const o = e.target.closest('.qao'), go = e.target.closest('.qan');
+  if (!o && !go) return;
+  const qa = e.target.closest('.qa'), p = pickOf(qa);
+  if (o) p.v = p.v === o.dataset.v ? '' : o.dataset.v;
+  else { p.sent = 0; p.bad = false; app({ t: 'feed-reply', source: qa.dataset.src, id: qa.dataset.id, value: p.v.trim() }); }
+  askSync(askLi(e));
+});
+xpEl.addEventListener('input', (e) => {
+  const ta = e.target.closest('.qat'), qf = e.target.closest('.qaf');
+  if (!ta && !qf) return;
+  const p = pickOf(e.target.closest('.qa'));
+  if (ta) p.v = ta.value; else p.q = qf.value;
+  askSync(askLi(e));
+});
 /** the chip picked: a count's key; '' = every kind */
 let qgroup = '';
 /** `back`: focus returns to the feed's row (Esc, ✕, a second click); a way out to a run sends it to the pane */
@@ -2274,6 +2447,8 @@ function qsecEl(g) {
   el.innerHTML = '<h3 class="qsh"><span dir="auto"></span><span class="qshn"></span></h3><ol class="qi"></ol>';
   return el;
 }
+/** the feed's word for its items (`unit`: [one, many]) */
+const unitOf = (f, grouped) => (Array.isArray(f.unit) && f.unit.length === 2 && f.unit.every((w) => typeof w === 'string' && w.trim()) ? f.unit : grouped ? ['item', 'items'] : ['job', 'jobs']);
 /** the explorer follows the runs and the topic filter; refilled only when either moved */
 let xpSig = '';
 function xpRefresh() {
@@ -2295,25 +2470,25 @@ function fillXp() {
   if (xpMenu.matches(':popover-open')) { if (many) fillXpMenu(); else xpMenu.hidePopover(); }
   const all = !bad && Array.isArray(f.items) ? f.items : null, n = all?.length ?? 0;
   const by = byGroup(f), grouped = by.size > 0, at = atOf(f), old = !bad && staleOf(f);
-  txt(xpEl.querySelector('.hd .sub'), bad || !all ? (old ? staleWord(f) : '') : `${nf.format(n)} ${grouped ? (n === 1 ? 'item' : 'items') : (n === 1 ? 'job' : 'jobs')}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
+  txt(xpEl.querySelector('.hd .sub'), bad || !all ? (old ? staleWord(f) : '') : `${nf.format(n)} ${unitOf(f, grouped)[n === 1 ? 0 : 1]}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
   // the why, or the one line a bad feed gets
   const st = bad ? '' : feedState(f), given = st && typeof f.status.why === 'string' ? f.status.why.trim() : '';
   const why = bad || given || (st && st !== 'running' ? 'No reason given' : '');
-  const qy = xpEl.querySelector('.qy'), qc = qy.querySelector('.cap');
+  const qy = xpEl.querySelector('.qy');
   txt(qy.querySelector('.qyw'), why);
-  cls(qc, `cap${st === 'running' ? ' run' : st ? ' held' : ''}`);
-  txt(qc, st ? word(st) : '');
-  qy.classList.toggle('mut', !!why && !given);
   show1(qy, !!why);
   const refs = runRefs(), queue = all ? queueOf(all) : [];
   // the columns: name, role, the feed's own, the next step when any item has one, then state and due
   const cols = colsOf(f), step = !!all?.some((it) => typeof itemOf(it).detail === 'string' && itemOf(it).detail.trim());
-  const rowsOf = (its, from = null) => itemRows(its, refs, from, cols, step, f.icons);
+  const rowsOf = (its, from = null) => itemRows(its, refs, from, cols, step, f);
   if (qgroup && !by.has(qgroup) && !(qgroup === '\n' && queue.length)) qgroup = '';
   // sections: [key, words, rows]. A queue: Running, Up next (1–5), Later (on from there); a grouped feed: its queue, then one per count
   let secs = [];
   if (grouped) {
     secs = [...(queue.length ? [['\n', 'Queue', rowsOf(queue, 1)]] : []), ...countList(f, by).filter(([w]) => by.has(w)).map(([w]) => [w, labelOf(f, w), rowsOf(by.get(w))])];
+  } else if (all && f.ordered === false) {
+    // no rank (PT-35, Linear inbox): one list, no numbers, no section head; the count is in the window head
+    secs = [['all', '', rowsOf(queue)]];
   } else if (all) {
     const jobId = (it) => String(itemOf(it).id ?? '');
     const run = queue.filter((it) => refs.has(jobId(it)));
@@ -2331,15 +2506,18 @@ function fillXp() {
   show1(chips, grouped && secs.length > 1);
   if (secs.length < 2) qgroup = '';
   show1(qfilterEl, n > 0);
-  attr(qfilterEl, 'placeholder', grouped ? 'Search every item' : 'Filter by company, role or reason');
-  attr(qfilterEl, 'aria-label', grouped ? 'Search every item' : 'Filter the queue');
+  const fw = grouped ? 'Search every item' : Array.isArray(f.unit) ? `Filter ${unitOf(f, grouped)[1]}` : 'Filter by company, role or reason';
+  attr(qfilterEl, 'placeholder', fw);
+  attr(qfilterEl, 'aria-label', grouped || Array.isArray(f.unit) ? fw : 'Filter the queue');
   const q = qfilterEl.value.trim().toLocaleLowerCase();
   const hit = (it, l) => { const o = itemOf(it); return !q || [o.title, o.sub, o.detail, o.hold?.why, o.state, l].some((x) => typeof x === 'string' && x.toLocaleLowerCase().includes(q)); };
   const box = xpEl.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
   // a queue: one number column for all its sections, as wide as its last place
-  const num = !grouped && !!all, nw = `${String(Math.max(1, ...secs.flatMap(([, , rs]) => rs.map((r) => r.n ?? 0)))).length}ch`;
+  const num = !grouped && !!all && f.ordered !== false, nw = `${String(Math.max(1, ...secs.flatMap(([, , rs]) => rs.map((r) => r.n ?? 0)))).length}ch`;
   box.classList.toggle('num', num);
-  const tpl = ['minmax(0,1fr)', 'minmax(0,1.5fr)', ...cols.map((c) => (c.kind === 'site' ? '120px' : '44px')), ...(step ? ['minmax(0,2fr)'] : []), 'minmax(0,1.1fr)'].join(' ');
+  const held = !!all?.some((it) => itemOf(it).hold || (typeof itemOf(it).state === 'string' && !['queued', 'held'].includes(itemOf(it).state))) || refs.size > 0;
+  // Linear's row: the name, then its role at their own widths; the hold or step takes the rest; the meta columns line up on the right
+  const tpl = ['16px', 'fit-content(32%)', 'fit-content(44%)', ...(step ? ['minmax(0,1fr)'] : []), held ? 'minmax(0,1fr)' : '0px', ...cols.filter((c) => !c.tones).map((c) => COL_W[c.kind] ?? 'minmax(0,90px)'), 'auto'].join(' ');
   if (box.style.getPropertyValue('--cols') !== tpl) box.style.setProperty('--cols', tpl);
   if (box.style.getPropertyValue('--nw') !== nw) box.style.setProperty('--nw', nw);
   let shown = 0;
@@ -2350,6 +2528,7 @@ function fillXp() {
     const on = (!qgroup || qgroup === g) && keep.length > 0;
     if (on) shown += keep.length;
     txt(el.querySelector('.qsh span'), l);
+    show1(el.querySelector('.qsh'), !!l);
     txt(el.querySelector('.qshn'), q ? `${nf.format(keep.length)} of ${nf.format(rs.length)}` : nf.format(rs.length));
     keyed(el.querySelector('.qi'), on ? keep : [], true);
     show1(el, on);
@@ -2358,7 +2537,9 @@ function fillXp() {
   for (const el of have.values()) el.remove();
   const none = xpEl.querySelector('.none');
   const chip = qgroup ? secs.find(([g]) => g === qgroup)?.[1] : '';
-  txt(none, !q ? 'The queue is empty' : `No ${grouped ? 'item' : 'job'}${chip ? ` in ${chip}` : ''} matches “${qfilterEl.value.trim()}”`);
+  // empty: the feed's own why says what fills it
+  const fills = !q && typeof f.status?.why === 'string' ? f.status.why.trim() : '';
+  none.innerHTML = esc(!q ? `No ${unitOf(f, grouped)[1]} yet` : `No ${grouped ? 'item' : 'job'}${chip ? ` in ${chip}` : ''} matches “${qfilterEl.value.trim()}”`) + (fills ? `<small dir="auto">${esc(fills)}</small>` : '');
   show1(none, !!all && !shown);
 }
 xpEl.querySelector('.qchips').addEventListener('click', (e) => {
@@ -2820,7 +3001,7 @@ const capFr = (mb) => (Math.min(Math.max(mb, CAP_STEP), CAP_OFF) - CAP_STEP) / (
 const snapCap = (v) => Math.round(v / CAP_STEP) * CAP_STEP;
 const HOST_W = 292;
 const hostPanel = () => `<div class="hpn" role="group" aria-label="Queue controls">
-<div><div class="mh">Queue</div><div class="seg3" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l]) => `<button type="button" role="radio" data-a="${a}">${l}</button>`).join('')}</div><p class="hint"></p></div>
+<div><div class="mh">Queue</div><div class="seg3 flat" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l]) => `<button type="button" role="radio" data-a="${a}">${l}</button>`).join('')}</div><p class="hint"></p></div>
 <div class="mt ld"><span class="ml">Load</span><span class="mv"></span><span class="bar"><i></i></span></div>
 <div class="mt mc"><span class="ml" id="capl">Memory cap</span><output class="mv"></output><span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><span class="rs"></span></div>
 <div class="mt rn"><span class="ml">Runs</span><span class="mv"></span><span class="rs"></span></div></div>`;
@@ -2857,14 +3038,17 @@ function syncHost() {
   const { pause, memMb } = ctlNow(), i = pause === 'hard' ? 2 : pause ? 1 : 0;
   p.querySelector('.th').style.setProperty('--i', String(i));
   p.querySelectorAll('.seg3 button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
-  txt(p.querySelector('.hint'), PICKS[i][2]);
   const ld = p.querySelector('.ld'), load = f.load, lim = f.loadLimit;
+  txt(p.querySelector('.hint'), !i && load > lim ? `Runs wait: load ${nf.format(load)} is over ${nf.format(lim)}.` : PICKS[i][2]);
   ld.hidden = typeof load !== 'number' || !(lim > 0);
   if (!ld.hidden) {
     const over = load > lim;
     ld.classList.toggle('over', over);
     txt(ld.querySelector('.mv'), `${nf.format(load)} of ${nf.format(lim)}${over ? ', over limit' : ''}`);
-    ld.querySelector('i').style.setProperty('--p', String(Math.min(load / lim, 1)));
+    // scale past the limit (1.25x at least), so an overshoot shows; the tick marks the limit
+    const top = Math.max(load, lim * 1.25), bar = ld.querySelector('.bar');
+    bar.style.setProperty('--l', String(lim / top));
+    ld.querySelector('i').style.setProperty('--p', String(load / top));
   }
   const mc = p.querySelector('.mc'), sl = mc.querySelector('.sl'), inp = sl.querySelector('input'), used = Number(f.usedMb) || 0;
   if (!sl.classList.contains('drag')) { inp.value = String(memMb ?? CAP_OFF); capShow(inp); }
@@ -3025,7 +3209,9 @@ menu.addEventListener('beforetoggle', (e) => {
     // the host's panel hangs from its button's right edge; the recorder's (top left of the bar) from its left
     const byLeft = menuAt === recbtn, w = byLeft ? REC_W : spFor ? SPD_W : HOST_W, r = menuAt.getBoundingClientRect();
     const left = Math.max(8, Math.min(byLeft ? r.left : r.right - w, innerWidth - w - 8));
-    Object.assign(menu.style, { top: `${r.bottom + 6}px`, bottom: 'auto', maxHeight: `${Math.max(120, innerHeight - r.bottom - 14)}px`, left: `${left}px`, right: 'auto', minWidth: `${w}px` });
+    // under the whole host line: its state words stay in view
+    const b = Math.max(r.bottom, menuAt.closest('.hl')?.getBoundingClientRect().bottom ?? 0);
+    Object.assign(menu.style, { top: `${b + 6}px`, bottom: 'auto', maxHeight: `${Math.max(120, innerHeight - b - 14)}px`, left: `${left}px`, right: 'auto', minWidth: `${w}px` });
     menu.style.setProperty('--org', `${byLeft ? 'left' : 'right'} top`);
     return;
   }

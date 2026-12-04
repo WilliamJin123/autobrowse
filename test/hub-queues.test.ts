@@ -162,7 +162,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
       feeds: { host: host({ status: { state: "running", why: null } }) },
     });
     expect(await page.$eval(".hl[data-f=host]", (e) => e.classList.contains("run"))).toBe(true);
-    expect(await text(page, ".hl[data-f=host] .y")).toEqual([""]);
+    expect(await text(page, ".hl[data-f=host] .y")).toEqual(["Running"]);
     expect(await feedKeys(page)).toEqual(["careers"]);
     // null: the file went
     await send(page, { t: "feeds", feeds: { careers: null } });
@@ -271,9 +271,9 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
-  it("a paused host with no reason shows its icon and name; the tooltip says the state", async () => {
+  it("a paused host with no reason shows its icon, name and state word", async () => {
     const page = await open({ host: host({ status: { state: "paused", why: null } }) });
-    expect(await text(page, ".hl[data-f=host] .y")).toEqual([""]);
+    expect(await text(page, ".hl[data-f=host] .y")).toEqual(["Paused"]);
     expect(await page.getAttribute(".hl[data-f=host]", "title")).toBe(
       "Host: Paused\nRunning: CareersApply 3",
     );
@@ -305,7 +305,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.clock.runFor(60_000);
     expect(await page.$$(".qfr.old")).toHaveLength(1);
     expect(await page.getAttribute(feedRow("careers"), "title")).toMatch(
-      /^Careers queue\nStale since \d\d:\d\d$/,
+      /^Careers queue \(\d+\)\nStale since \d\d:\d\d$/,
     );
     // a fresh write clears it
     await send(page, { t: "feeds", feeds: { host: host({ updatedAt: iso(T0 + 180_000) }) } });
@@ -537,8 +537,73 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.keyboard.press("Meta+Shift+Period");
     expect(await text(page, `${feedRow("careers")} .cap`)).toEqual([""]);
     await explore(page, "careers");
-    expect(await text(page, "#xp .none")).toEqual(["The queue is empty"]);
+    expect(await text(page, "#xp .none")).toEqual(["No jobs yet"]);
     expect(await page.$eval("#qfilter", (e) => (e as HTMLElement).hidden)).toBe(true);
+    await page.close();
+  });
+
+  it("an ask item: chips, Answer off until a pick, the reply sent, kept over feed writes; a failed send says so", async () => {
+    const ask = (over: Record<string, unknown> = {}) => ({
+      v: 1,
+      source: "answers",
+      label: "Answers",
+      updatedAt: iso(T0 - 5_000),
+      everySec: 60,
+      ordered: false,
+      unit: ["question", "questions"],
+      labels: { url: "first posting" },
+      items: [
+        {
+          id: "q/1",
+          title: "Graduation year",
+          sub: "2 postings",
+          url: "https://x.example/1",
+          ask: { kind: "select", options: ["2027", "2028"] },
+        },
+        { id: "q/2", title: "Context", sub: "1 posting", ask: { kind: "text" } },
+      ],
+      ...over,
+    });
+    const page = await open({ answers: ask() });
+    await explore(page, "answers");
+    const r1 = "#xp .qr[data-k='q/1']";
+    await page.click(`${r1} .qt`);
+    expect(await text(page, `${r1} .qao`)).toEqual(["2027", "2028"]);
+    expect(await text(page, `${r1} dt`)).toEqual([]);
+    expect(await text(page, `${r1} .qob`)).toEqual(["Open first posting"]);
+    expect(await page.$eval(`${r1} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(true);
+    await page.click(`${r1} .qao[data-v='2028']`);
+    expect(await page.getAttribute(`${r1} .qao[data-v='2028']`, "aria-checked")).toBe("true");
+    // a feed write rebuilds nothing it did not change; a changed item keeps its pick
+    await send(page, { t: "feeds", feeds: { answers: ask({ updatedAt: iso(T0) }) } });
+    expect(await page.getAttribute(`${r1} .qao[data-v='2028']`, "aria-checked")).toBe("true");
+    await page.click(`${r1} .qan`);
+    expect((await sent(page)).filter((m) => m.t === "feed-reply")).toEqual([
+      { t: "feed-reply", source: "answers", id: "q/1", value: "2028" },
+    ]);
+    expect(await text(page, `${r1} .qaw`)).toEqual(["Sent"]);
+    expect(await page.$eval(r1, (e) => e.classList.contains("sent"))).toBe(true);
+    for (let i = 0; i < 3; i++) await send(page, { t: "feeds", feeds: { answers: ask() } });
+    await page.clock.runFor(100); // the word crossfades
+    expect(await text(page, `${r1} .qaw`)).toEqual(["Not picked up yet"]);
+    await send(page, { t: "feed-reply", source: "answers", id: "q/1", ok: false });
+    await page.clock.runFor(100);
+    expect(await text(page, `${r1} .qaw`)).toEqual(["Not sent. Try again."]);
+    expect(await page.$eval(`${r1} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(false);
+    // no options: a text box
+    const r2 = "#xp .qr[data-k='q/2']";
+    await page.click(`${r2} .qt`);
+    await page.fill(`${r2} .qat`, "From May 2027");
+    await page.click(`${r2} .qan`);
+    expect((await sent(page)).filter((m) => m.t === "feed-reply").at(-1)).toEqual({
+      t: "feed-reply",
+      source: "answers",
+      id: "q/2",
+      value: "From May 2027",
+    });
+    // the item left the feed: its row and pick go
+    await send(page, { t: "feeds", feeds: { answers: ask({ items: [] }) } });
+    expect(await page.$$(r1)).toHaveLength(0);
     await page.close();
   });
 
@@ -564,7 +629,7 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await text(page, `${sh} .hd .sub`)).toEqual([
       expect.stringMatching(/^3 items, updated /),
     ]);
-    expect(await text(page, `${sh} .qy .cap`)).toEqual(["Attention"]);
+    expect(await page.$$(`${sh} .qy .cap`)).toHaveLength(0);
     expect(await text(page, `${sh} .qy .qyw`)).toEqual(["2 need you"]);
     expect(await text(page, `${sh} .qch`)).toEqual(["All 3", "Need you 2", "Rejections held 1"]);
     expect(await text(page, `${sh} .qch[aria-pressed=true]`)).toEqual(["All 3"]);

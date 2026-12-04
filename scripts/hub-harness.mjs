@@ -76,6 +76,14 @@ createServer((req, res) => {
     );
     return;
   }
+  // a run's live view: a plain page with its number
+  if (u.pathname === "/stub") {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(
+      `<!doctype html><body style="margin:0;display:grid;place-items:center;height:100vh;font:600 15px system-ui;background:#eef1f5;color:#556">Live view ${Number(u.searchParams.get("n")) || 0}</body>`,
+    );
+    return;
+  }
   const p = u.pathname === "/" ? "hub.html" : normalize(u.pathname).replace(/^(\.\.[/\\])+/, "");
   try {
     let body = readFileSync(join(dir, p));

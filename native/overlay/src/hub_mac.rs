@@ -5,7 +5,7 @@
 //! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
 //! any link: open
 //! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, pace {k}, back
-//! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom
+//! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom, feed-reply {source, id, value}
 //! hub → page: all {rows, prefs, pace, feeds}, row, gone, show, visible, prefs, pace, clip, feeds {feeds}
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
 //! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
@@ -381,6 +381,23 @@ fn page_state(state: &Map<String, Value>, icons: bool) -> Map<String, Value> {
 /// The queue feeds' folder (wren designs/2026-12-02-queue-feed.md §2): fixed, one `<source>.json` per producer.
 fn feeds_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state/feeds"))
+}
+
+/// `~/.local/state/feed-replies/<source>/<ms>-<h>.json`, temp then rename; `<h>` = FNV-1a 64 of the id (an id may hold "/")
+fn feed_reply(source: &str, id: &str, value: &str) -> std::io::Result<()> {
+    let home = std::env::var_os("HOME").ok_or(std::io::ErrorKind::NotFound)?;
+    let dir = PathBuf::from(home).join(".local/state/feed-replies").join(source);
+    let h = id
+        .bytes()
+        .fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let name = format!("{ms}-{h:016x}.json");
+    let tmp = dir.join(format!(".{name}.tmp"));
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(&tmp, json!({"id": id, "value": value, "at": ms as u64}).to_string())?;
+    std::fs::rename(&tmp, dir.join(name))
 }
 
 /// A feed past this is no producer's: it shows as unreadable.
@@ -1111,6 +1128,24 @@ impl Hub {
                     let _ = std::fs::create_dir_all(&dir)
                         .and_then(|_| std::fs::write(&tmp, body))
                         .and_then(|_| std::fs::rename(&tmp, dir.join("controls.json")));
+                }
+            }
+            // an answer to a feed item (designs/2026-11-25-live-view.md §Hub redo, transport A): one file per reply, the producer consumes it
+            "feed-reply" => {
+                let source = o.get("source").and_then(Value::as_str).unwrap_or("");
+                let item = o.get("id").and_then(Value::as_str).unwrap_or("");
+                let value = o.get("value").and_then(Value::as_str).unwrap_or("");
+                let ok = !source.is_empty()
+                    && source.len() <= 64
+                    && source.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+                    && !source.starts_with('.')
+                    && !item.is_empty()
+                    && item.len() <= 512
+                    && !value.trim().is_empty()
+                    && value.len() <= 4000
+                    && feed_reply(source, item, value).is_ok();
+                if !ok {
+                    self.page(json!({"t": "feed-reply", "source": source, "id": item, "ok": false}));
                 }
             }
             // a queue job's posting: the default browser; web links only (no file:, no app schemes)
