@@ -1133,7 +1133,9 @@ function embedOf(key) {
   // out of the layout: its last look holds (no chrome flip on return); off after OFF_HOLD_MS
   if (i < 0) return { ...(p?.look ?? { t: 'embed', tile: true, zoom: 0, bare: true }), on: hubOn && !xpCovers() && !!p?.outAt && Date.now() - p.outAt < OFF_HOLD_MS };
   const single = max ? i === cur : cells.length === 1 && layout === 'focus';
-  const look = { t: 'embed', tile: true, zoom: 0, bare: !single };
+  // main: the Focus pane that docks the terminal (agent-task design: under 900 px it still takes the drawer)
+  const main = single || (layout === 'focus' && !max && i === 0);
+  const look = { t: 'embed', tile: true, zoom: 0, bare: !single, main };
   if (p) p.look = look;
   return { ...look, on: hubOn && !xpCovers() && (!max || i === cur) };
 }

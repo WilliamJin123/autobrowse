@@ -210,10 +210,10 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 #tcov .btn:hover{background:var(--th2)}
 .tdrag,.tdrag *{cursor:col-resize}
 .tdrag #stage,.tdrag #tbody{pointer-events:none}
-/* Split, Grid, a narrow pane: the strip under the stream; the drawer over the pane */
+/* a strip pane, Grid, a narrow pane: the strip under the stream, the drawer over the pane; a Focus main pane with its dock hidden: the strip brings it back */
 #tstrip{display:none;flex:none;height:46px;align-items:center;gap:12px;padding:0 12px;background:var(--on);border-top:1px solid var(--line);text-align:left;transition:background-color .12s}
 #tstrip:hover{background:color-mix(in srgb,var(--fg) 4%,var(--on))}
-.term.tdrawer #tstrip{display:flex}
+.term.tstrip #tstrip{display:flex}
 #tstrip .tl{flex:none;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600}
 .tdot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
 .tend .tdot{background:var(--mut)}
@@ -284,7 +284,7 @@ const host = (m) => { try { window.webkit.messageHandlers.ipc.postMessage(JSON.s
 const hub = (m) => { if (embed) parent.postMessage({ ab: m }, '*'); };
 let ws = null, view = { w: 0, h: 0 }, fixed = false, tabs = [], shownTab = null, canWindow = false, gone = false, readOnly = false;
 // a pane waits for the hub's first word: tile or not, on screen or not
-let tile = false, onScreen = !embed, placed = !embed, inPane = false, wantUrl = false;
+let tile = false, onScreen = !embed, placed = !embed, inPane = false, mainPane = !embed, wantUrl = false;
 if (embed) document.documentElement.classList.add('embed');
 // the page sits 1:1 in CSS px, top left; a fixed device viewport is centred; a hub tile scales it down to fit
 // a run's fixed viewport scales down too: never cropped
@@ -428,7 +428,7 @@ window.addEventListener('message', (e) => {
   if (m.t === 'embed') {
     const wasTile = tile;
     // a hub pane never resizes its run (William, WA-1535): always a tile, whatever an older hub says
-    tile = true; onScreen = !!m.on; inPane = !!m.bare;
+    tile = true; onScreen = !!m.on; inPane = !!m.bare; mainPane = m.main ?? !inPane;
     document.documentElement.classList.toggle('tile', tile);
     document.documentElement.classList.toggle('bare', inPane);
     termLayout();
@@ -1152,9 +1152,9 @@ window.addEventListener('message', (e) => {
 ov.addEventListener('blur', () => { ovKey = false; });
 
 // --- the Claude terminal (designs/2026-12-01-agent-task.md §The terminal in the hub) --------
-// Focus: a dock on the right; a bare pane or one under 900 px: the strip and a drawer. A pty only while it shows.
+// Focus main pane: a dock on the right; a strip pane, a Grid pane or one under 900 px: the strip and a drawer. A pty only while it shows.
 const termEl = $('term'), xtEl = $('xt');
-const T = { st: null, lines: [], want: true, open: false, drawer: false, ws: null, going: false, x: null, fit: null, lib: null, sent: '', live: false, err: '', ghoT: 0 };
+const T = { st: null, lines: [], want: true, open: false, drawer: false, ws: null, going: false, x: null, fit: null, lib: null, sent: '', live: false, err: '', ghoT: 0, stage: '', t0: 0, dogT: 0 };
 /** where keys go: the page or the terminal; a click picks it, every focus path keeps it */
 let keysTo = 'page';
 const termOn = () => !!T.st && !readOnly && (T.drawer ? T.open : T.want);
@@ -1176,12 +1176,14 @@ function termState(st, lines) {
 }
 function termLayout() {
   const has = !!T.st, root = document.documentElement;
-  T.drawer = inPane || innerWidth < 900;
+  T.drawer = !mainPane || innerWidth < 900;
   if (!T.drawer) T.open = false;
   root.classList.toggle('term', has);
   root.classList.toggle('tdrawer', has && T.drawer);
   root.classList.toggle('tdock', has && !T.drawer && T.want);
   root.classList.toggle('topen', has && T.drawer && T.open);
+  // a bare pane has no nav, so no ⌘J button: the strip is the way back to a hidden dock
+  root.classList.toggle('tstrip', has && (T.drawer || (inPane && !T.want)));
   const ended = has && !!T.st.ended;
   termEl.classList.toggle('tend', ended); $('tstrip').classList.toggle('tend', ended);
   // no session to attach
@@ -1238,38 +1240,65 @@ function termFit() {
   if (!d || !(d.cols > 0) || !(d.rows > 0)) return;
   if (d.cols !== T.x.cols || d.rows !== T.x.rows) T.x.resize(d.cols, d.rows);
   const s = `${d.cols}x${d.rows}`;
-  if (s !== T.sent && T.ws && T.ws.readyState === 1) { T.sent = s; ttx({ t: 'size', c: d.cols, r: d.rows }); }
+  if (s !== T.sent && T.ws && T.ws.readyState === 1) { T.sent = s; ttx({ t: 'size', c: d.cols, r: d.rows }); if (T.stage === 'size') T.stage = 'tmux'; }
+}
+/** each stage a connect can stall in, as the panel names it */
+const STALL = {
+  files: 'its files did not load',
+  socket: 'the socket did not open',
+  size: 'the panel could not measure its size',
+  tmux: 'tmux did not answer',
+  attach: 'tmux attach sent nothing',
+};
+/** a connect that shows nothing by TERM_WAIT_MS names its stage and offers Retry; until then the size is tried again */
+const TERM_WAIT_MS = 10_000;
+function termWatch(on) {
+  clearInterval(T.dogT); T.dogT = 0;
+  if (!on) return;
+  T.t0 = Date.now();
+  T.dogT = setInterval(() => {
+    if (T.live || !termOn()) { termWatch(false); return; }
+    // a panel shown after the socket opened, or one xterm could not measure yet: no ResizeObserver tick follows
+    if (T.stage === 'size') termFit();
+    if (Date.now() - T.t0 < TERM_WAIT_MS) return;
+    const why = STALL[T.stage] || 'no answer';
+    termWatch(false); termDrop(); T.going = false; if (T.stage === 'files') T.lib = null;
+    termCover(`The terminal did not open: ${why}.`, 'fail');
+  }, 250);
 }
 async function termConnect() {
   if (T.ws || T.going || gone) return;
-  T.going = true; T.err = '';
+  T.going = true; T.err = ''; T.stage = 'files'; T.live = false;
   termCover('Connecting', 'wait');
-  try { await termLib(); } catch { T.going = false; termCover('The terminal could not load: its files are missing from this install. Open in Ghostty still works.', 'gone'); return; }
+  termWatch(true);
+  try { await termLib(); } catch { T.going = false; termWatch(false); termCover('The terminal could not load: its files are missing from this install. Open in Ghostty still works.', 'gone'); return; }
+  if (!T.going) return;
   T.going = false;
-  if (T.ws || !termOn() || gone) return;
+  if (T.ws || !termOn() || gone) { termWatch(false); return; }
   if (!T.x) termMake(); else T.x.reset();
-  T.sent = ''; T.live = false;
+  T.sent = ''; T.stage = 'socket';
   const ws = new WebSocket(`ws://${location.host}/term?k=${encodeURIComponent(k)}`);
   T.ws = ws;
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { if (T.ws === ws) termFit(); };
+  ws.onopen = () => { if (T.ws !== ws) return; T.stage = 'size'; termFit(); };
   ws.onmessage = (e) => {
     if (T.ws !== ws) return;
     if (typeof e.data !== 'string') {
       T.x.write(new Uint8Array(e.data));
-      if (!T.live) { T.live = true; termCover(null); if (keysTo === 'term') T.x.focus(); }
+      if (!T.live) { T.live = true; termWatch(false); termCover(null); if (keysTo === 'term') T.x.focus(); }
       return;
     }
-    try { const m = JSON.parse(e.data); if (m.t === 'err') T.err = String(m.why || ''); } catch {}
+    try { const m = JSON.parse(e.data); if (m.t === 'err') T.err = String(m.why || ''); else if (m.t === 'at' && m.s in STALL) T.stage = m.s; } catch {}
   };
   ws.onclose = () => {
     if (T.ws !== ws) return;
     T.ws = null;
+    termWatch(false);
     if (T.err) termCover(`The terminal could not open: ${T.err}`, 'fail');
     else termCover('Claude ended', 'ended');
   };
 }
-function termDrop() { const ws = T.ws; T.ws = null; ws?.close(); }
+function termDrop() { const ws = T.ws; T.ws = null; termWatch(false); ws?.close(); }
 function toggleTerm(on) {
   if (!T.st) return;
   if (T.drawer) T.open = on ?? !T.open; else T.want = on ?? !T.want;

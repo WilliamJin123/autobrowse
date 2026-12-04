@@ -141,10 +141,11 @@ describe("liveTerms", () => {
     const clips: string[] = [];
     const runs: string[][] = [];
     const pty = fakePty();
+    const logs: string[] = [];
     const terms = liveTerms({
       send: (m) => void sent.push(m as never),
       clip: (t) => void clips.push(t),
-      log: () => undefined,
+      log: (l) => void logs.push(l),
       spawn: async () => pty.spawn,
       run: async (bin, args) => {
         runs.push([bin, ...args]);
@@ -153,7 +154,7 @@ describe("liveTerms", () => {
       capture: async () => (o.capture === undefined ? IDLE : o.capture),
       pollMs: 10,
     });
-    return { terms, sent, clips, runs, pty };
+    return { terms, sent, clips, runs, pty, logs };
   }
 
   it("tells viewers the terminal; no tmux path leaves the server", () => {
@@ -197,6 +198,11 @@ describe("liveTerms", () => {
     expect(s.pty.spawned).toEqual([
       ["/bin/tmux", "-u", "attach-session", "-t", "=task-1", "500x30"],
     ]);
+    // the panel hears each stage: a stall on "Connecting" names it
+    expect(k.out.map((d) => JSON.parse(String(d)))).toEqual([
+      { t: "at", s: "tmux" },
+      { t: "at", s: "attach" },
+    ]);
     k.msg({ t: "in", d: "hi" });
     k.msg({ t: "size", c: 80, r: 24 });
     await tick();
@@ -204,6 +210,12 @@ describe("liveTerms", () => {
     expect(s.pty.sizes).toEqual([[80, 24]]);
     s.pty.out("\x1b[1mok");
     expect(k.out.at(-1)).toEqual(Buffer.from("\x1b[1mok"));
+    expect(s.logs).toEqual([
+      "terminal task-1: panel open",
+      "terminal task-1: size 500x30",
+      "terminal task-1: attach started",
+      "terminal task-1: first bytes",
+    ]);
     k.ws.close();
     expect(s.pty.killed()).toBe(true);
     s.terms.close();
@@ -282,7 +294,10 @@ describe("liveTerms", () => {
     terms.accept(k.ws);
     k.msg({ t: "size", c: 80, r: 24 });
     await tick();
-    expect(JSON.parse(String(k.out[0]))).toEqual({ t: "err", why: "node-pty did not load: x" });
+    expect(k.out.map((d) => JSON.parse(String(d)))).toEqual([
+      { t: "at", s: "tmux" },
+      { t: "err", why: "node-pty did not load: x" },
+    ]);
     expect(k.closed()).toBe(4500);
     terms.close();
   });

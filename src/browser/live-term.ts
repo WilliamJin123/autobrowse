@@ -206,6 +206,7 @@ export function liveTerms(d: TermDeps) {
       return;
     }
     socks.add(ws);
+    d.log(`terminal ${t.name}: panel open`);
     let pty: Pty | null = null;
     let starting = false;
     let gone = false;
@@ -220,16 +221,22 @@ export function liveTerms(d: TermDeps) {
     const json = (m: object) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
     };
+    /** One line per stage: a panel stuck on "Connecting" names where in the log. */
+    const say = (what: string) => d.log(`terminal ${t.name}: ${what}`);
     const start = async (cols: number, rows: number) => {
+      say(`size ${cols}x${rows}`);
+      json({ t: "at", s: "tmux" });
       const spawn = await spawnPty();
       // a gone session: attach would print tmux's error on the panel
       const missing = await tmuxRun(t.tmux, ["has-session", "-t", `=${t.name}`]);
       if (gone) return;
       if (missing) {
+        say(`no session: ${missing}`);
         ws.close(4000, "ended");
         return;
       }
       if (typeof spawn === "string") {
+        say(spawn);
         json({ t: "err", why: spawn });
         ws.close(4500, "no pty");
         return;
@@ -243,13 +250,21 @@ export function liveTerms(d: TermDeps) {
           env: ptyEnv(process.env),
         });
       } catch (err) {
+        say(`attach failed: ${err instanceof Error ? err.message : String(err)}`);
         json({ t: "err", why: `tmux attach: ${err instanceof Error ? err.message : String(err)}` });
         ws.close(4500, "no pty");
         return;
       }
       const p = pty;
+      say("attach started");
+      json({ t: "at", s: "attach" });
+      let first = true;
       p.onData((s) => {
         if (ws.readyState !== ws.OPEN) return;
+        if (first) {
+          first = false;
+          say("first bytes");
+        }
         ws.send(Buffer.from(s, "utf8"));
         if (ws.bufferedAmount <= BACKLOG) return;
         p.pause();
@@ -260,7 +275,8 @@ export function liveTerms(d: TermDeps) {
           }
         }, 50);
       });
-      p.onExit(() => {
+      p.onExit((e) => {
+        say(`attach exited ${e.exitCode}`);
         pty = null;
         if (!gone) ws.close(4000, "ended");
       });

@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { createServer, request, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
+import { type Browser, type BrowserContext, chromium, type Page, webkit } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { takeShot } from "../src/browser/capture.js";
@@ -1236,6 +1236,143 @@ describe("live view session", () => {
         await v.until(() => v.msgs.find((m) => m.t === "term" && m.term === null));
         v.ws.close();
       } finally {
+        t.end();
+      }
+    },
+  );
+
+  it.runIf(existsSync(TMUX))(
+    "the viewer's panel attaches: the dock at 1280, the drawer under 900, in a hub pane; a stall names its stage (12-03)",
+    async () => {
+      const t = tmuxFixture();
+      // WebKit: the app's hub is a WKWebView
+      const wk = await webkit.launch();
+      const shell = await wk.newContext({ viewport: { width: 1280, height: 800 } });
+      try {
+        t.run("new-session", "-d", "-s", "t1", "-x", "80", "-y", "24", "cat");
+        t.run("send-keys", "-t", "=t1:", "hello panel", "Enter");
+        const lv = await start();
+        lv.terminal({ tmux: t.bin, name: "t1" });
+        const v = await shell.newPage();
+        await v.goto(`http://127.0.0.1:${lv.port}/?k=${lv.token}`);
+        app.emit({ t: "visible", on: true });
+        const screen = () =>
+          v.evaluate(() => document.querySelector("#xt .xterm-rows")?.textContent ?? "");
+        const look = () =>
+          v.evaluate(() => {
+            const c = document.documentElement.classList;
+            return {
+              dock: c.contains("tdock"),
+              drawer: c.contains("tdrawer"),
+              cover: document.getElementById("tcov")?.className,
+            };
+          });
+        await expect.poll(look).toMatchObject({ dock: true, drawer: false });
+        await expect.poll(screen, { timeout: 8_000 }).toContain("hello panel");
+        expect((await look()).cover).toContain("hide");
+        await until(() => t.query("#{session_attached}") === "1");
+        // under 900: the drawer; the pty closes until the strip opens it
+        await v.setViewportSize({ width: 800, height: 700 });
+        await until(() => t.query("#{session_attached}") === "0");
+        await expect.poll(look).toMatchObject({ dock: false, drawer: true });
+        await v.click("#tstrip");
+        await until(() => t.query("#{session_attached}") === "1");
+        await expect.poll(screen, { timeout: 8_000 }).toContain("hello panel");
+        await v.close();
+        // in a hub pane: a strip pane takes the drawer, the Focus main pane docks
+        const hub = await shell.newPage();
+        await hub.setViewportSize({ width: 1600, height: 900 });
+        await hub.setContent(
+          `<body style=margin:0><iframe id=f style='border:0;width:1200px;height:800px' src='http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1'></iframe>`,
+        );
+        const f = await (await hub.waitForSelector("#f")).contentFrame();
+        if (!f) throw new Error("no frame");
+        const tell = (m: object) =>
+          hub.evaluate(
+            (m) =>
+              (document.getElementById("f") as HTMLIFrameElement).contentWindow?.postMessage(
+                { hub: m },
+                "*",
+              ),
+            m,
+          );
+        const fLook = () =>
+          f.evaluate(() => {
+            const c = document.documentElement.classList;
+            return {
+              dock: c.contains("tdock"),
+              drawer: c.contains("tdrawer"),
+              strip: c.contains("tstrip"),
+            };
+          });
+        const fScreen = () =>
+          f.evaluate(() => document.querySelector("#xt .xterm-rows")?.textContent ?? "");
+        await f.waitForLoadState();
+        // the panel opens while its pane is hidden (a hub pane before it lands): it must still attach once shown
+        await hub.evaluate(() => {
+          (document.getElementById("f") as HTMLElement).style.display = "none";
+        });
+        await tell({ t: "embed", tile: true, zoom: 0, bare: true, main: true, on: true });
+        await f.waitForFunction(() => document.querySelector("#xt .xterm"));
+        await new Promise((r) => setTimeout(r, 300));
+        await hub.evaluate(() => {
+          (document.getElementById("f") as HTMLElement).style.display = "";
+        });
+        await expect.poll(fScreen, { timeout: 8_000 }).toContain("hello panel");
+        await tell({ t: "embed", tile: true, zoom: 0, bare: true, main: false, on: true });
+        await expect.poll(fLook).toMatchObject({ dock: false, drawer: true });
+        await f.click("#tstrip");
+        await until(() => t.query("#{session_attached}") === "1");
+        await expect.poll(fScreen, { timeout: 8_000 }).toContain("hello panel");
+        await tell({ t: "embed", tile: true, zoom: 0, bare: true, main: true, on: true });
+        await expect.poll(fLook).toMatchObject({ dock: true, drawer: false });
+        await until(() => t.query("#{session_attached}") === "1");
+        await expect.poll(fScreen, { timeout: 8_000 }).toContain("hello panel");
+        // a hidden dock on a bare pane: no nav button, so the strip brings it back
+        await f.click("#thide");
+        await expect.poll(fLook).toMatchObject({ dock: false, drawer: false, strip: true });
+        await until(() => t.query("#{session_attached}") === "0");
+        await f.click("#tstrip");
+        await expect.poll(fLook).toMatchObject({ dock: true, strip: false });
+        await until(() => t.query("#{session_attached}") === "1");
+        await hub.close();
+        // a panel that never gets a size: after 10 s it names the stage and offers Retry
+        const timed = await wk.newContext({ viewport: { width: 1600, height: 900 } });
+        try {
+          await timed.clock.install();
+          const h2 = await timed.newPage();
+          await h2.setContent(
+            `<body style=margin:0><iframe id=f style='border:0;width:1200px;height:800px' src='http://127.0.0.1:${lv.port}/?k=${lv.token}&embed=1'></iframe>`,
+          );
+          const f2 = await (await h2.waitForSelector("#f")).contentFrame();
+          if (!f2) throw new Error("no frame");
+          await f2.waitForLoadState();
+          // the terminal's box has no size: xterm cannot measure
+          const noBox = await f2.addStyleTag({ content: "#xt{display:none!important}" });
+          await h2.evaluate(
+            (m) =>
+              (document.getElementById("f") as HTMLIFrameElement).contentWindow?.postMessage(
+                { hub: m },
+                "*",
+              ),
+            { t: "embed", tile: true, zoom: 0, bare: true, main: true, on: true },
+          );
+          await f2.waitForFunction(() => document.querySelector("#xt .xterm"), null, {
+            polling: 100,
+          });
+          await new Promise((r) => setTimeout(r, 500));
+          await timed.clock.fastForward(11_000);
+          await expect.poll(() => f2.textContent("#tct")).toContain("could not measure its size");
+          expect(await f2.isHidden("#tretry")).toBe(false);
+          await noBox.evaluate((el) => el.remove());
+          await f2.click("#tretry");
+          await until(() => t.query("#{session_attached}") === "1");
+        } finally {
+          await timed.close();
+        }
+      } finally {
+        await shell.close();
+        await wk.close();
         t.end();
       }
     },

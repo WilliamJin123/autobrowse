@@ -403,6 +403,18 @@ describe("hub page: Focus main and strip (WA-1535)", () => {
       await expect
         .poll(look)
         .toEqual({ main: ["a.test"], strip: ["b.test", "c.test"], below: true });
+      // which pane docks the terminal (`main` to its viewer): Focus main only; Grid none; max the one shown
+      const docks = () =>
+        page.evaluate(
+          "cells.filter((k) => embedOf(k).main).map((k) => rows.get(idOf(k)).site)",
+        ) as Promise<string[]>;
+      expect(await docks()).toEqual(["a.test"]);
+      await page.evaluate("setLayout('grid')");
+      expect(await docks()).toEqual([]);
+      await page.evaluate("toggleMax()");
+      expect((await docks()).length).toBe(1);
+      await page.evaluate("toggleMax(); setLayout('focus')");
+      expect(await docks()).toEqual(["a.test"]);
       // a row click: that run is main; the old main joins the strip
       await row("c").click();
       await expect.poll(look).toMatchObject({ main: ["c.test"] });
