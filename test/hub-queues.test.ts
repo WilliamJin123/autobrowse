@@ -188,9 +188,13 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
-  it("the sidebar menu sets the queue's pause and memory cap from the host feed", async () => {
+  it("the host line: Resume, and its menu sets the pause and memory cap; the sidebar menu has neither", async () => {
     const page = await open({ host: host({ pause: "soft", memMb: 2048, usedMb: 1200 }) });
+    expect(await text(page, ".hl[data-f=host] .hb")).toEqual(["Resume"]);
     await page.evaluate(() => document.getElementById("menu")?.showPopover());
+    expect(await page.$$('#menu [data-a^="q:"], #menu .memcap')).toHaveLength(0);
+    await page.evaluate(() => document.getElementById("menu")?.hidePopover());
+    await page.click(".hl[data-f=host] .hm");
     const checked = await page.$$eval('#menu [aria-checked="true"]', (els) =>
       els.map((e) => (e as HTMLElement).dataset.a),
     );
@@ -199,7 +203,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await page.inputValue("#menu .memcap input")).toBe("2048");
     expect(await text(page, "#menu .memcap output")).toEqual(["2 GB"]);
     await page.click('#menu button[data-a="q:hard"]');
-    await page.evaluate(() => document.getElementById("menu")?.showPopover());
+    await page.click(".hl[data-f=host] .hm");
     // 0.5 GB steps; the label follows the drag, the pick is sent on release; past 12 GB = no cap
     const slide = (v: string) =>
       page.$eval(
@@ -216,30 +220,31 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await text(page, "#menu .memcap output")).toEqual(["4.5 GB"]);
     await slide("12800");
     expect(await text(page, "#menu .memcap output")).toEqual(["No cap"]);
+    await page.keyboard.press("Escape");
+    await page.click(".hl[data-f=host] .hb");
+    expect(await text(page, ".hl[data-f=host] .hb")).toEqual(["Pause"]);
     const ctl = (await sent(page)).filter((m) => m.t === "host-ctl");
     expect(ctl).toEqual([
       { t: "host-ctl", pause: "hard", memMb: 2048 },
       { t: "host-ctl", pause: "hard", memMb: 4608 },
       { t: "host-ctl", pause: "hard", memMb: null },
+      { t: "host-ctl", pause: null, memMb: null },
     ]);
     await page.close();
   });
 
-  it("Show empty queues (menu or ⌘⇧.) lists zero counts by name; off by default", async () => {
+  it("Show empty queues (menu or ⌘⇧.): a feed with no items leaves the sidebar; off by default", async () => {
     const page = await open({
-      mail: mail({
-        status: { state: "attention", why: "2 need you", needHeaded: 0, needYou: 2, rejection: 1 },
-        labels: { needHeaded: "with reviewer", needYou: "need you", rejection: "rejections held" },
-      }),
+      careers: careers({ topic: "careers" }),
+      rev: careers({ topic: "careers", label: "Careers with reviewer", items: [], status: {} }),
     });
-    await page.click(feedRow("mail"));
-    expect(await text(page, "#xp .qsum span")).toEqual([]);
+    expect(await feedKeys(page)).toEqual(["careers"]);
     await page.keyboard.press("Meta+Shift+Period");
-    expect(await text(page, "#xp .qsum span")).toEqual(["0With reviewer"]);
+    expect(await feedKeys(page)).toEqual(["careers", "rev"]);
     await page.evaluate(() => document.getElementById("menu")?.showPopover());
     expect(await page.getAttribute('#menu button[data-a="empty"]', "aria-checked")).toBe("true");
     await page.click('#menu button[data-a="empty"]');
-    expect(await text(page, "#xp .qsum span")).toEqual([]);
+    expect(await feedKeys(page)).toEqual(["careers"]);
     expect(await page.evaluate(() => localStorage.getItem("hub.empty"))).toBe("0");
     await page.close();
   });
@@ -262,7 +267,6 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await explore(page, "careers");
     expect(await text(page, "#xp .qy")).toEqual(["feed v2: update autobrowse"]);
     expect(await page.$$("#xp .qr")).toHaveLength(0);
-    expect(await text(page, "#xp .qsum")).toEqual([]);
     await pick(page, "bad");
     expect(await text(page, "#xp .qy")).toEqual(["Unreadable feed file (not JSON)"]);
     await page.close();
@@ -288,7 +292,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
-  it("a folder folds on its own and stays folded; folded, it counts the feeds that need you", async () => {
+  it("a folder folds on its own and stays folded; folded, a dot says a feed inside needs you", async () => {
     const page = await open({ careers: careers({ topic: "careers" }), mail: mail() });
     const hd = ".qd[data-t=careers] .qfh";
     await page.click(hd);
@@ -300,14 +304,13 @@ describe("hub page: Queues tree (WA-1548)", () => {
       true,
     );
     expect(await page.evaluate(() => localStorage.getItem("hub.qtree"))).toBe('{"careers":true}');
-    expect(await text(page, `${hd} .cap`)).toEqual(["1"]);
+    const dot = () => page.$eval(`${hd} .qdot`, (e) => e.classList.contains("on"));
+    expect(await dot()).toBe(true);
     await page.click(hd);
     expect(await page.$eval(".qd[data-t=careers] .qbw", (e) => e.classList.contains("shut"))).toBe(
       false,
     );
-    // the count fades out
-    await page.clock.runFor(500);
-    expect(await text(page, `${hd} .cap`)).toEqual([""]);
+    expect(await dot()).toBe(false);
     await page.close();
   });
 
@@ -402,7 +405,7 @@ describe("hub page: explorer (WA-1548)", () => {
       await page.$$eval("#xp .qsec[data-g=next] .qr", (els) =>
         els.map((e) => getComputedStyle(e, "::before").content),
       ),
-    ).toEqual(['"1."', '"2."', '"3."', '"4."', '"5."']);
+    ).toEqual(['"1"', '"2"', '"3"', '"4"', '"5"']);
     expect(await keysIn(page, "#xp .qsec[data-g=later] .qr")).toEqual(["gh:1", "gh:7", "gh:8"]);
     expect(
       await page.$$eval("#xp .qsec[data-g=later] .qr", (els) =>
@@ -411,7 +414,6 @@ describe("hub page: explorer (WA-1548)", () => {
     ).toEqual(["6", "7", "8"]);
     expect(await page.$$("#xp .qsec[data-g=run] .qr[data-n]")).toHaveLength(0);
     // totals: number, then word; zero drops
-    expect(await text(page, "#xp .qsum span")).toEqual(["12Gated", "4Held"]);
     // the run ends: its job is first in line again
     await send(page, {
       t: "row",
@@ -510,6 +512,7 @@ describe("hub page: explorer (WA-1548)", () => {
 
   it("an empty queue says so; no filter", async () => {
     const page = await open({ careers: careers({ items: [], status: {} }) });
+    await page.keyboard.press("Meta+Shift+Period");
     expect(await text(page, `${feedRow("careers")} .cap`)).toEqual([""]);
     await explore(page, "careers");
     expect(await text(page, "#xp .none")).toEqual(["The queue is empty"]);
@@ -544,7 +547,6 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await text(page, `${sh} .qch`)).toEqual(["All 3", "Need you 2", "Rejections held 1"]);
     expect(await text(page, `${sh} .qch[aria-pressed=true]`)).toEqual(["All 3"]);
     // a count with no items stays a total
-    expect(await text(page, `${sh} .qsum`)).toEqual(["4Assessment"]);
     const heads = () => text(page, `${sh} .qsec:not([hidden]) .qsh span:first-child`);
     expect(await heads()).toEqual(["Need you", "Rejections held"]);
     expect(await text(page, `${sh} .qsec:not([hidden]) .qt`)).toEqual([
@@ -552,7 +554,11 @@ describe("hub page: explorer (WA-1548)", () => {
       "Ramp",
       "Jump Trading",
     ]);
+    // one line in the table; the whole step in its tooltip
     expect(await page.$eval(`${sh} .qr .qd`, (e) => (e as HTMLElement).innerText)).toBe(
+      "Take the OA by Dec 9 · CodeSignal link in the mail",
+    );
+    expect(await page.getAttribute(`${sh} .qr .qd`, "title")).toBe(
       "Take the OA by Dec 9\nCodeSignal link in the mail",
     );
     // kinds are not a line: no place numbers
