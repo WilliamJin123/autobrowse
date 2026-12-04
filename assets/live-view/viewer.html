@@ -9,7 +9,7 @@
 // LIVE_VIEW_THEME=system: follow the Mac's look as it changes
 {
   const r = document.documentElement, q = matchMedia('(prefers-color-scheme: dark)');
-  if (r.dataset.theme === 'system') { const set = () => { r.dataset.look = q.matches ? 'dark' : 'light'; }; set(); q.addEventListener('change', set); }
+  if (r.dataset.theme === 'system') { const set = () => { if (r.dataset.theme === 'system') r.dataset.look = q.matches ? 'dark' : 'light'; }; set(); q.addEventListener('change', set); }
 }
 </script>
 <style>
@@ -429,6 +429,8 @@ window.addEventListener('message', (e) => {
     const wasTile = tile;
     // a hub pane never resizes its run (William, WA-1535): always a tile, whatever an older hub says
     tile = true; onScreen = !!m.on; inPane = !!m.bare; mainPane = m.main ?? !inPane;
+    // the hub's look wins over the viewer's own
+    if (m.theme) { document.documentElement.dataset.theme = m.theme; delete document.documentElement.dataset.look; }
     document.documentElement.classList.toggle('tile', tile);
     document.documentElement.classList.toggle('bare', inPane);
     termLayout();

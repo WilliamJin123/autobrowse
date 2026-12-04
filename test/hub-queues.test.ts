@@ -188,26 +188,38 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
-  it("the host line: Resume, and its menu sets the pause and memory cap; the sidebar menu has neither", async () => {
-    const page = await open({ host: host({ pause: "soft", memMb: 2048, usedMb: 1200 }) });
+  it("the host line: Resume, and its panel sets the pause and memory cap; the sidebar menu has neither", async () => {
+    const page = await open({
+      host: host({ pause: "soft", memMb: 2048, usedMb: 1200, load: 23, loadLimit: 20 }),
+    });
     expect(await text(page, ".hl[data-f=host] .hb")).toEqual(["Resume"]);
     await page.evaluate(() => document.getElementById("menu")?.showPopover());
-    expect(await page.$$('#menu [data-a^="q:"], #menu .memcap')).toHaveLength(0);
+    expect(await page.$$('#menu [data-a^="q:"], #menu .hpn')).toHaveLength(0);
+    expect(await text(page, "#menu .mh")).toContain("Appearance");
     await page.evaluate(() => document.getElementById("menu")?.hidePopover());
     await page.click(".hl[data-f=host] .hm");
-    const checked = await page.$$eval('#menu [aria-checked="true"]', (els) =>
-      els.map((e) => (e as HTMLElement).dataset.a),
-    );
-    expect(checked).toEqual(expect.arrayContaining(["q:soft"]));
-    expect(await text(page, "#menu .mh")).toContain("Queue memory cap, 1.2 GB used");
-    expect(await page.inputValue("#menu .memcap input")).toBe("2048");
-    expect(await text(page, "#menu .memcap output")).toEqual(["2 GB"]);
+    const checked = () =>
+      page.$$eval('#menu .seg3 [aria-checked="true"]', (els) =>
+        els.map((e) => (e as HTMLElement).dataset.a),
+      );
+    expect(await checked()).toEqual(["q:soft"]);
+    expect(await text(page, "#menu .ld .mv")).toEqual(["23 of 20, over limit"]);
+    expect(await text(page, "#menu .mc .rs")).toEqual(["1.2 GB in use"]);
+    expect(await page.inputValue("#menu .mc input")).toBe("2048");
+    expect(await text(page, "#menu .mc output")).toEqual(["2 GB"]);
+    // a pick keeps the panel open; the thumb and the hint follow at once
     await page.click('#menu button[data-a="q:hard"]');
-    await page.click(".hl[data-f=host] .hm");
-    // 0.5 GB steps; the label follows the drag, the pick is sent on release; past 12 GB = no cap
+    expect(
+      await page.evaluate(() => document.getElementById("menu")?.matches(":popover-open")),
+    ).toBe(true);
+    expect(await checked()).toEqual(["q:hard"]);
+    expect(await text(page, "#menu .hint")).toEqual([
+      "Runs stop now. Their jobs go back to the queue.",
+    ]);
+    // the label names the 0.5 GB step while dragging; the release sends it; past 12 GB = no cap
     const slide = (v: string) =>
       page.$eval(
-        "#menu .memcap input",
+        "#menu .mc input",
         (el, v) => {
           const i = el as HTMLInputElement;
           i.value = v;
@@ -217,9 +229,9 @@ describe("hub page: Queues tree (WA-1548)", () => {
         v,
       );
     await slide("4608");
-    expect(await text(page, "#menu .memcap output")).toEqual(["4.5 GB"]);
+    expect(await text(page, "#menu .mc output")).toEqual(["4.5 GB"]);
     await slide("12800");
-    expect(await text(page, "#menu .memcap output")).toEqual(["No cap"]);
+    expect(await text(page, "#menu .mc output")).toEqual(["No cap"]);
     await page.keyboard.press("Escape");
     await page.click(".hl[data-f=host] .hb");
     expect(await text(page, ".hl[data-f=host] .hb")).toEqual(["Pause"]);
@@ -230,6 +242,16 @@ describe("hub page: Queues tree (WA-1548)", () => {
       { t: "host-ctl", pause: "hard", memMb: null },
       { t: "host-ctl", pause: null, memMb: null },
     ]);
+    await page.close();
+  });
+
+  it("Appearance: Light sets the look, keeps it, and sends it to the panes", async () => {
+    const page = await open({});
+    expect(await page.getAttribute("html", "data-theme")).toBe("dark");
+    await page.evaluate(() => document.getElementById("menu")?.showPopover());
+    await page.click('#menu button[data-a="theme:light"]');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+    expect(await page.evaluate(() => localStorage.getItem("hub.theme"))).toBe("light");
     await page.close();
   });
 
@@ -491,19 +513,19 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("a job with a link opens it; a job without one is not a button", async () => {
+  it("a click opens a row in place; only its ↗ or Open opens the link, and a bad link gets neither", async () => {
     const list = items(2);
     list[0] = { ...list[0], url: "https://boards.greenhouse.io/x/jobs/1" } as never;
     list[1] = { ...list[1], url: "javascript:alert(1)" } as never;
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
-    expect(
-      await page.$$eval("#xp .qsec[data-g=next] .qr", (els) =>
-        els.map((e) => e.classList.contains("go")),
-      ),
-    ).toEqual([true, false]);
-    await page.click("#xp .qr[data-k='gh:0']");
-    await page.click("#xp .qr[data-k='gh:1']");
+    expect(await page.$$("#xp .qr[data-k='gh:0'] .qo")).toHaveLength(2);
+    expect(await page.$$("#xp .qr[data-k='gh:1'] .qo")).toHaveLength(0);
+    await page.click("#xp .qr[data-k='gh:0'] .qt");
+    expect(await page.getAttribute("#xp .qr[data-k='gh:0']", "aria-expanded")).toBe("true");
+    expect((await sent(page)).filter((m) => m.t === "open-url")).toEqual([]);
+    await page.click("#xp .qr[data-k='gh:0'] .qob");
+    await page.click("#xp .qr[data-k='gh:1'] .qt");
     expect((await sent(page)).filter((m) => m.t === "open-url")).toEqual([
       { t: "open-url", url: "https://boards.greenhouse.io/x/jobs/1" },
     ]);
@@ -695,9 +717,9 @@ describe("hub page: explorer (WA-1548)", () => {
     // 07:00 Dec 2 in LA: "2026-12-04" read as UTC would be Dec 3 there
     const page = await open({ careers: careers({ items: list }) }, [], "America/Los_Angeles");
     await explore(page, "careers");
-    const due = (k: string) => text(page, `#xp .qr[data-k="${k}"] .due`);
+    const due = (k: string) => text(page, `#xp .qr[data-k="${k}"] .qx .due`);
     const soon = (k: string) =>
-      page.$eval(`#xp .qr[data-k="${k}"] .due`, (e) => e.classList.contains("soon"));
+      page.$eval(`#xp .qr[data-k="${k}"] .qx .due`, (e) => e.classList.contains("soon"));
     expect(await due("gh:0")).toEqual(["Due Fri, Dec 4"]);
     expect(await soon("gh:0")).toBe(true);
     expect(await due("gh:1")).toEqual(["Overdue Dec 1"]);
@@ -706,7 +728,11 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await soon("gh:2")).toBe(false);
     expect(await due("gh:3")).toEqual([]);
     expect(await due("gh:4")).toEqual([]);
-    expect(await text(page, '#xp .qr[data-k="gh:0"] .tg')).toEqual(["Greenhouse", "Tier A", "x"]);
+    expect(await text(page, '#xp .qr[data-k="gh:0"] .qx .tg')).toEqual([
+      "Greenhouse",
+      "Tier A",
+      "x",
+    ]);
     expect(await text(page, '#xp .qr[data-k="gh:1"] .tg')).toEqual([]);
     await page.close();
   });
