@@ -64,7 +64,12 @@ describe("the web route", () => {
   };
 
   it("comes before the forward: every mail lands in the mailbox, a forward drops some", () => {
-    expect(inboxRoute("W3@Uni.example", o)).toEqual({ read: "web:outlook@uw", to: null });
+    expect(inboxRoute("W3@Uni.example", o)).toEqual({
+      read: "web:outlook@uw",
+      to: null,
+      // the forward answers a poll the mailbox cannot
+      or: { read: "dump@gmail.com", to: "w3@uni.example" },
+    });
     expect(inboxRoute("w3@uni.example", { ...o, web: new Map() })).toEqual({
       read: "dump@gmail.com",
       to: "w3@uni.example",
@@ -101,5 +106,28 @@ describe("the web route", () => {
     expect(await source.get({ ...req, prefer: ["dell"] }, cred)).toBe("235177");
     expect(await source.get({ ...req, prefer: ["hudson"] }, cred)).toBe("Xb7kQ2mZ");
     expect(asked).toEqual(["web:outlook@uw", "web:outlook@uw"]);
+  });
+
+  it("a mailbox read that fails (busy, signed out) falls to the forward for that poll", async () => {
+    const asked: string[] = [];
+    const reader = {
+      recent: async (inbox: string): Promise<Message[]> => {
+        asked.push(inbox);
+        if (inbox.startsWith("web:")) throw new Error("profile microsoft@uw is open in pid 1");
+        return [
+          {
+            from: "Dell <d@dell.com>",
+            subject: "Confirm your identity",
+            text: "pass code : 235177",
+            at: new Date("2026-12-04T22:38:53Z"),
+          },
+        ];
+      },
+    };
+    const source = messageSource({ kind: "email", reader, route: (a) => inboxRoute(a, o) });
+    const cred = { username: "w3@uni.example", password: "-", recoveryCodes: [], passkeys: [] };
+    const req = { site: "mail", kind: "email" as const, since: new Date("2026-12-04T22:00:00Z") };
+    expect(await source.get(req, cred)).toBe("235177");
+    expect(asked).toEqual(["web:outlook@uw", "dump@gmail.com"]);
   });
 });

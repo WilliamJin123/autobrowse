@@ -460,6 +460,61 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
+  it("Board: a column per section, Held by reason; a reason or a card opens List; kept per feed", async () => {
+    const list = items(9);
+    for (const [i, why] of [[1, "Waiting for approval"], [2, "Waiting for approval"], [3, "No flow"]] as const)
+      list[i] = { ...list[i], state: "held", hold: { why, until: null } } as never;
+    const page = await open({ careers: careers({ items: list }) }, [
+      row("s1", { job: { name: "CareersApply", ref: "gh:0" } }),
+    ]);
+    await explore(page, "careers");
+    const board = () => page.$eval("#xp", (e) => e.classList.contains("board"));
+    const checked = () => page.getAttribute("#xp .xpv [aria-checked=true]", "data-v");
+    expect(await page.$eval("#xp .xpv", (e) => (e as HTMLElement).hidden)).toBe(false);
+    expect(await checked()).toBe("list");
+    await page.click("#xp .xpv [data-v=board]");
+    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
+    expect(await checked()).toBe("board");
+    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.careers"))).toBe("board");
+    // no detail on Board
+    expect(await page.$eval("#xp .xd", (e) => (e as HTMLElement).hidden)).toBe(true);
+    expect(await keysIn(page, "#xp .qsec[data-g=run] .qr")).toEqual(["gh:0"]);
+    // Held: one block per reason, most first; no job rows
+    expect(await page.$$("#xp .qsec[data-g=held] .qr")).toHaveLength(0);
+    expect(await text(page, "#xp .qag b")).toEqual(["2", "1"]);
+    expect(await text(page, "#xp .qag .w")).toEqual(["Waiting for approval", "No flow"]);
+    // a reason: List, filtered to it, Held on
+    await page.click('#xp .qag button[data-why="No flow"]');
+    await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("board"));
+    expect(await page.inputValue("#qfilter")).toBe("No flow");
+    expect(await page.getAttribute("#xp .qch[aria-pressed=true]", "data-g")).toBe("held");
+    expect(await keysIn(page, "#xp .qsec:not([hidden]) .qr")).toEqual(["gh:3"]);
+    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.careers"))).toBe(null);
+    // a card: List with it picked
+    await page.click("#xp .xpv [data-v=board]");
+    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
+    await page.fill("#qfilter", "");
+    await page.click('#xp .qsec[data-g=line] .qr[data-k="gh:5"]');
+    await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("board"));
+    expect(await page.getAttribute("#xp .qr[aria-current=true]", "data-k")).toBe("gh:5");
+    // kept per feed: Board again, close, open
+    await page.click("#xp .xpv [data-v=board]");
+    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
+    await page.keyboard.press("Escape");
+    await explore(page, "careers");
+    expect(await board()).toBe(true);
+    await page.close();
+  });
+
+  it("Board needs 2+ sections: one section has no switch and shows List", async () => {
+    const page = await open({ careers: careers({ items: items(3) }) });
+    await page.evaluate(() => localStorage.setItem("hub.xpv.careers", "board"));
+    await explore(page, "careers");
+    expect(await page.$eval("#xp .xpv", (e) => (e as HTMLElement).hidden)).toBe(true);
+    expect(await page.$eval("#xp", (e) => e.classList.contains("board"))).toBe(false);
+    await page.close();
+  });
+
   it("every job, its hold and countdown, a filter that keeps places, Esc back to the row", async () => {
     const list = items(724);
     list[0] = {

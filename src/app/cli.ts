@@ -1122,7 +1122,14 @@ registerAccountsCommands(program, () => ({
     const stop = setTimeout(() => ask.abort(), o.timeoutMs);
     try {
       return await codesFor(settings, gmailFor(settings)).get(
-        { site: "mail", kind: "email", since: o.since, prefer: o.prefer, signal: ask.signal },
+        {
+          site: "mail",
+          kind: "email",
+          since: o.since,
+          prefer: o.prefer,
+          signal: ask.signal,
+          ...(o.match ? { hint: o.match } : {}),
+        },
         { username: address, password: "-", codesInbox: address, recoveryCodes: [], passkeys: [] },
       );
     } finally {

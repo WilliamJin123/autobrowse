@@ -1,5 +1,5 @@
 /** Signing in: walks and their secrets, watchers, the paired phone, one-time codes, logins, Linq, the runner's pace. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Logger } from "pino";
 import { z } from "zod";
@@ -248,10 +248,18 @@ export function webInboxes(accountsFile: string | undefined): Map<string, string
   return out;
 }
 
+/** The web list a read last saw, shared by every process: a caller the profile turns away reads it. */
+export const WEB_LIST_FRESH_MS = 20_000;
+interface WebList {
+  at: number;
+  messages: Array<Omit<Message, "at"> & { at: string }>;
+}
+
 /**
  * Reads a `web:<login>` route in that login's signed-in mailbox (`outlookInbox`); every other
- * inbox through Gmail. One runner per process: the profile's browser stays parked between polls,
- * and asks in the same 2 s share one read.
+ * inbox through Gmail. One runner per process: the profile's browser stays parked between polls.
+ * Each read writes the list to `web-inbox/<login>.json`; a process the profile turns away (another
+ * holds it) reads that file while it is under 20 s old, else throws so the route's forward answers.
  */
 export function routedMailReader(
   settings: Settings,
@@ -259,31 +267,55 @@ export function routedMailReader(
   http = httpClient(),
 ): MessageReader {
   let runner: Promise<FlowRunner> | null = null;
-  const fresh = new Map<string, { at: number; read: Promise<Message[]> }>();
-  const web = async (login: string, since: Date): Promise<Message[]> => {
-    const [{ flowRunner }, { browserFor, captchaFor }, { outlookInbox }] = await Promise.all([
-      import("../browser/flow.js"),
-      import("./services-browser.js"),
-      import("../browser/flows/outlook-inbox.js"),
-    ]);
+  const dir = join(dirname(expandHome(settings.credentialsFile)), "web-inbox");
+  const fileOf = (login: string) => join(dir, `${login.replace(/[^\w@.-]/g, "_")}.json`);
+  const after = (rows: Message[], since: Date) => rows.filter((m) => m.at >= since);
+  const fromFile = (login: string): Message[] | null => {
+    try {
+      const got = JSON.parse(readFileSync(fileOf(login), "utf8")) as WebList;
+      if (Date.now() - got.at > WEB_LIST_FRESH_MS) return null;
+      return got.messages.map((m) => ({ ...m, at: new Date(m.at) }));
+    } catch {
+      return null;
+    }
+  };
+  const web = async (login: string): Promise<Message[]> => {
+    const [{ flowRunner }, { browserFor, captchaFor }, { outlookInbox }, { profileBusyOf }] =
+      await Promise.all([
+        import("../browser/flow.js"),
+        import("./services-browser.js"),
+        import("../browser/flows/outlook-inbox.js"),
+        import("../browser/browsers.js"),
+      ]);
     runner ??= browserFor(settings, login).then((opts) =>
       flowRunner(opts, { login: loginFor(settings, gmail, http), captcha: captchaFor(settings) }),
     );
-    const r = await runner;
-    const out = await r.run({ ...outlookInbox, site: login }, { since: since.toISOString() });
-    return out.messages;
+    try {
+      const { messages } = await (await runner).run({ ...outlookInbox, site: login }, { login });
+      const rows = messages.map(({ from, subject, text, at }) => ({ from, subject, text, at }));
+      mkdirSync(dir, { recursive: true });
+      const tmp = `${fileOf(login)}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify({ at: Date.now(), messages: rows }), { mode: 0o600 });
+      renameSync(tmp, fileOf(login));
+      return rows;
+    } catch (err) {
+      const seen = profileBusyOf(err) ? fromFile(login) : null;
+      if (seen) return seen;
+      throw err;
+    }
   };
+  let last: { login: string; at: number; read: Promise<Message[]> } | null = null;
   return {
     async recent(inbox, since, o) {
       const login = webLogin(inbox);
       if (!login) return gmail.recent(inbox, since, o);
-      const key = `${login}\n${since.toISOString()}`;
-      const hit = fresh.get(key);
-      if (hit && Date.now() - hit.at < 2_000) return hit.read;
-      const read = web(login, since);
-      fresh.set(key, { at: Date.now(), read });
-      read.catch(() => fresh.delete(key));
-      return read;
+      // asks in the same 2 s share one read
+      if (!last || last.login !== login || Date.now() - last.at > 2_000) {
+        const read = web(login);
+        last = { login, at: Date.now(), read };
+        read.catch(() => undefined);
+      }
+      return after(await last.read, since);
     },
   };
 }

@@ -15,6 +15,8 @@ export const OUTLOOK_MAIL = "https://outlook.cloud.microsoft/mail/";
 const LIST_CALL = /\/owa\/service\.svc\?action=FindConversation\b/;
 const LIST_MS = 25_000;
 const QUIET_MS = 2_000;
+/** Where a signed-out mailbox lands: Microsoft's sign-in, or a school's own (adfs). */
+const SIGN_IN = /^https:\/\/(login\.(microsoftonline|live|microsoft)\.com|[^/]+\/adfs\/)/;
 
 export interface InboxMessage extends Message {
   /** The sender's address (`from` is "Name <address>"). */
@@ -63,6 +65,8 @@ export function inboxRows(bodies: readonly unknown[]): InboxMessage[] {
 export interface OutlookInboxInput {
   /** Only mail delivered at or after this; absent: the whole first page. */
   since?: string;
+  /** The login it runs as (`outlook@uw`), for the error that says how to sign in again. */
+  login?: string;
 }
 
 export const outlookInbox = defineFlow<OutlookInboxInput, { messages: InboxMessage[] }>({
@@ -78,11 +82,17 @@ export const outlookInbox = defineFlow<OutlookInboxInput, { messages: InboxMessa
       let quietSince = 0;
       for (let waited = 0, had = 0; waited < LIST_MS; waited += 250) {
         await fp.wait(250);
+        if (SIGN_IN.test(fp.url())) break;
         if (seen.length !== had) [had, quietSince] = [seen.length, waited];
         if (had > 0 && waited - quietSince >= QUIET_MS) break;
       }
     });
     const rows = inboxRows(bodies);
+    // never a sign-in from a code poll (each try texts the phone): say which login to run
+    if (SIGN_IN.test(fp.url()))
+      return fp.human(
+        `Outlook is signed out here (${new URL(fp.url()).host}): autobrowse login ${input.login ?? "outlook@<account>"}`,
+      );
     if (!rows.length && !bodies.length)
       return fp.human(`no inbox list at ${fp.url()} (FindConversation never answered)`);
     const since = input.since ? new Date(input.since).getTime() : -Infinity;

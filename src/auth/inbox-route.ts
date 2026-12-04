@@ -11,6 +11,8 @@ export interface InboxRoute {
   read: string;
   /** Only mail sent to this address; null when `read` is the address's own inbox. */
   to: string | null;
+  /** Where to read when `read` fails this poll (a signed-in mailbox that is busy or signed out). */
+  or?: InboxRoute;
 }
 
 export interface RouteOptions {
@@ -56,7 +58,11 @@ export function ownInbox(address: string, o: Omit<RouteOptions, "forwards">): bo
 export function inboxRoute(address: string, o: RouteOptions): InboxRoute | null {
   const a = address.trim().toLowerCase();
   const login = o.web?.get(a);
-  if (login) return { read: webRead(login), to: null };
+  if (login) {
+    const { web: _, ...rest } = o;
+    const or = inboxRoute(a, rest);
+    return { read: webRead(login), to: null, ...(or ? { or } : {}) };
+  }
   const fwd = o.forwards.get(a);
   if (fwd && fwd !== a) return { read: fwd, to: a };
   if (ownInbox(a, o)) return { read: a, to: null };

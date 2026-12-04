@@ -199,7 +199,8 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
       if (req.kind !== opts.kind) return null;
       const r = routed(cred);
       if (!r) return null;
-      const inbox = r.read;
+      // spent codes by the address they were sent to: one code, whichever inbox showed it
+      const inbox = inboxFor(cred) ?? r.read;
       const deadline = now() + timeoutMs;
       const hint = req.hint?.toLowerCase();
       const prefer = req.prefer ?? [];
@@ -209,7 +210,13 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
       };
       for (;;) {
         if (req.signal?.aborted) return null;
-        const messages = await opts.reader.recent(inbox, req.since, r.to ? { to: r.to } : {});
+        const read = (x: InboxRoute) =>
+          opts.reader.recent(x.read, req.since, x.to ? { to: x.to } : {});
+        // a signed-in mailbox that fails this poll (busy, signed out): its forward answers
+        const messages = await read(r).catch((err: unknown) => {
+          if (!r.or) throw err;
+          return read(r.or);
+        });
         if (req.signal?.aborted) return null;
         const match = messages
           .filter((m) => m.at.getTime() >= req.since.getTime())

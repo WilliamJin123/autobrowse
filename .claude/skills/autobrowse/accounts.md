@@ -10,7 +10,7 @@ autobrowse accounts list --for <purpose>   # one purpose or group (pays, default
 autobrowse accounts add <address…> --for <purpose> [--profile google@wren] [--at microsoft]
 autobrowse accounts add <address> --token-blocked "<why>"  # no token can be made (a school tenant): codes by a forward
 autobrowse accounts add <address> --inbox web --profile <login>  # codes read in its signed-in Outlook
-autobrowse accounts code <address> --since <iso> --prefer <company>  # wait for its emailed code
+autobrowse accounts code <address> --since <iso> --match <company>  # wait for its emailed code
 autobrowse accounts mail <address> --since <iso>  # its mail as JSON
 autobrowse accounts push                   # the policy to the box
 ```
