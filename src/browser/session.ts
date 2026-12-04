@@ -35,7 +35,17 @@ import {
   runsTesting,
 } from "./engines.js";
 import { type FilmOptions, filmContext, filmGeometry } from "./film.js";
-import { type Fingerprint, geometry, learnFingerprint, wearFingerprint } from "./fingerprint.js";
+import {
+  type Fingerprint,
+  fingerprintKey,
+  fingerprintVersion,
+  geometry,
+  learnFingerprint,
+  runningVersion,
+  savedFingerprint,
+  saveFingerprint,
+  wearFingerprint,
+} from "./fingerprint.js";
 import { guardFocus, markNewTargets } from "./focus-guard.js";
 import { type Fault, type HarOptions, injectFaults, replayHar, scrubOrDrop } from "./har.js";
 import { keepSessionCookies, keptDomains } from "./keep-session.js";
@@ -826,13 +836,24 @@ async function launchLocal(
     return type.launchPersistentContext(profileDir, o);
   };
   const key = await binaryOf(engine, opts.chromeBuild).catch(() => engine);
-  const known = headedFingerprints.get(key) ?? null;
-  const context = await launch(base(known?.userAgent ?? null));
+  // this process's, else a past process's (fingerprints.json): a saved one skips the learn launch
+  const mine = headedFingerprints.get(key) ?? null;
+  const saved = mine ? null : savedFingerprint(fingerprintKey(key));
+  const known = mine ?? saved;
+  let context = await launch(base(known?.userAgent ?? null));
   // headed CfT: its UA is true, its brands lack "Google Chrome"; worn with no relaunch
   if (!headless && !testing) return context;
   if (known) {
-    await wearFingerprint(context, known);
-    return context;
+    // a saved one from an older Chrome: its UA flag is wrong; launch bare and learn
+    const fits =
+      !saved || (await runningVersion(context).catch(() => "")) === fingerprintVersion(saved);
+    if (fits) {
+      headedFingerprints.set(key, known);
+      await wearFingerprint(context, known);
+      return context;
+    }
+    await context.close();
+    context = await launch(base(null));
   }
   // Headless Chrome says "HeadlessChrome/153…" and sites like YouTube Studio refuse it as an
   // unsupported browser. The version is only known once launched: learn it, relaunch as the headed one.
@@ -845,6 +866,7 @@ async function launchLocal(
   });
   if (!learned.headless && !testing) return context;
   headedFingerprints.set(key, learned.fingerprint);
+  saveFingerprint(fingerprintKey(key), learned.fingerprint);
   if (!learned.headless) {
     await wearFingerprint(context, learned.fingerprint);
     return context;

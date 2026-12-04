@@ -2,10 +2,21 @@
  * What a local launch hands Chrome for a proxied profile: the WebRTC flag and
  * the proxy's time zone. Patchright is faked; no browser starts.
  */
+import { rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Egress } from "../src/browser/egress.js";
 import { testingBinary } from "../src/browser/engines.js";
-import { chromeBrands, secChUa } from "../src/browser/fingerprint.js";
+import {
+  chromeBrands,
+  type Fingerprint,
+  fingerprintFile,
+  fingerprintKey,
+  savedFingerprint,
+  saveFingerprint,
+  secChUa,
+} from "../src/browser/fingerprint.js";
 import type { BrowserOptions } from "../src/browser/session.js";
 
 type Launch = {
@@ -16,18 +27,28 @@ type Launch = {
   channel?: string;
 };
 const launches: Launch[] = [];
+/** What the fake browser learns and says its version is. */
+const fake = vi.hoisted(() => ({
+  learned: { headless: false, fingerprint: { metadata: { brands: [] } } } as unknown,
+  product: "",
+}));
 
 vi.mock("patchright", () => {
   // evaluate: the launch readiness probe (P8)
-  const page = { on: () => undefined, evaluate: async () => 1 };
+  const page: Record<string, unknown> = { on: () => undefined, evaluate: async () => 1 };
   const context = {
     pages: () => [page],
     newPage: async () => page,
-    newCDPSession: async () => ({ send: async () => undefined }),
+    newCDPSession: async () => ({
+      send: async (m: string) =>
+        m === "Browser.getVersion" ? { product: fake.product } : undefined,
+      on: () => undefined,
+    }),
     setExtraHTTPHeaders: async () => undefined,
     on: () => undefined,
     close: async () => undefined,
   };
+  page.context = () => context;
   return {
     chromium: {
       launchPersistentContext: async (_dir: string, o: Launch) => {
@@ -49,7 +70,7 @@ vi.mock("../src/browser/webauthn.js", () => ({
 vi.mock("../src/browser/fingerprint.js", async (orig) => ({
   ...(await orig<typeof import("../src/browser/fingerprint.js")>()),
   // The launched browser already says the headed fingerprint: no relaunch.
-  learnFingerprint: async () => ({ headless: false, fingerprint: { metadata: { brands: [] } } }),
+  learnFingerprint: async () => fake.learned,
 }));
 
 const opts = (o: Partial<BrowserOptions> = {}): BrowserOptions => ({
@@ -214,4 +235,71 @@ describe("software WebGL flag by platform", () => {
     const l = await launchOf("google", { chromeBuild: "stable" });
     expect(l.args).not.toContain("--enable-unsafe-swiftshader");
   });
+});
+
+describe("learned fingerprint across processes", () => {
+  const FP: Fingerprint = {
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
+    platform: "MacIntel",
+    acceptLanguage: "en-US",
+    metadata: {
+      brands: [],
+      fullVersionList: [{ brand: "Chromium", version: "153.0.7000.12" }],
+      platform: "macOS",
+      platformVersion: "26.5.0",
+      architecture: "arm",
+      model: "",
+      mobile: false,
+      bitness: "64",
+      wow64: false,
+    },
+  };
+  /** A fresh process: no fingerprint in memory. */
+  const freshLaunches = async () => {
+    vi.resetModules();
+    launches.length = 0;
+    await (await import("../src/browser/session.js")).openSession("google", opts());
+    return launches.length;
+  };
+  afterEach(() => {
+    fake.learned = { headless: false, fingerprint: { metadata: { brands: [] } } };
+    fake.product = "";
+  });
+
+  it("keeps one per binary build and OS: a new mtime is a new key; a bad file is none", () => {
+    const file = join(tmpdir(), `fp-${process.pid}.json`);
+    const bin = join(tmpdir(), `fp-bin-${process.pid}`);
+    writeFileSync(bin, "");
+    try {
+      const key = fingerprintKey(bin);
+      saveFingerprint(key, FP, file);
+      expect(savedFingerprint(key, file)).toEqual(FP);
+      utimesSync(bin, new Date(), new Date(Date.now() + 60_000));
+      expect(fingerprintKey(bin)).not.toBe(key);
+      writeFileSync(file, "{not json");
+      expect(savedFingerprint(key, file)).toBeNull();
+    } finally {
+      rmSync(file, { force: true });
+      rmSync(bin, { force: true });
+    }
+  });
+
+  it.runIf(process.platform === "darwin" && !!testingBinary())(
+    "headless: learned once, then each process launches once; a Chrome of another version relearns",
+    async () => {
+      rmSync(fingerprintFile(), { force: true });
+      fake.learned = { headless: true, fingerprint: FP };
+      fake.product = "HeadlessChrome/153.0.7000.12";
+      // first process: the learn launch, then the relaunch that wears it
+      expect(await freshLaunches()).toBe(2);
+      // next process: the saved one fits the running build
+      expect(await freshLaunches()).toBe(1);
+      expect(launches[0]?.args).toContain(`--user-agent=${FP.userAgent}`);
+      // the same key, another version running: launched bare, learned, worn
+      fake.product = "HeadlessChrome/154.0.1.1";
+      expect(await freshLaunches()).toBe(3);
+      expect(launches[1]?.args.some((a) => a.startsWith("--user-agent="))).toBe(false);
+    },
+  );
 });

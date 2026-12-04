@@ -11,7 +11,11 @@
  * "Chromium" in its brands: `chrome: true` adds "Google Chrome" in the
  * order Google Chrome of that version sends.
  */
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir, release } from "node:os";
+import { dirname, join } from "node:path";
 import type { BrowserContext, Frame, Page } from "playwright";
+import { pageCdp } from "./page-cdp.js";
 import { pageCall } from "./page-world.js";
 
 type Brand = { brand: string; version: string };
@@ -182,4 +186,59 @@ export function geometry(
     deviceScaleFactor: screen.dpr,
     args: [] as string[],
   };
+}
+
+/** Learned fingerprints, across processes: one per browser binary and OS release. */
+export const fingerprintFile = (env: NodeJS.ProcessEnv = process.env) =>
+  env.AUTOBROWSE_FINGERPRINTS ||
+  join(env.AUTOBROWSE_STATS_DIR || join(homedir(), ".config", "autobrowse"), "fingerprints.json");
+
+/** The saved key: a binary build on this OS. An update replaces the binary (new mtime); an OS update changes `platformVersion`. */
+export function fingerprintKey(binary: string): string {
+  let at = 0;
+  try {
+    at = Math.round(statSync(binary).mtimeMs);
+  } catch {
+    // an engine name, not a path
+  }
+  return `${binary}|${at}|${release()}`;
+}
+
+function readSaved(file: string): Record<string, Fingerprint> {
+  try {
+    const all = JSON.parse(readFileSync(file, "utf8"));
+    return all && typeof all === "object" ? all : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The fingerprint a past process learned for `key`, or null. */
+export function savedFingerprint(key: string, file = fingerprintFile()): Fingerprint | null {
+  const fp = readSaved(file)[key];
+  return fp && typeof fp.userAgent === "string" && fp.metadata ? fp : null;
+}
+
+/** Keep `fp` for the next process; a failed write only costs it a learn launch. */
+export function saveFingerprint(key: string, fp: Fingerprint, file = fingerprintFile()): void {
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ ...readSaved(file), [key]: fp }, null, 1), { mode: 0o600 });
+    renameSync(tmp, file);
+  } catch {
+    // read-only home: learn again next time
+  }
+}
+
+/** The Chrome version `fp` says ("153.0.7000.12"), from its full version list. */
+export const fingerprintVersion = (fp: Fingerprint): string =>
+  fp.metadata.fullVersionList.find((b) => b.brand === "Chromium" || b.brand === "Google Chrome")
+    ?.version ?? "";
+
+/** The running browser's version (`Browser.getVersion`: a `--user-agent` flag leaves `product` true). */
+export async function runningVersion(context: BrowserContext): Promise<string> {
+  const cdp = await pageCdp(context.pages()[0] ?? (await context.newPage()));
+  const v = (await cdp.send("Browser.getVersion")) as { product?: string };
+  return /\/([\d.]+)/.exec(v.product ?? "")?.[1] ?? "";
 }
