@@ -6,7 +6,7 @@ area: Sign-in
 replaces: []
 replaced_by: []
 covers: [src/auth/inbox-route.ts, src/auth/codes.ts, src/app/services-signin.ts]
-verified: 5e02575
+verified: 19c8abf
 sources: [designs/2026-12-04-email-codes.md]
 ---
 ## Problem
