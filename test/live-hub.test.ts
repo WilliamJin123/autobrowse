@@ -268,10 +268,22 @@ describe("hub page: Update (WA-1546)", () => {
       await send({ t: "update-failed", error: "no exe" });
       expect(await btn.textContent()).toBe("Update");
       expect(await btn.getAttribute("title")).toContain("no exe");
+      // a new app binary: the button says it restarts, and keeps that word after a failure
+      await send({ t: "update", build: "abc dev.3", restart: true });
+      expect(await btn.textContent()).toBe("Restart to update");
+      expect(await btn.getAttribute("title")).toContain("closes and opens again");
+      await btn.click();
+      expect(await btn.textContent()).toBe("Updating…");
+      await send({ t: "update-failed", error: "no exe" });
+      expect(await btn.textContent()).toBe("Restart to update");
       // a page load after the offer: `all` carries it
       await page.reload();
       await send({ t: "all", visible: true, rows: [], update: "abc dev.2" });
       await expect.poll(() => btn.isVisible()).toBe(true);
+      expect(await btn.textContent()).toBe("Update");
+      await page.reload();
+      await send({ t: "all", visible: true, rows: [], update: "abc dev.3", updateRestart: true });
+      await expect.poll(() => btn.textContent()).toBe("Restart to update");
     } finally {
       await browser.close();
     }

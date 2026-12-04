@@ -663,10 +663,10 @@ window.hub = {
         paceAll = typeof m.pace === 'number' ? m.pace : null;
         for (const r of m.rows) put(r);
         hubOn = !!m.visible;
-        offerUpdate(m.update);
+        offerUpdate(m.update, m.updateRestart);
         fill(); render();
         break;
-      case 'update': offerUpdate(m.build); break;
+      case 'update': offerUpdate(m.build, m.restart); break;
       case 'update-failed': updating(false, m.error); break;
       case 'row': put(m.row); fill(); soon(); break;
       case 'gone': end(m.id); break;
@@ -2450,18 +2450,22 @@ $('keysx').addEventListener('click', () => keys(false));
 $('keysbtn').addEventListener('click', openKeys);
 $('barkeys').addEventListener('click', openKeys);
 $('keys').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) keys(false); });
-// --- Update (WA-1546): a newer run put its build in the bundle; a click relaunches the hub from it
-function offerUpdate(build) {
+// --- Update (WA-1546): a newer run put its build in the bundle. A new page reloads in place; a new app binary must restart, and the button says so
+function offerUpdate(build, restart) {
   if (typeof build !== 'string' || !build) return;
   const b = $('update');
   b.dataset.build = build;
+  b.dataset.restart = restart ? '1' : '';
+  b.title = restart ? 'A newer hub app is ready. The window closes and opens again; runs keep going' : 'A newer hub is ready. It loads in this window; runs keep going';
+  $('updl').textContent = updateWord();
   b.classList.add('on');
 }
+const updateWord = () => ($('update').dataset.restart ? 'Restart to update' : 'Update');
 function updating(on, error) {
   const b = $('update');
   b.disabled = on;
-  $('updl').textContent = on ? 'Updating…' : 'Update';
-  if (error) b.title = `The relaunch failed: ${error}`;
+  $('updl').textContent = on ? 'Updating…' : updateWord();
+  if (error) b.title = `The update failed: ${error}`;
 }
 $('update').addEventListener('click', () => { updating(true); app({ t: 'relaunch' }); });
 // the bar drags the window; a double click zooms it

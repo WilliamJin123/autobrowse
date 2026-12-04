@@ -63,6 +63,17 @@ fn file_sum(p: &std::path::Path) -> Option<u64> {
     bytes.hash(&mut h);
     Some(h.finish())
 }
+/// The bundle's binary is this process's: an Update only reloads the pages. False: it restarts the app.
+fn exe_same() -> bool {
+    let exe = PAGE
+        .get()
+        .map(std::path::Path::new)
+        .and_then(std::path::Path::parent)
+        .and_then(std::path::Path::parent)
+        .map(|c| c.join("MacOS").join(env!("CARGO_PKG_NAME")));
+    matches!((exe.and_then(|e| file_sum(&e)), EXE_SUM.get()), (Some(a), Some(b)) if a == *b)
+}
+
 /// the bundle's hub.html: its folder holds the stamp a newer run installs (`Hub::update`)
 static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// For `hello` (the socket thread): the hub is on screen, and how many sessions a person may work in
@@ -634,7 +645,7 @@ impl Hub {
             return;
         }
         self.update = Some(build.to_string());
-        self.page(json!({"t": "update", "build": build}));
+        self.page(json!({"t": "update", "build": build, "restart": !exe_same()}));
     }
 
     /// The person's Update. The bundle's binary unchanged (most builds: a page): the pages reload in
@@ -670,12 +681,7 @@ impl Hub {
         let Some(page) = PAGE.get().map(std::path::PathBuf::from) else {
             return false;
         };
-        let exe = page
-            .parent()
-            .and_then(std::path::Path::parent)
-            .map(|c| c.join("MacOS").join(env!("CARGO_PKG_NAME")));
-        let same = matches!((exe.and_then(|e| file_sum(&e)), EXE_SUM.get()), (Some(a), Some(b)) if a == *b);
-        if !same {
+        if !exe_same() {
             return false;
         }
         let (Ok(html), Ok(toast)) = (
@@ -1012,7 +1018,7 @@ impl Hub {
                     s.icons_sent = true;
                 }
                 self.page(
-                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all(), "update": self.update}),
+                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all(), "update": self.update, "updateRestart": self.update.is_some() && !exe_same()}),
                 );
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
