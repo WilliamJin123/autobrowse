@@ -33,6 +33,10 @@ export interface AccountsCliDeps {
   envNames: () => string[];
   /** The service account's Workspace domain, whose inboxes it reads; null without one. */
   workspaceDomain: string | null;
+  /** `MAIL_FORWARDS` as set: an address whose mail lands in another inbox. */
+  forwards?: string;
+  /** Read one message's headers from the inbox; throws when it cannot (a dead token). */
+  readInbox?: (inbox: string) => Promise<void>;
   push: (text: string) => Promise<void>;
 }
 
@@ -44,6 +48,8 @@ export interface AccountReadiness {
   credential: string | null;
   /** How its inbox is read for codes, or null when it cannot be yet. */
   inbox: "consented" | "service account" | null;
+  /** The live read failed: why (a revoked or deleted account). Absent: not tried, or it read. */
+  inboxError?: string;
   /** Base names of tokens kept under this account (`YOUTUBE_REFRESH_TOKEN`). */
   tokens: string[];
 }
@@ -90,7 +96,13 @@ export function formatReadiness(rows: AccountReadiness[]): string {
     r.at,
     r.for.join(", ") || "(nothing)",
     r.credential ? yes : no,
-    r.inbox === "consented" ? `${yes} consent` : r.inbox ? `${yes} delegated` : no,
+    r.inboxError
+      ? `${no} ${/deleted/i.test(r.inboxError) ? "deleted" : "dead token"}`
+      : r.inbox === "consented"
+        ? `${yes} consent`
+        : r.inbox
+          ? `${yes} delegated`
+          : no,
     r.tokens.map(site).join(", ") || "-",
   ]);
   const head = ["account", "at", "for", "login", "inbox", "tokens"];
@@ -99,9 +111,42 @@ export function formatReadiness(rows: AccountReadiness[]): string {
   const fixes: string[] = [];
   if (rows.some((r) => !r.credential))
     fixes.push(`${no} login: ${dim("autobrowse creds paste <address>")}`);
-  if (rows.some((r) => !r.inbox && r.at === "google"))
+  if (rows.some((r) => (!r.inbox && r.at === "google") || r.inboxError))
     fixes.push(`${no} inbox: ${dim("autobrowse site setup gmail consent --account <address>")}`);
   return [...lines, ...(fixes.length ? ["", ...fixes] : [])].join("\n");
+}
+
+const READ_MS = 8_000;
+/** Read the inbox once: a token that names it but no longer works is marked, not trusted. */
+async function liveInbox(d: AccountsCliDeps, r: AccountReadiness): Promise<void> {
+  if (!d.readInbox) return;
+  const err = await Promise.race([
+    d.readInbox(r.address).then(() => null),
+    new Promise<null>((ok) => setTimeout(() => ok(null), READ_MS)),
+  ]).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+  if (err) r.inboxError = err.slice(0, 200);
+}
+
+/** `MAIL_FORWARDS`, each pair with whether its inbox reads: where codes for those addresses come from. */
+async function forwardLines(d: AccountsCliDeps): Promise<string> {
+  const { parseForwards } = await import("../auth/inbox-route.js");
+  const pairs = [...parseForwards(d.forwards)];
+  if (!pairs.length) return "";
+  const read = async (inbox: string) =>
+    d.readInbox
+      ? await d.readInbox(inbox).then(
+          () => good("✓"),
+          (e: unknown) => `${bad("✗")} ${String(e instanceof Error ? e.message : e).slice(0, 80)}`,
+        )
+      : "";
+  const rows = await Promise.all(
+    pairs.map(async ([from, to]) => [
+      from === "*" ? "* (any other)" : from,
+      `→ ${to}`,
+      await read(to),
+    ]),
+  );
+  return [bold("mail forwards (codes read there, by To)"), ...columns(rows)].join("\n");
 }
 
 export function registerAccountsCommands(program: Command, deps: () => AccountsCliDeps): void {
@@ -123,7 +168,10 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       const rows = [];
       for (const id of shown) rows.push(await readiness(d, id));
       if (o.for && !rows.length) return console.log(`no account is for ${o.for}`);
+      await Promise.all(rows.map((r) => (r.inbox ? liveInbox(d, r) : null)));
       console.log(formatReadiness(rows));
+      const fwd = o.for ? "" : await forwardLines(d);
+      if (fwd) console.log(`\n${fwd}`);
       if (o.for) console.log(`${rows.length} for ${o.for}`);
     });
   accounts

@@ -1,0 +1,66 @@
+# Email codes: one route per address (WA-1572)
+
+William, 12-04: "agents sometimes don't properly realize they are able to fetch 2 factor email six digit codes from emails like w3jinwaterloo ... it fails a lot and logins fail too." His idea: dedicated forwarding and API tokens; settings that allow many tokens; for him, Outlook forwards and Gmail has tokens.
+
+## Goal
+
+An agent that meets a "we emailed you a code" page types the code with one `place`, in any session, for any address the owner has. It never reads the mail. When it cannot, the error names the fix.
+
+## What fails today (measured 12-04)
+
+| Finding | Evidence |
+|---|---|
+| Reading works. Gmail tokens answer for bootlegman101oof, jinwilliam.jin, william@wrenautomation.com and will@williamjin.dev. | probe of `gmailFor().recent()`, all under 1.2 s |
+| Extraction works. Workday, Oracle, Greenhouse, Goldman, Uber, GitHub and Microsoft code mails all give the right code. | `extractCode` over 60 days of code mail in 3 inboxes |
+| `w3jin@uwaterloo.ca` has no reader. Its mail forwards to bootlegman101oof@gmail.com with `To: w3jin@uwaterloo.ca` kept. Nothing maps one to the other. `<site>.code` asks Gmail for the Waterloo address and fails: "GOOGLE_SERVICE_ACCOUNT is required". | `to:w3jin@uwaterloo.ca` in bootlegman matches; `deliveredto:` does not |
+| A bare `code` needs `--codes <inbox>` when the session starts. A careers agent on an Oracle or Workday tenant has no stored login and no flag, so it has no path. | audit.jsonl: 0 code placements on any ATS host; bootlegman got 30+ "Confirm your identity" codes in 60 days |
+| One inbox serves many applications. The newest code after `since` may be another session's. | careers/gmail.mjs matches the company "never the latest code: two applies share one inbox" |
+| `william@wren-automation.net`'s token is dead: "invalid_grant: Account has been deleted". `accounts list` still shows "✓ consent". | probe |
+
+## Options
+
+| | How | For | Against |
+|---|---|---|---|
+| A. Forward map plus per-address tokens (chosen) | `MAIL_FORWARDS` maps an address to the inbox it forwards to; reads filter by `to:<address>`. An address with its own token reads itself. `*=<inbox>` sends every other address to one dump inbox. | Uses the forwarding and tokens that exist. One owner can keep inboxes apart; another can dump all in one. The `to:` filter keeps a shared inbox exact. | One more setting. A forward that rewrites `To` (an Outlook "forward as attachment" rule) needs `*` or its own token. |
+| B. One dump inbox for everything | Every address forwards to one Gmail; one token. | One token to keep alive. | Forwarding must be set on every mailbox (Gmail asks to verify each). Personal mail mixes in. Other owners lose separation. It is A with only `*` set. |
+| C. Each provider's own API | Microsoft Graph for Outlook, Gmail API for Gmail. | No forwarding. | UWaterloo's tenant needs admin consent for third-party Mail.Read. A second OAuth provider to keep. |
+| D. IMAP with app passwords | `ImapReader` exists. | One protocol. | Microsoft 365 turned off basic auth; Gmail app passwords need 2-step and are one more secret each. |
+
+Priorities, in order: works for the addresses William has now, then exact under parallel runs, then no new secret to keep. A wins on all three. B is a setting of A (`*`), so it stays open.
+
+## How it works
+
+1. **Route** (`src/auth/inbox-route.ts`, one seam): an address resolves to `{read, to}`.
+   - A `MAIL_FORWARDS` entry for the address: read that inbox, `to` = the address.
+   - Else an address with its own token, or in the Workspace domain: read itself, `to` = null.
+   - Else a `*` entry: read the dump inbox, `to` = the address.
+   - Else no route: the error says "forward it (MAIL_FORWARDS) or connect its Gmail".
+   `codesFor` and `signupInbox` both use it, so `--codes`, `<site>.code`, `code@<address>` and sign-ins agree.
+2. **Read**: `recent(inbox, since, {to})` adds `to:<address>` to the Gmail query.
+3. **Pick**: newest code after `since`, never one already typed. "Typed" is a file shared by every process on the Mac, kept 1 hour. When the page's title or host shares a word with a mail's sender or subject ("Navy Federal"), that mail goes first.
+4. **Place**:
+   - `place{secret:"code@<address>"}`: the code sent to that address, in any session, no flag.
+   - `place{secret:"code"}` with no `--codes`: the last address this session typed or placed into a page.
+   - Hosts: the session's site and start URL as before, plus any host where the session typed that address.
+5. **Teach**: an answer whose page shows an empty one-time-code field adds `code: {seen, next}`, as `captcha` does. `next` names the exact `place`.
+6. **Live readiness**: `accounts list` reads each inbox once and shows a dead token as dead.
+
+## States (one code ask)
+
+| State | Shows | Enters on | Next |
+|---|---|---|---|
+| routed | — | `place` of a code name | waiting; no route |
+| no route | error: the address and the fix | no forward, no token, no `*` | — |
+| waiting | — (poll every 3 s, up to 90 s) | route found | typed; timed out |
+| typed | `{ok, secret}`; the code joins the typed file | a code newer than `since`, not typed before | — |
+| timed out | error: "not arrived in <inbox> (to <address>)" | 90 s | — |
+| host refused | SecretLeak | the page's host is not the site's, the start URL's, or where the address was typed | — |
+
+## Non-goals
+
+- Login walks that fail on screens they do not know (Google "other-way", Microsoft live.com OAuth, GitHub SMS page, Reddit focus). Those are not code reads; separate tasks.
+- SMS codes: same `MessageReader` shape, untouched.
+
+## Decision log
+
+- 2026-12-04: A over B, C, D (priorities above). `*` keeps B one setting away.

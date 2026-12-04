@@ -1,4 +1,5 @@
 /** Explore (src/explore/*.ts): what an act reads off its target before and after. */
+import { type ElementHints, hintsOf } from "./dom.js";
 
 /** What an act on `e` may do: open a tab, submit a form, or submit on Enter from a field. */
 export function actKind(e: Element): { tab: boolean; submits: boolean; field: boolean } {
@@ -193,4 +194,35 @@ export async function scripts(): Promise<{ src: string; text: string }[]> {
     }),
   );
   return out;
+}
+
+const CODE_WORDS =
+  /\b(one[- ]?time|otp|passcode|pass code|verification|security code|confirmation code|sign[- ]?in code|login code|enter (the )?code|6[- ]digit|code)\b/i;
+const NOT_CODE =
+  /promo|coupon|discount|gift|referral|invite|zip|postal|area code|country|captcha|voucher/i;
+
+/** An empty, visible one-time-code field: its hints and what labels it (WA-1572). */
+export function codeField(): { hints: ElementHints; label: string } | null {
+  for (const e of document.querySelectorAll<HTMLInputElement>("input")) {
+    const type = (e.getAttribute("type") || "text").toLowerCase();
+    if (!["text", "tel", "number", "password", ""].includes(type) || e.value || e.disabled)
+      continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || getComputedStyle(e).visibility === "hidden") continue;
+    const label = [
+      e.getAttribute("autocomplete") === "one-time-code" ? "one-time code" : "",
+      e.getAttribute("aria-label"),
+      e.getAttribute("placeholder"),
+      e.name,
+      e.id,
+      e.labels?.[0]?.textContent,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!label || !CODE_WORDS.test(label) || NOT_CODE.test(label)) continue;
+    return { hints: hintsOf(e), label: label.slice(0, 80) };
+  }
+  return null;
 }

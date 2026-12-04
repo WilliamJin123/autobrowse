@@ -2,6 +2,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Logger } from "pino";
+import { typedInFile } from "../auth/codes.js";
+import { type InboxRoute, inboxRoute, parseForwards } from "../auth/inbox-route.js";
 import {
   type CodeSource,
   codeSources,
@@ -218,10 +220,23 @@ export function devicesFor(settings: Settings): DeviceLink[] {
   ];
 }
 
+/** Where each address's mail is read: its own token, the Workspace, or `MAIL_FORWARDS` (designs/2026-12-04-email-codes.md). */
+export function inboxRouteFor(
+  settings: Settings,
+  env: (name: string) => string | undefined = (n) => process.env[n],
+): (address: string) => InboxRoute | null {
+  const o = {
+    env,
+    workspaceDomain: settings.googleWorkspaceDomain ?? null,
+    forwards: parseForwards(settings.mailForwards),
+  };
+  return (address) => inboxRoute(address, o);
+}
+
 /**
  * Every way a code reaches us: TOTP from the stored seed, email through
- * Gmail, SMS from the paired phone and/or Linq and/or Twilio (all first
- * class; the phone is asked first).
+ * Gmail (each address by its route), SMS from the paired phone and/or Linq
+ * and/or Twilio (all first class; the phone is asked first).
  */
 export function codesFor(
   settings: Settings,
@@ -233,6 +248,9 @@ export function codesFor(
     messageSource({
       kind: "email",
       reader: gmail,
+      route: inboxRouteFor(settings),
+      // every process on this Mac: one session never types the code another already did
+      typed: typedInFile(join(dirname(expandHome(settings.credentialsFile)), "codes-typed.json")),
       ...(settings.codesInbox ? { inbox: settings.codesInbox } : {}),
     }),
   ];

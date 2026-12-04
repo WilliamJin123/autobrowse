@@ -9,17 +9,30 @@
 import type { Credential, CredentialStore } from "credvault";
 import { DETAIL_NAME, newPassword } from "credvault";
 import type { HttpClient } from "../clients/http.js";
-import { gmailOAuth } from "../sites/gmail.js";
 import { createRegistryUser, NPM_TOKEN } from "../sites/npm.js";
-import { accountEnv } from "../sites/oauth.js";
 import { type CodeSource, totpSource } from "./codes.js";
 import { hostNamed, hostUnder, registrable } from "./guard.js";
+import { inboxRoute, noRoute } from "./inbox-route.js";
 import { localPhone, phoneCountry } from "./phone.js";
 
 export { localPhone, phoneCountry };
 
 /** Values a page gets by name and the model never sees; null when there is no such secret. */
-export type SecretValues = (name: string) => Promise<string | null>;
+export type SecretValues = (name: string, ask?: SecretAsk) => Promise<string | null>;
+
+/** What the session knows when a secret is placed. */
+export interface SecretAsk {
+  /** The address this session last typed or placed into a page: where a bare `code` was sent. */
+  address?: string;
+  /** The page's words (title, host): a code mail that names them goes first. */
+  prefer?: readonly string[];
+}
+
+/** `code@<address>`: the code sent to that address; null for any other name. */
+export function codeAddress(name: string): string | null {
+  const m = /^code@(.+@.+\..+)$/i.exec(name);
+  return m?.[1]?.toLowerCase() ?? null;
+}
 
 /**
  * What a signup can place: the address, the minted password, a code from
@@ -54,16 +67,22 @@ export async function nextCode(
   codes: CodeSource,
   cred: Credential,
   since: Date,
+  prefer?: readonly string[],
 ): Promise<string | null> {
   // Email and text polled together: the page says which it sent, the agent placing `code` may not.
   const kinds = (["email", "sms"] as const).filter((k) => codes.offers(k, cred));
   if (!kinds.length) return null;
   const stop = new AbortController();
   const asks = kinds.map((kind) =>
-    codes.get({ site: "signup", kind, since, signal: stop.signal }, cred).then((code) => {
-      if (!code) throw new Error("none");
-      return code;
-    }),
+    codes
+      .get(
+        { site: "signup", kind, since, signal: stop.signal, ...(prefer ? { prefer } : {}) },
+        cred,
+      )
+      .then((code) => {
+        if (!code) throw new Error("none");
+        return code;
+      }),
   );
   try {
     return await Promise.any(asks);
@@ -82,10 +101,13 @@ export async function nextCode(
 export function codeSecrets(codes: CodeSource, inbox: string, since: Date): SecretValues {
   const cred: Credential = { username: inbox, codesInbox: inbox, recoveryCodes: [], passkeys: [] };
   let from = since;
-  return async (name) => {
+  return async (name, ask) => {
     if (name !== "code") return null;
-    const code = await nextCode(codes, cred, from);
+    const code = await nextCode(codes, cred, from, ask?.prefer);
     if (code) from = new Date();
+    // no mail route: a text could still have come (Duo); none did, so say what would read the mail
+    else if (inbox.includes("@") && !codes.offers("email", cred))
+      throw new Error(`${noRoute(inbox)}; no text came to our phone either`);
     return code;
   };
 }
@@ -165,14 +187,15 @@ export function loginSecrets(
     return fields.includes(field) || DETAIL_NAME.test(field) ? { site, field, named } : null;
   };
   return {
-    secrets: async (name) => {
-      const hit = own(name);
-      if (!hit) return (await rest?.secrets?.(name)) ?? null;
+    secrets: async (name, ask) => {
+      // `code@<address>` is no stored login's field, whatever its dots say
+      const hit = codeAddress(name) ? null : own(name);
+      if (!hit) return (await rest?.secrets?.(name, ask)) ?? null;
       if (hit.field === "phone") return phone ?? null;
       if (hit.field === "phoneLocal") return phone ? localPhone(phone) : null;
       const cred = await store.get(hit.site);
       // a name no login is stored under: not this store's
-      if (!cred && !hit.named) return (await rest?.secrets?.(name)) ?? null;
+      if (!cred && !hit.named) return (await rest?.secrets?.(name, ask)) ?? null;
       if (!fields.includes(hit.field)) {
         const value = cred?.details?.[hit.field];
         if (!value)
@@ -199,10 +222,10 @@ export function loginSecrets(
       // One reader per inbox, so a resend is a new code rather than the one already placed.
       const read = inboxCodes.get(inbox) ?? codeSecrets(codes.source, inbox, codes.since);
       inboxCodes.set(inbox, read);
-      return read("code");
+      return read("code", ask);
     },
     hosts: (host, secret) => {
-      const hit = own(secret);
+      const hit = codeAddress(secret) ? null : own(secret);
       const ofSite = hit ? (hit.named ? signupHosts(hit.site) : loginHosts(hit.site)) : null;
       if (hit && ofSite && !fields.includes(hit.field)) return ofSite(host); // a detail: the site's own hosts only
       if (hit && ofSite)
@@ -310,11 +333,14 @@ export const SIGNUP_ALSO_HOSTS: Readonly<Record<string, readonly string[]>> = {
  */
 export function signupInbox(
   inbox: string,
-  o: { env: (name: string) => string | undefined; workspaceDomain: string | null },
+  o: {
+    env: (name: string) => string | undefined;
+    workspaceDomain: string | null;
+    /** `MAIL_FORWARDS`: an address whose mail lands in a readable inbox counts too. */
+    forwards?: ReadonlyMap<string, string>;
+  },
 ): boolean {
-  if (o.env(accountEnv(gmailOAuth.refreshToken, inbox))) return true;
-  const domain = inbox.split("@")[1]?.toLowerCase();
-  return Boolean(o.workspaceDomain && domain === o.workspaceDomain.toLowerCase());
+  return inboxRoute(inbox, { ...o, forwards: o.forwards ?? new Map() }) !== null;
 }
 
 export interface NewAccount {

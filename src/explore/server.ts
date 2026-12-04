@@ -30,10 +30,11 @@ import { type CredentialStore, keyId, parseKeyAddress, type SecretAudit } from "
 import type { Page, Response } from "playwright";
 import type { z } from "zod";
 import { writeRecords } from "../agent/records.js";
+import { pageWords } from "../auth/codes.js";
 import { seedInCalls, seedOnPage } from "../auth/enroll.js";
-import { SecretLeak, urlWithoutQuery } from "../auth/guard.js";
+import { registrable, SecretLeak, urlWithoutQuery } from "../auth/guard.js";
 import { credentialFor } from "../auth/login.js";
-import type { SecretValues } from "../auth/signup.js";
+import { codeAddress, type SecretValues } from "../auth/signup.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { articleText } from "../browser/article.js";
 import { type CaptchaOutcome, failCode } from "../browser/captcha/index.js";
@@ -1347,14 +1348,38 @@ async function serve(
     await decide(`${act} ${JSON.stringify(t.hints)}`, what, page.url(), wait, amount);
     return { what, amount, charges: chargesNow(hints) };
   };
+  /** The address this session last typed or placed into a page, and the sites it went to: a bare `code` is that address's (WA-1572). */
+  let typedAddress: string | null = null;
+  const addressSites = new Map<string, Set<string>>();
+  const noteAddress = (value: string) => {
+    const a = value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(a)) return;
+    typedAddress = a;
+    const sites = addressSites.get(a) ?? new Set<string>();
+    sites.add(registrable(new URL(page.url()).host));
+    addressSites.set(a, sites);
+  };
+  /** A code may land where the session typed the address it was sent to. */
+  const codeHere = (name: string, host: string) => {
+    const a = codeAddress(name) ?? (name === "code" ? typedAddress : null);
+    return a !== null && (addressSites.get(a)?.has(registrable(host)) ?? false);
+  };
   /** A secret this session holds by name (a code, a minted password, a stored login). */
   const sessionSecret = async (name: string): Promise<string> => {
     if (!opts.secrets) throw new Error(`place: no secrets in this session; ${placeHint(name)}`);
-    const value = await opts.secrets(name);
-    if (!value)
+    const title = await page.title().catch(() => "");
+    const value = await opts.secrets(name, {
+      ...(typedAddress ? { address: typedAddress } : {}),
+      prefer: pageWords(title, new URL(page.url()).host),
+    });
+    if (!value) {
+      const code = name === "code" || name.endsWith(".code") || codeAddress(name) !== null;
       throw new Error(
-        `place: ${name} is not available now (a code: the site's message has not arrived in the inbox this run reads yet, wait and retry); ${placeHint(name)}`,
+        code
+          ? `place: ${name}: no new code arrived in 90 s${name === "code" && !typedAddress ? ", or this session knows no address for it" : ""}. Check the page sent one (a "send code" button, a resend link), then place again. ${placeHint(name)}`
+          : `place: ${name} is not available now; ${placeHint(name)}`,
       );
+    }
     return secret(value);
   };
   /** A field of the owner's profile. */
@@ -1968,6 +1993,25 @@ async function serve(
       wall: await withAccounts(wallAnswer(wall, page.url())),
     };
   };
+  /** Code fields already named in an answer, by page and label: said once. */
+  const codeShown = new Set<string>();
+  /** An empty one-time-code field after a command, once: the exact `place` that fills it (WA-1572). */
+  const codeSeen = async () => {
+    const f = await pageCall(page, "explore.codeField").catch(() => null);
+    if (!f) return null;
+    const secret = typedAddress ? "code" : "code@<the address the site sent it to>";
+    // said again only when the advice changes (an address typed since)
+    const key = `${page.url().split(/[?#]/)[0]} ${f.label} ${secret}`;
+    if (codeShown.has(key)) return null;
+    codeShown.add(key);
+    const hints = Object.fromEntries(
+      Object.entries(f.hints).filter(([, v]) => v !== null && v !== "" && v !== undefined),
+    );
+    return {
+      seen: f.label,
+      next: `{"cmd":"place","hints":${JSON.stringify(hints)},"secret":"${secret}"}: the code is read from that inbox for you; never open the mail`,
+    };
+  };
   /** A captcha the page shows after a command: a wall (its words) or a widget (its frame), with what to do. */
   const captchaSeen = async (known?: Wall | null) => {
     const [wall, frame] = await Promise.all([
@@ -2012,10 +2056,12 @@ async function serve(
       CAPTCHA_SELF.has(c.cmd) || (out && typeof out === "object" && "captcha" in out)
         ? null
         : await captchaSeen();
+    const oneTimeCode = c.cmd === "place" ? null : await codeSeen();
     return {
       answer: {
         ...(out as object),
         ...(captcha ? { captcha } : {}),
+        ...(oneTimeCode ? { oneTimeCode } : {}),
         changed,
         ...(tabs.length ? { tabs } : {}),
         ...(opened.length ? { dialogs: opened } : {}),
@@ -2642,6 +2688,7 @@ async function serve(
         await gate("fill", c, wait);
         await hands.think(page);
         stepTyped = await hands.type(find(c), c.value, { timeout: actMs });
+        noteAddress(c.value);
         const secret =
           looksLikeSecretField(toLocatorHints(c.hints)) || looksLikeSecretValue(c.value);
         journalAct(c, (target) => ({
@@ -2661,7 +2708,10 @@ async function serve(
         const value = own ? await profileValue(c.secret, own) : await sessionSecret(c.secret);
         const host = new URL(page.url()).host;
         // A profile field is the person's own, not a site's login: any host may have it.
-        const allowed = !own && opts.secretHosts ? opts.secretHosts(host, c.secret) : true;
+        const allowed =
+          !own && opts.secretHosts
+            ? opts.secretHosts(host, c.secret) || codeHere(c.secret, host)
+            : true;
         await opts.audit?.record({
           at: new Date().toISOString(),
           credential: opts.site,
@@ -2682,6 +2732,7 @@ async function serve(
         await hands.think(page);
         // A secret arrives whole, as autofill or a password manager puts it; nobody types a minted password.
         await hands.paste(find(c), value, { timeout: actMs });
+        if (/(^|\.)(email|username)$/.test(c.secret)) noteAddress(value);
         journalAct(c, (target) => ({
           kind: "input",
           target,
@@ -2744,6 +2795,7 @@ async function serve(
           timeout: actMs,
           ...(c.speed ? { speed: c.speed } : {}),
         });
+        noteAddress(c.text);
         if (!into || !held)
           return {
             ok: true,

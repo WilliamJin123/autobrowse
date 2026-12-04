@@ -102,7 +102,13 @@ describe("explore mode", () => {
       sink,
       tokenFile: join(dir, "explore.token"),
       yesFile: join(dir, "payment-flows.json"),
-      secrets: async (name) => (name === "minted" ? "Placed-Value-77" : null),
+      // `code` stands for the code mailed to the address the session typed (WA-1572): synthetic
+      secrets: async (name, ask) =>
+        name === "minted"
+          ? "Placed-Value-77"
+          : (name === "code" && ask?.address === "me@uni.example") || name === "code@me@uni.example"
+            ? "424242"
+            : null,
       secretHosts: (host) => allowHost(host),
       audit,
       cards: async ({ label }) => {
@@ -894,6 +900,37 @@ describe("explore mode", () => {
       { kind: "scroll", dx: 240, at: { x: 150, y: 100 } },
       { kind: "scroll", dy: -120, modifiers: ["ControlOrMeta"] },
     ]);
+  }, 30_000);
+
+  it("WA-1572: a code field is named once with its place; a bare code is the typed address's, placed where it was typed", async () => {
+    const opened = (
+      await send({
+        cmd: "open",
+        url: `data:text/html,${encodeURIComponent(
+          `<title>Navy Federal Careers</title><label>Email <input id="e"></label><label>Verification code <input id="c" autocomplete="one-time-code"></label><label>Promo code <input id="p"></label>`,
+        )}`,
+      })
+    ).body as { oneTimeCode?: { next: string } };
+    // no address typed yet: name it
+    expect(opened.oneTimeCode?.next).toContain('"secret":"code@<the address the site sent it to>"');
+    const filled = (await send({ cmd: "fill", hints: { css: "#e" }, value: "me@uni.example" }))
+      .body as { oneTimeCode?: { seen: string; next: string } };
+    expect(filled.oneTimeCode?.seen).toMatch(/one-time code/);
+    expect(filled.oneTimeCode?.next).toContain('"secret":"code"');
+    // said once per page and field
+    const again = (await send({ cmd: "click", hints: { css: "#e" } })).body;
+    expect(again).not.toHaveProperty("oneTimeCode");
+    allowHost = () => false; // the session's hosts refuse; the address was typed here, so the code may land
+    try {
+      expect((await send({ cmd: "place", hints: { css: "#c" }, secret: "code" })).status).toBe(200);
+      const v = (await send({ cmd: "eval", js: "document.getElementById('c').value" })).body;
+      expect(v.result).toBe("424242");
+      const other = await send({ cmd: "place", hints: { css: "#p" }, secret: "code@x@y.example" });
+      expect(other.status).not.toBe(200);
+      expect(JSON.stringify(other.body)).toMatch(/no new code arrived/);
+    } finally {
+      allowHost = () => true;
+    }
   }, 30_000);
 
   it("a resent act with the same id answers once and acts once (U6); dialogs show on the act (U7)", async () => {

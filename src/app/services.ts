@@ -151,6 +151,7 @@ export {
 export {
   codesFor,
   devicesFor,
+  inboxRouteFor,
   linqFor,
   loginFor,
   ourPhone,

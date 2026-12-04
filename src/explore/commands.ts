@@ -543,6 +543,8 @@ export const WAITS_FOR_CONTROL = new Set<Command["cmd"]>(["fill", "place"]);
 export const WHOLE_PAGE = new Set<Command["cmd"]>([...LOOKS, "aria", "snapshot", "text", "batch"]);
 /** Which explore flag gives a `place` secret, for the error when it is missing. */
 export function placeHint(secret: string): string {
+  if (/^code@/i.test(secret))
+    return `${secret}: the code mailed to that address, read from its inbox or the inbox it forwards to (MAIL_FORWARDS)`;
   const dot = secret.lastIndexOf(".");
   if (dot > 0)
     return `${secret} is a field of the stored login ${secret.slice(0, dot)} (autobrowse creds list; one stored mid-session works at once)`;
@@ -557,9 +559,9 @@ export function placeHint(secret: string): string {
     case "password":
       return "password needs --signup <address> or --new-password <address>";
     case "code":
-      return "code needs --codes <inbox> or --signup <address>";
+      return 'code is the code mailed to the address this session last typed (or --codes <inbox>); name another with place{secret:"code@<address>"}';
     default:
-      return `no flag gives "${secret}": names are phone, phoneLocal, publicPhone, publicPhoneLocal, email, password, code, <site>.username|password|code|phone|phoneLocal|<detail>, card.*, card.code (the bank's text)`;
+      return `no flag gives "${secret}": names are phone, phoneLocal, publicPhone, publicPhoneLocal, email, password, code, code@<address>, <site>.username|password|code|phone|phoneLocal|<detail>, card.*, card.code (the bank's text)`;
   }
 }
 

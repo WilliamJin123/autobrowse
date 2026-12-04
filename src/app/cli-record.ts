@@ -446,51 +446,70 @@ export function registerRecordCommands(
       .map((x) => x.trim())
       .filter(Boolean);
 
-  /** What `place` may type in an explore session: codes from an inbox, a minted password. */
+  /**
+   * What `place` may type in an explore session: codes from an inbox, a minted password, and in
+   * every session `code@<address>` (designs/2026-12-04-email-codes.md). A bare `code` with no
+   * `--codes` or `--signup` is the code sent to the address the session last typed.
+   */
   const exploreSecrets = async (
     site: string,
     o: { url?: string; codes?: string; newPassword?: string; signup?: string },
   ): Promise<{ secrets?: SecretValues; secretHosts?: (host: string) => boolean }> => {
-    if (!o.codes && !o.newPassword && !o.signup) return {};
-    const { codeSecrets, mintCredential, mintPassword, signupHosts, signupSecrets } = await import(
-      "../auth/signup.js"
+    const { codeAddress, codeSecrets, mintCredential, mintPassword, signupHosts, signupSecrets } =
+      await import("../auth/signup.js");
+    const { codesFor, credentialsFor, gmailFor, inboxRouteFor, ourPhone } = await import(
+      "./services.js"
     );
-    const { codesFor, credentialsFor, gmailFor, ourPhone } = await import("./services.js");
-    if (o.signup) {
-      // A stalled attempt at the same address keeps its password: never a second one.
-      const inbox = await readableInbox(o.codes ?? o.signup);
-      const cred = await mintCredential(credentialsFor(settings), {
-        site,
-        email: o.signup,
-        inbox,
-      });
-      return {
-        secrets: signupSecrets({
+    const { noRoute } = await import("../auth/inbox-route.js");
+    const opened = new Date();
+    const codes = codesFor(settings, gmailFor(settings));
+    const route = inboxRouteFor(settings);
+    // one reader per address: a resend is a new code, not the one placed
+    const readers = new Map<string, SecretValues>();
+    const sentTo: SecretValues = async (address, ask) => {
+      if (!route(address)) throw new Error(`place: ${noRoute(address)}`);
+      const read = readers.get(address) ?? codeSecrets(codes, address, opened);
+      readers.set(address, read);
+      return read("code", ask);
+    };
+    const own = async (): Promise<SecretValues | null> => {
+      if (o.signup) {
+        // A stalled attempt at the same address keeps its password: never a second one.
+        const inbox = await readableInbox(o.codes ?? o.signup);
+        const cred = await mintCredential(credentialsFor(settings), {
+          site,
+          email: o.signup,
+          inbox,
+        });
+        return signupSecrets({
           cred,
-          codes: codesFor(settings, gmailFor(settings)),
-          since: new Date(),
+          codes,
+          since: opened,
           phone: ourPhone(settings),
           publicPhone: settings.publicPhone ?? null,
-        }),
-        secretHosts: signupHosts(site, o.url ?? null),
-      };
-    }
-    const code = o.codes
-      ? codeSecrets(
-          codesFor(settings, gmailFor(settings)),
-          await readableInbox(o.codes),
-          new Date(),
-        )
-      : null;
-    const cred = o.newPassword
-      ? (await mintPassword(credentialsFor(settings), site, o.newPassword)).cred
-      : null;
-    return {
-      secrets: async (name) => {
-        if (name === "code") return code ? code(name) : null;
+        });
+      }
+      if (!o.codes && !o.newPassword) return null;
+      const code = o.codes ? codeSecrets(codes, await readableInbox(o.codes), opened) : null;
+      const cred = o.newPassword
+        ? (await mintPassword(credentialsFor(settings), site, o.newPassword)).cred
+        : null;
+      return async (name, ask) => {
+        if (name === "code") return code ? code(name, ask) : null;
         if (name === "password") return cred?.password ?? null;
         if (name === "email") return cred?.username ?? null;
         return null;
+      };
+    };
+    const flags = await own();
+    const fixedInbox = Boolean(o.codes || o.signup);
+    return {
+      secrets: async (name, ask) => {
+        const address = codeAddress(name);
+        if (address) return sentTo(address, ask);
+        const got = flags ? await flags(name, ask) : null;
+        if (got !== null || name !== "code" || fixedInbox) return got;
+        return ask?.address ? sentTo(ask.address, ask) : null;
       },
       secretHosts: signupHosts(site, o.url ?? null),
     };
@@ -539,12 +558,11 @@ export function registerRecordCommands(
 
   /** An inbox this system reads codes from, or why not. */
   const readableInbox = async (inbox: string): Promise<string> => {
-    const { signupInbox } = await import("../auth/signup.js");
-    const ok = signupInbox(inbox, {
-      env: (n) => process.env[n],
-      workspaceDomain: settings.googleWorkspaceDomain ?? null,
-    });
-    if (!ok) throw new Error(`${inbox}'s inbox is not readable (autobrowse accounts)`);
+    const { inboxRouteFor } = await import("./services.js");
+    if (!inboxRouteFor(settings)(inbox)) {
+      const { noRoute } = await import("../auth/inbox-route.js");
+      throw new Error(noRoute(inbox));
+    }
     return inbox;
   };
 
@@ -770,7 +788,6 @@ export function registerRecordCommands(
           "./services.js"
         );
         const { identityFor } = await import("../auth/identities.js");
-        const { signupInbox } = await import("../auth/signup.js");
         let email = o.email;
         if (!email) {
           const id = identityFor(await identitiesFor(settings).list(), o.for);
@@ -783,10 +800,7 @@ export function registerRecordCommands(
         const inbox = o.inbox ?? email;
         // A secondary domain of our Workspace reads through delegation too: one search proves it.
         const readable =
-          signupInbox(inbox, {
-            env: (n) => process.env[n],
-            workspaceDomain: settings.googleWorkspaceDomain ?? null,
-          }) ||
+          (await import("./services.js")).inboxRouteFor(settings)(inbox) !== null ||
           (await gmailFor(settings)
             .search(inbox, "in:inbox", 1)
             .then(() => true)

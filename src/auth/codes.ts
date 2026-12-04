@@ -4,8 +4,12 @@
  * A login asks `codes.get(...)` and gets a string or null; it never sees
  * how the code was obtained.
  */
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Credential } from "credvault";
 import { totp, totpRemainingMs } from "credvault";
+import type { InboxRoute } from "./inbox-route.js";
 
 export const CODE_KINDS = ["totp", "email", "sms"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
@@ -19,6 +23,8 @@ export interface CodeRequest {
   hint?: string;
   /** Stop polling: another source already answered (a code read after this is left for the next ask). */
   signal?: AbortSignal;
+  /** Words of the page that asks (its title, its host): a mail whose sender or subject has one goes first. */
+  prefer?: readonly string[];
 }
 
 export interface CodeSource {
@@ -38,7 +44,66 @@ export interface Message {
 
 /** An inbox this system can read: Gmail through the API, SMS through the paired phone or Twilio. */
 export interface MessageReader {
-  recent(inbox: string, since: Date): Promise<Message[]>;
+  /** `to`: only mail sent to that address (a forward into a shared inbox); a reader without the filter ignores it. */
+  recent(inbox: string, since: Date, o?: { to?: string }): Promise<Message[]>;
+}
+
+/** Codes already typed, by inbox: shared so one session never types another's. */
+export interface TypedCodes {
+  has(inbox: string, code: string): boolean;
+  add(inbox: string, code: string): void;
+}
+
+/** In this process only. */
+export function typedInMemory(): TypedCodes {
+  const seen = new Set<string>();
+  return {
+    has: (inbox, code) => seen.has(`${inbox} ${code}`),
+    add: (inbox, code) => void seen.add(`${inbox} ${code}`),
+  };
+}
+
+/** Every process on the machine: hashes in a file, kept `keepMs` (1 h); a code itself is never written. */
+export function typedInFile(
+  file: string,
+  o: { keepMs?: number; now?: () => number } = {},
+): TypedCodes {
+  const keepMs = o.keepMs ?? 60 * 60_000;
+  const now = o.now ?? Date.now;
+  const key = (inbox: string, code: string) =>
+    createHash("sha256").update(`${inbox.toLowerCase()} ${code}`).digest("hex").slice(0, 24);
+  const read = (): Record<string, number> => {
+    try {
+      const all = JSON.parse(readFileSync(file, "utf8")) as Record<string, number>;
+      const live: Record<string, number> = {};
+      for (const [k, at] of Object.entries(all)) if (now() - at < keepMs) live[k] = at;
+      return live;
+    } catch {
+      return {};
+    }
+  };
+  return {
+    has: (inbox, code) => key(inbox, code) in read(),
+    add(inbox, code) {
+      const all = { ...read(), [key(inbox, code)]: now() };
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify(all), { mode: 0o600 });
+      renameSync(tmp, file);
+    },
+  };
+}
+
+/** Words worth matching in a page's title or host: 3+ letters (BNY), not filler or the hosting product's own. */
+const PLAIN_WORDS =
+  /^(the|and|for|you|your|our|new|now|all|app|job|net|www|com|org|edu|gov|inc|llc|ltd|corp|careers?|jobs?|apply|login|signin|sign|account|accounts|secure|auth|identity|candidate|oraclecloud|myworkdayjobs|myworkday|workday|greenhouse|icims|lever|ashbyhq|taleo|https?|page|home|portal|verify|verification|code)$/i;
+export function pageWords(...texts: string[]): string[] {
+  const words = texts
+    .join(" ")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !PLAIN_WORDS.test(w));
+  return [...new Set(words)];
 }
 
 /**
@@ -89,6 +154,10 @@ export function totpSource(opts: TotpSourceOptions = {}): CodeSource {
 export interface MessageSourceOptions {
   kind: Exclude<CodeKind, "totp">;
   reader: MessageReader;
+  /** Where an address's mail is read (a forward); null: nothing reads it. Default: the address itself. */
+  route?: (address: string) => InboxRoute | null;
+  /** Codes typed already; default this process only. */
+  typed?: TypedCodes;
   /** Which inbox, when the credential does not say. */
   inbox?: string;
   pollMs?: number;
@@ -96,6 +165,10 @@ export interface MessageSourceOptions {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
+
+/** A mail that carries a one-time code says so somewhere. */
+const CODE_MAIL =
+  /\b(code|codes|otp|passcode|pass code|pin|one[- ]time|verification|verify|security|sign[- ]?in|log[- ]?in|confirm)\b|\b[A-Z]{1,4}-\d{4,8}\b/i;
 
 const isPhone = (inbox: string | undefined): boolean =>
   Boolean(inbox && !inbox.includes("@") && /^\+?[\d\s().-]{7,}$/.test(inbox));
@@ -112,28 +185,43 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
       ? opts.inbox
       : (cred.codesInbox ?? opts.inbox ?? (cred.username.includes("@") ? cred.username : null));
   // A code typed once is spent: a second sign-in on the same phone never takes it again.
-  const spent = new Set<string>();
+  const typed = opts.typed ?? typedInMemory();
+  const routeOf = (address: string): InboxRoute | null =>
+    opts.route ? opts.route(address) : { read: address, to: null };
+  const routed = (cred: Credential) => {
+    const address = inboxFor(cred);
+    return address ? routeOf(address) : null;
+  };
   return {
-    offers: (kind, cred) => kind === opts.kind && inboxFor(cred) !== null,
+    offers: (kind, cred) => kind === opts.kind && routed(cred) !== null,
     inbox: (kind, cred) => (kind === opts.kind ? inboxFor(cred) : null),
     async get(req, cred) {
       if (req.kind !== opts.kind) return null;
-      const inbox = inboxFor(cred);
-      if (!inbox) return null;
+      const r = routed(cred);
+      if (!r) return null;
+      const inbox = r.read;
       const deadline = now() + timeoutMs;
       const hint = req.hint?.toLowerCase();
+      const prefer = req.prefer ?? [];
+      const liked = (m: Message) => {
+        const said = `${m.from} ${m.subject}`.toLowerCase();
+        return prefer.some((w) => said.includes(w)) ? 1 : 0;
+      };
       for (;;) {
         if (req.signal?.aborted) return null;
-        const messages = await opts.reader.recent(inbox, req.since);
+        const messages = await opts.reader.recent(inbox, req.since, r.to ? { to: r.to } : {});
         if (req.signal?.aborted) return null;
         const match = messages
           .filter((m) => m.at.getTime() >= req.since.getTime())
           .filter((m) => !hint || `${m.from} ${m.subject} ${m.text}`.toLowerCase().includes(hint))
-          .sort((a, b) => b.at.getTime() - a.at.getTime())
+          // an application receipt's req number is no code: the mail must speak of one
+          .filter((m) => opts.kind === "sms" || CODE_MAIL.test(`${m.subject}\n${m.text}`))
+          // the page's own sender first (two applies share one inbox), then the newest
+          .sort((a, b) => liked(b) - liked(a) || b.at.getTime() - a.at.getTime())
           .map((m) => extractCode(`${m.subject}\n${m.text}`))
-          .find((c): c is string => Boolean(c) && !spent.has(`${inbox} ${c}`));
+          .find((c): c is string => c !== null && !typed.has(inbox, c));
         if (match) {
-          spent.add(`${inbox} ${match}`);
+          typed.add(inbox, match);
           return match;
         }
         if (now() >= deadline) return null;

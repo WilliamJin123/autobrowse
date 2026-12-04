@@ -250,8 +250,8 @@ export interface GmailUserClient {
     /** Files after the text (a receipt screenshot): multipart/mixed. */
     attachments?: { name: string; type: string; data: Buffer }[];
   }): Promise<void>;
-  /** Messages in `inbox` received after `since`, newest first; for one-time codes. */
-  recent(inbox: string, since: Date): Promise<GmailMessage[]>;
+  /** Messages in `inbox` received after `since`, newest first; for one-time codes. `to`: only those sent to that address (a forward). */
+  recent(inbox: string, since: Date, o?: { to?: string }): Promise<GmailMessage[]>;
   /**
    * Headers of the messages matching a Gmail query, newest first, however
    * old: "has this inbox ever heard from this sender" (`text` is empty —
@@ -369,11 +369,12 @@ export function gmailClient(opts: {
       const raw = await mimeMessage(mail);
       await sender.sendRaw(mail.from, Buffer.from(raw));
     },
-    async recent(inbox, since) {
-      // A code that landed in spam is still the code.
+    async recent(inbox, since, o) {
+      // A code that landed in spam is still the code; a forward keeps the address in To.
+      const to = o?.to && /^[^\s"()]+@[^\s"()]+$/.test(o.to) ? ` to:${o.to}` : "";
       const [ids] = await reader.listMessages(
         inbox,
-        `after:${Math.floor(since.getTime() / 1000)}`,
+        `after:${Math.floor(since.getTime() / 1000)}${to}`,
         {
           maxResults: 10,
           includeSpamTrash: true,

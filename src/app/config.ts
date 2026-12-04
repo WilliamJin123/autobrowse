@@ -369,6 +369,22 @@ const schema = z.object({
   credentialsShared: z.enum(["ssm", "off"]).default("off"),
   /** Inbox that receives email one-time codes when a credential does not name one. */
   codesInbox: z.string().email().optional(),
+  /**
+   * Where an address's mail lands when it has no reader of its own: `a@uni.ca=b@gmail.com`, `;`
+   * between pairs, `*=<inbox>` for every other address (designs/2026-12-04-email-codes.md).
+   */
+  mailForwards: z
+    .string()
+    .optional()
+    .refine(
+      (v) =>
+        !v ||
+        v
+          .split(/[;,]/)
+          .filter((p) => p.trim())
+          .every((p) => /^\s*(\*|[^=\s]+@[^=\s]+)\s*=\s*[^=\s]+@[^=\s]+\s*$/.test(p)),
+      "pairs of <address>=<inbox>, ; between them, * for every other address",
+    ),
   /** The person's accounts and what each is for (`autobrowse accounts`); addresses only. */
   accountsFile: z.string().min(1).default("~/.config/autobrowse/accounts.json"),
   /** The same for a box with no file: `a@x.com=pays;b@y.com=default,signup`. */
@@ -560,6 +576,7 @@ export const ENV_KEYS = {
   credentialsCipher: "CREDENTIALS_CIPHER",
   credentialsShared: "CREDENTIALS_SHARED",
   codesInbox: "CODES_INBOX",
+  mailForwards: "MAIL_FORWARDS",
   accountsFile: "ACCOUNTS_FILE",
   accounts: "AUTOBROWSE_ACCOUNTS",
   phoneNumber: "PHONE_NUMBER",

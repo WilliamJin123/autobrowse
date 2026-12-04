@@ -1107,6 +1107,12 @@ registerAccountsCommands(program, () => ({
   env: (n) => process.env[n],
   envNames: () => Object.keys(process.env),
   workspaceDomain: settings.googleWorkspaceDomain?.toLowerCase() ?? null,
+  forwards: settings.mailForwards ?? "",
+  // one read of the inbox, so a dead token shows dead (WA-1572)
+  readInbox: async (inbox) => {
+    const { gmailFor } = await import("./services.js");
+    await gmailFor(settings).search(inbox, "in:anywhere", 1);
+  },
   // The list is this command's own: each push is the whole list again.
   push: (text) => envStoreFor(settings).put("AUTOBROWSE_ACCOUNTS", text, { replace: true }),
 }));

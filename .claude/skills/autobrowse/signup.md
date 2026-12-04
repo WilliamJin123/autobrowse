@@ -30,12 +30,13 @@ instead (yourself; the `browser` subagent when it is a side chore): `start.sh <s
 ## By hand in explore: secrets by name
 
 `place` types a secret only when the session was opened with the flag that
-gives it (flags go after the port in `start.sh`):
+gives it (flags go after the port in `start.sh`). Codes need no flag:
 
 | Secret | Flag |
 |---|---|
-| `email`, `password`, `phone` (E.164), `phoneLocal` (no country code), `code` | `--signup <address>` |
-| `code` (newest code that inbox got) | `--codes <inbox>` |
+| `code` | none: the code mailed to the address this session last typed or placed. `--codes <inbox>` or `--signup` fixes the inbox |
+| `code@<address>` | none: the code mailed to that address (`code@w3jin@uwaterloo.ca`) |
+| `email`, `password`, `phone` (E.164), `phoneLocal` (no country code) | `--signup <address>` |
 | `password` | `--new-password <address>` |
 | `<site>.username`, `.password`, `.code`, `.phone`, `.phoneLocal` | none: any stored login, looked up when placed (one stored mid-session works at once), only where the host's registrable name is the site's (x.com for `x`). `--login <site>` also allows hosts that contain the name (signin.aws.amazon.com) |
 | `card.number`, `.exp`, `.expMonth`, `.expYear`, `.cvc`, `.name`, `.postal` (`card@<label>.…`) | none: payment-gated |
@@ -43,6 +44,13 @@ gives it (flags go after the port in `start.sh`):
 | `profile.taxId`, `.name`, `.firstName`, `.lastName`, `.birthday`, `.gender`, `.email`, `.phone`, `.phoneLocal`, `.address1` … `.countryName` (`profile@<id>.…` picks one) | none: the Mac's wallet profiles; any host |
 
 A missing secret's error names the flag.
+
+### Emailed codes
+
+- A page asks for a code we emailed or texted: `place` it. Never open the mail or ask William. An answer's `oneTimeCode` names the exact `place`.
+- The code is read from the address's inbox: its own Gmail token, the Workspace, or the inbox it forwards to (`MAIL_FORWARDS`, filtered by `To`). `autobrowse accounts list` reads each one live.
+- "no inbox here reads it": forward the address (`autobrowse settings set mailForwards "<address>=<inbox>"`, `;` between pairs, `*=<inbox>` for every other address) or connect its Gmail.
+- "no new code arrived": press the page's send or resend button, then `place` again. A typed code is never typed again.
 
 Billing email, phone and tax id need no `place`: once a card lands, and again
 before a spend click, explore sets every such field to the card owner's
