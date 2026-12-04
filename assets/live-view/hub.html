@@ -11,15 +11,14 @@
   r.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t; }
 </script>
 <style>
-/* wren's workspace glass (wren packages/ui/src/theme.tsx: BASE + GLASS.light, night + GLASS.dark): wall on the desk, glass chrome, paper panes */
-:root{color-scheme:light;--accent:#2450c4;--hair:color-mix(in srgb,var(--fg) 11%,transparent);--fill:color-mix(in srgb,var(--fg) 5%,transparent);--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06),0 4px 14px rgb(20 30 60/.06);--wall:linear-gradient(rgb(244 246 250/.55),rgb(244 246 250/.55)),radial-gradient(70% 90% at 8% 8%,#adc6f4 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#f4c4d8 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#bfe3c6 0,transparent 62%) #e2e6ef;--glass:rgb(255 255 255/.62);--blur:blur(36px) saturate(1.6);--frost:linear-gradient(var(--glass),var(--glass)),var(--wall);--paper:#fff;--bg:var(--paper);--side:var(--glass);--sidebg:#f3f5fa;--fg:#16161a;--mut:color-mix(in srgb,#55555e 68%,#16161a);--rowh:rgb(0 0 0/.05);--rowon:color-mix(in srgb,var(--fg) 8%,transparent);--line:color-mix(in srgb,var(--fg) 8%,transparent);--needs:#f9edd3;--needsfg:#74490a;--needsbtn:rgba(0,0,0,.08);--ring:var(--accent);--brand:var(--accent);--held:#8a5a00;--heldt:rgba(214,150,20,.17);--btn:color-mix(in srgb,var(--fg) 6%,transparent);--btnh:color-mix(in srgb,var(--fg) 10%,transparent);--seg:color-mix(in srgb,var(--fg) 6%,transparent);--segon:#fff;--mkf:#fff;--mkt:#6b4ee6;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgb(20 24 40/.25);--lift:0 12px 40px rgb(40 50 90/.18);--tbar:var(--paper);--card:rgb(255 255 255/.72);--cardhi:rgb(255 255 255/.9);--frame:0 0 0 1px rgb(20 30 60/.12),0 1px 2px rgb(0 0 0/.08),0 18px 40px -12px rgb(40 50 90/.34)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#7f9dff;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--wall:linear-gradient(rgb(6 6 8/.8),rgb(6 6 8/.8)),radial-gradient(70% 90% at 8% 8%,#283f86 0,transparent 62%),radial-gradient(60% 80% at 92% 18%,#5c2a55 0,transparent 60%),radial-gradient(70% 70% at 58% 104%,#17503a 0,transparent 62%) #08080a;--glass:rgb(20 20 23/.78);--paper:#1c1c20;--sidebg:#141418;--fg:#f2f2f2;--mut:color-mix(in srgb,#9a9aa2 68%,#f2f2f2);--needs:#3e3216;--needsfg:#f3dfa8;--held:#f0c060;--heldt:rgba(240,192,96,.15);--btn:color-mix(in srgb,var(--fg) 7%,transparent);--btnh:color-mix(in srgb,var(--fg) 12%,transparent);--segon:color-mix(in srgb,#fff 14%,transparent);--mkf:#16161a;--mkt:#a996ff;--card:rgb(38 38 44/.62);--cardhi:rgb(255 255 255/.06);--drop:color-mix(in srgb,var(--accent) 16%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px rgba(255,255,255,.10),0 10px 28px -10px rgb(0 0 0/.75)}
-@media (prefers-reduced-transparency:reduce){:root{--frost:linear-gradient(var(--sidebg),var(--sidebg))}}
+/* black and white, Linear light and dark (designs/2026-12-04-hub-redesign.md; mockup tokens): purple only marks running and the picked answer */
+:root{color-scheme:light;--accent:#6e56cf;--ink:#0a0a0a;--mute:#8f8f8f;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:#f6efe1;--needsfg:#7a4d06;--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:#8a5a00;--heldt:rgba(214,150,20,.14);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ink:#ededed;--mute:#6b6b6b;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#a1a1a1;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:#2a2416;--needsfg:#e9cf8f;--held:#d6a756;--heldt:rgba(214,167,86,.14);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
 /* tier inks (a feed's column tones), 4.5:1 on the card in each look */
 :root{--t-gold:#8a6400;--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:#b45309}
 /* the explorer: a solid sheet (Linear), a band per section, status inks */
-:root{--sheet:#fff;--band:#f4f4f6;--qhov:rgb(0 0 0/.035);--s-todo:#9a9aa3;--s-run:#2f6fe4;--s-held:#c27c0e}
-:root[data-theme=dark],:root[data-look=dark]{--sheet:#151518;--band:#1e1e23;--qhov:rgb(255 255 255/.04);--s-todo:#6e6e78;--s-run:#6f9bff;--s-held:#f0b45a}
+:root{--sheet:#fff;--band:#fafafa;--qhov:#f5f5f5;--s-todo:#a3a3a3;--s-run:var(--accent);--s-held:#a16207}
+:root[data-theme=dark],:root[data-look=dark]{--sheet:#0b0b0c;--band:#0f0f10;--qhov:#151517;--s-todo:#5c5c5c;--s-run:var(--accent);--s-held:#d6a756}
 :root[data-theme=dark],:root[data-look=dark]{--t-gold:#e8c260;--t-silver:#c1c6cf;--t-bronze:#e3a679;--t-purple:#b2a5ff;--over:#f0a070}
 /* a look change crossfades the whole window (MV-29) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
@@ -29,7 +28,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ic.fill{fill:currentColor;stroke:none}
-#top{position:absolute;inset:0 0 auto 0;height:38px;display:flex;align-items:center;gap:6px;padding:0 10px 0 80px;background:var(--frost);background-size:100vw 100vh}
+#top{position:absolute;z-index:4;inset:0 0 auto 0;height:38px;display:flex;align-items:center;gap:6px;padding:0 10px 0 80px}
 #top .sp{flex:1;align-self:stretch}
 .nb{height:26px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:7px;color:var(--mut);transition:background-color .15s,color .15s}
 .nb:hover{background:var(--btnh);color:var(--fg)}
@@ -41,9 +40,11 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #segs{position:relative;display:flex;flex:none}
 #unmax{position:absolute;right:calc(100% + 6px);top:0;padding:0 8px 0 6px;opacity:0;transform:translateX(6px);white-space:nowrap;font-size:12px;font-weight:500;pointer-events:none;transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),background-color .15s,color .15s}
 .maxed #unmax{opacity:1;transform:none;pointer-events:auto}
-#pauseall{flex-direction:column;gap:0;padding:0 10px;font-size:12px;font-weight:500;background:var(--btn);color:var(--fg)}
+#pauseall{height:28px;gap:6px;padding:0 10px;white-space:nowrap;border-radius:6px;font-size:12.5px;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+#pauseall .ic{width:12px;height:12px}
+#pauseall .pl{display:inline-flex;flex-direction:column}
 /* sizer: the longer label, never seen */
-#pauseall::after{content:"Resume all";height:0;overflow:hidden;visibility:hidden}
+#pauseall .pl::after{content:"Resume all";height:0;overflow:hidden;visibility:hidden}
 #pauseall:disabled{opacity:.4}
 /* WA-1546: a newer build is in the bundle; left of the drag space, so nothing else moves. Enters 150 ms ease-out (MV-8, MV-12) */
 #update{display:none;padding:0 9px 0 7px;font-size:12px;font-weight:500;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);transition:opacity .15s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1),background-color .15s}
@@ -67,6 +68,8 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 /* §Sidebar collapse: #side holds the room in the layout (full, rail or none); #sidein is the panel, --sidew wide, clipped to --vis. The flyout unclips it over the stage, so the stage never resizes.
    §Hub motion: the room takes its width at once (the panes sweep); the clip edge moves by two opposite translateXs, #sideclip and #sidein, so no layout and no clip repaint */
 #side{position:relative;z-index:3;flex:none;width:var(--sidew,248px)}
+/* the sidebar column runs to the window top, under the traffic lights (mockup) */
+#side::before{content:"";position:absolute;inset:-38px 0 auto 0;height:38px;background:var(--side);box-shadow:inset -1px 0 var(--line)}
 .m-rail #side{width:52px}
 .m-hidden #side{width:0}
 #sideclip{--vis:var(--sidew,248px);position:absolute;inset:0 auto 0 0;width:calc(var(--sidew,248px) + 60px);overflow:hidden;transform:translateX(calc(var(--vis) - var(--sidew,248px) - 60px));transition:transform .2s cubic-bezier(.16,1,.3,1)}
@@ -84,14 +87,14 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 /* §Hub look: the glass is the wall at window size, offset to where each box sits, so a stuck head repaints the panel's own pixels and hides the rows under it; a head at rest stays clear */
 .sec{position:sticky;top:0;z-index:1;transition:opacity .15s}
 @starting-style{.sec{opacity:0}}
-.sh{width:100%;display:flex;align-items:center;gap:6px;padding:12px 8px 4px;font-size:11px;font-weight:600;color:var(--mut);border-radius:6px;transition:color .15s}
-.sh .n{font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
+.sh{width:100%;display:flex;align-items:center;gap:6px;padding:14px 10px 6px;font-size:12px;font-weight:500;color:var(--mute);border-radius:6px;transition:color .15s}
+.sh .n{font-weight:400;font-variant-numeric:tabular-nums}
 .sh .ic{width:12px;height:12px;margin-left:auto;opacity:0;transition:opacity .15s,transform .15s cubic-bezier(.16,1,.3,1)}
 .sh:where([aria-expanded]):hover .ic,.sh:where([aria-expanded]):focus-visible .ic,.sh[aria-expanded=false] .ic{opacity:1}
 .sh[aria-expanded=false] .ic{transform:rotate(-90deg)}
 .sh:not([aria-expanded]){pointer-events:none}
 .sh[aria-expanded]:hover{color:var(--fg)}
-.row{position:relative;display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 10px;padding:7px 8px;margin-bottom:1px;border-radius:9px;transition:background-color .2s,opacity .15s,box-shadow .2s}
+.row{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:6px 10px;border-radius:7px;transition:background-color .2s,opacity .15s,box-shadow .2s}
 /* --rowfill tints the glass; --rowbg is the same colour opaque, for rings cut into the icon */
 /* the entry fade on first style: a covered window runs no frame callback, and a row made there stayed clear */
 @starting-style{.row{opacity:0}}
@@ -99,7 +102,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row:hover{--rowfill:var(--rowh);--rowbg:color-mix(in srgb,var(--fg) 5%,var(--sidebg))}
 .row.on{--rowfill:var(--rowon);--rowbg:color-mix(in srgb,var(--fg) 8%,var(--sidebg))}
 .xping .row.on{--rowfill:transparent;--rowbg:var(--sidebg)}
-.row.needs{--rowfill:var(--needs);--rowbg:var(--needs);color:var(--needsfg)}
+.row.needs .step{color:var(--held)}
 .row.ended{opacity:.45}
 .row.out{opacity:0}
 /* marker column: the site icon over its letter tile, the state dot a badge on its corner; text on one edge */
@@ -110,39 +113,29 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .ph .pi.has{background:transparent;box-shadow:none}
 .ph .pi:where(.has) img{opacity:1}
 .ph .pi:where(.has) .lt{opacity:0}
-.row .ico{grid-row:1;grid-column:1;position:relative;width:18px;height:18px;flex-shrink:0;border-radius:5px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);transition:background-color .15s,box-shadow .15s}
+.row .ico{grid-row:1;grid-column:1;position:relative;width:20px;height:20px;flex-shrink:0;border-radius:5px;background:var(--paper);box-shadow:0 0 0 1px var(--line);transition:background-color .15s,box-shadow .15s}
 .row .ico .lt{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;font-weight:600;color:var(--mut);transition:opacity .15s}
-.row .ico img{position:absolute;inset:1px;width:16px;height:16px;object-fit:contain;opacity:0;transition:opacity .15s}
+.row .ico img{position:absolute;inset:2px;width:16px;height:16px;object-fit:contain;opacity:0;transition:opacity .15s}
 .row .ico.has{background:transparent;box-shadow:none}
 .row .ico.has img{opacity:1}
 .row .ico.has .lt{opacity:0}
 .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
-.dot.work{animation:breathe 1.8s ease-in-out infinite}
-.dot.held{background:var(--held);border-radius:2px}
+/* the accent marks running (hub-mono-palette); amber needs you; paused is gray */
+.dot.work{background:var(--accent);animation:breathe 1.8s ease-in-out infinite}
+.dot.held{background:var(--mute);border-radius:2px}
 .dot.idle{background:var(--mut);opacity:.6}
-.dot.needs{background:currentColor}
+.dot:is(.needs,.warn){background:var(--held)}
 @keyframes breathe{50%{opacity:.35}}
-.row .ico .dot{position:absolute;right:-3px;bottom:-3px;width:8px;height:8px;box-shadow:0 0 0 2px var(--rowbg);transition:box-shadow .2s,background-color .2s}
+.row .ico .dot{position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;box-shadow:0 0 0 2px var(--rowbg);transition:box-shadow .2s,background-color .2s}
 .row .ico .dot.idle{opacity:1;background:color-mix(in srgb,var(--mut) 60%,var(--sidebg))}
-.row .meta .ic{width:12px;height:12px}
 /* the badge breathes by color: an opacity breath would thin its ring */
 .row .ico .dot.work{animation-name:breathe-badge}
-@keyframes breathe-badge{50%{background:color-mix(in srgb,var(--brand) 35%,var(--rowbg))}}
+@keyframes breathe-badge{50%{background:color-mix(in srgb,var(--accent) 35%,var(--rowbg))}}
 .sec.stuck{background:var(--frost);background-size:100vw 100vh;background-position:-6px -40px}
 .sec:first-child .sh{padding-top:6px}
-.row .site{grid-column:2;font-weight:600;min-width:0;overflow-wrap:break-word;line-height:18px}
-.row .meta{grid-column:2/-1;color:var(--mut);font-size:12px;display:flex;flex-wrap:wrap;gap:0 5px;align-items:center;min-width:0;white-space:nowrap}
-.row .meta .k{margin-left:auto;padding-left:8px;opacity:.75}
-.row.needs .meta{color:inherit;opacity:.8}
-.row .job,.row .flow{grid-column:2/-1;color:var(--mut);font-size:12px;min-width:0;overflow-wrap:anywhere;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
-.row .job:empty,.row .flow:empty{display:none}
-.row .job .ic,.row .flow .ic{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:5px}
-.row .job .n,.row .flow .n{color:var(--fg);font-weight:500}
-.row.needs .job,.row.needs .flow,.row.needs .job .n,.row.needs .flow .n{color:inherit}
-.row .why{grid-column:2/-1;font-size:12px;font-weight:500;overflow-wrap:anywhere;white-space:pre-line}
-.row .why:empty{display:none}
-.row .title{grid-column:2/-1;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
-.row .title:empty{display:none}
+.row .site{grid-column:2;font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px}
+.row .t{grid-row:1;grid-column:3;color:var(--mute);font-size:11.5px;font-variant-numeric:tabular-nums;transition:opacity .15s}
+.row .step{grid-column:2/-1;min-width:0;color:var(--mut);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* a session's tabs: icons in the marker column, titles on the site's edge; a popup follows its opener */
 .row .tabs{grid-column:1/-1;display:flex;flex-direction:column;gap:1px;margin:6px -4px 0}
 .row .tabs:empty{display:none}
@@ -167,8 +160,10 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .sh .nn{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:var(--needs);color:var(--needsfg);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
 .sh .nn:empty{display:none}
 /* beside the name, never over the meta line; the negative margin keeps the name line's height */
-.row .acts{grid-row:1;grid-column:3;align-self:start;display:flex;align-items:center;gap:2px;margin:-3px -2px -3px 0}
-.row .t{font-variant-numeric:tabular-nums}
+.row .acts{position:absolute;top:3px;right:6px;display:flex;align-items:center;gap:2px;padding-left:6px;border-radius:7px;background:var(--rowbg);opacity:0;pointer-events:none;transition:opacity .15s}
+.row:is(:hover,:focus-within) .acts,.row .acts:has([aria-expanded=true]){opacity:1;pointer-events:auto}
+.row:is(:hover,:focus-within) .t:not(:empty){opacity:0}
+.row .acts:empty{display:none}
 .rb{height:24px;padding:0 9px;border-radius:7px;background:var(--btn);font-size:12px;font-weight:500;color:var(--fg);transition:background-color .15s}
 .rb:hover{background:var(--btnh)}
 .rb.ico{padding:0;width:24px;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--mut)}
@@ -178,14 +173,9 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .rb.sp{min-width:28px;padding:0 5px;background:none;color:var(--mut);font-variant-numeric:tabular-nums;transition:background-color .15s,color .15s,opacity .15s}
 .rb.sp:is(:hover,[aria-expanded=true]){background:var(--btnh);color:var(--fg)}
 .rb.sp:not(.base){color:var(--fg);font-weight:600}
-.rb.sp.base{opacity:0}
-.rb.sp.base[aria-expanded=true]{opacity:1}
-.row:hover .rb.sp.base,.row:focus-within .rb.sp.base{opacity:1}
-@media (hover:none){.rb.sp.base{opacity:1}}
 .row .tab .ti .ic{position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;padding:1px;border-radius:3px;background:var(--rowbg);color:var(--fg)}
 .row .tab.more .ti .ic{position:static;width:12px;height:12px;padding:0;background:none;color:inherit;transition:transform .15s cubic-bezier(.16,1,.3,1)}
 .row .tab.more[aria-expanded=false] .ti .ic{transform:rotate(-90deg)}
-.row.needs .rb{background:var(--needsbtn);color:inherit}
 /* Raycast's bottom bar: the Enter action of the row in focus, and the keys; the list runs under it */
 /* status lines (the host, WA-1530): pause or play icon, name, reason; no capsule */
 #linesw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
@@ -204,20 +194,39 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .hl b{color:var(--fg);font-weight:500}
 .hl .y:not(:empty)::before{content:" · "}
 .hl .w{flex:1}
-/* a line with controls: its why sits under the name, clear of the buttons */
-.hl:has(.hb) .y{display:block}
-.hl:has(.hb) .y::before{content:none}
-/* the host's controls: Resume or Pause, then its menu (pause kind, memory cap) */
-.hl .hb{flex:none;display:inline-flex;align-items:center;height:22px;margin:-2px 0;padding:0 8px;border-radius:6px;background:var(--btn);color:var(--fg);font-size:12px;font-weight:500;transition:background-color .15s}
-.hl .hb:hover{background:var(--btnh)}
-.hl:not(.run) .hb.go{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}
-.hl .hm{flex:none;display:grid;place-items:center;width:22px;height:22px;margin:-2px -4px -2px 0;border-radius:6px;color:var(--mut);transition:background-color .15s,color .15s}
-.hl .hm:hover,.hl .hm[aria-expanded=true]{background:var(--btnh);color:var(--fg)}
-.hl :is(.hb,.hm):focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-.railrows .hl :is(.hb,.hm){display:none}
 .railrows #lines{padding:4px 6px 0}
 .railrows .hl{justify-content:center;width:40px;padding:6px 0}
 .railrows .hl .w{display:none}
+/* the app's mark and name over the sidebar (mockup .brand) */
+#brand{flex:none;display:flex;align-items:center;gap:10px;padding:4px 16px 14px;font-size:14px;font-weight:600;white-space:nowrap}
+#brand img{flex:none;width:24px;height:24px}
+/* This Mac (the host feed, WA-1578): Run, Pause, Stop; load; memory. Grows in when the feed comes (180 ms) */
+#macw{flex:none;display:grid;grid-template-rows:1fr;transition:grid-template-rows .18s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
+#macw.shut{grid-template-rows:0fr;opacity:0}
+#macw>div{min-height:0;overflow:hidden;padding:1px 10px}
+#mac{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:10px;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+#mac [hidden]{display:none}
+#mac .hh{display:flex;align-items:center;gap:8px;font-weight:600}
+#mac .st{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px;font-weight:400}
+#mac .st .dot{width:6px;height:6px}
+#mac .whyw{display:grid;grid-template-rows:1fr;margin-top:-4px;transition:grid-template-rows .18s cubic-bezier(.4,0,.2,1),opacity .15s,margin-top .18s cubic-bezier(.4,0,.2,1)}
+#mac .whyw.shut{grid-template-rows:0fr;margin-top:-12px;opacity:0}
+#mac .why{min-height:0;overflow:hidden;margin:0;color:var(--mut);font-size:12px;line-height:16px}
+#mac .mt{display:flex;flex-direction:column;gap:6px}
+#mac .mk{display:flex;align-items:baseline;gap:8px;font-size:12.5px}
+#mac .mk b{font-weight:500}
+#mac .mk .v{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
+#mac .ld.over .mk .v{color:var(--held)}
+#mac .chip{align-self:center;display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--well);color:var(--mut);font-size:11px;font-weight:500}
+#mac .spark{display:block;width:100%;height:34px;overflow:visible}
+#mac .spark path{fill:none;vector-effect:non-scaling-stroke}
+#mac .spark .lim{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
+#mac .spark .ln{stroke:var(--mut);stroke-width:1.5;stroke-linejoin:round;transition:stroke .2s}
+#mac .ld.over .spark .ln{stroke:var(--held)}
+#mac .cp{margin:0;color:var(--mute);font-size:11.5px;line-height:15px}
+.railrows #macw{display:none}
+.railrows #brand{padding:4px 0 10px 14px}
+.railrows #brand span{display:none}
 /* the topic filter (WA-1530): Mail's "Filtered by" line over the list; opens and shuts in place */
 #tfw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
 #tfw.shut{grid-template-rows:0fr;opacity:0}
@@ -233,9 +242,6 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* rows fade out above the bar, never a hard cut */
 #list{mask-image:linear-gradient(to top,transparent 36px,#000 54px)}
-#barl{display:inline-flex;align-items:center;gap:6px}
-#bar.off{opacity:0;pointer-events:none}
-#bar .a{color:var(--fg);font-weight:500;white-space:nowrap}
 #bar .sp{flex:1}
 #bar button{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 4px 0 7px;border-radius:6px;transition:background-color .15s,color .15s}
 #bar button:hover{background:var(--btnh);color:var(--fg)}
@@ -259,7 +265,8 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .single .ph{display:none}
 .grid .ph{box-shadow:inset 0 -1px 0 var(--line)}
 .ph .nm{font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
-.ph .sw{flex:none;color:var(--mut);white-space:nowrap}
+/* host · state gives way first: the name keeps its room */
+.ph .sw{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mut);white-space:nowrap}
 .ph .nm.cut{-webkit-mask-image:linear-gradient(90deg,#000 80%,transparent)}
 .ph .tt{flex:1;min-width:0;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:clip;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}
 .ph .rb.ico{width:22px;height:22px}
@@ -304,15 +311,15 @@ html.resizing{user-select:none}
 /* the host's panel (PT-17: one popover holds every queue control): the pick, then load, memory and runs */
 #menu .hpn{display:grid;gap:14px;width:280px;padding:8px 8px 10px}
 #menu .hpn .mh{padding:0 0 6px}
-#menu .seg3{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:2px;border-radius:8px;background:var(--seg)}
-#menu .seg3 .th{position:absolute;inset:2px auto 2px 2px;width:calc((100% - 4px)/3);border-radius:6px;background:var(--segon);box-shadow:0 1px 2px rgb(0 0 0/.14);transform:translateX(calc(var(--i,0)*100%));transition:transform .2s cubic-bezier(.23,1,.32,1)}
-#menu .seg3 button{position:relative;justify-content:center;height:26px;padding:0;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:color .15s}
-#menu .seg3 button:hover{background:none;color:var(--fg)}
-#menu .seg3 button[aria-checked=true]{color:var(--fg)}
-#menu .seg3 button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+:is(#menu,#mac) .seg3{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:2px;border-radius:8px;background:var(--seg)}
+:is(#menu,#mac) .seg3 .th{position:absolute;inset:2px auto 2px 2px;width:calc((100% - 4px)/3);border-radius:6px;background:var(--segon);box-shadow:0 1px 2px rgb(0 0 0/.14);transform:translateX(calc(var(--i,0)*100%));transition:transform .2s cubic-bezier(.23,1,.32,1)}
+:is(#menu,#mac) .seg3 button{position:relative;justify-content:center;height:26px;padding:0;border-radius:6px;color:var(--mut);font-size:12px;font-weight:500;transition:color .15s}
+:is(#menu,#mac) .seg3 button:hover{background:none;color:var(--fg)}
+:is(#menu,#mac) .seg3 button[aria-checked=true]{color:var(--fg)}
+:is(#menu,#mac) .seg3 button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 /* Queue pick: no track, a tinted thumb (flatter, 12-04) */
-#menu .seg3.flat{padding:0;background:none}
-#menu .seg3.flat .th{inset:0 auto 0 0;width:calc(100%/3);background:var(--fill);box-shadow:none}
+:is(#menu,#mac) .seg3.flat{padding:0;background:none}
+:is(#menu,#mac) .seg3.flat .th{inset:0 auto 0 0;width:calc(100%/3);background:var(--fill);box-shadow:none}
 #menu .hint{margin:6px 2px 0;color:var(--mut);font-size:12px;line-height:1.35}
 #menu .mt{display:grid;grid-template-columns:1fr auto;align-items:baseline;row-gap:7px;font-size:12px}
 #menu .mt[hidden]{display:none}
@@ -320,22 +327,20 @@ html.resizing{user-select:none}
 #menu .mt .mv{color:var(--mut);font-variant-numeric:tabular-nums;text-align:right}
 #menu .mt.over .mv{color:var(--over)}
 #menu .mt :is(.bar,.sl,.rs){grid-column:1/-1}
-#menu .bar{position:relative;display:block;height:6px;border-radius:3px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair)}
-#menu .bar i{position:absolute;inset:0;border-radius:3px;background:color-mix(in srgb,var(--fg) 45%,transparent);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .3s cubic-bezier(.23,1,.32,1),background-color .3s}
-#menu .sl .bar i{background:var(--accent)}
+:is(#menu,#mac) .bar{position:relative;display:block;height:6px;border-radius:3px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair)}
+:is(#menu,#mac) .bar i{position:absolute;inset:0;border-radius:3px;background:color-mix(in srgb,var(--fg) 45%,transparent);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .3s cubic-bezier(.23,1,.32,1),background-color .3s}
+:is(#menu,#mac) .sl .bar i{background:var(--mut)}
 #menu .mt.over .bar i{background:var(--over)}
-#menu .ld .bar{overflow-x:clip}
-#menu .ld .bar::after{content:"";position:absolute;inset:-2px 0;background:linear-gradient(var(--fg),var(--fg)) 0 0/2px 100% no-repeat;opacity:.55;pointer-events:none;transform:translateX(calc(var(--l,1) * 100% - 1px));transition:transform .3s cubic-bezier(.23,1,.32,1)}
-#menu .sl{position:relative;display:block;height:18px;overflow-x:clip}
-#menu .sl .bar{position:absolute;inset:6px 0}
-#menu .sl.drag .bar i{transition:none}
-#menu .sl .used{position:absolute;inset:-3px 0;pointer-events:none;transform:translateX(calc(var(--u,0)*100%));transition:transform .3s cubic-bezier(.23,1,.32,1)}
-#menu .sl .used::before{content:'';position:absolute;inset:0 auto 0 -1px;width:2px;border-radius:1px;background:var(--fg);opacity:.55}
-#menu .sl input{position:absolute;inset:0;width:100%;height:18px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:default}
-#menu .sl input::-webkit-slider-runnable-track{height:18px;background:none}
-#menu .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgb(0 0 0/.12),0 1px 3px rgb(0 0 0/.3);transition:scale .12s cubic-bezier(.23,1,.32,1)}
-#menu .sl input:active::-webkit-slider-thumb{scale:1.1}
-#menu .sl input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:9px}
+:is(#menu,#mac) .sl{position:relative;display:block;height:18px;overflow-x:clip}
+:is(#menu,#mac) .sl .bar{position:absolute;inset:6px 0}
+:is(#menu,#mac) .sl.drag .bar i{transition:none}
+:is(#menu,#mac) .sl .used{position:absolute;inset:-3px 0;pointer-events:none;transform:translateX(calc(var(--u,0)*100%));transition:transform .3s cubic-bezier(.23,1,.32,1)}
+:is(#menu,#mac) .sl .used::before{content:'';position:absolute;inset:0 auto 0 -1px;width:2px;border-radius:1px;background:var(--fg);opacity:.55}
+:is(#menu,#mac) .sl input{position:absolute;inset:0;width:100%;height:18px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:default}
+:is(#menu,#mac) .sl input::-webkit-slider-runnable-track{height:18px;background:none}
+:is(#menu,#mac) .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgb(0 0 0/.12),0 1px 3px rgb(0 0 0/.3);transition:scale .12s cubic-bezier(.23,1,.32,1)}
+:is(#menu,#mac) .sl input:active::-webkit-slider-thumb{scale:1.1}
+:is(#menu,#mac) .sl input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:9px}
 /* WA-1554: speed, after YouTube's custom speed: the value, − slider +, then the presets */
 #menu .spd{display:grid;gap:12px;padding:0 0 4px}
 #menu .spd>:is(.mt,.spr,.seg3){margin:0 8px}
@@ -349,10 +354,17 @@ html.resizing{user-select:none}
 #menu .spr .sb:hover{color:var(--fg)}
 #menu .spr .sb[aria-disabled=true]{color:color-mix(in srgb,var(--mut) 45%,transparent);background:none;cursor:default}
 #menu .spr .sb:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
-#menu .seg3.n5{grid-template-columns:repeat(5,1fr)}
-#menu .seg3.n5 .th{width:calc((100% - 4px)/5);transition:transform .2s cubic-bezier(.23,1,.32,1),opacity .15s}
-#menu .seg3 .th.off{opacity:0}
-#menu .seg3.n5 button{font-variant-numeric:tabular-nums}
+:is(#menu,#mac) .seg3.n5{grid-template-columns:repeat(5,1fr)}
+:is(#menu,#mac) .seg3.n5 .th{width:calc((100% - 4px)/5);transition:transform .2s cubic-bezier(.23,1,.32,1),opacity .15s}
+:is(#menu,#mac) .seg3 .th.off{opacity:0}
+:is(#menu,#mac) .seg3.n5 button{font-variant-numeric:tabular-nums}
+/* This Mac: the mockup's thumb on a raised segment, a 4 px track */
+#mac .seg3 .th{background:var(--paper);box-shadow:var(--knob)}
+#mac .seg3 button{font-size:12.5px}
+#mac .sl .bar{inset:7px 0;height:4px;border-radius:2px;background:var(--well);box-shadow:none}
+#mac .sl .bar i{border-radius:2px;transform:scaleX(var(--u,0))}
+#mac .sl .used{display:none}
+#mac .sl input::-webkit-slider-thumb{width:14px;height:14px;margin-top:2px;background:var(--paper);box-shadow:var(--knob)}
 #menu .rs{color:var(--mut);overflow-wrap:anywhere}
 #menu .rs:empty{display:none}
 #menu .rpn .rh{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -384,7 +396,7 @@ html.resizing{user-select:none}
 .railrows #list .sh[aria-expanded=false]::before{display:none}
 .railrows #list .sh[aria-expanded=false] .n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:18px;padding:0 5px;border-radius:9px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--hair);color:var(--fg);font-size:11px;opacity:1}
 .railrows #bar{padding:0 6px;gap:0}
-.railrows #barl,.railrows #bar .sp,.railrows #barkeys{display:none}
+.railrows :is(#bar .sp,#barkeys,#quit){display:none}
 .railrows #bar #more{width:40px}
 /* the edge: drag to size; neutral, never an accent stripe */
 #grip{position:absolute;top:0;bottom:0;right:-3px;width:6px;z-index:4;cursor:col-resize;touch-action:none}
@@ -402,38 +414,42 @@ html.resizing{user-select:none}
 /* a snap mid-drag (rail, hidden, back): the edge leaves the pointer, so it eases */
 .sizing.snap #side :is(#sideclip,#sidein){transition:transform .12s cubic-bezier(.16,1,.3,1)}
 /* compact rows: one line; a needs-you reason stays */
-#list .row .meta,#list .row .title{transition:opacity .1s}
-.compacting .row :is(.meta,.job,.flow,.title,.tabs){opacity:0}
-.compact #list .row :is(.meta,.job,.flow,.title,.tabs){display:none}
+#list .row .step{transition:opacity .1s}
+.compacting .row :is(.step,.tabs){opacity:0}
+.compact #list .row :is(.step,.tabs){display:none}
 /* Queues (WA-1548): a Finder-style tree. A folder per topic, a compact row per feed; folder and feed share one marker column and one text edge, depth by weight. State is a capsule on the right, never a dot */
-#list>.q{position:relative;margin-top:8px}
+#list>.q{position:relative;margin-top:10px}
 .q [hidden]{display:none}
 .q .qb{padding:0 0 4px;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* opens like a folded group's rows: a fade in place */
 @starting-style{.q .qb{opacity:0}}
 :is(.q,#xp) :is(button,.cap,.qh){-webkit-user-select:none;user-select:none}
 .qfl{list-style:none;margin:0;padding:0}
-:is(.qfh,.qfr){width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:28px;padding:4px 8px;border-radius:8px;text-align:left;transition:background-color .15s,opacity .2s}
+:is(.qfh,.qfr){width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:0 10px;border-radius:7px;text-align:left;transition:background-color .15s,color .15s,opacity .2s}
 :is(.qfh,.qfr):hover{background:var(--rowh)}
 /* a tree as in VS Code (William, 12-03): the topic flush left with its caret, in full colour; each level one 20 px step in */
-.qfh{grid-template-columns:12px 16px minmax(0,1fr) auto;padding-left:6px;font-weight:600}
+/* a topic is first class (mockup .topic): its icon, name and size; the caret hangs in the margin, seen on hover or folded */
+.qfh{position:relative;grid-template-columns:16px minmax(0,1fr) auto;min-height:34px;padding:0 12px;font-size:14px;font-weight:600}
 .qfh .qti{display:grid;place-items:center;width:16px;height:16px;color:var(--fg)}
-/* the fill starts at the icon (Notion, PT-3) */
-.qfr{width:calc(100% - 18px - var(--d,0) * 20px);margin-left:calc(18px + var(--d,0) * 20px);min-height:28px;padding:4px 8px;border-radius:6px}
-.qfh .qcar{justify-self:center;width:12px;height:12px;color:var(--mut);transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
+.qfh .qtn{color:var(--mute);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
+.qfh[aria-expanded=false] .qtn{display:none}
+.qfh .qcar{position:absolute;left:-1px;top:11px;width:12px;height:12px;color:var(--mute);opacity:0;transform:rotate(-90deg);transition:transform .2s cubic-bezier(.4,0,.2,1),opacity .15s}
+.qfh:is(:hover,:focus-visible,[aria-expanded=false]) .qcar{opacity:1}
 .qfh[aria-expanded=true] .qcar{transform:none}
-.qdot{width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--held);opacity:0;transform:scale(.6);transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+.qdot{width:7px;height:7px;border-radius:50%;background:var(--held);opacity:0;transform:scale(.6);transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+.qfh :is(.qtn,.qdot){grid-area:1/3;justify-self:end}
 .qdot.on{opacity:1;transform:none}
-.qfr{margin-bottom:1px}
-.qfr[aria-current=page]{background:var(--rowon)}
-.qfr .qfi{display:grid;place-items:center;width:16px;height:18px;color:var(--mut)}
-.qfr[aria-current=page] .qfi{color:var(--fg)}
+/* a feed under its topic (mockup .q): the icon on the topic's text edge */
+.qfr{min-height:30px;margin-bottom:1px;padding:0 12px 0 calc(38px + var(--d,0) * 20px);color:var(--mut)}
+.qfr:hover{color:var(--fg)}
+.qfr[aria-current=page]{background:var(--rowon);color:var(--fg)}
+.qfr .qfi{display:grid;place-items:center;width:16px;height:16px;color:inherit}
+.qfr .qfi .ic{width:15px;height:15px}
 .qn{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
-.qfr .qn{font-weight:500}
 .qfr.old{opacity:.6}
 .qfr.bad .qn{color:var(--mut);font-weight:400}
 /* a state capsule: tint and word, one meaning per colour (blue runs, amber needs you, grey is old or plain data) */
-.cap{display:inline-flex;align-items:center;justify-self:end;height:18px;color:var(--mut);font-size:11px;font-weight:600;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
+.cap{display:inline-flex;align-items:center;justify-self:end;height:18px;color:var(--mute);font-size:12px;font-weight:400;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
 .cap:empty{display:none}
 .cap.run{color:var(--brand)}
 .cap.held{color:var(--held)}
@@ -531,7 +547,6 @@ html.resizing{user-select:none}
 .qr .qmi{min-height:0;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .16s}
 .qr.open .qmi{opacity:1;visibility:visible;transition:opacity .2s,visibility 0s}
 .qr dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:10px 0 4px;font-size:13px}
-/* biome-ignore lint/style/noDescendingSpecificity: not the rail count */
 .qr dl .n{display:none}
 .qr dl:not(:has(>:not(.n))){display:none}
 .qr dt{color:var(--mut);font-size:12px;line-height:18px}
@@ -555,7 +570,6 @@ html.resizing{user-select:none}
 .qr .qst{display:grid;place-items:center;width:16px;height:16px;color:var(--s-todo);transition:color .2s}
 .qr .qst[data-s=run]{color:var(--s-run)}
 .qr .qst:is([data-s=held],[data-s=other]){color:var(--s-held)}
-/* biome-ignore lint/style/noDescendingSpecificity: not the crumb icon */
 .qr .qst svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
 .qr .qst .f{fill:currentColor;stroke:none}
 .qr .qx{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
@@ -635,12 +649,12 @@ html.resizing{user-select:none}
     <button type="button" data-l="focus" title="Focus: one main run, the others in a strip; click a strip tile or a row to make it main (⌃⌘1)" aria-label="Focus: one main run, the others in a strip; click a strip tile or a row to make it main" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></button>
     <button type="button" data-l="grid" title="Grid: up to 9 panes (⌃⌘2)" aria-label="Grid: up to 9 panes" aria-pressed="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10M2 8h12"/></svg></button>
   </fieldset></span>
-  <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled>Pause all</button>
+  <button type="button" class="nb" id="pauseall" title="Pause every agent (⌘⇧P)" disabled><svg class="ic fill" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="3.5" width="2.5" height="9" rx=".8"/><rect x="9" y="3.5" width="2.5" height="9" rx=".8"/></svg><span class="pl">Pause all</span></button>
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
 </div>
 <div id="main">
-  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><div id="linesw" class="shut" inert><div><div id="lines"></div></div></div><div id="tfw" class="shut" inert><div><div id="tf" role="status"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filtered by <b id="tfn"></b><span id="tfh"></span></span><button type="button" id="tfx">Show all</button></div></div></div><ul id="list"></ul>
-    <div id="bar" class="off"><span id="barl"></span><span class="sp"></span><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div></div>
+  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><div id="brand"><img alt="" src="data:image/png;base64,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"><span>Autobrowse</span></div><div id="macw" class="shut" inert><div><section id="mac" aria-label="This Mac"></section></div></div><div id="linesw" class="shut" inert><div><div id="lines"></div></div></div><div id="tfw" class="shut" inert><div><div id="tf" role="status"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filtered by <b id="tfn"></b><span id="tfh"></span></span><button type="button" id="tfx">Show all</button></div></div></div><ul id="list"></ul>
+    <div id="bar"><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><span class="sp"></span><button type="button" id="quit" title="Quit Autobrowse Live (⌘Q). Runs go on without a window">Hard quit</button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div></div>
     <!-- biome-ignore lint/a11y/useSemanticElements: a focusable splitter (WAI-ARIA window splitter); <hr> is a static rule -->
     <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="0" aria-valuemax="420" aria-valuenow="248" title="Drag to resize; double-click to reset"></div>
   </nav>
@@ -1518,7 +1532,7 @@ function render() {
   const agents = [...rows.values()].filter((r) => canPause(r) && !r.ended && !r.moved);
   const allHeld = agents.length > 0 && agents.every((r) => r.state?.held);
   if ($('pauseall').disabled !== !agents.length) $('pauseall').disabled = !agents.length;
-  swapText($('pauseall'), allHeld ? 'Resume all' : 'Pause all');
+  swapText($('pauseall').querySelector('.pl'), allHeld ? 'Resume all' : 'Pause all');
   attr($('pauseall'), 'title', `${allHeld ? 'Resume' : 'Pause'} every agent (⌘⇧P)`);
   renderRows(rowsWas);
   // panes
@@ -1539,13 +1553,13 @@ function render() {
     const r = rows.get(idOf(key));
     p.at = Date.now(); p.outAt = 0;
     const nm = p.el.querySelector('.nm');
-    txt(nm, r.site || 'session');
-    const [, pw] = stateOf(r);
+    const co = companyOf(r), [, pw] = stateOf(r);
+    txt(nm, co || r.site || 'session');
     const pi = p.el.querySelector('.ph .pi'), pimg = pi.querySelector('img'), psrc = typeof r.state?.icon === 'string' ? r.state.icon : '';
     txt(pi.querySelector('.lt'), letterOf(r.site));
     if (!psrc) { pi.classList.remove('has'); pimg.removeAttribute('src'); }
     else if (pimg.getAttribute('src') !== psrc) pimg.src = psrc;
-    swapText(p.el.querySelector('.sw'), pw);
+    swapText(p.el.querySelector('.sw'), co && r.site ? `${r.site} · ${pw}` : pw);
     // view only (a watched run) or input reaches the run: the viewer's own chip says the same in Focus
     const md = p.el.querySelector('.md'), mk = r.lazy ? 'eye' : 'pen';
     if (md.dataset.i !== mk) { md.dataset.i = mk; md.innerHTML = icon(mk); attr(md, 'title', r.lazy ? 'View only' : 'Can edit'); }
@@ -1607,14 +1621,6 @@ const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)
 /** time to a future moment: "in 3h"; "now" once it passed */
 const until = (ms) => { const s = Math.round((ms - Date.now()) / 1000); return s <= 0 ? 'now' : `in ${ago(Date.now() - s * 1000)}`; };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-/** a row line: swaps its text; an empty one fades, then goes */
-function lineTo(el, html) {
-  if (html) { el.style.opacity = ''; clearTimeout(el._out); if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } return; }
-  if (!el.dataset.h) return;
-  delete el.dataset.h;
-  el.style.opacity = '0';
-  el._out = setTimeout(() => { if (!el.dataset.h) { el.innerHTML = ''; el.style.opacity = ''; } }, 150);
-}
 /** what drives a row, in words (src/browser/run-type.ts); a run type beats the row's kind */
 const KIND_WORDS = { explore: 'Explore agent', flow: 'Hand-written flow', workflow: 'Compiled workflow', repair: 'Agent repair step', desk: 'Desk run', run: 'Script run' };
 const kindWord = (r, f) => KIND_WORDS[f?.type || (f ? 'workflow' : r.kind)] || r.kind || '';
@@ -1705,7 +1711,7 @@ function enter(id) { const r = rows.get(id); if (enterOf(r) === 'Bring back') ac
 function rowEl(id) {
   const el = document.createElement('li');
   el.className = 'row'; el.dataset.k = id; el.dataset.id = id; el.tabIndex = 0; el.draggable = true;
-  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><div class="acts"></div><div class="meta"></div><div class="job" dir="auto"></div><div class="flow" dir="auto"></div><div class="why" dir="auto"></div><div class="title" dir="auto"></div><div class="tabs"></div>';
+  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><span class="t"></span><div class="acts"></div><div class="step" dir="auto"></div><div class="tabs"></div>';
   const img = el.querySelector('img');
   img.addEventListener('load', () => el.querySelector('.ico').classList.add('has'));
   img.addEventListener('error', () => el.querySelector('.ico').classList.remove('has'));
@@ -1731,8 +1737,11 @@ function secEl(sec, label) {
   el.querySelector('button')?.addEventListener('click', (e) => toggleFold(sec, Number(el.dataset.n), e.altKey));
   return el;
 }
+/** the company of the job a run took (its queue item's title); '' with none */
+const companyOf = (r) => { const it = typeof r.job?.ref === 'string' ? byRef.get(r.job.ref) : null; return it && typeof it.title === 'string' ? it.title.trim() : ''; };
+/** a row: the site's tile with its state dot, the company (the job it took) or the site, its age, one gray line for the step */
 function fillRow(el, r, onIds) {
-  const [dot, word] = stateOf(r), sec = stateSec(r);
+  const [dot, word] = stateOf(r);
   el.classList.toggle('needs', !!r.needs && !r.ended);
   el.classList.toggle('ended', !!r.ended);
   el.classList.toggle('on', onIds.has(r.id) && hubOn);
@@ -1741,44 +1750,21 @@ function fillRow(el, r, onIds) {
   const img = el.querySelector('img'), src = typeof r.state?.icon === 'string' ? r.state.icon : '';
   if (!src) { el.querySelector('.ico').classList.remove('has'); img.removeAttribute('src'); }
   else if (img.getAttribute('src') !== src) img.src = src;
-  const site = el.querySelector('.site');
-  if (site.dataset.v !== r.site) {
-    site.dataset.v = r.site || '';
-    site.textContent = '';
-    for (const part of (r.site || 'session').split(/(?<=[./_-])/)) site.append(part, document.createElement('wbr'));
-  }
-  // a row's word never repeats its section; a part with no value drops out with its dot
-  const since = Number(r.since) > 0 ? Number(r.since) : 0;
-  const w = r.torn ? 'Own window' : sec === 'run' || (groupBy !== 'state' && sec !== 'needs') ? word : '';
-  // a flow, workflow or repair step in the session
+  const it = typeof r.job?.ref === 'string' ? byRef.get(r.job.ref) : null, co = companyOf(r);
+  txt(el.querySelector('.site'), co || r.site || 'session');
+  const since = Number(r.since) > 0 && !r.ended ? Number(r.since) : 0, t = el.querySelector('.t');
+  if (t.dataset.since !== String(since || '')) { if (since) t.dataset.since = since; else delete t.dataset.since; }
+  txt(t, since ? ago(since) : '');
+  // the step: a reason it needs you, a flow's step, a scheduled job's next tick, else the state, else the page
   const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null;
-  const kw = groupBy === 'task' && taskOf(r) === kindWord(r, f) ? '' : kindWord(r, f);
-  const meta = el.querySelector('.meta'), shape = `${r.torn ? 1 : 0}${w ? 1 : 0}${since ? 1 : 0}${kw ? 1 : 0}`;
-  if (meta.dataset.s !== shape) {
-    meta.dataset.s = shape;
-    meta.innerHTML = `${r.torn ? icon('tear') : ''}${w ? '<span class="w"></span>' : ''}${w && since ? '<span>·</span>' : ''}${since ? `<span class="t"></span>` : ''}${kw ? '<span class="k"></span>' : ''}`;
-  }
-  if (w) swapText(meta.querySelector('.w'), w);
-  if (since) { const t = meta.querySelector('.t'); if (t.dataset.since !== String(since)) t.dataset.since = since; txt(t, ago(since)); }
-  if (kw) swapText(meta.querySelector('.k'), kw);
-  // a scheduled job: clock, name, schedule, next tick
-  const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null;
-  const next = job && Date.parse(job.next) > 0 ? Date.parse(job.next) : 0;
-  lineTo(el.querySelector('.job'), job ? `${icon('clock')}<span class="n">${esc(job.name)}</span>${job.every ? `&nbsp;· <span>${esc(job.every)}</span>` : ''}${next ? `&nbsp;· <span class="x" data-next="${next}">next ${until(next)}</span>` : ''}` : '');
-  // its name, the caller's label, then the step about to run or the goal a repair works on
-  const fl = el.querySelector('.flow');
-  const label = f && typeof f.label === 'string' ? f.label : '';
-  const at = !f ? '' : Number(f.step) > 0 ? `step ${f.step} of ${f.of}${f.at ? `\u00a0· ${f.at}` : ''}` : typeof f.at === 'string' ? f.at : '';
-  const fk = f ? `${f.name}\n${label}` : '';
-  if (f && fl.dataset.k === fk) swapText(fl.querySelector('.s'), at);
-  else lineTo(fl, f ? `${icon('flow')}<span class="n">${esc(f.name)}</span>${label ? `&nbsp;· <span class="l">${esc(label)}</span>` : ''} <span class="s">${esc(at)}</span>` : '');
-  if (fl.dataset.k !== fk) fl.dataset.k = fk;
-  txt(el.querySelector('.why'), r.needs && !r.ended ? r.needs : '');
+  const at = !f ? '' : Number(f.step) > 0 ? `Step ${f.step} of ${f.of}${f.at ? ` · ${f.at}` : ''}` : typeof f.at === 'string' && f.at ? f.at : f.label || f.name;
+  const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null, next = job && Date.parse(job.next) > 0 ? Date.parse(job.next) : 0;
+  const pace = hasHands(r) && paceOk(r.state?.pace) && snapPace(r.state.pace) !== 1 ? `${paceName(snapPace(r.state.pace))} · ` : '';
+  const step = r.needs && !r.ended ? `Needs you: ${r.needs}` : r.torn ? 'Own window' : at || (job && next ? `${job.name} · next ${until(next)}` : '')
+    || (word !== 'Running' && word !== 'Not watched' ? word : '') || r.state?.title || kindWord(r, f);
+  swapText(el.querySelector('.step'), pace + step);
+  attr(el, 'title', [co ? `${co}${typeof it.sub === 'string' && it.sub ? ` · ${it.sub}` : ''}` : '', r.site, `${word} · ${kindWord(r, f)}`].filter(Boolean).join('\n'));
   const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
-  // the job it took (company · role · board) beats the page title
-  const ref = typeof r.job?.ref === 'string' ? r.job.ref : '';
-  const it = ref ? byRef.get(ref) : null, jt = it ? [it.title, it.sub].filter((x) => typeof x === 'string' && x.trim()).join(' · ') : '';
-  txt(el.querySelector('.title'), tl.length ? '' : jt || r.state?.title || '');
   fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
   const acts = el.querySelector('.acts');
   let html = '';
@@ -1890,7 +1876,7 @@ function renderRows(was = places()) {
     list.append(el);
     setTimeout(() => el.remove(), 150);
   }
-  const onIds = new Set(cells.map(idOf));
+  const onIds = new Set(cells[cur] ? [idOf(cells[cur])] : []);
   want.forEach((w, i) => {
     let el = list.querySelector(`:scope>[data-k="${CSS.escape(w.k)}"]:not(.gone)`);
     if (!el) el = w.id ? rowEl(w.id) : secEl(w.sec, w.label);
@@ -1909,8 +1895,6 @@ function renderRows(was = places()) {
   renderQueues();
   settle(was);
   xpRefresh();
-  $('bar').classList.toggle('off', !rows.size);
-  bar();
   fillFilter();
 }
 /** the "Filtered by" line: the topics shown and how many runs it hides */
@@ -1926,16 +1910,6 @@ function fillFilter() {
 $('tfx').addEventListener('click', () => setTopics(null));
 /** rows a person can see, top to bottom: ⌘⌥1–9 and ↑ ↓ walk these */
 const shown = () => live().filter((el) => el.classList.contains('row'));
-/** the bar: the focused row's ↩ action, else the jump keys */
-function bar() {
-  const el = document.activeElement?.closest?.('#list .row');
-  const a = el ? enterOf(rows.get(el.dataset.id)) : '';
-  swapHtml($('barl'), a
-    ? `<span class="a">${a}</span><kbd>↩</kbd>`
-    : '<span class="a">Jump</span><span class="ks"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>1–9</kbd></span>');
-}
-list.addEventListener('focusin', bar);
-list.addEventListener('focusout', () => setTimeout(bar));
 list.addEventListener('keydown', (e) => {
   if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.metaKey || e.altKey || e.ctrlKey || e.target.closest('.q')) return;
   const all = shown(), at = all.indexOf(e.target.closest('.row'));
@@ -2199,16 +2173,16 @@ const FEED_ICON = {
   pulse: '<path d="M1.5 8.5h3l1.75-4.5 3 8.5 1.75-4h3.5"/>',
   person: '<circle cx="8" cy="5.25" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
 };
-const feedIcon = (kind) => `<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true">${FEED_ICON[kind]}</svg>`;
+const feedIcon = (kind) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${FEED_ICON[kind]}</svg>`;
 // a topic's icon (WA-1549): a fixed map, a folder for any other
 const TOPIC_ICON = {
   careers: '<rect x="2" y="5" width="12" height="8.5" rx="1.75"/><path d="M5.75 5V3.75c0-.55.45-1 1-1h2.5c.55 0 1 .45 1 1V5M2 9h12"/>',
   '': '<path d="M2 4.75c0-.69.56-1.25 1.25-1.25h3l1.5 1.75h5c.69 0 1.25.56 1.25 1.25v5.25c0 .69-.56 1.25-1.25 1.25h-9.5C2.56 13 2 12.44 2 11.75z"/>',
 };
-const topicIcon = (t) => `<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true">${TOPIC_ICON[t] ?? TOPIC_ICON['']}</svg>`;
+const topicIcon = (t) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TOPIC_ICON[t] ?? TOPIC_ICON['']}</svg>`;
 // a feed may name its icon (`icon`: a FEED_ICON key, such as person)
 const kindOf = (f) => (badOf(f) || !Array.isArray(f.items) ? 'pulse' : Object.hasOwn(FEED_ICON, f.icon) ? f.icon : f.items.some(groupOf) ? 'tray' : 'list');
-/** the tree under "Queues" (WA-1548): a folder per topic, Other last; a row per feed */
+/** topics under the sessions (WA-1548, first class since WA-1578): a topic per feed topic, Other last; a row per feed */
 function renderQueues(now = Date.now()) {
   renderLines(now);
   let q = list.querySelector(':scope>.q');
@@ -2216,17 +2190,11 @@ function renderQueues(now = Date.now()) {
   if (!q) {
     q = document.createElement('li');
     q.className = 'q'; q.dataset.k = 'q';
-    q.innerHTML = `<div class="sec"><button type="button" class="sh" aria-expanded="true"><span class="l">Queues</span><span class="n"></span>${icon('caret')}</button></div><div class="qb" role="region" aria-label="Queues"></div>`;
-    stuckIO.observe(q.querySelector('.sec'));
-    q.querySelector('.sh').addEventListener('click', () => { fold.queues = !fold.queues; store.set('hub.fold', JSON.stringify(fold)); const was = places(); renderQueues(); settle(was); });
+    q.innerHTML = '<div class="qb" role="region" aria-label="Topics"></div>';
   }
   if (q.nextElementSibling && !q.nextElementSibling.classList.contains('gone')) list.append(q);
   else if (!q.isConnected) list.append(q);
-  const open = !fold.queues;
-  attr(q.querySelector('.sh'), 'aria-expanded', String(open));
   const qb = q.querySelector('.qb');
-  show1(qb, open);
-  if (!open) return;
   const ts = [...new Set([...feeds.entries()].filter(([k, f]) => inQueues(f) && !emptyFeed(f, k)).map(([, f]) => feedTopic(f)))].sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || a.localeCompare(b));
   const have = new Map([...qb.children].map((el) => [el.dataset.t, el]));
   ts.forEach((t, i) => {
@@ -2241,7 +2209,7 @@ function folderEl(t) {
   const el = document.createElement('div');
   el.className = 'qd'; el.dataset.t = t;
   const body = `qt-${t.replace(/[^\w-]/g, '_') || 'other'}`;
-  el.innerHTML = `<button type="button" class="qfh" aria-expanded="true" aria-controls="${body}">${icon('caret').replace('class="ic', 'class="ic qcar')}<span class="qti">${topicIcon(t)}</span><span class="qn" dir="auto"></span><span class="qdot"></span></button>`
+  el.innerHTML = `<button type="button" class="qfh" aria-expanded="true" aria-controls="${body}"><span class="qti">${topicIcon(t)}</span><span class="qn" dir="auto"></span><span class="qtn"></span><span class="qdot"></span>${icon('caret').replace('class="ic', 'class="ic qcar')}</button>`
     + `<div class="qbw"><div class="qbd"><ul class="qfl" id="${body}"></ul></div></div>`;
   el.querySelector('.qfh').addEventListener('click', () => {
     if (qtree[t]) delete qtree[t]; else qtree[t] = true;
@@ -2255,6 +2223,8 @@ const emptyFeed = (f, k) => !showEmpty && xpOf !== k && !badOf(f) && Array.isArr
 function fillFolder(el, t, now) {
   const ks = folderOf(t).filter((k) => !emptyFeed(feeds.get(k), k)), ul = el.querySelector('.qfl');
   txt(el.querySelector('.qfh .qn'), topicName(t));
+  const n = ks.reduce((a, k) => a + (Array.isArray(feeds.get(k).items) && !badOf(feeds.get(k)) ? feeds.get(k).items.length : 0), 0);
+  txt(el.querySelector('.qtn'), n ? nf.format(n) : '');
   const have = new Map([...ul.children].map((li) => [li.dataset.f, li]));
   ks.forEach((k, i) => {
     const li = have.get(k) ?? feedRow(k);
@@ -2294,28 +2264,9 @@ function fillFeedRow(li, k, f, now) {
   attr(b, 'title', [nameOf(f, k) + (n ? ` (${nf.format(n)})` : ''), why].filter(Boolean).join('\n'));
   if (xpOf === k) attr(b, 'aria-current', 'page'); else b.removeAttribute('aria-current');
 }
-/** the host's line gets its controls: Resume (or Pause, runs finish) and a menu with the pause kind and the memory cap */
-function hostCtl(el, f) {
-  const on = f.source === 'host' && f.v === 1;
-  let hb = el.querySelector('.hb'), hm = el.querySelector('.hm');
-  if (!on) { hb?.remove(); hm?.remove(); return; }
-  if (!hb) {
-    hb = document.createElement('button'); hb.type = 'button'; hb.className = 'hb';
-    hb.addEventListener('click', () => setQueue(ctlNow().pause ? 'q:run' : 'q:soft'));
-    hm = document.createElement('button'); hm.type = 'button'; hm.className = 'hm';
-    hm.title = 'Queue controls: pause, memory cap'; hm.setAttribute('aria-label', 'Queue controls'); hm.setAttribute('aria-haspopup', 'menu'); hm.setAttribute('aria-expanded', 'false');
-    hm.innerHTML = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/></svg>';
-    hm.addEventListener('click', () => { if (menuOpen() && menuAt === hm) { menu.hidePopover(); return; } menuAt = hm; menu.showPopover(); });
-    el.append(hb, hm);
-  }
-  const paused = !!ctlNow().pause;
-  hb.classList.toggle('go', paused);
-  txt(hb, paused ? 'Resume' : 'Pause');
-  attr(hb, 'title', paused ? 'Resume the queue' : 'Pause the queue: runs finish, no new ones start');
-}
-/** status lines at the sidebar top (the host): a pause or play icon, the name, its reason */
+/** status lines at the sidebar top (feeds with a state and no items; the host is This Mac): a pause or play icon, the name, its reason */
 function renderLines(now = Date.now()) {
-  const box = $('lines'), ks = [...feeds.keys()].filter((k) => lineFeed(feeds.get(k))).sort();
+  const box = $('lines'), host = hostFeedOf(), ks = [...feeds.keys()].filter((k) => lineFeed(feeds.get(k)) && feeds.get(k) !== host).sort();
   const have = new Map([...box.children].map((el) => [el.dataset.f, el]));
   ks.forEach((k, i) => {
     let el = have.get(k);
@@ -2326,11 +2277,8 @@ function renderLines(now = Date.now()) {
     }
     const f = feeds.get(k), st = f.status && typeof f.status === 'object' ? f.status : {};
     const state = typeof st.state === 'string' ? st.state : '', old = staleOf(f, now);
-    hostCtl(el, f);
-    // a pick the feed has not echoed yet shows at once: the icon and the words in the same frame
-    const want = f.source === 'host' && !old && ctlNow().pause, sent = f.source === 'host' && !old && ctlSent && ctlSent.pause !== (f.pause ?? null);
-    const why = old ? staleWord(f) : sent ? (want === 'hard' ? 'Stopping runs' : want ? 'Pausing: runs finish' : 'Resuming') : typeof st.why === 'string' ? word(st.why) : '';
-    el.classList.toggle('run', sent ? !want : state === 'running');
+    const why = old ? staleWord(f) : typeof st.why === 'string' ? word(st.why) : '';
+    el.classList.toggle('run', state === 'running');
     el.classList.toggle('old', old);
     txt(el.querySelector('b'), nameOf(f, k));
     // no reason: the state word, so the line never reads as an icon alone
@@ -2340,7 +2288,7 @@ function renderLines(now = Date.now()) {
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
   });
   for (const el of have.values()) el.remove();
-  syncHost();
+  renderMac(now);
   const w = $('linesw'), on = box.children.length > 0;
   w.classList.toggle('shut', !on);
   if (w.inert === on) w.inert = !on;
@@ -2997,22 +2945,48 @@ function ctlNow() {
   if (ctlSent && ctlSent.pause === feed.pause && ctlSent.memMb === feed.memMb) ctlSent = null;
   return ctlSent ?? feed;
 }
-// the host's panel: the pick, then load, the memory cap and runs; syncHost fills it from the feed while it is open
-const PICKS = [['q:run', 'Run', 'Runs start while load and memory allow.'], ['q:soft', 'Pause', 'Runs in flight finish. No new runs start.'], ['q:hard', 'Stop', 'Runs stop now. Their jobs go back to the queue.']];
+// This Mac (the host feed): Run, Pause or Stop; load against its limit; the memory cap. renderMac fills it on each feed write
+const PICKS = [['q:run', 'Run', 'Runs start while load and memory allow'], ['q:soft', 'Pause', 'Runs finish. No new runs start'], ['q:hard', 'Stop', 'Runs end. Jobs return to the queue']];
 const capFr = (mb) => (Math.min(Math.max(mb, CAP_STEP), CAP_OFF) - CAP_STEP) / (CAP_OFF - CAP_STEP);
 const snapCap = (v) => Math.round(v / CAP_STEP) * CAP_STEP;
-const HOST_W = 292;
-const hostPanel = () => `<div class="hpn" role="group" aria-label="Queue controls">
-<div><div class="mh">Queue</div><div class="seg3 flat" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l]) => `<button type="button" role="radio" data-a="${a}">${l}</button>`).join('')}</div><p class="hint"></p></div>
-<div class="mt ld"><span class="ml">Load</span><span class="mv"></span><span class="bar"><i></i></span></div>
-<div class="mt mc"><span class="ml" id="capl">Memory cap</span><output class="mv"></output><span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><span class="rs"></span></div>
-<div class="mt rn"><span class="ml">Runs</span><span class="mv"></span><span class="rs"></span></div></div>`;
+const mac = $('mac');
+mac.innerHTML = `<div class="hh">This Mac<span class="st"><span class="dot"></span><span class="w"></span></span></div>
+<div class="seg3" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l, tip]) => `<button type="button" role="radio" data-a="${a}" title="${tip}">${l}</button>`).join('')}</div>
+<div class="whyw shut"><p class="why"></p></div>
+<div class="mt ld"><div class="mk"><b>Load</b><span class="chip"></span><span class="v"></span></div><svg class="spark" viewBox="0 0 232 34" preserveAspectRatio="none" aria-hidden="true"><path class="lim"/><path class="ln"/></svg><p class="cp"></p></div>
+<div class="mt mc"><div class="mk"><b id="capl">Memory</b><output class="v"></output></div><span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><p class="cp"></p></div>`;
+// the load line: one sample per host write, kept across reloads (the feed holds no history)
+const HIST_N = 60;
+let hist = [], histAt = '';
+try { hist = JSON.parse(store.get('hub.loadHist', '[]')).filter((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)).slice(-HIST_N); } catch {}
+function sample(f) {
+  if (typeof f.load !== 'number' || !(f.loadLimit > 0) || f.updatedAt === histAt) return;
+  histAt = f.updatedAt;
+  hist.push([f.load, f.loadLimit]);
+  if (hist.length > HIST_N) hist.splice(0, hist.length - HIST_N);
+  store.set('hub.loadHist', JSON.stringify(hist));
+}
+const sparkD = (vs, top) => vs.map((v, i) => `${i ? 'L' : 'M'}${((i * 232) / (vs.length - 1)).toFixed(1)} ${(33 - (v / top) * 31).toFixed(1)}`).join('');
+/** a path eases to its new shape (240 ms, MO-3); a new point count draws at once */
+function tweenPath(el, to, ms = 240) {
+  const num = /-?\d+(?:\.\d+)?/g, a = (el.getAttribute('d') || '').match(num), b = to.match(num);
+  cancelAnimationFrame(el._raf);
+  if (!a || a.length !== b.length || reduceQ.matches) { el.setAttribute('d', to); return; }
+  const parts = to.split(num), t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min((t - t0) / ms, 1), e = 1 - (1 - k) ** 3;
+    el.setAttribute('d', parts.map((p, i) => (i < b.length ? p + (+a[i] + (b[i] - a[i]) * e).toFixed(1) : p)).join(''));
+    if (k < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
 /** the slider's fill and label at its value now; the label names the step it snaps to */
 function capShow(inp) {
-  const v = Number(inp.value), mb = snapCap(v), l = capName(mb >= CAP_OFF ? null : mb);
+  const v = Number(inp.value), mb = snapCap(v), l = capName(mb >= CAP_OFF ? null : mb), u = Number(inp.dataset.u) || 0;
   inp.parentElement.querySelector('.bar i').style.setProperty('--p', String(capFr(v)));
-  inp.closest('.mt').querySelector('output').value = l;
+  inp.closest('.mt').querySelector('output').value = !u ? l : mb >= CAP_OFF ? `${gb(u)}, no cap` : `${gb(u)} of ${l}`;
   inp.setAttribute('aria-valuetext', l);
+  txt(inp.closest('.mt').querySelector('.cp'), mb >= CAP_OFF ? 'Runs start at any memory use.' : 'Runs wait above the cap.');
 }
 /** a release or a key: the value glides to its step, then the pick is sent */
 let glide = 0, glideTo = 0;
@@ -3034,32 +3008,46 @@ function slideTo(inp, to, ms, show, done) {
   };
   glide = requestAnimationFrame(step);
 }
-function syncHost() {
-  const p = menuAt && menu.querySelector('.hpn'), f = hostFeedOf();
-  if (!p || !f) return;
-  const { pause, memMb } = ctlNow(), i = pause === 'hard' ? 2 : pause ? 1 : 0;
-  p.querySelector('.th').style.setProperty('--i', String(i));
-  p.querySelectorAll('.seg3 button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
-  const ld = p.querySelector('.ld'), load = f.load, lim = f.loadLimit;
-  txt(p.querySelector('.hint'), !i && load > lim ? `Runs wait: load ${nf.format(load)} is over ${nf.format(lim)}.` : PICKS[i][2]);
-  ld.hidden = typeof load !== 'number' || !(lim > 0);
+function renderMac(now = Date.now()) {
+  const f = hostFeedOf(), w = $('macw'), on = !!f;
+  w.classList.toggle('shut', !on);
+  if (w.inert === on) w.inert = !on;
+  if (!f) return;
+  sample(f);
+  const { pause, memMb } = ctlNow(), i = pause === 'hard' ? 2 : pause ? 1 : 0, old = staleOf(f, now);
+  mac.querySelector('.th').style.setProperty('--i', String(i));
+  mac.querySelectorAll('.seg3 button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+  const st = f.status && typeof f.status === 'object' ? f.status : {}, state = typeof st.state === 'string' ? st.state : '';
+  const load = typeof f.load === 'number' ? f.load : null, lim = f.loadLimit > 0 ? f.loadLimit : null, over = load != null && lim != null && load > lim;
+  // a pick the feed has not echoed yet shows at once
+  const sent = !old && ctlSent && ctlSent.pause !== (f.pause ?? null);
+  const [dot, wd] = old ? ['idle', staleWord(f)] : sent ? (pause === 'hard' ? ['idle', 'Stopping runs'] : pause ? ['idle', 'Pausing'] : ['work', 'Resuming'])
+    : f.pause === 'hard' ? ['idle', 'Stopped by you'] : f.pause ? ['idle', 'Paused by you'] : over ? ['warn', 'Runs wait'] : state === 'running' ? ['work', 'Running'] : ['warn', word(state) || 'No state'];
+  cls(mac.querySelector('.st .dot'), `dot ${dot}`);
+  swapText(mac.querySelector('.st .w'), wd);
+  // load over its limit: the word, the amber value and line say it; the caption names the limit
+  const why = old || i || sent || over ? '' : state !== 'running' && typeof st.why === 'string' ? word(st.why) : '';
+  const ww = mac.querySelector('.whyw');
+  ww.classList.toggle('shut', !why);
+  if (why) txt(ww.firstChild, why);
+  const runs = counts(f.runs);
+  attr(mac.querySelector('.hh'), 'title', runs.length ? `Running: ${runs.map(([k, n]) => `${labelOf(f, k)} ${nf.format(n)}`).join(', ')}` : 'No runs');
+  const ld = mac.querySelector('.ld');
+  ld.hidden = load == null || lim == null;
   if (!ld.hidden) {
-    const over = load > lim;
     ld.classList.toggle('over', over);
-    txt(ld.querySelector('.mv'), `${nf.format(load)} of ${nf.format(lim)}${over ? ', over limit' : ''}`);
-    // scale past the limit (1.25x at least), so an overshoot shows; the tick marks the limit
-    const top = Math.max(load, lim * 1.25), bar = ld.querySelector('.bar');
-    bar.style.setProperty('--l', String(lim / top));
-    ld.querySelector('i').style.setProperty('--p', String(load / top));
+    txt(ld.querySelector('.chip'), f.loadAuto === true ? 'Auto' : 'Fixed');
+    txt(ld.querySelector('.v'), `${nf.format(load)} / ${nf.format(lim)}`);
+    const h = hist.length > 1 ? hist : [[load, lim], [load, lim]], top = Math.max(...h.flat()) * 1.15;
+    tweenPath(ld.querySelector('.ln'), sparkD(h.map((x) => x[0]), top));
+    tweenPath(ld.querySelector('.lim'), sparkD(h.map((x) => x[1]), top));
+    txt(ld.querySelector('.cp'), i ? `${PICKS[i][2]}.` : typeof f.loadWhy === 'string' && f.loadWhy.trim() ? f.loadWhy.trim() : over ? `Load ${nf.format(load)} is over ${nf.format(lim)}. New runs wait.` : `Runs wait while load is over ${nf.format(lim)}.`);
   }
-  const mc = p.querySelector('.mc'), sl = mc.querySelector('.sl'), inp = sl.querySelector('input'), used = Number(f.usedMb) || 0;
+  const sl = mac.querySelector('.mc .sl'), inp = sl.querySelector('input'), used = Number(f.usedMb) || 0;
+  inp.dataset.u = String(used);
   if (!sl.classList.contains('drag')) { inp.value = String(memMb ?? CAP_OFF); capShow(inp); }
   sl.style.setProperty('--u', String(capFr(used)));
   sl.querySelector('.used').hidden = !used;
-  txt(mc.querySelector('.rs'), used ? `${gb(used)} in use` : '');
-  const runs = counts(f.runs), n = runs.reduce((t, [, c]) => t + c, 0), rn = p.querySelector('.rn');
-  txt(rn.querySelector('.mv'), n ? nf.format(n) : 'None');
-  txt(rn.querySelector('.rs'), runs.map(([w, c]) => `${labelOf(f, w)} ${nf.format(c)}`).join(', '));
 }
 function setQueue(a) {
   const ctl = { ...ctlNow() };
@@ -3072,7 +3060,7 @@ function setQueue(a) {
 // --- speed (WA-1554): one run's from its row button, all runs' in the ⋯ menu; YouTube's custom speed ---
 /** the run whose speed panel is open */
 let spFor = null;
-const SPD_W = 232; // outer, as HOST_W: inside a 248 px sidebar
+const SPD_W = 232; // outer: inside a 248 px sidebar
 const paceFr = (k) => (Math.min(Math.max(k, PACE_MIN), PACE_MAX) - PACE_MIN) / (PACE_MAX - PACE_MIN);
 const speedOf = (scope) => {
   if (scope === 'all') return paceAll ?? 1;
@@ -3137,7 +3125,7 @@ function setSpeed(scope, k) {
 const speedGlide = (inp, to, ms) => slideTo(inp, to, ms, speedShow, () => setSpeed(inp.closest('.spd').dataset.scope, to));
 // --- recorder (WA-1566): a timelapse of this window; the app snapshots the page, the panel sets the rate ---
 const recbtn = $('recbtn');
-const REC_W = 292; // outer, as HOST_W
+const REC_W = 292; // outer
 const REC_ROWS = [['every', 'Frame every', [[1, '1 s'], [5, '5 s'], [15, '15 s']]], ['width', 'Size', [[960, '960 px'], [1280, '1280 px'], [1920, '1920 px']]], ['fps', 'Playback', [[15, '15 fps'], [30, '30 fps'], [60, '60 fps']]]];
 let rec = null;
 const recPanel = () => `<div class="hpn rpn" role="group" aria-label="Recorder">
@@ -3198,7 +3186,6 @@ recbtn.addEventListener('click', () => { if (menuOpen() && menuAt === recbtn) { 
 function fillMenu() {
   if (menuAt === recbtn) { menu.innerHTML = recPanel(); syncRec(); return; }
   if (menuAt?.classList.contains('sp')) { menu.innerHTML = speedCtl(spFor); syncSpeed(); return; }
-  if (menuAt) { menu.innerHTML = hostPanel(); syncHost(); return; }
   menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.speed ? speedCtl(x.speed) : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
     : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(x.k === true ? ['⌘', '\\'] : x.k) : ''}</button>`).join('');
   syncSpeed();
@@ -3208,11 +3195,9 @@ menu.addEventListener('beforetoggle', (e) => {
   if (e.newState !== 'open') return;
   fillMenu();
   if (menuAt) {
-    // the host's panel hangs from its button's right edge; the recorder's (top left of the bar) from its left
-    const byLeft = menuAt === recbtn, w = byLeft ? REC_W : spFor ? SPD_W : HOST_W, r = menuAt.getBoundingClientRect();
-    const left = Math.max(8, Math.min(byLeft ? r.left : r.right - w, innerWidth - w - 8));
-    // under the whole host line: its state words stay in view
-    const b = Math.max(r.bottom, menuAt.closest('.hl')?.getBoundingClientRect().bottom ?? 0);
+    // a row's speed panel hangs from its button's right edge; the recorder's (top left of the bar) from its left
+    const byLeft = menuAt === recbtn, w = byLeft ? REC_W : SPD_W, r = menuAt.getBoundingClientRect();
+    const left = Math.max(8, Math.min(byLeft ? r.left : r.right - w, innerWidth - w - 8)), b = r.bottom;
     Object.assign(menu.style, { top: `${b + 6}px`, bottom: 'auto', maxHeight: `${Math.max(120, innerHeight - b - 14)}px`, left: `${left}px`, right: 'auto', minWidth: `${w}px` });
     menu.style.setProperty('--org', `${byLeft ? 'left' : 'right'} top`);
     return;
@@ -3227,52 +3212,61 @@ menu.addEventListener('toggle', (e) => {
   const open = e.newState === 'open';
   (menuAt ?? more).setAttribute('aria-expanded', String(open));
   if (!open && menuAt) { menuAt = null; spFor = null; return; }
-  if (open) { menu.querySelector(menuAt === recbtn ? '.sw' : spFor ? '.spd input' : menuAt ? '.seg3 [aria-checked=true]' : 'button:not(:disabled)')?.focus(); return; }
+  if (open) { menu.querySelector(menuAt === recbtn ? '.sw' : spFor ? '.spd input' : 'button:not(:disabled)')?.focus(); return; }
   if (peek && !pin) {
     clearTimeout(peekT);
     peekT = setTimeout(() => { if (!sidein.matches(':hover') && !sidein.contains(document.activeElement) && !menuOpen()) setPeek(false); }, 250);
   }
 });
-menu.addEventListener('keydown', (e) => {
+/** ← → in a segment pick the next one; on a slider, one step (the menu and This Mac) */
+function ctlKeys(e) {
   const seg = e.target.closest('.seg3'), side = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
   if (seg && side) {
     e.preventDefault();
     const bs = [...seg.querySelectorAll('button')], b = bs[(bs.indexOf(e.target) + side + bs.length) % bs.length];
     b.focus(); b.click();
-    return;
+    return true;
   }
   const dir = { ArrowLeft: -1, ArrowRight: 1, PageDown: -1, PageUp: 1 }[e.key];
   if (e.target.type === 'range' && dir && e.target.closest('.spd')) {
     e.preventDefault();
     const at = glide ? glideTo : snapPace(e.target.value);
     speedGlide(e.target, snapPace(at + dir * PACE_STEP), 120);
-    return;
+    return true;
   }
   if (e.target.type === 'range' && dir) {
     e.preventDefault();
     const at = glide ? glideTo : snapCap(Number(e.target.value));
     capGlide(e.target, Math.min(CAP_OFF, Math.max(CAP_STEP, at + dir * CAP_STEP)), 120);
-    return;
+    return true;
   }
+  return false;
+}
+mac.addEventListener('keydown', ctlKeys);
+menu.addEventListener('keydown', (e) => {
+  if (ctlKeys(e)) return;
   const all = [...menu.querySelectorAll('button:not(:disabled), input')], at = all.indexOf(document.activeElement);
   const to = e.key === 'ArrowDown' ? all[(at + 1) % all.length] : e.key === 'ArrowUp' ? all[(at - 1 + all.length) % all.length]
     : e.key === 'Home' ? all[0] : e.key === 'End' ? all[all.length - 1] : null;
   if (to) { e.preventDefault(); to.focus(); }
 });
-// cap slider: the fill follows the drag 1:1, the label names the step; on release it glides to the step and sends
-menu.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') { cancelAnimationFrame(glide); glide = 0; e.target.parentElement.classList.add('drag'); } });
-menu.addEventListener('pointerup', (e) => { if (e.target.type === 'range' && !glide) e.target.parentElement.classList.remove('drag'); });
-menu.addEventListener('input', (e) => { if (e.target.type === 'range') (e.target.closest('.spd') ? speedShow : capShow)(e.target); });
-menu.addEventListener('change', (e) => {
-  if (e.target.type !== 'range') return;
-  if (e.target.closest('.spd')) speedGlide(e.target, snapPace(e.target.value), 160);
-  else capGlide(e.target, snapCap(Number(e.target.value)), 160);
-});
+// sliders: the fill follows the drag 1:1, the label names the step; on release it glides to the step and sends
+for (const el of [menu, mac]) {
+  el.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') { cancelAnimationFrame(glide); glide = 0; e.target.parentElement.classList.add('drag'); } });
+  el.addEventListener('pointerup', (e) => { if (e.target.type === 'range' && !glide) e.target.parentElement.classList.remove('drag'); });
+  el.addEventListener('input', (e) => { if (e.target.type === 'range') (e.target.closest('.spd') ? speedShow : capShow)(e.target); });
+  el.addEventListener('change', (e) => {
+    if (e.target.type !== 'range') return;
+    if (e.target.closest('.spd')) speedGlide(e.target, snapPace(e.target.value), 160);
+    else capGlide(e.target, snapCap(Number(e.target.value)), 160);
+  });
+}
+// the pick slides the thumb; the status word says it until the feed echoes it
+mac.addEventListener('click', (e) => { const a = e.target.closest('button')?.dataset.a; if (a) setQueue(a); });
+$('quit').addEventListener('click', () => app({ t: 'quit' }));
 menu.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.a;
   if (!a) return;
-  // the host's pick keeps its panel open: the thumb slides, the hint says what the pick does
-  if (a.startsWith('q:')) { setQueue(a); return; }
   if (a.startsWith('r:')) { setRec(a); return; }
   // a speed pick keeps its panel open: the value, thumb and preset move to it
   if (a.startsWith('sp:')) {

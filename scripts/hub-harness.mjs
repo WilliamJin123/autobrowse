@@ -40,8 +40,8 @@ const STUB = `<script>
     const recs = { off: base, on: { ...base, on: true, last: Date.now() - 2000, frames: 412 }, err: { ...base, on: true, last: Date.now() - 4000, frames: 37, roll: 'ffmpeg is not installed (brew install ffmpeg). The frames are kept.' }, none: undefined };
     const at = Date.now() - 4 * 60_000, live = (n) => location.origin + '/stub?n=' + n;
     const rows = q.get('rows') === 'mix' ? [
-      { id: 'run:1', kind: 'explore', site: 'jobs.example.com', url: live(1), pausable: true, since: at, state: { agent: true } },
-      { id: 'run:2', kind: 'flow', site: 'careers.example.org', url: live(2), pausable: true, since: at, state: { agent: true, pace: 2, flow: { name: 'apply-workday', label: 'Apply on Workday', type: 'flow' } } },
+      { id: 'run:1', kind: 'explore', site: 'jobs.example.com', url: live(1), pausable: true, since: at, job: { ref: 'job:1' }, state: { agent: true } },
+      { id: 'run:2', kind: 'flow', site: 'careers.example.org', url: live(2), pausable: true, since: at, job: { ref: 'job:2' }, state: { agent: true, pace: 2, flow: { name: 'apply-workday', label: 'Apply on Workday', type: 'flow', step: 3, of: 7, at: 'Contact details' } } },
       { id: 'run:3', kind: 'explore', site: 'portal.example.net', url: live(3), pausable: true, since: at, state: { agent: true, held: true } },
       { id: 'run:4', kind: 'workflow', site: 'apply.example.com', url: null, lazy: true, pausable: true, since: at, state: {} },
       { id: 'run:5', kind: 'run', site: 'mail.example.com', url: null, lazy: true, pausable: true, since: at, state: {} },
@@ -55,6 +55,8 @@ const STUB = `<script>
       const load = Math.round(14 + 10 * Math.sin(i / 4));
       window.hub.recv({ t: 'feeds', feeds: { host: { ...feeds.host, updatedAt: new Date(Date.now() + i * 1000).toISOString(), load } } });
     }
+    // the last write is the fixture's own load
+    if (hw && feeds.host) window.hub.recv({ t: 'feeds', feeds: { host: { ...feeds.host, updatedAt: new Date(Date.now() + (hw + 1) * 1000).toISOString() } } });
     for (const sel of (q.get('do') || '').split('|').filter(Boolean)) {
       await new Promise((r) => setTimeout(r, 350));
       document.querySelector(sel)?.click();

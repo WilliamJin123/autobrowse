@@ -1,0 +1,70 @@
+# Hub redesign build (WA-1578)
+
+William approved the mockups on 12-04 ("green lighting the redesign, do it completely"). Logos and product detail polish come after.
+
+## Sources (ui-design source 1)
+
+- Artifact 7187f27f "Hub redesign mockup": Inbox, Board, Focus (answers one at a time).
+- Artifact d4f547e9 "Hub main view mockup": Grid, Focus, This Mac states.
+- Generator and CSS values: session scratchpad `mock/main/gen.mjs` and `mock/project/*.dc.html`. Port these values. Never match by eye.
+
+## Target
+
+- Black and white, Linear light and dark. Purple only marks running and the picked answer (memory hub-mono-palette).
+- Sidebar from top to bottom: app mark, This Mac card, Sessions, topics (Careers is first class), footer (Keys, Hard quit).
+- This Mac card:
+  - Run, Pause and Stop in one segment, with a status word and a dot.
+  - Load: an Auto or Fixed chip and "n / limit". A sparkline shows the load as a solid line and the limit as a dashed line, with a caption under it.
+  - Memory: a slider in 0.5 GB steps, with a caption.
+- Sessions: a letter tile with a status dot, the company or site, the time, and the step under it. Hidden headed runs show here and in the panels.
+- Topics come from the feeds. A queue with no items is hidden (⌘⇧. shows it). "Need answers" is its own queue, and no job is in two queues.
+- Queue view (the #xp panel) has three layouts. The choice is kept per feed.
+  - Inbox: a list with chips (All, Needs you, Running, Held) and sections, plus a detail pane: title, meta, live frame or posting, progress, log.
+  - Board: one column per state.
+  - Focus: answer one question at a time. The answer goes out through the existing hub reply files (feed-replies).
+- Panels: flat, with a 1 px line. The focused panel gets a 1.5 px ink ring. The header shows a tile, the company, then host · step in gray.
+- No guardrails and no extra layers. Change in place, and keep the socket, the layout engine, the reorganizers, the recorder and the keys.
+
+## Slices (a harness shot after each)
+
+1. Tokens and chrome (palette, no wall gradient, flat panels).
+2. Sidebar: brand, This Mac card inline (from the ⚙ popover), Sessions, topics, footer with Hard quit.
+3. Queue view: Inbox.
+4. Board.
+5. Focus answers.
+6. Auto load (the wren host agent). Replay the rule on 12-01..12-04 data before it goes live. Readers of `loadLimit`: runtime host feed.ts, agent.ts, autobrowse hub-queues.test.ts and the fixture.
+7. Logos and details: favicons the session already loaded. Queued rows get logos from the ATS posting page through the careers feed `icons` (data URIs), so no third-party logo service.
+
+## State table (sidebar and queue view)
+
+| State | Shows | Enters on | Next | Motion out |
+|---|---|---|---|---|
+| no host feed | no This Mac card | the agent is not installed | host feed arrives | the card grows in (height, 180 ms) |
+| running | dot accent, "Running" | host state running | paused, stopped, waiting | the segment thumb slides, the word crossfades |
+| runs wait (load over limit) | dot warn, "Runs wait", why line | load > limit | running | the why line grows or shrinks (180 ms) |
+| paused / stopped | dot mute, "Paused by you" | the segment pick | running | thumb slide |
+| Auto / Fixed | chip word, dashed limit | the chip click | the other | the dashed line moves (240 ms) |
+| memory drag | value follows thumb | pointer | release (snaps 0.5 GB) | glide snap (kept) |
+| no sessions | no Sessions group; the main view shows "No sessions" | none open | one opens | row height grows |
+| many sessions | list scrolls under the card | more than fit | fewer | none |
+| long names | ellipsis, title tooltip | data | none | none |
+| empty queue | hidden (shown dim with ⌘⇧.) | 0 items | items | row height |
+| stale or bad feed | the word in mute or over-tone | updatedAt old or error | fresh | color ease |
+| Inbox, no item | first item picked | open | pick | crossfade on the detail (120 ms) |
+| Inbox, item running | live frame, progress, log | a run ref matches | ended | progress bar sweeps |
+| Board | columns per state | layout pick | Inbox, Focus | crossfade (150 ms) |
+| Focus answer | one question, options, Send, Skip | layout pick on an ask feed | next question | slide left 12 px and fade (180 ms) |
+| narrow (390) | sidebar rail, the queue view as one column (list, then detail) | width | wide | the existing rail motion |
+
+## Motion
+
+- These are kept: the sidebar collapse, the panel sweep, the reorganizers and the memory glide.
+- New motion: the segment thumb slide (MO-3), the chip and the dashed limit line (240 ms ease-out), the detail crossfade, and the Focus step slide.
+- Frequent actions with the arrow keys (list moves) are instant. This is an MO-4 exception: they are used many times a minute.
+
+## Log
+
+- 12-04: the mockups were approved. The build starts in hub.html on the slices above.
+- 12-04, slice 2: the This Mac card replaces the host popover. The rail hides the card; the peek flyout shows it.
+- 12-04, slice 2: the pane header shows the company first, then `site · state`. The site name was the old title.
+- 12-04, slice 2: a new page message `quit` closes the hub (Hard quit in the footer).

@@ -90,6 +90,16 @@
     {
       "includes": ["src/**", "!src/**/*.test.ts"],
       "plugins": ["./scripts/capture-gate.grit"]
+    },
+    {
+      "includes": ["assets/live-view/hub.html"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
     }
   ]
 }

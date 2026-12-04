@@ -1114,6 +1114,11 @@ impl Hub {
                 }
             }
             "zoom" => self.win.zoom(None),
+            // the sidebar's Hard quit = ⌘Q (should_terminate); no terminate: here, `with` is held
+            "quit" => {
+                let _ = std::fs::remove_file(&self.sock);
+                std::process::exit(0)
+            }
             // the host's pause and memory cap (wren designs/2026-12-02-queue-feed.md §6); the agent watches the file
             "host-ctl" => {
                 let pause = o

@@ -70,7 +70,7 @@ describe("hubJobOf", () => {
 });
 
 describe("hub page: the run's type", () => {
-  it("names each run's type on its row; the flow line shows the label, then the step or the repair goal", async () => {
+  it("names each run's type in the row tooltip; the step line shows the step or the repair goal", async () => {
     const dir = mkdtempSync(join(tmpdir(), "abh-"));
     const browser = await chromium.launch();
     try {
@@ -114,16 +114,16 @@ describe("hub page: the run's type", () => {
             [...document.querySelectorAll<HTMLElement>("[data-id]")].map((el) => [
               el.dataset.id,
               {
-                k: el.querySelector(".meta .k")?.textContent ?? "",
-                flow: el.querySelector(".flow")?.textContent ?? "",
+                k: (el.title.split("\n").at(-1) ?? "").split(" · ").at(-1) ?? "",
+                step: el.querySelector(".step")?.textContent ?? "",
               },
             ]),
           ),
         );
       await expect.poll(read).toEqual({
-        a: { k: "Explore agent", flow: "" },
-        b: { k: "Hand-written flow", flow: "x/post\u00a0· Figma step 2 of 5\u00a0· send" },
-        c: { k: "Compiled workflow", flow: "x/post step 1 of 3" },
+        a: { k: "Explore agent", step: "Starting" },
+        b: { k: "Hand-written flow", step: "Step 2 of 5 · send" },
+        c: { k: "Compiled workflow", step: "Step 1 of 3" },
       });
       // a repair takes over: the word and the line ease to the agent's step
       await send({
@@ -138,7 +138,7 @@ describe("hub page: the run's type", () => {
       });
       await expect
         .poll(async () => (await read()).c)
-        .toEqual({ k: "Agent repair step", flow: "x/post pay" });
+        .toEqual({ k: "Agent repair step", step: "pay" });
     } finally {
       await browser.close();
       rmSync(dir, { recursive: true, force: true });
@@ -1231,18 +1231,15 @@ describe("hub page: quiet renders", () => {
       for (let i = 0; i < 3; i++) await send({ t: "row", row: row("a", "one") });
       await frames();
       expect(await page.evaluate(() => (window as unknown as { muts: number }).muts)).toBe(0);
-      // a title change with no icons: the title moves, the icon stays
+      // a title change with no icons: the icon stays
       await send({ t: "row", row: row("a", "uno", false) });
       await frames();
       const a = () =>
         page.evaluate(() => {
           const el = document.querySelector('#list .row[data-k="a"]') as HTMLElement;
-          return {
-            title: el.querySelector(".title")?.textContent,
-            src: el.querySelector("img")?.getAttribute("src"),
-          };
+          return el.querySelector("img")?.getAttribute("src");
         });
-      expect(await a()).toEqual({ title: "uno", src: ico });
+      expect(await a()).toBe(ico);
     } finally {
       await browser.close();
     }
