@@ -147,7 +147,7 @@ describe("hub page: the run's type", () => {
 });
 
 describe("hub page: a run's speed (WA-1503)", () => {
-  it("the row's speed button steps ½× 1× 2× 4×; the menu sets all runs; the app's word wins", async () => {
+  it("the row's speed button opens a panel: presets, − +, a 0.25× slider; the ⋯ menu sets all runs; the app's word wins (WA-1554)", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -183,40 +183,73 @@ describe("hub page: a run's speed (WA-1503)", () => {
       const sp = (id: string) => page.locator(`.row[data-id="${id}"] .rb.sp`);
       await expect.poll(() => sp("a").textContent()).toBe("1×");
       expect(await sp("a").getAttribute("class")).toContain("base");
+      // the row's button opens its speed panel (WA-1554): value, − slider +, presets
       await page.hover(`.row[data-id="a"]`);
       await sp("a").click();
+      const pn = page.locator("#menu .spd");
+      await expect.poll(() => pn.isVisible()).toBe(true);
+      // the popover's toggle event is async: focus and aria-expanded follow it
+      await expect.poll(() => sp("a").getAttribute("aria-expanded")).toBe("true");
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.matches("#menu .spd input")))
+        .toBe(true);
+      expect(await pn.locator("output").textContent()).toBe("1×");
+      expect(await pn.locator('[role=radio][aria-checked="true"]').textContent()).toBe("1×");
+      // a preset: sent at once, the panel stays
+      await pn.locator('[data-a="sp:2"]').click();
       expect((await sent("pace")).at(-1)).toEqual({ t: "pace", id: "a", k: 2 });
       await expect.poll(() => sp("a").textContent()).toBe("2×");
       expect(await sp("a").getAttribute("class")).not.toContain("base");
-      // 4×, then ½×, then back to the base pace (null)
-      await sp("a").click();
-      await sp("a").click();
-      await expect.poll(() => sp("a").textContent()).toBe("½×");
-      await sp("a").click();
+      await expect.poll(() => pn.isVisible()).toBe(true);
+      // + steps 0.25: a custom speed checks no preset
+      await page.locator('#menu [data-a="sp:+"]').click();
+      expect((await sent("pace")).at(-1)).toEqual({ t: "pace", id: "a", k: 2.25 });
+      await expect.poll(() => page.locator("#menu .spd output").textContent()).toBe("2.25×");
+      expect(await page.locator('#menu .spd [role=radio][aria-checked="true"]').count()).toBe(0);
+      // arrow keys on the slider: one step each, after a short glide
+      await page.locator("#menu .spd input").focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect
+        .poll(async () => (await sent("pace")).at(-1))
+        .toEqual({ t: "pace", id: "a", k: 2 });
+      // the low end: 0.25×, and − says it is off
+      await page.locator('#menu [data-a="sp:0.5"]').click();
+      await page.locator('#menu [data-a="sp:-"]').click();
+      expect((await sent("pace")).at(-1)).toEqual({ t: "pace", id: "a", k: 0.25 });
+      expect(await page.locator('#menu [data-a="sp:-"]').getAttribute("aria-disabled")).toBe(
+        "true",
+      );
+      await expect.poll(() => sp("a").textContent()).toBe("0.25×");
+      // 1× sends null: the base pace
+      await page.locator('#menu [data-a="sp:1"]').click();
       expect((await sent("pace")).at(-1)).toEqual({ t: "pace", id: "a", k: null });
-      // the run's own state wins
-      await send({ t: "row", row: row("b", 0.5) });
-      await expect.poll(() => sp("b").textContent()).toBe("½×");
+      await page.keyboard.press("Escape");
+      await expect.poll(() => pn.isVisible()).toBe(false);
+      // the run's own state wins; a caller's 1.3 shows as its step
+      await send({ t: "row", row: row("b", 1.3) });
+      await expect.poll(() => sp("b").textContent()).toBe("1.25×");
       // a headless run (lazy, not pausable) has hands too: speed beside Watch
       await send({ t: "row", row: { ...row("h"), lazy: true, pausable: false, url: "" } });
       await expect.poll(() => sp("h").textContent()).toBe("1×");
       expect(await page.locator('.row[data-id="h"] [data-a=watch]').count()).toBe(1);
-      // the menu: Speed, all runs
+      // the ⋯ menu: Speed, all runs, the same control; a pick keeps the menu open
       await page.click("#more");
-      const radio = (l: string) => page.locator(`#menu [role=menuitemradio][data-a="pace:${l}"]`);
-      expect(await radio("1").getAttribute("aria-checked")).toBe("true");
-      await radio("4").click();
+      const all = page.locator('#menu .spd[data-scope="all"]');
+      // run b is at 1.25×, the rest at 1×: the section says Mixed and checks no preset
+      expect(await all.locator("output").textContent()).toBe("Mixed");
+      expect(await all.locator('[role=radio][aria-checked="true"]').count()).toBe(0);
+      await all.locator('[data-a="sp:4"]').click();
       expect((await sent("pace-all")).at(-1)).toEqual({ t: "pace-all", k: 4 });
+      await expect.poll(() => all.isVisible()).toBe(true);
       await expect.poll(() => sp("a").textContent()).toBe("4×");
       await expect.poll(() => sp("b").textContent()).toBe("4×");
       await expect.poll(() => sp("h").textContent()).toBe("4×");
-      await page.click("#more");
-      expect(await radio("4").getAttribute("aria-checked")).toBe("true");
       await page.keyboard.press("Escape");
       // the app says all runs went back
       await send({ t: "pace", k: null });
       await page.click("#more");
-      expect(await radio("1").getAttribute("aria-checked")).toBe("true");
+      expect(await all.locator('[role=radio][aria-checked="true"]').textContent()).toBe("1×");
+      await expect.poll(() => sp("b").textContent()).toBe("1×");
     } finally {
       await browser.close();
     }

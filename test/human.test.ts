@@ -16,7 +16,8 @@ import {
   handsFor,
   instantHands,
   mousePath,
-  PACE_STEPS,
+  PACE_MAX,
+  PACE_MIN,
   paced,
   paceOf,
   restAt,
@@ -68,7 +69,7 @@ describe("a run's speed (WA-1503)", () => {
     expect(slow.think[1]).toBe(HUMAN_PACE.think[1] * 2);
   });
 
-  it("setPace: per context, clamped to ½×..4×; null or 1 clears it", () => {
+  it("setPace: per context, snapped to 0.25× steps, clamped to 0.25×..4×; null or 1 clears it", () => {
     const a = fakeContext();
     const b = fakeContext();
     const pa = pageIn(a, []);
@@ -77,9 +78,14 @@ describe("a run's speed (WA-1503)", () => {
     expect(paceOf(pa)).toBe(2);
     expect(paceOf(pageIn(b, []))).toBe(1);
     setPace(a, 50);
-    expect(paceOf(pa)).toBe(PACE_STEPS[PACE_STEPS.length - 1]);
+    expect(paceOf(pa)).toBe(PACE_MAX);
     setPace(a, 0.01);
-    expect(paceOf(pa)).toBe(0.5);
+    expect(paceOf(pa)).toBe(PACE_MIN);
+    // a caller's 1.3 is the 1.25 step; 1.1 rounds to the base pace
+    setPace(a, 1.3);
+    expect(paceOf(pa)).toBe(1.25);
+    setPace(a, 1.1);
+    expect(paceOf(pa)).toBe(1);
     setPace(a, Number.NaN);
     expect(paceOf(pa)).toBe(1);
     setPace(a, 4);

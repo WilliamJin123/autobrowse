@@ -173,9 +173,10 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .rb.ico .ic{width:14px;height:14px}
 /* a run's speed (WA-1503): quiet at 1×, shown on hover; any other speed stays in view */
 .rb.sp{min-width:28px;padding:0 5px;background:none;color:var(--mut);font-variant-numeric:tabular-nums;transition:background-color .15s,color .15s,opacity .15s}
-.rb.sp:hover{background:var(--btnh);color:var(--fg)}
+.rb.sp:is(:hover,[aria-expanded=true]){background:var(--btnh);color:var(--fg)}
 .rb.sp:not(.base){color:var(--fg);font-weight:600}
 .rb.sp.base{opacity:0}
+.rb.sp.base[aria-expanded=true]{opacity:1}
 .row:hover .rb.sp.base,.row:focus-within .rb.sp.base{opacity:1}
 @media (hover:none){.rb.sp.base{opacity:1}}
 .row .tab .ti .ic{position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;padding:1px;border-radius:3px;background:var(--rowbg);color:var(--fg)}
@@ -327,6 +328,23 @@ html.resizing{user-select:none}
 #menu .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgb(0 0 0/.12),0 1px 3px rgb(0 0 0/.3);transition:scale .12s cubic-bezier(.23,1,.32,1)}
 #menu .sl input:active::-webkit-slider-thumb{scale:1.1}
 #menu .sl input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:9px}
+/* WA-1554: speed, after YouTube's custom speed: the value, − slider +, then the presets */
+#menu .spd{display:grid;gap:12px;padding:0 0 4px}
+#menu .spd>:is(.mt,.spr,.seg3){margin:0 8px}
+#menu > .spd:only-child{width:216px;padding:8px 0}
+#menu .spd :is(.mt,.mh) .mv{color:var(--fg);font-size:13px;font-weight:600}
+/* in the ⋯ menu the value sits in the section's heading: one text edge with the other headings */
+#menu .spd .mh{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:0}
+#menu .spd .mh .mv{font-size:12px}
+#menu .spr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+#menu .spr .sb{justify-content:center;width:26px;height:26px;padding:0;color:var(--mut);transition:background-color .15s,color .15s}
+#menu .spr .sb:hover{color:var(--fg)}
+#menu .spr .sb[aria-disabled=true]{color:color-mix(in srgb,var(--mut) 45%,transparent);background:none;cursor:default}
+#menu .spr .sb:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+#menu .seg3.n5{grid-template-columns:repeat(5,1fr)}
+#menu .seg3.n5 .th{width:calc((100% - 4px)/5);transition:transform .2s cubic-bezier(.23,1,.32,1),opacity .15s}
+#menu .seg3 .th.off{opacity:0}
+#menu .seg3.n5 button{font-variant-numeric:tabular-nums}
 #menu .rs{color:var(--mut);overflow-wrap:anywhere}
 #menu .rs:empty{display:none}
 #menu .rpn .rh{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -615,9 +633,12 @@ let layout = CAP[store.get('hub.layout', 'grid')] ? store.get('hub.layout', 'gri
 let prefs = {};
 /** Speed for all runs from the menu (null: each run keeps its own); the app holds it */
 let paceAll = null;
-const PACES = [0.5, 1, 2, 4];
-const paceName = (k) => (k === 0.5 ? '½×' : `${k}×`);
-const paceNext = (k) => PACES[(PACES.indexOf(k) + 1) % PACES.length] ?? 1;
+// WA-1554: 0.25× to 4× in 0.25× steps, as YouTube's custom speed; the presets are the chips under the slider
+const PACE_MIN = 0.25, PACE_MAX = 4, PACE_STEP = 0.25;
+const PACE_PRESETS = [0.5, 1, 1.5, 2, 4];
+const snapPace = (k) => Math.min(PACE_MAX, Math.max(PACE_MIN, Math.round(Number(k) / PACE_STEP) * PACE_STEP));
+const paceOk = (k) => typeof k === 'number' && Number.isFinite(k) && k > 0;
+const paceName = (k) => `${k}×`;
 const isOff = (v) => v === false || /^(false|0|no|off)$/i.test(String(v ?? ''));
 const autoOn = () => !isOff(prefs.hubAutoOpen);
 const motionOn = () => !isOff(prefs.hubMotion);
@@ -754,7 +775,13 @@ window.hub = {
       case 'visible': hubOn = !!m.on; fill(); render(); break;
       case 'prefs': takePrefs(m.prefs, false); fill(); render(); break;
       case 'feeds': takeFeeds(m.feeds, false); break;
-      case 'pace': paceAll = typeof m.k === 'number' ? m.k : null; break;
+      case 'pace': {
+        // all runs' speed, from the app: every run with hands takes it (their next states say the same)
+        paceAll = typeof m.k === 'number' ? m.k : null;
+        for (const r of rows.values()) if (hasHands(r) && !r.ended) r.state = { ...r.state, pace: paceAll ?? 1 };
+        soon(); syncSpeed();
+        break;
+      }
       case 'clip': {
         const p = panes.get(cells[cur]);
         if (p && idOf(cells[cur]) === m.id) p.frame.contentWindow?.postMessage({ hub: { t: 'clip', text: m.text } }, '*');
@@ -782,6 +809,8 @@ function end(id) {
   const r = rows.get(id);
   if (!r) return;
   r.ended = Date.now();
+  // an ended run has no speed: its panel closes
+  if (spFor === id && menuOpen()) menu.hidePopover();
   render();
   // the row dims, then goes; its pane shows "The session ended" until then
   setTimeout(() => {
@@ -1682,13 +1711,18 @@ function fillRow(el, r, onIds) {
   else if (r.moved) html = r.back ? '<button type="button" class="rb" data-a="back">Bring back</button>' : '';
   else {
     if (hasHands(r)) {
-      const k = PACES.includes(r.state?.pace) ? r.state.pace : 1, n = paceNext(k);
-      html = `<button type="button" class="rb sp${k === 1 ? ' base' : ''}" data-a="pace" data-k="${n}" title="Speed ${paceName(k)}: click for ${paceName(n)}" aria-label="Speed ${paceName(k)}, set ${paceName(n)}">${paceName(k)}</button>`;
+      const k = paceOk(r.state?.pace) ? snapPace(r.state.pace) : 1;
+      html = `<button type="button" class="rb sp${k === 1 ? ' base' : ''}" data-a="pace" title="Speed ${paceName(k)}" aria-label="Speed ${paceName(k)}" aria-haspopup="dialog" aria-expanded="false">${paceName(k)}</button>`;
     }
     if (r.lazy && !r.url) html += '<button type="button" class="rb" data-a="watch">Watch</button>';
   }
   if (!r.ended && !r.moved && !(r.lazy && !r.url) && canPause(r)) html += `<button type="button" class="rb ico" data-a="pause" title="${r.state?.held ? 'Resume' : 'Pause'}" aria-label="${r.state?.held ? 'Resume the agent' : 'Pause the agent'}">${icon(r.state?.held ? 'play' : 'pause')}</button>`;
-  if (acts.dataset.h !== html) { acts.innerHTML = html; acts.dataset.h = html; }
+  if (acts.dataset.h !== html) {
+    acts.innerHTML = html; acts.dataset.h = html;
+    // the speed panel hangs from this row's button: point it at the new one
+    if (spFor === r.id && menuOpen()) { menuAt = acts.querySelector('.sp') ?? menuAt; menuAt.setAttribute('aria-expanded', 'true'); }
+  }
+  if (spFor === r.id) syncSpeed();
 }
 /** tab order, but a popup right after its opener (depth first); a popup whose opener closed stays put */
 function tabOrder(tabs) {
@@ -2394,11 +2428,10 @@ function act(id, a, d = {}) {
   const r = rows.get(id);
   if (!r) return;
   if (a === 'pace') {
-    const k = Number(d.k);
-    app({ t: 'pace', id, k: k === 1 ? null : k });
-    // shown at once; the run's next state says the same
-    r.state = { ...r.state, pace: k };
-    soon();
+    const b = list.querySelector(`[data-id="${CSS.escape(id)}"] .acts .sp`);
+    if (!b) return;
+    if (menuOpen() && menuAt === b) { menu.hidePopover(); return; }
+    spFor = id; menuAt = b; menu.showPopover();
     return;
   }
   if (a === 'watch') { opening.add(id); ask(id); }
@@ -2760,8 +2793,8 @@ function menuItems() {
     { h: 'Group by' },
     ...GROUPS.map(([k, l]) => ({ a: `group:${k}`, l, radio: groupBy === k })),
     null,
-    { h: 'Speed, all runs' },
-    ...PACES.map((k) => ({ a: `pace:${k}`, l: paceName(k), radio: (paceAll ?? 1) === k })),
+    { speed: 'all' },
+    null,
   ];
   if (m === 'full') out.push({ a: 'rail', l: 'Icon rail', k: collapsedTo === 'rail' }, { a: 'hidden', l: 'Hide sidebar', k: collapsedTo === 'hidden' });
   else out.push({ a: 'full', l: narrow ? 'Show sessions' : 'Full sidebar', k: true }, m === 'rail' ? { a: 'hidden', l: 'Hide sidebar' } : null);
@@ -2800,17 +2833,20 @@ function capShow(inp) {
 }
 /** a release or a key: the value glides to its step, then the pick is sent */
 let glide = 0, glideTo = 0;
-function capGlide(inp, to, ms) {
+const capGlide = (inp, to, ms) => slideTo(inp, to, ms, capShow, () => setQueue(`q:mem:${to >= CAP_OFF ? 0 : to}`));
+/** a menu slider glides to `to` (ease-out cubic), `show` each frame, then `done`; the memory cap and the speed share it */
+function slideTo(inp, to, ms, show, done) {
   cancelAnimationFrame(glide);
   const from = Number(inp.value), sl = inp.parentElement, t0 = performance.now();
   glideTo = to;
-  const send = () => { glide = 0; sl.classList.remove('drag'); setQueue(`q:mem:${to >= CAP_OFF ? 0 : to}`); };
-  if (from === to) { send(); return; }
+  const send = () => { glide = 0; sl.classList.remove('drag'); done(); };
+  // reduced motion: the thumb lands on its step at once (MO-27)
+  if (from === to || reduceQ.matches) { inp.value = String(to); show(inp); send(); return; }
   sl.classList.add('drag');
   const step = (t) => {
     const k = Math.min((t - t0) / ms, 1);
     inp.value = String(from + (to - from) * (1 - (1 - k) ** 3));
-    capShow(inp);
+    show(inp);
     if (k < 1) glide = requestAnimationFrame(step); else send();
   };
   glide = requestAnimationFrame(step);
@@ -2847,6 +2883,72 @@ function setQueue(a) {
   app({ t: 'host-ctl', ...ctl });
   renderLines();
 }
+// --- speed (WA-1554): one run's from its row button, all runs' in the ⋯ menu; YouTube's custom speed ---
+/** the run whose speed panel is open */
+let spFor = null;
+const SPD_W = 232; // outer, as HOST_W: inside a 248 px sidebar
+const paceFr = (k) => (Math.min(Math.max(k, PACE_MIN), PACE_MAX) - PACE_MIN) / (PACE_MAX - PACE_MIN);
+const speedOf = (scope) => {
+  if (scope === 'all') return paceAll ?? 1;
+  const k = rows.get(scope)?.state?.pace;
+  return paceOk(k) ? snapPace(k) : 1;
+};
+const SP_MINUS = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8"/></svg>';
+const SP_PLUS = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8M8 4v8"/></svg>';
+const speedCtl = (scope) => `<div class="spd" data-scope="${esc(scope)}" role="group" aria-label="${scope === 'all' ? 'Speed, all runs' : 'Speed'}">
+${scope === 'all' ? '<div class="mh" role="presentation">Speed, all runs<output class="mv"></output></div>' : '<div class="mt"><span class="ml">Speed</span><output class="mv"></output></div>'}
+<div class="spr"><button type="button" class="sb" data-a="sp:-" aria-label="Slower" title="Slower by ${PACE_STEP}×">${SP_MINUS}</button><span class="sl"><span class="bar"><i></i></span><input type="range" min="${PACE_MIN}" max="${PACE_MAX}" step="any" aria-label="Speed"></span><button type="button" class="sb" data-a="sp:+" aria-label="Faster" title="Faster by ${PACE_STEP}×">${SP_PLUS}</button></div>
+<div class="seg3 n5" role="radiogroup" aria-label="Preset speeds"><span class="th"></span>${PACE_PRESETS.map((k) => `<button type="button" role="radio" data-a="sp:${k}">${paceName(k)}</button>`).join('')}</div></div>`;
+/** the fill at the slider's value now; the value, presets and ends name the step it snaps to */
+function speedShow(inp) {
+  const p = inp.closest('.spd'), v = Number(inp.value), k = snapPace(v), l = paceName(k), i = PACE_PRESETS.indexOf(k);
+  inp.parentElement.querySelector('.bar i').style.setProperty('--p', String(paceFr(v)));
+  p.querySelector('output').value = l;
+  inp.setAttribute('aria-valuetext', l);
+  const th = p.querySelector('.th');
+  if (i >= 0) th.style.setProperty('--i', String(i));
+  th.classList.toggle('off', i < 0);
+  p.querySelectorAll('.seg3 button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === Math.max(i, 0) ? 0 : -1; });
+  // aria-disabled, not disabled: the focused − or + keeps focus at an end
+  attr(p.querySelector('[data-a="sp:-"]'), 'aria-disabled', String(k <= PACE_MIN));
+  attr(p.querySelector('[data-a="sp:+"]'), 'aria-disabled', String(k >= PACE_MAX));
+}
+/** all runs at one speed, or "Mixed" when a run was set apart since */
+const paceMixed = () => {
+  const ks = new Set([...rows.values()].filter((r) => hasHands(r) && !r.ended).map((r) => (paceOk(r.state?.pace) ? snapPace(r.state.pace) : 1)));
+  return ks.size > 1 || (ks.size === 1 && !ks.has(paceAll ?? 1));
+};
+/** each speed control in the menu shows its scope's speed, but one under a drag or a glide */
+function syncSpeed() {
+  menu.querySelectorAll('.spd').forEach((p) => {
+    const inp = p.querySelector('input');
+    if (inp.parentElement.classList.contains('drag')) return;
+    inp.value = String(speedOf(p.dataset.scope));
+    speedShow(inp);
+    if (p.dataset.scope !== 'all' || !paceMixed()) return;
+    // the runs differ: the value says so and no preset is checked; a pick sets them all
+    p.querySelector('output').value = 'Mixed';
+    p.querySelector('.th').classList.add('off');
+    p.querySelectorAll('.seg3 button').forEach((b) => { attr(b, 'aria-checked', 'false'); });
+  });
+}
+/** a run's speed, or all runs'; shown at once, the run's next state says the same */
+function setSpeed(scope, k) {
+  k = snapPace(k);
+  if (scope === 'all') {
+    paceAll = k === 1 ? null : k;
+    app({ t: 'pace-all', k: paceAll });
+    for (const r of rows.values()) if (hasHands(r) && !r.ended) r.state = { ...r.state, pace: k };
+  } else {
+    const r = rows.get(scope);
+    if (!r) return;
+    app({ t: 'pace', id: scope, k: k === 1 ? null : k });
+    r.state = { ...r.state, pace: k };
+  }
+  soon();
+  syncSpeed();
+}
+const speedGlide = (inp, to, ms) => slideTo(inp, to, ms, speedShow, () => setSpeed(inp.closest('.spd').dataset.scope, to));
 // --- recorder (WA-1566): a timelapse of this window; the app snapshots the page, the panel sets the rate ---
 const recbtn = $('recbtn');
 const REC_W = 292; // outer, as HOST_W
@@ -2909,9 +3011,11 @@ function setRec(a) {
 recbtn.addEventListener('click', () => { if (menuOpen() && menuAt === recbtn) { menu.hidePopover(); return; } menuAt = recbtn; menu.showPopover(); });
 function fillMenu() {
   if (menuAt === recbtn) { menu.innerHTML = recPanel(); syncRec(); return; }
+  if (menuAt?.classList.contains('sp')) { menu.innerHTML = speedCtl(spFor); syncSpeed(); return; }
   if (menuAt) { menu.innerHTML = hostPanel(); syncHost(); return; }
-  menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
+  menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.speed ? speedCtl(x.speed) : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
     : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(x.k === true ? ['⌘', '\\'] : x.k) : ''}</button>`).join('');
+  syncSpeed();
 }
 // placed before the first paint: anchored by its bottom edge, so no measure is needed
 menu.addEventListener('beforetoggle', (e) => {
@@ -2919,22 +3023,23 @@ menu.addEventListener('beforetoggle', (e) => {
   fillMenu();
   if (menuAt) {
     // the host's panel hangs from its button's right edge; the recorder's (top left of the bar) from its left
-    const byLeft = menuAt === recbtn, w = byLeft ? REC_W : HOST_W, r = menuAt.getBoundingClientRect();
+    const byLeft = menuAt === recbtn, w = byLeft ? REC_W : spFor ? SPD_W : HOST_W, r = menuAt.getBoundingClientRect();
     const left = Math.max(8, Math.min(byLeft ? r.left : r.right - w, innerWidth - w - 8));
     Object.assign(menu.style, { top: `${r.bottom + 6}px`, bottom: 'auto', maxHeight: `${Math.max(120, innerHeight - r.bottom - 14)}px`, left: `${left}px`, right: 'auto', minWidth: `${w}px` });
     menu.style.setProperty('--org', `${byLeft ? 'left' : 'right'} top`);
     return;
   }
   menu.style.minWidth = '';
-  const r = more.getBoundingClientRect(), byRight = r.right > 216; // room for the 200 px menu to its left
-  Object.assign(menu.style, { top: 'auto', bottom: `${innerHeight - r.top + 6}px`, maxHeight: `${Math.max(120, r.top - 14)}px`, left: byRight ? 'auto' : `${Math.max(8, r.left)}px`, right: byRight ? `${Math.max(8, innerWidth - r.right)}px` : 'auto' });
+  // the menu is 256 px (its widest row, Show empty queues and its keys): with no room left of ⋯, it starts 8 px in
+  const MENU_W = 256, r = more.getBoundingClientRect(), byRight = r.right - 8 >= MENU_W;
+  Object.assign(menu.style, { top: 'auto', bottom: `${innerHeight - r.top + 6}px`, maxHeight: `${Math.max(120, r.top - 14)}px`, left: byRight ? 'auto' : `${Math.max(8, Math.min(r.left, innerWidth - MENU_W - 8))}px`, right: byRight ? `${Math.max(8, innerWidth - r.right)}px` : 'auto' });
   menu.style.setProperty('--org', `${byRight ? 'right' : 'left'} bottom`);
 });
 menu.addEventListener('toggle', (e) => {
   const open = e.newState === 'open';
   (menuAt ?? more).setAttribute('aria-expanded', String(open));
-  if (!open && menuAt) { menuAt = null; return; }
-  if (open) { menu.querySelector(menuAt === recbtn ? '.sw' : menuAt ? '.seg3 [aria-checked=true]' : 'button:not(:disabled)')?.focus(); return; }
+  if (!open && menuAt) { menuAt = null; spFor = null; return; }
+  if (open) { menu.querySelector(menuAt === recbtn ? '.sw' : spFor ? '.spd input' : menuAt ? '.seg3 [aria-checked=true]' : 'button:not(:disabled)')?.focus(); return; }
   if (peek && !pin) {
     clearTimeout(peekT);
     peekT = setTimeout(() => { if (!sidein.matches(':hover') && !sidein.contains(document.activeElement) && !menuOpen()) setPeek(false); }, 250);
@@ -2944,11 +3049,17 @@ menu.addEventListener('keydown', (e) => {
   const seg = e.target.closest('.seg3'), side = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
   if (seg && side) {
     e.preventDefault();
-    const bs = [...seg.querySelectorAll('button')], b = bs[(bs.indexOf(e.target) + side + 3) % 3];
+    const bs = [...seg.querySelectorAll('button')], b = bs[(bs.indexOf(e.target) + side + bs.length) % bs.length];
     b.focus(); b.click();
     return;
   }
   const dir = { ArrowLeft: -1, ArrowRight: 1, PageDown: -1, PageUp: 1 }[e.key];
+  if (e.target.type === 'range' && dir && e.target.closest('.spd')) {
+    e.preventDefault();
+    const at = glide ? glideTo : snapPace(e.target.value);
+    speedGlide(e.target, snapPace(at + dir * PACE_STEP), 120);
+    return;
+  }
   if (e.target.type === 'range' && dir) {
     e.preventDefault();
     const at = glide ? glideTo : snapCap(Number(e.target.value));
@@ -2963,14 +3074,25 @@ menu.addEventListener('keydown', (e) => {
 // cap slider: the fill follows the drag 1:1, the label names the step; on release it glides to the step and sends
 menu.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') { cancelAnimationFrame(glide); glide = 0; e.target.parentElement.classList.add('drag'); } });
 menu.addEventListener('pointerup', (e) => { if (e.target.type === 'range' && !glide) e.target.parentElement.classList.remove('drag'); });
-menu.addEventListener('input', (e) => { if (e.target.type === 'range') capShow(e.target); });
-menu.addEventListener('change', (e) => { if (e.target.type === 'range') capGlide(e.target, snapCap(Number(e.target.value)), 160); });
+menu.addEventListener('input', (e) => { if (e.target.type === 'range') (e.target.closest('.spd') ? speedShow : capShow)(e.target); });
+menu.addEventListener('change', (e) => {
+  if (e.target.type !== 'range') return;
+  if (e.target.closest('.spd')) speedGlide(e.target, snapPace(e.target.value), 160);
+  else capGlide(e.target, snapCap(Number(e.target.value)), 160);
+});
 menu.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.a;
   if (!a) return;
   // the host's pick keeps its panel open: the thumb slides, the hint says what the pick does
   if (a.startsWith('q:')) { setQueue(a); return; }
   if (a.startsWith('r:')) { setRec(a); return; }
+  // a speed pick keeps its panel open: the value, thumb and preset move to it
+  if (a.startsWith('sp:')) {
+    const b = e.target.closest('button'), scope = b.closest('.spd').dataset.scope, at = speedOf(scope);
+    if (b.getAttribute('aria-disabled') === 'true') return;
+    setSpeed(scope, a === 'sp:-' ? at - PACE_STEP : a === 'sp:+' ? at + PACE_STEP : Number(a.slice(3)));
+    return;
+  }
   menu.hidePopover();
   if (a.startsWith('topic:')) toggleTopic(a.slice(6), e.altKey);
   else if (a === 'topics') setTopics(null);
@@ -2978,13 +3100,6 @@ menu.addEventListener('click', (e) => {
   else if (a === 'compact') setCompact(!compact);
   else if (a === 'empty') setEmpty(!showEmpty);
   else if (a.startsWith('theme:')) setTheme(a.slice(6));
-  else if (a.startsWith('pace:')) {
-    const k = Number(a.slice(5));
-    paceAll = k === 1 ? null : k;
-    app({ t: 'pace-all', k: paceAll });
-    for (const r of rows.values()) if (hasHands(r) && !r.ended) r.state = { ...r.state, pace: k };
-    soon();
-  }
   else if (a.startsWith('group:')) { groupBy = a.slice(6); store.set('hub.group', groupBy); renderRows(); }
   else if (a === 'reset') { sidew = WDEF; store.set('hub.sidew', String(sidew)); setMode('full'); }
   else if (a === 'full' && narrowQ.matches) { pin = true; setPeek(true); }

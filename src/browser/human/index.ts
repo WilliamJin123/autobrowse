@@ -162,17 +162,23 @@ const brisker = brisk(CALM_PACE, 2);
 /** Key holds stay a fast typist's (60–90 ms); halved they read as a machine. */
 export const HUMAN_PACE: Pace = { ...brisker, typing: { ...brisker.typing, hold: [65, 95] } };
 
-/** The speeds a person may set a run to from the hub (WA-1503). */
-export const PACE_STEPS = [0.5, 1, 2, 4] as const;
-const PACE_MIN = 0.5;
-const PACE_MAX = 4;
+/** The hub's preset speeds (WA-1503); any step of PACE_STEP from PACE_MIN to PACE_MAX is allowed (WA-1554). */
+export const PACE_STEPS = [0.5, 1, 1.5, 2, 4] as const;
+export const PACE_MIN = 0.25;
+export const PACE_MAX = 4;
+/** YouTube's custom speed step. */
+export const PACE_STEP = 0.25;
 // per context: a run's tabs share one speed; the seed and the scroll device stay
 const paces = new WeakMap<BrowserContext, number>();
 
-/** Set how fast this context's hands go: 2 is twice as fast; null or 1 is the base pace. Clamped to ½×..4×. */
+/** Set how fast this context's hands go: 2 is twice as fast; null or 1 is the base pace. Snapped to PACE_STEP, clamped to 0.25×..4×. */
 export function setPace(context: BrowserContext, k: number | null): void {
-  if (k == null || !Number.isFinite(k) || k === 1) paces.delete(context);
-  else paces.set(context, Math.min(PACE_MAX, Math.max(PACE_MIN, k)));
+  const at =
+    k == null || !Number.isFinite(k)
+      ? 1
+      : Math.min(PACE_MAX, Math.max(PACE_MIN, Math.round(k / PACE_STEP) * PACE_STEP));
+  if (at === 1) paces.delete(context);
+  else paces.set(context, at);
 }
 
 /** The speed factor set on this page's context; 1 when none. */
