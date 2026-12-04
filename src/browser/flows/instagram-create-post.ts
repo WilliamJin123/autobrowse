@@ -114,6 +114,10 @@ async function signedInAs(fp: { html(): Promise<string> }): Promise<string | nul
   );
 }
 
-/** Links to this account's posts on the page, newest first as Instagram lists them. */
+/** Links to this account's posts on the page, newest first as Instagram lists them. `/p/X/`, or `/<handle>/p/X/` (2026-12). */
 const postLinks = (fp: { html(): Promise<string> }, _who: string) =>
-  linksOn(fp, /href="(\/(?:p|reel)\/[^"?/]+)\/?"/g, (p) => `https://www.instagram.com${p}/`);
+  linksOn(
+    fp,
+    /href="(?:\/[A-Za-z0-9._]+)?(\/(?:p|reel)\/[^"?/]+)\/?"/g,
+    (p) => `https://www.instagram.com${p}/`,
+  );

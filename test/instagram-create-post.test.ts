@@ -115,8 +115,8 @@ describe("instagram/create-post", () => {
     });
     fp.html = async () =>
       shared
-        ? `${RAIL}<a href="/p/NEW/">new</a><a href="/p/OLD/">old</a>`
-        : `${RAIL}<a href="/p/OLD/">old</a>`;
+        ? `${RAIL}<a href="/lanaleedsxo/p/NEW/">new</a><a href="/lanaleedsxo/p/OLD/">old</a>`
+        : `${RAIL}<a href="/lanaleedsxo/p/OLD/">old</a>`;
     const out = await instagramCreatePost.run(fp, {
       file: "/tmp/a.png",
       account: "instagram@lana2",
