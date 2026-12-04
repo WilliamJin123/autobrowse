@@ -25,6 +25,8 @@ const HOME = "https://www.instagram.com/";
 const SETTLE_MS = 2_000;
 /** Instagram renders each composer dialog after a beat; the next one is awaited, not assumed. */
 const DIALOG_MS = 20_000;
+/** The composer straight from the rail, else the menu: this long to tell. */
+const MENU_MS = 3_000;
 
 const dialog = (name: string): Hints => ({ css: `div[role=dialog][aria-label="${name}"]` });
 const next: Hints = { role: "button", name: "/^next$/i" };
@@ -45,18 +47,19 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
         );
     }
     const before = await postLinks(fp, handle ?? (await signedInAs(fp)) ?? "");
-    // The rail item opens a menu (Post / Live video / Ad); its Post entry
-    // carries the icon, so the icon is what names it.
+    // The rail item opens the composer (2026-12), or on some accounts a menu
+    // (Post / Live video / Ad) whose Post entry carries the icon.
     await fp.act(
       { kind: "click" },
       { role: "link", name: "New post" },
       { goal: "open the create menu" },
     );
-    await fp.act(
-      { kind: "click" },
-      { css: 'a:has(svg[aria-label="Post"])' },
-      { goal: "choose a post" },
-    );
+    if (!(await fp.has(dialog("Create new post"), MENU_MS)))
+      await fp.act(
+        { kind: "click" },
+        { css: 'a:has(svg[aria-label="Post"])' },
+        { goal: "choose a post" },
+      );
     if (!(await fp.has(dialog("Create new post"), DIALOG_MS)))
       return fp.human("the composer did not open");
     await fp.act(

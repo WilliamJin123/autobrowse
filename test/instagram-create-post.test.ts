@@ -29,14 +29,46 @@ describe("instagram/create-post", () => {
       expect(route?.request.safeParse({ file }).success).toBe(false);
   });
 
-  it("walks the four dialogs and answers with the new post's link", async () => {
+  it("the rail opens the composer: walks its dialogs and answers with the new post's link", async () => {
     let shared = false;
     const { fp, acts } = fakePage({
-      text: ["", "", "", "", "", "Your post has been shared."],
+      text: ["", "", "", "", "Your post has been shared."],
       present: () => true,
       url: "https://www.instagram.com/",
       onAct: (n) => {
         if (n === 6) shared = true;
+      },
+    });
+    fp.html = async () =>
+      shared
+        ? `${RAIL}<a href="/p/NEW/">new</a><a href="/p/OLD/">old</a>`
+        : `${RAIL}<a href="/p/OLD/">old</a>`;
+    const out = await instagramCreatePost.run(fp, {
+      file: "/tmp/a.png",
+      caption: "hello",
+      account: "wrenautomation",
+    });
+    expect(acts.map(line)).toEqual([
+      "click New post",
+      "upload div[role=dialog] input[type=file]",
+      "click /^next$/i",
+      "click /^next$/i",
+      "fill /add a caption/i",
+      "click /^share$/i",
+    ]);
+    expect(out).toEqual({ url: "https://www.instagram.com/p/NEW/" });
+  });
+
+  it("the rail opens a menu: picks Post, then the composer", async () => {
+    let opened = false;
+    let shared = false;
+    const { fp, acts } = fakePage({
+      text: ["", "", "", "", "", "Your post has been shared."],
+      present: (h) => opened || !String(h.css ?? "").includes("Create new post"),
+      url: "https://www.instagram.com/",
+      onAct: (n) => {
+        if (n === 2) opened = true;
+        if (n === 7) shared = true;
       },
     });
     fp.html = async () =>
@@ -74,11 +106,11 @@ describe("instagram/create-post", () => {
     expect(handleOf("@wrenautomation")).toBe("wrenautomation");
     let shared = false;
     const { fp } = fakePage({
-      text: ["", "", "", "", "", "Your post has been shared."],
+      text: ["", "", "", "", "Your post has been shared."],
       present: () => true,
       url: "https://www.instagram.com/",
       onAct: (n) => {
-        if (n === 6) shared = true;
+        if (n === 5) shared = true;
       },
     });
     fp.html = async () =>
