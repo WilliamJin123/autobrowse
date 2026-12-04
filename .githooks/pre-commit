@@ -6,6 +6,9 @@
 set -e
 files=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -n "$files" ] || exit 0
+# ui-design step 5: a staged UI file (ui-proof.json) needs a staged ui-proof/<date>-<slug>.md for its exact text.
+P="$HOME/Documents/wren_automation/canon/topics/ui-design/checks/proof.mjs"
+[ ! -f "$P" ] || node "$P" --staged
 B=./node_modules/.bin/biome
 [ -x "$B" ] || exit 0 # no install here: pre-push and CI still check
 disk=
