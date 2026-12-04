@@ -6,7 +6,7 @@
  * hints carry the frame chain.
  */
 import { randomBytes } from "node:crypto";
-import type { Frame, Locator, Page } from "playwright";
+import type { ElementHandle, Frame, Locator, Page } from "playwright";
 import { framesInView } from "../browser/frames.js";
 import { type Hints, locateAll, planLocator } from "../browser/locate.js";
 import { pageCall } from "../browser/page-world.js";
@@ -261,17 +261,43 @@ export async function refHints(page: Page, ref: string): Promise<Hints> {
     el = await find();
   }
   if (!el) throw new StaleMark(`ref ${ref} is stale (the page changed): take aria again`);
+  return elementHints(page, el, `ref ${ref}`);
+}
+
+/**
+ * The element under a page point (viewport CSS px) as hints, and the point inside it from its
+ * top-left: a point click journals and replays as its element (WA-1551). An iframe stays the
+ * iframe; null off the viewport.
+ */
+export async function pointHints(
+  page: Page,
+  point: { x: number; y: number },
+): Promise<{ hints: Hints; at: { x: number; y: number } } | null> {
+  const attr = `data-p${randomBytes(4).toString("hex")}`;
+  const at = await pageCall(page, "marks.atPoint", { ...point, attr }).catch(() => null);
+  if (!at) return null;
+  const el = await page
+    .locator(`[${attr}]`)
+    .elementHandle({ timeout: 2_000 })
+    .catch(() => null);
+  if (!el) return null;
+  await pageCall(el, "marks.mark", { name: attr, value: null }).catch(() => undefined);
+  return { hints: await elementHints(page, el, `the point ${point.x},${point.y}`), at };
+}
+
+/** One element's own hints, its frame chain, `nth` among their matches; disposes `el`. */
+async function elementHints(page: Page, el: ElementHandle, what: string): Promise<Hints> {
   const attr = `data-r${randomBytes(4).toString("hex")}`;
   try {
     const frame = await el.ownerFrame();
     let chain: string | null = null;
     if (frame && frame !== page.mainFrame()) {
       chain = (await framesInView(page)).find((f) => f.frame === frame)?.chain ?? null;
-      if (!chain) throw new StaleMark(`ref ${ref}: its frame has no selector; use marks`);
+      if (!chain) throw new StaleMark(`${what}: its frame has no selector; use marks`);
     }
     await pageCall(el, "marks.mark", { name: attr, value: "1" });
     const found: Hints | null = await pageCall(frame ?? page.mainFrame(), "marks.tagged", attr);
-    if (!found) throw new StaleMark(`ref ${ref} is stale (the page changed): take aria again`);
+    if (!found) throw new StaleMark(`${what} is stale (the page changed): look again`);
     const { nth: _, ...bare } = found;
     const own: Hints = chain ? { ...bare, frame: chain } : bare;
     const at = chain ? { frame: chain } : {};
@@ -283,7 +309,7 @@ export async function refHints(page: Page, ref: string): Promise<Hints> {
       const i = await markIndex(locateAll(page, t), attr, "1");
       if (i >= 0) return i ? { ...t, nth: i } : t;
     }
-    throw new StaleMark(`ref ${ref}: no locator finds it; use marks`);
+    throw new StaleMark(`${what}: no locator finds it; use marks`);
   } finally {
     await pageCall(el, "marks.mark", { name: attr, value: null }).catch(() => undefined);
     await el.dispose().catch(() => undefined);

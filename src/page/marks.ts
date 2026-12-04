@@ -121,6 +121,19 @@ export function tagged(attr: string): ElementHints | null {
   return null;
 }
 
+/** The element under a viewport point, tagged `attr`, and the point inside it from its top-left; an iframe stays the iframe. */
+export function atPoint(a: {
+  x: number;
+  y: number;
+  attr: string;
+}): { x: number; y: number } | null {
+  const el = document.elementFromPoint(a.x, a.y);
+  if (!el) return null;
+  el.setAttribute(a.attr, "1");
+  const r = el.getBoundingClientRect();
+  return { x: Math.round(a.x - r.left), y: Math.round(a.y - r.top) };
+}
+
 /** A frame element's border: where its viewport starts inside its box. */
 export function edge(e: Element): { l: number; t: number } {
   return { l: e.clientLeft, t: e.clientTop };

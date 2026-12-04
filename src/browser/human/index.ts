@@ -262,11 +262,29 @@ export type KeyTarget = Locator | Page;
 
 const isPage = (t: KeyTarget): t is Page => "keyboard" in t;
 
+/** Keys held through a click or a wheel: shift-click, ⌘-click, ⌃/⌘-wheel to zoom a canvas (WA-1551). */
+export type Modifier = "Alt" | "Control" | "ControlOrMeta" | "Meta" | "Shift";
+/** How a click presses: `count` 2 is a double click; `button` right opens a context menu. */
+export interface Press {
+  count?: number | undefined;
+  button?: "left" | "right" | "middle" | undefined;
+  modifiers?: Modifier[] | undefined;
+}
+/** How a wheel goes: `dx` sideways; `at` a page point the pointer goes to first; `modifiers` held through it. */
+export interface WheelWay {
+  over?: Locator | undefined;
+  dx?: number;
+  at?: Point;
+  modifiers?: Modifier[];
+}
+
 export interface Hands {
   /** Read the page before acting. */
   think(page: Page): Promise<void>;
   /** `at`: a point inside the control (a canvas, a captcha picture), from its top-left. */
-  click(target: Locator, o: ActTimeout & { at?: Point }): Promise<void>;
+  click(target: Locator, o: ActTimeout & Press & { at?: Point }): Promise<void>;
+  /** A press at a page point in viewport CSS px, with no control named: the last fallback (a canvas board). */
+  clickAt(page: Page, at: Point, o?: Press): Promise<void>;
   /** A control: replace what it holds with `text`. A page: type at the caret. */
   /** Null: no keys were paced (instant hands, or a long text pasted). */
   type(target: KeyTarget, text: string, o: ActTimeout & { speed?: number }): Promise<Typed | null>;
@@ -281,8 +299,30 @@ export interface Hands {
    * Move the page down by about `dy` px (up when negative): a feed read, flick by flick or
    * swipe by swipe. `over`: the pane to scroll (a dialog's list), the pointer onto it first.
    */
-  scroll(page: Page, dy: number, o?: { over?: Locator | undefined }): Promise<void>;
+  scroll(page: Page, dy: number, o?: WheelWay): Promise<void>;
 }
+
+/** `fn` with `mods` held, released in reverse even when it throws. */
+async function chord(page: Page, mods: Modifier[] | undefined, fn: () => Promise<void>) {
+  const held: Modifier[] = [];
+  try {
+    for (const m of mods ?? []) {
+      await page.keyboard.down(m);
+      held.push(m);
+    }
+    await fn();
+  } finally {
+    for (const m of held.reverse()) await page.keyboard.up(m).catch(() => undefined);
+  }
+}
+/** Playwright's click options for a press. */
+const pressOpts = (p: Press) => ({
+  ...(p.count && p.count > 1 ? { clickCount: p.count } : {}),
+  ...(p.button ? { button: p.button } : {}),
+  ...(p.modifiers?.length ? { modifiers: p.modifiers } : {}),
+});
+/** A wheel that is not a plain read: sideways, at a point, or with keys held (a zoom). */
+const plainWheel = (o?: WheelWay) => !o?.dx && !o?.at && !o?.modifiers?.length;
 
 /** A control's box on the page, or a clear error: a drag needs real coordinates. */
 async function boxOf(target: Locator, o: ActTimeout) {
@@ -295,8 +335,19 @@ async function boxOf(target: Locator, o: ActTimeout) {
 /** Plain Playwright: no pauses, no pointer path. */
 export const instantHands: Hands = {
   think: async () => {},
-  click: async (target, { at, ...o }) =>
-    (at ? target : await pressable(target, o)).click({ ...o, ...(at ? { position: at } : {}) }),
+  click: async (target, { at, count, button, modifiers, ...o }) =>
+    (at ? target : await pressable(target, o)).click({
+      ...o,
+      ...pressOpts({ count, button, modifiers }),
+      ...(at ? { position: at } : {}),
+    }),
+  clickAt: (page, at, p = {}) =>
+    chord(page, p.modifiers, () =>
+      page.mouse.click(at.x, at.y, {
+        ...(p.count && p.count > 1 ? { clickCount: p.count } : {}),
+        ...(p.button ? { button: p.button } : {}),
+      }),
+    ),
   type: async (target, text, o) => {
     await (isPage(target) ? target.keyboard.type(text) : target.fill(text, o));
     return null;
@@ -315,8 +366,9 @@ export const instantHands: Hands = {
     await mouse.up();
   },
   async scroll(page, dy, o) {
-    if (o?.over) await o.over.hover();
-    await page.mouse.wheel(0, dy);
+    if (o?.at) await page.mouse.move(o.at.x, o.at.y);
+    else if (o?.over) await o.over.hover();
+    await chord(page, o?.modifiers, () => page.mouse.wheel(o?.dx ?? 0, dy));
   },
 };
 
@@ -515,17 +567,21 @@ export function handsFor(
     return { box, aim };
   };
 
-  const click = async (asked: Locator, { at, ...o }: ActTimeout & { at?: Point }) => {
+  const click = async (
+    asked: Locator,
+    { at, count, button, modifiers, ...o }: ActTimeout & Press & { at?: Point },
+  ) => {
+    const how = pressOpts({ count, button, modifiers });
     const target = at ? asked : await pressable(asked, o);
     const pointed = await pointAt(target, o, at);
-    if (!pointed) return target.click({ ...o, ...(at ? { position: at } : {}) });
+    if (!pointed) return target.click({ ...o, ...how, ...(at ? { position: at } : {}) });
     const { box, aim } = pointed;
     const page = target.page();
     const pace = paceAt(page);
     // Playwright's click at that spot: it checks the control is still there and uncovered,
     // finds the pointer already on it, and holds the button for `delay`.
     const delay = drawMs(pace.mouse.hold, random);
-    await target.click({ ...o, position: { x: aim.x - box.x, y: aim.y - box.y }, delay });
+    await target.click({ ...o, ...how, position: { x: aim.x - box.x, y: aim.y - box.y }, delay });
     // The button came up as the click returned, `delay` after it went down.
     const up = Date.now();
     log(page, { kind: "down", t: up - delay, ...aim });
@@ -555,6 +611,23 @@ export function handsFor(
       await page.waitForTimeout(ms);
     },
     click,
+    async clickAt(page, at, p = {}) {
+      const pace = paceAt(page);
+      // no control to size the path by: a small target's
+      await glide(page, at, 24, pace, random, log).catch(() => undefined);
+      await rest(page, pace.mouse.hover, pace, random, log).catch(() => undefined);
+      const delay = drawMs(pace.mouse.hold, random);
+      await chord(page, p.modifiers, () =>
+        page.mouse.click(at.x, at.y, {
+          delay,
+          ...(p.count && p.count > 1 ? { clickCount: p.count } : {}),
+          ...(p.button ? { button: p.button } : {}),
+        }),
+      );
+      const up = Date.now();
+      log(page, { kind: "down", t: up - delay, ...at });
+      log(page, { kind: "up", t: up, ...at });
+    },
     async hover(target, o) {
       const pointed = await pointAt(target, o);
       // Playwright's hover at that spot: it checks the control is there; the pointer already is.
@@ -582,8 +655,25 @@ export function handsFor(
       await page.mouse.up();
       log(page, { kind: "up", t: Date.now(), ...end });
     },
-    scroll: (page, dy, so) =>
-      wheel(page, dy, paceAt(page), random, log, { device, reading: true, over: so?.over }),
+    async scroll(page, dy, so) {
+      const pace = paceAt(page);
+      if (plainWheel(so))
+        return wheel(page, dy, pace, random, log, { device, reading: true, over: so?.over });
+      // sideways, at a point or a zoom: notch by notch with the keys held, no reading pauses
+      if (so?.at) {
+        await glide(page, so.at, 24, pace, random, log).catch(() => undefined);
+        await rest(page, pace.mouse.hover, pace, random, log).catch(() => undefined);
+      } else if (so?.over) await so.over.hover();
+      const dx = so?.dx ?? 0;
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 120));
+      await chord(page, so?.modifiers, async () => {
+        for (let i = 0; i < n; i++) {
+          await page.mouse.wheel(dx / n, dy / n);
+          log(page, { kind: "scroll", t: Date.now(), dy: dy / n, ...(dx ? { dx: dx / n } : {}) });
+          if (i < n - 1) await page.waitForTimeout(drawMs([40, 90], random));
+        }
+      });
+    },
     async type(target, text, o) {
       const page = isPage(target) ? target : target.page();
       const pace = paceAt(page);

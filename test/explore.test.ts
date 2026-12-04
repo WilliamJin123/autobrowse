@@ -848,6 +848,54 @@ describe("explore mode", () => {
     ]);
   }, 30_000);
 
+  it("WA-1551: a page-point click lands on a canvas and journals its element; double, shift, sideways and zoom", async () => {
+    await send({
+      cmd: "open",
+      url: `data:text/html,${encodeURIComponent(
+        `<body style="margin:0"><canvas id="board" width="300" height="200" style="display:block"></canvas><div style="height:3000px"></div><script>
+        window.log=[];const b=document.getElementById('board');
+        b.addEventListener('click',e=>log.push(['click',e.offsetX,e.offsetY,e.detail,e.shiftKey]));
+        b.addEventListener('dblclick',()=>log.push(['dbl']));
+        b.addEventListener('wheel',e=>{e.preventDefault();log.push(['wheel',Math.sign(e.deltaX),Math.sign(e.deltaY),e.ctrlKey||e.metaKey])},{passive:false});
+        </script>`,
+      )}`,
+    });
+    expect((await send({ cmd: "click" })).status).toBe(400); // neither hints nor at
+    expect((await send({ cmd: "click", at: { x: 120, y: 80 } })).status).toBe(200);
+    expect((await send({ cmd: "click", at: { x: 30, y: 40 }, count: 2 })).status).toBe(200);
+    expect((await send({ cmd: "click", at: { x: 60, y: 50 }, modifiers: ["Shift"] })).status).toBe(
+      200,
+    );
+    expect((await send({ cmd: "scroll", dx: 240, at: { x: 150, y: 100 } })).status).toBe(200);
+    expect(
+      (
+        await send({
+          cmd: "scroll",
+          dy: -120,
+          at: { x: 150, y: 100 },
+          modifiers: ["ControlOrMeta"],
+        })
+      ).status,
+    ).toBe(200);
+    const log = (await send({ cmd: "eval", js: "window.log" })).body.result as unknown[][];
+    expect(log[0]).toEqual(["click", 120, 80, 1, false]);
+    expect(log.filter((e) => e[0] === "dbl")).toHaveLength(1);
+    expect(log).toContainEqual(["click", 60, 50, 1, true]);
+    const wheels = log.filter((e) => e[0] === "wheel");
+    expect(wheels.some((e) => e[1] === 1 && e[3] === false)).toBe(true); // sideways
+    expect(wheels.some((e) => e[2] === -1 && e[3] === true)).toBe(true); // a zoom
+    const { actions } = (await send({ cmd: "journal", last: 5 })).body as {
+      actions: Array<Record<string, unknown>>;
+    };
+    expect(actions).toMatchObject([
+      { kind: "click", target: { tag: "canvas" }, at: { x: 120, y: 80 }, point: { x: 120, y: 80 } },
+      { kind: "click", target: { tag: "canvas" }, at: { x: 30, y: 40 }, count: 2 },
+      { kind: "click", modifiers: ["Shift"] },
+      { kind: "scroll", dx: 240, at: { x: 150, y: 100 } },
+      { kind: "scroll", dy: -120, modifiers: ["ControlOrMeta"] },
+    ]);
+  }, 30_000);
+
   it("a resent act with the same id answers once and acts once (U6); dialogs show on the act (U7)", async () => {
     const page = `data:text/html,${encodeURIComponent(
       `<button onclick="n.textContent=+n.textContent+1">Add</button><p id="n">0</p>

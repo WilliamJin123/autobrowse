@@ -237,7 +237,16 @@ import { compactValue } from "./compact.js";
 import { fitText, keepWhole } from "./fit.js";
 import { type Journaled, readJournal } from "./journal.js";
 import { DEFAULT_IDLE_MINUTES, leaseMs } from "./lease.js";
-import { type Box, marksFor, missed, missText, refHints, StaleMark, scrollOf } from "./marks.js";
+import {
+  type Box,
+  marksFor,
+  missed,
+  missText,
+  pointHints,
+  refHints,
+  StaleMark,
+  scrollOf,
+} from "./marks.js";
 import { handColour, type OverlayDeps, overlayFor, traceRow } from "./overlay.js";
 import { scanScripts } from "./script-scan.js";
 import {
@@ -1308,6 +1317,12 @@ async function serve(
   const seed = seedOf() ?? freshSeed();
   if (opts.pace) overlay.tag(`seed ${seed}`);
   const hands = handsFor(opts.pace ?? null, seeded(seed), handsLog, holdsSecret);
+  /** A point in CSS px: "device" px (a screenshot at devicePixelRatio 2) divided down. */
+  const cssPoint = async (p: { x: number; y: number }, unit: "css" | "device" | undefined) => {
+    if (unit !== "device") return p;
+    const r = (await pageCall(page, "doc.view").catch(() => null))?.dpr || 1;
+    return { x: Math.round((p.x / r) * 100) / 100, y: Math.round((p.y / r) * 100) / 100 };
+  };
   const gate = async (act: "fill" | "select" | "click", t: Target, wait: boolean) => {
     // A click is judged by what the button says too: `#checkout` or `.btn` alone names nothing.
     const said =
@@ -2569,16 +2584,38 @@ async function serve(
         };
       }
       case "click": {
-        const spent = await gate("click", c, wait);
+        const press = {
+          ...(c.count && c.count > 1 ? { count: c.count } : {}),
+          ...(c.button && c.button !== "left" ? { button: c.button } : {}),
+          ...(c.modifiers?.length ? { modifiers: c.modifiers } : {}),
+        };
+        const given = c.at ? await cssPoint(c.at, c.unit) : undefined;
+        // no hints: `at` is a page point (a canvas board); gated and journaled as the element under it
+        const point = c.hints ? undefined : given;
+        const under = point ? await pointHints(page, point) : null;
+        if (point && !under)
+          throw new Error(
+            `click: nothing at ${point.x},${point.y}: a page point is viewport CSS px (unit "device" for a screenshot's px)`,
+          );
+        const t = (under ? { hints: under.hints } : c) as Target;
+        const at = under ? under.at : given;
+        const spent = await gate("click", t, wait);
         const billing = spent ? await fillBilling() : [];
         await hands.think(page);
-        const kind = await actKind(find(c));
+        const kind = await actKind(find(t));
         const tab = kind.tab ? tabWaiter(page, actMs) : null;
-        await hands.click(find(c), { timeout: actMs, ...(c.at ? { at: c.at } : {}) });
+        if (point) await hands.clickAt(page, point, press);
+        else await hands.click(find(t), { timeout: actMs, ...press, ...(at ? { at } : {}) });
         await settle(page);
         await tab?.();
-        journalAct(c, (target) => ({ kind: "click", target }));
-        const invalid = kind.submits ? await refusedFields(find(c)) : [];
+        journalAct(t, (target) => ({
+          kind: "click",
+          target,
+          ...(at ? { at } : {}),
+          ...(point ? { point } : {}),
+          ...press,
+        }));
+        const invalid = kind.submits ? await refusedFields(find(t)) : [];
         // A receipt only for the click that takes money; checkout or "add a card" only led there.
         const set = {
           ...(billing.length ? { billing } : {}),
@@ -2735,12 +2772,23 @@ async function serve(
       case "scroll": {
         // the hands aim the pointer (the pane, else the page's content), then wheel or swipe
         const over = c.hints ? find({ hints: c.hints }) : undefined;
-        const s = await scrollAndSettle(page, () => hands.scroll(page, c.dy, { over }), {
-          over,
-          settle: () => settle(page),
-        });
+        const at = c.at ? await cssPoint(c.at, c.unit) : undefined;
+        const way = {
+          ...(c.dx ? { dx: c.dx } : {}),
+          ...(at ? { at } : {}),
+          ...(c.modifiers?.length ? { modifiers: c.modifiers } : {}),
+        };
+        const s = await scrollAndSettle(
+          page,
+          () => hands.scroll(page, c.dy ?? 0, { over, ...way }),
+          {
+            over,
+            settle: () => settle(page),
+          },
+        );
         const row = {
-          dy: c.dy,
+          dy: c.dy ?? 0,
+          ...way,
           ...(s.moved !== null ? { moved: s.moved } : {}),
           ...(s.loaded ? { loaded: true } : {}),
         };

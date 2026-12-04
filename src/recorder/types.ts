@@ -52,6 +52,13 @@ export type Action =
       target: LocatorHints;
       /** The same control again after its last press changed the page (a stepper, a next arrow): kept, never a retry. */
       again?: boolean;
+      /** A point inside the control from its top-left, CSS px (a canvas, a captcha picture). */
+      at?: { x: number; y: number };
+      /** Asked as a page point (viewport CSS px); `target` is the element under it then. */
+      point?: { x: number; y: number };
+      count?: number;
+      button?: "left" | "right" | "middle";
+      modifiers?: string[];
     })
   | (Base & {
       kind: "input";
@@ -72,6 +79,10 @@ export type Action =
   | (Base & {
       kind: "scroll";
       dy: number;
+      /** Sideways px; `at` the page point wheeled over; `modifiers` held (a zoom). WA-1551. */
+      dx?: number;
+      at?: { x: number; y: number };
+      modifiers?: string[];
       moved?: number;
       loaded?: boolean;
       target?: LocatorHints;

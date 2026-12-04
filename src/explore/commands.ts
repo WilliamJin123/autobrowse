@@ -35,15 +35,34 @@ const hintsSchema = z.strictObject(
 /** What an act points at: the same hints a flow uses (`css` and `nth` included). */
 export const targetSchema = z.object({ hints: hintsSchema });
 
+const point = z.object({ x: z.number(), y: z.number() });
+/** Keys held through a click or a wheel (WA-1551). */
+const modifiersSchema = z
+  .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
+  .max(4);
+/** A point's unit: CSS px (the page's), or device px (a screenshot at devicePixelRatio 2 has twice as many). */
+const unitSchema = z.enum(["css", "device"]);
+
 export const commandSchema = z.discriminatedUnion("cmd", [
   /** The start page again, nothing done since it loaded: no second load. `reload` loads it anyway. */
   z.object({ cmd: z.literal("open"), url: z.string().url(), reload: z.boolean().optional() }),
-  targetSchema.extend({
-    cmd: z.literal("click"),
-    goal: z.string().optional(),
-    /** A point inside the element from its top-left (a canvas, a captcha picture). */
-    at: z.object({ x: z.number(), y: z.number() }).optional(),
-  }),
+  /**
+   * With hints, `at` is a point inside the element from its top-left (a canvas, a captcha
+   * picture). With no hints, `at` is a page point in the viewport: the last fallback, after
+   * hints, a ref and a mark. `count` 2: a double click; `modifiers`: a shift-click, a ⌘-click.
+   */
+  z
+    .object({
+      cmd: z.literal("click"),
+      hints: hintsSchema.optional(),
+      goal: z.string().optional(),
+      at: point.optional(),
+      unit: unitSchema.optional(),
+      count: z.number().int().min(1).max(3).optional(),
+      button: z.enum(["left", "right", "middle"]).optional(),
+      modifiers: modifiersSchema.optional(),
+    })
+    .refine((c) => c.hints || c.at, "click takes hints, or at (a page point) as the last fallback"),
   targetSchema.extend({ cmd: z.literal("fill"), value: z.string(), goal: z.string().optional() }),
   /** Press at `from`, carry to `to` (points inside the element from its top-left): a slider, a captcha piece. */
   targetSchema.extend({
@@ -83,18 +102,23 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   z.object({ cmd: z.literal("key"), key: z.string() }),
   /**
    * Wheel the page by `dy` px (minus = up), human-paced; `hints`: the pane to scroll instead (a
-   * dialog's list, a sidebar). Acts on a control scroll it into view themselves.
+   * dialog's list, a sidebar). Acts on a control scroll it into view themselves. `dx`, `at` and
+   * `modifiers` (WA-1551): sideways, over a point, a zoom.
    */
-  z.object({
-    cmd: z.literal("scroll"),
-    dy: z
-      .number()
-      .int()
-      .min(-20_000)
-      .max(20_000)
-      .refine((n) => n !== 0, "dy is 0"),
-    hints: hintsSchema.optional(),
-  }),
+  z
+    .object({
+      cmd: z.literal("scroll"),
+      dy: z.number().int().min(-20_000).max(20_000).optional(),
+      /** Sideways (minus = left). */
+      dx: z.number().int().min(-20_000).max(20_000).optional(),
+      hints: hintsSchema.optional(),
+      /** A page point the pointer wheels over (a map, a canvas); `unit` as click's. */
+      at: point.optional(),
+      unit: unitSchema.optional(),
+      /** ⌃ or ⌘ wheel: zoom on a canvas (Figma, Maps). */
+      modifiers: modifiersSchema.optional(),
+    })
+    .refine((c) => c.dy || c.dx, "dy and dx are 0"),
   /** Play/pause for an agent driving this session: a person takes over, then hands back. */
   z.object({ cmd: z.literal("pause") }),
   z.object({ cmd: z.literal("resume") }),
