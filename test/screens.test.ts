@@ -295,8 +295,12 @@ describe("screens", () => {
           ? // A cookie dialog over the whole page; the button under it.
             `<title>t</title><h1>Shop</h1><button onclick="document.title='paid'">Pay now</button>
              <div role="dialog" class="cookie-notice" style="position:fixed;inset:0;background:#fff8">We use cookies. <button onclick="this.parentElement.remove()">Reject all</button><button>Accept all</button></div>`
-          : // A screen in the way: "Pay now" shows only after "Continue".
-            `<title>t</title><h1>Checkout</h1><button onclick="this.remove();document.getElementById('p').hidden=false">Continue</button><button id=p hidden onclick="document.title='paid'">Pay now</button>`,
+          : q.url === "/notify"
+            ? // Instagram's notifications dialog over the button: the button shows, its clicks land on the dialog.
+              `<title>t</title><h1>Home</h1><button onclick="document.title='paid'">Pay now</button>
+               <div role="dialog" style="position:fixed;inset:0;background:#fff8"><h2>Turn on Notifications</h2><button>Turn On</button><button onclick="this.parentElement.remove()">Not Now</button></div>`
+            : // A screen in the way: "Pay now" shows only after "Continue".
+              `<title>t</title><h1>Checkout</h1><button onclick="this.remove();document.getElementById('p').hidden=false">Continue</button><button id=p hidden onclick="document.title='paid'">Pay now</button>`,
       ),
     );
     const ready = new Promise<string>((ok) =>
@@ -341,6 +345,12 @@ describe("screens", () => {
       const dir = mkdtempSync(join(tmpdir(), "autobrowse-banner-"));
       const runner = runnerIn(dir, { repairer: never });
       expect(await runner.run(pay(`${await ready}banner`), undefined)).toBe("paid");
+    }, 60_000);
+
+    it("a notifications dialog over the control is closed with Not Now, with no model", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "autobrowse-notify-"));
+      const runner = runnerIn(dir, { repairer: never });
+      expect(await runner.run(pay(`${await ready}notify`), undefined)).toBe("paid");
     }, 60_000);
 
     it("a click learned on the site gets every flow past that screen, with no model", async () => {

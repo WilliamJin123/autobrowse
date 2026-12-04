@@ -506,6 +506,11 @@ const COOKIE_ACCEPT: Hints = {
   css: CONSENT_BUTTON("^(accept|allow|agree|ok|got it)( all)?( cookies)?$"),
 };
 
+/** Meta's "Turn on Notifications" dialog (Instagram, Facebook, Threads): comes a beat after load, takes the clicks under it. */
+const NOTIFY_NOT_NOW: Hints = {
+  css: ':is([role=dialog], [aria-modal=true]):has-text("Turn on Notifications") :is(button, [role=button]):text-matches("^not now$", "i")',
+};
+
 /** Interrupts every flow gets. Each is non-committing: it dismisses, declines or picks. */
 export const INTERRUPTS: readonly Screen[] = [
   {
@@ -517,5 +522,13 @@ export const INTERRUPTS: readonly Screen[] = [
       fp.act({ kind: "click" }, (await fp.has(COOKIE_DECLINE)) ? COOKIE_DECLINE : COOKIE_ACCEPT, {
         goal: "dismiss the cookie banner",
       }),
+  },
+  {
+    name: "notifications prompt",
+    looks: "a dialog asking to turn on notifications",
+    overlay: true,
+    is: ({ fp }) => fp.has(NOTIFY_NOT_NOW),
+    act: ({ fp }) =>
+      fp.act({ kind: "click" }, NOTIFY_NOT_NOW, { goal: "close the notifications prompt" }),
   },
 ];
