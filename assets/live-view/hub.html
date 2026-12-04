@@ -507,7 +507,7 @@ const ICON = {
 const FILLED = new Set(['pause', 'play']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
-const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Make a run main in Focus', ['click a strip tile or a row']], ['Pick panes', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']]];
+const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Make a run main in Focus', ['click a strip tile or a row']], ['Pick panes', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']], ['Show empty queues', ['⌘', '⇧', '.']]];
 
 // --- state ------------------------------------------------------------------------
 /** id → row from the app; plus `ended` (ms) once the session left */
@@ -573,6 +573,8 @@ let mode = modeOf(store.get('hub.side', 'full'));
 let collapsedTo = store.get('hub.collapsed', 'rail') === 'hidden' ? 'hidden' : 'rail';
 let sidew = clampW(Number(store.get('hub.sidew', WDEF)) || WDEF);
 let compact = store.get('hub.compact', '0') === '1';
+/** zero counts shown (Finder's ⌘⇧.): an empty queue keeps its name in the list */
+let showEmpty = store.get('hub.empty', '0') === '1';
 /** flyout open by hover or focus; pinned open by ⌘\\ in a narrow window */
 let peek = false, pin = false;
 /** a drag on the grip: {x0, w0, m0, id, w, m} */
@@ -1797,7 +1799,7 @@ function clock(ms) {
   return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${t}`;
 }
 const staleWord = (f) => { const at = atOf(f); return Number.isFinite(at) ? `Stale since ${clock(at)}` : 'Stale: no update time'; };
-const counts = (o) => Object.entries(o && typeof o === 'object' ? o : {}).filter(([, n]) => typeof n === 'number' && n > 0);
+const counts = (o, zero = false) => Object.entries(o && typeof o === 'object' ? o : {}).filter(([, n]) => typeof n === 'number' && (n > 0 || (zero && n === 0)));
 const word = (s) => { const t = String(s ?? '').trim(); return t ? t[0].toLocaleUpperCase() + t.slice(1) : ''; };
 /** a count's words: the feed's `labels`, else its key */
 const labelOf = (f, k) => word(f.labels && typeof f.labels === 'object' && typeof f.labels[k] === 'string' && f.labels[k].trim() ? f.labels[k] : k);
@@ -1885,7 +1887,7 @@ function byGroup(f) {
 }
 /** the counts in the feed's key order, then any group with no count: [[key, n]] */
 function countList(f, by) {
-  const list = [...counts(f.status), ...counts(f.runs)];
+  const list = [...counts(f.status, showEmpty), ...counts(f.runs)];
   for (const [g, its] of by) if (!list.some(([w]) => w === g)) list.push([g, its.length]);
   return list;
 }
@@ -2297,6 +2299,7 @@ function key(k) {
   if (shift && !alt && !ctrl && code === 'Enter') { toggleMax(); return true; }
   if (shift && !alt && !ctrl && code === 'KeyT') { const id = cells[cur] && idOf(cells[cur]); if (id) app({ t: 'tear', id }); return true; }
   if (shift && !alt && !ctrl && code === 'KeyP') { app({ t: 'pause-all' }); return true; }
+  if (shift && !alt && !ctrl && code === 'Period') { setEmpty(!showEmpty); return true; }
   // ⌘J from the hub's own chrome: the current pane's Claude terminal
   if (!shift && !alt && !ctrl && code === 'KeyJ') { const p = panes.get(cells[cur]); p?.frame.contentWindow?.postMessage({ hub: { t: 'term' } }, '*'); return !!p; }
   return false;
@@ -2578,6 +2581,7 @@ function menuItems() {
     { a: 'collapse', l: 'Collapse all', off: !secs.length || allFolded },
     { a: 'expand', l: 'Expand all', off: !anyFolded },
     { a: 'compact', l: 'Compact rows', check: compact },
+    { a: 'empty', l: 'Show empty queues', check: showEmpty, k: ['⌘', '⇧', '.'] },
     null,
     { h: 'Group by' },
     ...GROUPS.map(([k, l]) => ({ a: `group:${k}`, l, radio: groupBy === k })),
@@ -2630,7 +2634,7 @@ function setQueue(a) {
 function fillMenu() {
   menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
     : 'cap' in x ? `<label class="memcap"><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="${CAP_STEP}" value="${x.cap ?? CAP_OFF}" aria-label="Queue memory cap" aria-valuetext="${capName(x.cap)}"><output>${capName(x.cap)}</output></label>`
-    : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(['⌘', '\\']) : ''}</button>`).join('');
+    : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(x.k === true ? ['⌘', '\\'] : x.k) : ''}</button>`).join('');
 }
 // placed before the first paint: anchored by its bottom edge, so no measure is needed
 menu.addEventListener('beforetoggle', (e) => {
@@ -2672,6 +2676,7 @@ menu.addEventListener('click', (e) => {
   else if (a === 'topics') setTopics(null);
   else if (a === 'collapse' || a === 'expand') foldAll(a === 'collapse');
   else if (a === 'compact') setCompact(!compact);
+  else if (a === 'empty') setEmpty(!showEmpty);
   else if (a.startsWith('pace:')) {
     const k = Number(a.slice(5));
     paceAll = k === 1 ? null : k;
@@ -2685,6 +2690,7 @@ menu.addEventListener('click', (e) => {
   else setMode(a);
   if (e.detail === 0 && more.offsetParent && shownMode() !== 'hidden') more.focus(); else more.blur();
 });
+function setEmpty(on) { showEmpty = on; store.set('hub.empty', on ? '1' : '0'); fillXp(); }
 /** compact rows: lines fade (100 ms), then rows slide to their new places (FLIP 200 ms) */
 function setCompact(on) {
   compact = on; store.set('hub.compact', on ? '1' : '0');

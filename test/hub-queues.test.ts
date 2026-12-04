@@ -225,6 +225,25 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
+  it("Show empty queues (menu or ⌘⇧.) lists zero counts by name; off by default", async () => {
+    const page = await open({
+      mail: mail({
+        status: { state: "attention", why: "2 need you", needHeaded: 0, needYou: 2, rejection: 1 },
+        labels: { needHeaded: "with reviewer", needYou: "need you", rejection: "rejections held" },
+      }),
+    });
+    await page.click(feedRow("mail"));
+    expect(await text(page, "#xp .qsum span")).toEqual([]);
+    await page.keyboard.press("Meta+Shift+Period");
+    expect(await text(page, "#xp .qsum span")).toEqual(["0With reviewer"]);
+    await page.evaluate(() => document.getElementById("menu")?.showPopover());
+    expect(await page.getAttribute('#menu button[data-a="empty"]', "aria-checked")).toBe("true");
+    await page.click('#menu button[data-a="empty"]');
+    expect(await text(page, "#xp .qsum span")).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem("hub.empty"))).toBe("0");
+    await page.close();
+  });
+
   it("a paused host with no reason shows its icon and name; the tooltip says the state", async () => {
     const page = await open({ host: host({ status: { state: "paused", why: null } }) });
     expect(await text(page, ".hl[data-f=host] .y")).toEqual([""]);
