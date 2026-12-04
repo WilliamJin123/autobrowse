@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import {
   type PtySpawn,
   ptyEnv,
   stripLines,
+  termControl,
 } from "../src/browser/live-term.js";
 
 const RULE = "─".repeat(100);
@@ -328,7 +329,8 @@ describe.skipIf(!TMUX)("the strip's tmux control client (real tmux)", () => {
     const tmux = TMUX as string;
     const was = process.env.TMUX_TMPDIR;
     // its own tmux server: the test never touches a real session
-    process.env.TMUX_TMPDIR = mkdtempSync(join(tmpdir(), "wa1552-"));
+    const dir = mkdtempSync(join(tmpdir(), "wa1552-"));
+    process.env.TMUX_TMPDIR = dir;
     const sh = (...a: string[]) =>
       execFileSync(tmux, a, { env: process.env, stdio: ["ignore", "pipe", "ignore"] })
         .toString()
@@ -364,6 +366,10 @@ describe.skipIf(!TMUX)("the strip's tmux control client (real tmux)", () => {
         ),
       ).toBe(true);
       expect(sh("list-clients", "-F", "#{client_control_mode}")).toBe("1");
+      // the control path itself, with no execFile behind it
+      const ctl = termControl({ tmux, name: "strip" }, () => undefined);
+      expect(stripLines((await ctl.capture()) ?? "")).toEqual(["alpha", "beta"]);
+      ctl.close();
       expect(sh("display", "-p", "-t", "=strip:", "#{window_width}x#{window_height}")).toBe(
         "100x20",
       );
@@ -384,6 +390,7 @@ describe.skipIf(!TMUX)("the strip's tmux control client (real tmux)", () => {
       } catch {
         // no server left
       }
+      rmSync(dir, { recursive: true, force: true });
       if (was === undefined) delete process.env.TMUX_TMPDIR;
       else process.env.TMUX_TMPDIR = was;
     }

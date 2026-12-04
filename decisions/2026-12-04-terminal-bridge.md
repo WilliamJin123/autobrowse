@@ -33,7 +33,7 @@ Panel transport:
 
 Capture, 200 in a row, a 200x60 pane: fork 5.9 ms wall and 0.76 ms Node CPU each, plus a tmux client process. Control client: 0.14 ms wall, 0.06 ms Node CPU.
 
-Renderer: a real Claude stream (170 KB, 304 chunks), played 3 times in headed Playwright WebKit (the hub is a WKWebView), 200x70 cells.
+Renderer: a real Claude stream (170 KB, 304 chunks, recorded at 120x40), played 3 times into a 200x70 terminal in headed Playwright WebKit (the hub is a WKWebView). One run per row. WebKit rounds its clock to 1 ms. Not tested: a stream recorded at a full Focus pane size.
 
 | Run | Renderer | Frame p99 | Frames over 17.5 ms | Worst frame | JS in xterm's frames |
 |---|---|---|---|---|---|

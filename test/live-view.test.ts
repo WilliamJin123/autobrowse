@@ -182,6 +182,16 @@ function tmuxFixture() {
   return {
     bin,
     run,
+    /** Panels attached: pty clients only; the strip's control client (`tmux -C`) is not one. */
+    panels: () => {
+      try {
+        return run("list-clients", "-t", "=t1", "-F", "#{client_control_mode}")
+          .split("\n")
+          .filter((m) => m === "0").length;
+      } catch {
+        return 0;
+      }
+    },
     query: (f: string) => {
       try {
         return run("display-message", "-p", "-t", "=t1:", f);
@@ -1213,10 +1223,12 @@ describe("live view session", () => {
         expect(JSON.stringify(hello)).not.toContain(t.bin);
         const line = await v.until(() => v.msgs.find((m) => m.t === "term-line"));
         expect(line.lines).toEqual(["hello strip", "hello strip"]);
+        // the strip reads over one tmux control client, not a fork each second
+        expect(t.run("list-clients", "-t", "=t1", "-F", "#{client_control_mode}")).toBe("1");
         // the panel: tmux attach in a pty at its first size, keys echo back
         const k = await termSock(lv);
         k.send({ t: "size", c: 80, r: 24 });
-        await until(() => t.query("#{session_attached}") === "1");
+        await until(() => t.panels() === 1);
         k.send({ t: "in", d: "typed here\r" });
         await until(() => k.out().includes("typed here"));
         // wheel up: tmux copy mode; the next key leaves it, then reaches cat
@@ -1228,12 +1240,14 @@ describe("live view session", () => {
         v.send({ t: "term-copy", text: "copied" });
         await until(() => app.sent.find((m) => m.t === "clip" && m.text === "copied"));
         k.ws.close();
-        await until(() => t.query("#{session_attached}") === "0");
+        await until(() => t.panels() === 0);
         // terminal(null) closes every panel and tells the viewer
         const k2 = await termSock(lv);
         lv.terminal(null);
         expect(await k2.closed).toBe(4000);
         await v.until(() => v.msgs.find((m) => m.t === "term" && m.term === null));
+        // no terminal: the control client goes too
+        await until(() => t.run("list-clients") === "");
         v.ws.close();
       } finally {
         t.end();
@@ -1270,13 +1284,13 @@ describe("live view session", () => {
         await expect.poll(look).toMatchObject({ dock: true, drawer: false });
         await expect.poll(screen, { timeout: 8_000 }).toContain("hello panel");
         expect((await look()).cover).toContain("hide");
-        await until(() => t.query("#{session_attached}") === "1");
+        await until(() => t.panels() === 1);
         // under 900: the drawer; the pty closes until the strip opens it
         await v.setViewportSize({ width: 800, height: 700 });
-        await until(() => t.query("#{session_attached}") === "0");
+        await until(() => t.panels() === 0);
         await expect.poll(look).toMatchObject({ dock: false, drawer: true });
         await v.click("#tstrip");
-        await until(() => t.query("#{session_attached}") === "1");
+        await until(() => t.panels() === 1);
         await expect.poll(screen, { timeout: 8_000 }).toContain("hello panel");
         await v.close();
         // in a hub pane: a strip pane takes the drawer, the Focus main pane docks
@@ -1322,19 +1336,19 @@ describe("live view session", () => {
         await tell({ t: "embed", tile: true, zoom: 0, bare: true, main: false, on: true });
         await expect.poll(fLook).toMatchObject({ dock: false, drawer: true });
         await f.click("#tstrip");
-        await until(() => t.query("#{session_attached}") === "1");
+        await until(() => t.panels() === 1);
         await expect.poll(fScreen, { timeout: 8_000 }).toContain("hello panel");
         await tell({ t: "embed", tile: true, zoom: 0, bare: true, main: true, on: true });
         await expect.poll(fLook).toMatchObject({ dock: true, drawer: false });
-        await until(() => t.query("#{session_attached}") === "1");
+        await until(() => t.panels() === 1);
         await expect.poll(fScreen, { timeout: 8_000 }).toContain("hello panel");
         // a hidden dock on a bare pane: no nav button, so the strip brings it back
         await f.click("#thide");
         await expect.poll(fLook).toMatchObject({ dock: false, drawer: false, strip: true });
-        await until(() => t.query("#{session_attached}") === "0");
+        await until(() => t.panels() === 0);
         await f.click("#tstrip");
         await expect.poll(fLook).toMatchObject({ dock: true, strip: false });
-        await until(() => t.query("#{session_attached}") === "1");
+        await until(() => t.panels() === 1);
         await hub.close();
         // a panel that never gets a size: after 10 s it names the stage and offers Retry
         const timed = await wk.newContext({ viewport: { width: 1600, height: 900 } });
@@ -1366,7 +1380,7 @@ describe("live view session", () => {
           expect(await f2.isHidden("#tretry")).toBe(false);
           await noBox.evaluate((el) => el.remove());
           await f2.click("#tretry");
-          await until(() => t.query("#{session_attached}") === "1");
+          await until(() => t.panels() === 1);
         } finally {
           await timed.close();
         }

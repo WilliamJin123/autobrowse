@@ -180,6 +180,10 @@ export function termControl(t: LiveTerm, ended: () => void): TermControl {
     }
     ended();
   };
+  // never holds a session's exit open
+  c.unref();
+  (c.stdin as unknown as { unref?: () => void }).unref?.();
+  (c.stdout as unknown as { unref?: () => void }).unref?.();
   c.on("error", die);
   c.on("exit", die);
   c.stdin.on("error", die);
@@ -200,7 +204,7 @@ export function termControl(t: LiveTerm, ended: () => void): TermControl {
         if (!ours) continue;
         clearTimeout(timer);
         waits.shift()?.(out);
-        if (waits.length) timer = setTimeout(die, CONTROL_WAIT_MS);
+        if (waits.length) timer = setTimeout(die, CONTROL_WAIT_MS).unref();
         continue;
       }
       const begin = /^%begin (\S+ \S+) (\d+)/.exec(l);
@@ -214,7 +218,7 @@ export function termControl(t: LiveTerm, ended: () => void): TermControl {
       if (dead || !SAFE_NAME.test(t.name)) return Promise.resolve(undefined);
       return new Promise((ok) => {
         waits.push(ok);
-        if (waits.length === 1) timer = setTimeout(die, CONTROL_WAIT_MS);
+        if (waits.length === 1) timer = setTimeout(die, CONTROL_WAIT_MS).unref();
         c.stdin.write(`capture-pane -p -t =${t.name}:\n`);
       });
     },
