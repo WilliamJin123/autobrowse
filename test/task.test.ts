@@ -166,12 +166,16 @@ describe("the clocks", () => {
 });
 
 describe("Claude's session", () => {
-  it("drives the browser only: dontAsk, Bash and Read, the cmd prefix, no MCP", () => {
+  it("drives the browser only: Sonnet high, dontAsk, Bash and Read, the cmd prefix, no MCP", () => {
     const a = claudeArgv("/bin/claude", "/x/prompt.md", "t1");
     expect(a[1]).toMatch(/^Read \/x\/prompt\.md/);
     expect(a.slice(2)).toEqual([
       "--name",
       "task-t1",
+      "--model",
+      "claude-sonnet-5-5",
+      "--effort",
+      "high",
       "--permission-mode",
       "dontAsk",
       "--tools",

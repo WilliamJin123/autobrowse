@@ -268,6 +268,11 @@ export function claudeArgv(
     `Read ${promptFile} and do the task in it.`,
     "--name",
     `task-${id}`,
+    // agent runs: Sonnet at high effort, not the operator's default (Opus)
+    "--model",
+    "claude-sonnet-5-5",
+    "--effort",
+    "high",
     "--permission-mode",
     "dontAsk",
     "--tools",
