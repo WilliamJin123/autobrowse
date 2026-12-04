@@ -149,6 +149,28 @@ export default {
       ops: [{ kind: "pick-account", goal: "pick the account", tile: MINE }],
     },
     {
+      // after the email on a profile Google doubts (google@lana, 12-04): a checkbox; the solve moves on
+      name: "recaptcha",
+      once: false,
+      looks: "'Confirm you're not a robot' after the email, with 'Try another way'",
+      at: "/accounts\\.google\\.com\\/.*challenge\\/recaptcha/",
+      ops: [{ kind: "captcha", goal: "pass Google's reCAPTCHA" }],
+    },
+    {
+      // "Sign in faster with a passkey" after the password: never made here
+      name: "passkey-offer",
+      looks: "the offer to make a passkey, with 'Not now'",
+      at: "/speedbump\\/passkeyenrollment/",
+      ops: [
+        {
+          kind: "click",
+          goal: "skip the passkey offer",
+          hints: { role: "button", name: "/^not now$/i" },
+          irreversible: false,
+        },
+      ],
+    },
+    {
       name: "someone-else",
       looks: "a page for another account, with '<other> selected. Switch account'",
       at: ACCOUNTS,

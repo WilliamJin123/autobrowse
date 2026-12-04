@@ -289,9 +289,11 @@ function Policy() {
               <tr>
                 <th>account</th>
                 <th>at</th>
+                <th>profile</th>
                 <th>for</th>
                 <th>credential</th>
-                <th>inbox</th>
+                <th>mail token</th>
+                <th>codes</th>
                 <th>tokens</th>
                 <th />
               </tr>
@@ -331,9 +333,27 @@ function PolicyRow({
         <strong>{r.address}</strong>
       </td>
       <td>{r.at}</td>
+      <td>{r.profile ?? "—"}</td>
       <td>{r.for.join(", ") || "—"}</td>
       <td>{r.credential ?? <span className="muted">none (creds paste)</span>}</td>
-      <td>{r.inbox ? `via ${r.inbox}` : <span className="muted">not readable</span>}</td>
+      <td title={r.tokenBlocked ?? r.inboxError}>
+        {r.inboxError ? (
+          "dead"
+        ) : r.token === "blocked" ? (
+          <span className="muted">can't</span>
+        ) : (
+          r.token
+        )}
+      </td>
+      <td>
+        {!r.codes ? (
+          <span className="muted">not readable</span>
+        ) : r.codes.to ? (
+          `→ ${r.codes.read}`
+        ) : (
+          "own inbox"
+        )}
+      </td>
       <td>{r.tokens.join(", ") || "—"}</td>
       <td>
         {missing.length ? (

@@ -56,6 +56,24 @@ Priorities, in order: works for the addresses William has now, then exact under 
 | timed out | error: "not arrived in <inbox> (to <address>)" | 90 s | — |
 | host refused | SecretLeak | the page's host is not the site's, the start URL's, or where the address was typed | — |
 
+## The account record (12-04)
+
+William: each email account names its browser profile (`google@wren` is william@wrenautomation.com) and whether it has a token, or can never have one (w3jin@uwaterloo.ca: the school owns the Outlook tenant, so codes come by the forward to bootlegman).
+
+`accounts.json` entries gain two stored fields; `accounts list --json` adds three computed ones.
+
+| Field | Stored or read | Says |
+|---|---|---|
+| `profile` | stored | The browser profile signed in as the address. Unset: the credential whose username it is. |
+| `tokenBlocked` | stored | Why no mail token can be made. |
+| `token` | read | `kept` (a consent in env), `workspace` (the service account), `none`, or `blocked`. |
+| `codes` | read | `inboxRoute`: `{read, to}` (own inbox, or the forward's inbox by To); null: nothing reads it. |
+| `inboxError` | read | The live read failed (a dead or deleted token). |
+
+The forward stays in `MAIL_FORWARDS`: one source; `*` belongs to no account. The record's profile also names its credential, so `outlook@uw` counts as w3jin's login.
+
+Not built: reading an inbox through its signed-in browser profile (Outlook on the web). The forward covers w3jin today with no browser per code.
+
 ## Non-goals
 
 - Login walks that fail on screens they do not know (Google "other-way", Microsoft live.com OAuth, GitHub SMS page, Reddit focus). Those are not code reads; separate tasks.
@@ -64,3 +82,4 @@ Priorities, in order: works for the addresses William has now, then exact under 
 ## Decision log
 
 - 2026-12-04: A over B, C, D (priorities above). `*` keeps B one setting away.
+- 2026-12-04: account record gains `profile` and `tokenBlocked`; `accounts list` shows mail token and code route per address. lana (itslanaleeds@gmail.com) consented in `google@lana` after the Google walk learned the reCAPTCHA page and the passkey offer (WA-1576).

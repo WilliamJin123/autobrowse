@@ -5,9 +5,10 @@ Names only, ever: every command here prints names, states and dates, never a val
 ## Which account does what
 
 ```sh
-autobrowse accounts                        # each account's purposes and readiness (credential, inbox, tokens)
+autobrowse accounts [--json]               # each address: profile, purposes, login, mail token, where codes are read
 autobrowse accounts list --for <purpose>   # one purpose or group (pays, default, signup, sends, …)
-autobrowse accounts add <address…> --for <purpose>
+autobrowse accounts add <address…> --for <purpose> [--profile google@wren] [--at microsoft]
+autobrowse accounts add <address> --token-blocked "<why>"  # no token can be made (a school tenant): codes by a forward
 autobrowse accounts push                   # the policy to the box
 ```
 

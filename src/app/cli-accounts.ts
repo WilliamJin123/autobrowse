@@ -19,6 +19,7 @@ import {
   withIdentity,
   withoutIdentity,
 } from "../auth/identities.js";
+import { type InboxRoute, inboxRoute, parseForwards } from "../auth/inbox-route.js";
 import { gmailOAuth } from "../sites/gmail.js";
 import { accountEnv } from "../sites/oauth.js";
 import { profileOf } from "../sites/wire.js";
@@ -44,10 +45,16 @@ export interface AccountReadiness {
   address: string;
   at: Identity["at"];
   for: string[];
+  /** The browser profile signed in as it: the record's, else its credential's name. */
+  profile: string | null;
   /** The `<site>@<label>` credential whose username this is; null when none is stored. */
   credential: string | null;
-  /** How its inbox is read for codes, or null when it cannot be yet. */
-  inbox: "consented" | "service account" | null;
+  /** Its own mail token: kept (a consent), workspace (the service account reads it), none, or blocked. */
+  token: "kept" | "workspace" | "none" | "blocked";
+  /** Why no token can be made; with `token: "blocked"`. */
+  tokenBlocked?: string;
+  /** Where its emailed codes are read: its own inbox, or the inbox it forwards to (by To); null: nowhere. */
+  codes: InboxRoute | null;
   /** The live read failed: why (a revoked or deleted account). Absent: not tried, or it read. */
   inboxError?: string;
   /** Base names of tokens kept under this account (`YOUTUBE_REFRESH_TOKEN`). */
@@ -57,20 +64,32 @@ export interface AccountReadiness {
 export async function readiness(deps: AccountsCliDeps, id: Identity): Promise<AccountReadiness> {
   const suffix = accountEnv("", id.address);
   const domain = id.address.split("@")[1]?.toLowerCase() ?? "";
-  const gmailConsented = Boolean(deps.env(accountEnv(gmailOAuth.refreshToken, id.address)));
+  const kept = Boolean(deps.env(accountEnv(gmailOAuth.refreshToken, id.address)));
+  // the record's profile names its credential too (`outlook@uw`, not `microsoft@…`)
+  const credential =
+    (await profileOf(deps.credentials, id.at, id.address)) ??
+    (id.profile ? await profileOf(deps.credentials, id.profile, id.address) : null);
+  const token = kept
+    ? "kept"
+    : id.at === "google" && deps.workspaceDomain && domain === deps.workspaceDomain
+      ? "workspace"
+      : id.tokenBlocked
+        ? "blocked"
+        : "none";
   return {
     address: id.address,
     at: id.at,
     for: id.for,
-    credential: await profileOf(deps.credentials, id.at, id.address),
-    inbox:
-      id.at !== "google"
-        ? null
-        : gmailConsented
-          ? "consented"
-          : deps.workspaceDomain && domain === deps.workspaceDomain
-            ? "service account"
-            : null,
+    profile: id.profile ?? credential,
+    credential,
+    token,
+    ...(token === "blocked" && id.tokenBlocked ? { tokenBlocked: id.tokenBlocked } : {}),
+    // the route every code read takes (WA-1572)
+    codes: inboxRoute(id.address, {
+      env: deps.env,
+      workspaceDomain: deps.workspaceDomain,
+      forwards: parseForwards(deps.forwards),
+    }),
     tokens: deps
       .envNames()
       .filter((n) => n.endsWith(suffix))
@@ -94,25 +113,43 @@ export function formatReadiness(rows: AccountReadiness[]): string {
   const table = rows.map((r) => [
     r.address,
     r.at,
+    r.profile ?? "-",
     r.for.join(", ") || "(nothing)",
     r.credential ? yes : no,
     r.inboxError
-      ? `${no} ${/deleted/i.test(r.inboxError) ? "deleted" : "dead token"}`
-      : r.inbox === "consented"
+      ? `${no} ${/deleted/i.test(r.inboxError) ? "deleted" : "dead"}`
+      : r.token === "kept"
         ? `${yes} consent`
-        : r.inbox
+        : r.token === "workspace"
           ? `${yes} delegated`
-          : no,
+          : r.token === "blocked"
+            ? dim("can't")
+            : no,
+    !r.codes
+      ? no
+      : r.codes.to
+        ? `${yes} → ${r.codes.read}`
+        : r.inboxError
+          ? no
+          : `${yes} own inbox`,
     r.tokens.map(site).join(", ") || "-",
   ]);
-  const head = ["account", "at", "for", "login", "inbox", "tokens"];
+  const head = ["account", "at", "profile", "for", "login", "mail token", "codes", "tokens"];
   const text = columns([head, ...table]);
   const lines = [bold(text[0] ?? ""), ...text.slice(1)];
   const fixes: string[] = [];
   if (rows.some((r) => !r.credential))
     fixes.push(`${no} login: ${dim("autobrowse creds paste <address>")}`);
-  if (rows.some((r) => (!r.inbox && r.at === "google") || r.inboxError))
-    fixes.push(`${no} inbox: ${dim("autobrowse site setup gmail consent --account <address>")}`);
+  if (rows.some((r) => (r.token === "none" && r.at === "google") || r.inboxError))
+    fixes.push(
+      `${no} mail token: ${dim("autobrowse site setup gmail consent --account <address> --profile <profile>")}`,
+    );
+  if (rows.some((r) => !r.codes))
+    fixes.push(
+      `${no} codes: ${dim('a token, or forward its mail and autobrowse settings set mailForwards "<address>=<inbox>"')}`,
+    );
+  const why = rows.filter((r) => r.tokenBlocked).map((r) => `${r.address}: ${r.tokenBlocked}`);
+  if (why.length) fixes.push(dim(`no mail token can be made: ${why.join("; ")}`));
   return [...lines, ...(fixes.length ? ["", ...fixes] : [])].join("\n");
 }
 
@@ -149,6 +186,32 @@ async function forwardLines(d: AccountsCliDeps): Promise<string> {
   return [bold("mail forwards (codes read there, by To)"), ...columns(rows)].join("\n");
 }
 
+interface AddOptions {
+  for: string;
+  at?: string;
+  note?: string;
+  profile?: string;
+  tokenBlocked?: string;
+}
+
+/** `accounts add` on one address: purposes add up; a value given replaces; one left out stays. */
+export function changedIdentity(
+  had: Identity | undefined,
+  address: string,
+  purposes: string[],
+  o: Omit<AddOptions, "for">,
+): Identity {
+  return identitySchema.parse({
+    ...had,
+    address,
+    at: o.at ?? had?.at ?? "google",
+    for: [...new Set([...(had?.for ?? []), ...purposes])],
+    ...(o.note ? { note: o.note } : {}),
+    ...(o.profile ? { profile: o.profile } : {}),
+    ...(o.tokenBlocked ? { tokenBlocked: o.tokenBlocked } : {}),
+  });
+}
+
 export function registerAccountsCommands(program: Command, deps: () => AccountsCliDeps): void {
   const accounts = program
     .command("accounts")
@@ -161,14 +224,19 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       "Each account, its purposes, and how ready it is; nothing secret. --for <purpose> shows one group",
     )
     .option("--for <purpose>", "only the accounts for this (sends, pays, …)")
-    .action(async (o: { for?: string }) => {
+    .option("--json", "the rows as JSON: profile, mail token, where codes are read")
+    .action(async (o: { for?: string; json?: boolean }) => {
       const d = deps();
       const all = await d.identities.list();
       const shown = o.for ? inGroup(all, o.for) : all;
       const rows = [];
       for (const id of shown) rows.push(await readiness(d, id));
+      if (o.json && !rows.length) return console.log("[]");
       if (o.for && !rows.length) return console.log(`no account is for ${o.for}`);
-      await Promise.all(rows.map((r) => (r.inbox ? liveInbox(d, r) : null)));
+      await Promise.all(
+        rows.map((r) => (r.token === "kept" || r.token === "workspace" ? liveInbox(d, r) : null)),
+      );
+      if (o.json) return console.log(JSON.stringify(rows, null, 2));
       console.log(formatReadiness(rows));
       const fwd = o.for ? "" : await forwardLines(d);
       if (fwd) console.log(`\n${fwd}`);
@@ -184,9 +252,14 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       "comma-separated: pays, default, signup, or your own group word",
       "",
     )
-    .option("--at <provider>", `where it signs in: ${IDENTITY_PROVIDERS.join("|")}`, "google")
+    .option("--at <provider>", `where it signs in: ${IDENTITY_PROVIDERS.join("|")} (new: google)`)
     .option("--note <text>", "what it is, in your words")
-    .action(async (addresses: string[], o: { for: string; at: string; note?: string }) => {
+    .option("--profile <name>", "the browser profile signed in as it (google@wren)")
+    .option(
+      "--token-blocked <why>",
+      "no mail token can be made (a school tenant): codes by a forward",
+    )
+    .action(async (addresses: string[], o: AddOptions) => {
       const d = deps();
       const purposes = o.for
         .split(",")
@@ -200,13 +273,7 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       let all = await d.identities.list();
       for (const address of addresses) {
         const had = all.find((i) => i.address.toLowerCase() === address.trim().toLowerCase());
-        const id = identitySchema.parse({
-          address,
-          at: o.at,
-          // Adding a purpose keeps the ones it had; a note replaces.
-          for: [...new Set([...(had?.for ?? []), ...purposes])],
-          ...(o.note ? { note: o.note } : had?.note ? { note: had.note } : {}),
-        });
+        const id = changedIdentity(had, address, purposes, o);
         all = withIdentity(all, id);
         console.log(`${id.address}: for ${id.for.join(",") || "(nothing yet)"}`);
       }

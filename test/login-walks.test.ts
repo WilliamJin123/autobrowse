@@ -2187,6 +2187,41 @@ describe("google walk", () => {
     ]);
   });
 
+  it("solves the reCAPTCHA after the email and skips the passkey offer (google@lana, WA-1576)", async () => {
+    const s = siteOf(
+      {
+        email: { ...email, on: { "click button:Next": "robot" } },
+        robot: {
+          url: `${ACCOUNTS}/challenge/recaptcha?x`,
+          text: "Confirm you're not a robot u@gmail.com selected. Switch account",
+          has: ["link:Switch account", "button:Next", "button:Try another way"],
+        },
+        pwd: pwd("offer"),
+        offer: {
+          url: `${ACCOUNTS}/speedbump/passkeyenrollment?x`,
+          text: "Sign in faster with passkeys",
+          has: ["button:Continue", "button:Not now"],
+          on: { "click button:Not now": "site" },
+        },
+        site,
+      },
+      "email",
+    );
+    s.fp.captcha = async () => {
+      s.go("pwd");
+      return { solved: true, kind: "checkbox", vendor: "recaptcha", rounds: 1 } as never;
+    };
+    await providerOf("google").signIn(ctxOf(s.fp, ["totp"]));
+    expect(s.acts).toEqual([
+      "fill Email or phone=u@gmail.com",
+      "click Next",
+      "fill Password=p",
+      "click Next",
+      "click Not now",
+    ]);
+    expect(s.at()).toBe("site");
+  });
+
   it("picks the account from the chooser when it is there", async () => {
     const s = siteOf(
       {

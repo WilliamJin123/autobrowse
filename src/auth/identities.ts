@@ -42,6 +42,10 @@ export const identitySchema = z.object({
   at: z.enum(IDENTITY_PROVIDERS).default("google"),
   for: z.array(z.string().trim().min(1)).default([]),
   note: z.string().optional(),
+  /** The browser profile signed in as this address (`google@wren`, `outlook@uw`). */
+  profile: z.string().trim().min(1).optional(),
+  /** Why no mail token can be made (a school tenant that blocks consent): codes come by a forward. */
+  tokenBlocked: z.string().trim().min(1).optional(),
 });
 export type Identity = z.infer<typeof identitySchema>;
 

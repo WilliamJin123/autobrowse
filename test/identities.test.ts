@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryCredentials } from "credvault";
 import { describe, expect, it } from "vitest";
-import { formatReadiness, readiness } from "../src/app/cli-accounts.js";
+import { changedIdentity, formatReadiness, readiness } from "../src/app/cli-accounts.js";
 import {
   accountSite,
   assignPurpose,
@@ -11,6 +11,7 @@ import {
   formatIdentities,
   identityAt,
   identityFor,
+  identitySchema,
   inGroup,
   parseIdentities,
   withIdentity,
@@ -215,56 +216,105 @@ describe("accounts readiness", () => {
     const credentials = memoryCredentials({
       google: { username: "jin@gmail.com", password: "p" },
       "google@wren": { username: "w@wren.com", password: "p" },
+      "outlook@uw": { username: "w3@uwaterloo.ca", password: "p" },
     });
     const env: Record<string, string> = {
       GMAIL_REFRESH_TOKEN__JIN_GMAIL_COM: "rt",
       YOUTUBE_REFRESH_TOKEN__JIN_GMAIL_COM: "rt",
       YOUTUBE_REFRESH_TOKEN: "rt",
     };
+    // a school address: no token can be made, its mail forwards to jin's inbox
+    const uw = identitySchema.parse({
+      address: "w3@uwaterloo.ca",
+      at: "microsoft",
+      profile: "outlook@uw",
+      tokenBlocked: "the school's tenant blocks Mail.Read consent",
+    });
     const deps = {
-      identities: { list: async () => [jin, wren, ms], save: async () => {} },
+      identities: { list: async () => [jin, wren, ms, uw], save: async () => {} },
       credentials,
       env: (n: string) => env[n],
       envNames: () => Object.keys(env),
       workspaceDomain: "wren.com",
+      forwards: "w3@uwaterloo.ca=jin@gmail.com",
       push: async () => {},
     };
-    const rows = await Promise.all([jin, wren, ms].map((i) => readiness(deps, i)));
+    const rows = await Promise.all([jin, wren, ms, uw].map((i) => readiness(deps, i)));
     expect(rows).toEqual([
       {
         address: "jin@gmail.com",
         at: "google",
         for: ["pays"],
+        profile: "google",
         credential: "google",
-        inbox: "consented",
+        token: "kept",
+        codes: { read: "jin@gmail.com", to: null },
         tokens: ["GMAIL_REFRESH_TOKEN", "YOUTUBE_REFRESH_TOKEN"],
       },
       {
         address: "w@wren.com",
         at: "google",
         for: ["default", "signup"],
+        profile: "google@wren",
         credential: "google@wren",
-        inbox: "service account",
+        token: "workspace",
+        codes: { read: "w@wren.com", to: null },
         tokens: [],
       },
       {
         address: "w@outlook.com",
         at: "microsoft",
         for: ["default"],
+        profile: null,
         credential: null,
-        inbox: null,
+        token: "none",
+        codes: null,
+        tokens: [],
+      },
+      {
+        address: "w3@uwaterloo.ca",
+        at: "microsoft",
+        for: [],
+        profile: "outlook@uw",
+        credential: "outlook@uw",
+        token: "blocked",
+        tokenBlocked: "the school's tenant blocks Mail.Read consent",
+        codes: { read: "jin@gmail.com", to: "w3@uwaterloo.ca" },
         tokens: [],
       },
     ]);
     const text = formatReadiness(rows);
     expect(text).not.toContain("rt");
-    expect(text.split("\n")[2]).toMatch(
-      /^w@wren\.com\s+google\s+default, signup\s+✓\s+✓ delegated\s+-$/,
-    );
     expect(text.split("\n")[1]).toMatch(
-      /^jin@gmail\.com\s+google\s+pays\s+✓\s+✓ consent\s+gmail, youtube$/,
+      /^jin@gmail\.com\s+google\s+google\s+pays\s+✓\s+✓ consent\s+✓ own inbox\s+gmail, youtube$/,
+    );
+    expect(text.split("\n")[2]).toMatch(
+      /^w@wren\.com\s+google\s+google@wren\s+default, signup\s+✓\s+✓ delegated\s+✓ own inbox\s+-$/,
+    );
+    expect(text.split("\n")[4]).toMatch(
+      /^w3@uwaterloo\.ca\s+microsoft\s+outlook@uw\s+\(nothing\)\s+✓\s+can't\s+✓ → jin@gmail\.com\s+-$/,
     );
     expect(text).toContain("autobrowse creds paste <address>");
+    expect(text).toContain("w3@uwaterloo.ca: the school's tenant blocks Mail.Read consent");
     expect(formatReadiness([])).toContain("accounts add");
+  });
+
+  it("accounts add changes only what it is given", () => {
+    const had = identitySchema.parse({
+      address: "w3@uwaterloo.ca",
+      at: "microsoft",
+      for: ["school"],
+      note: "school mail",
+      profile: "outlook@uw",
+    });
+    const next = changedIdentity(had, "w3@uwaterloo.ca", ["careers"], {
+      tokenBlocked: "tenant blocks consent",
+    });
+    expect(next).toEqual({
+      ...had,
+      for: ["school", "careers"],
+      tokenBlocked: "tenant blocks consent",
+    });
+    expect(changedIdentity(undefined, "a@b.com", [], {}).at).toBe("google");
   });
 });
