@@ -484,7 +484,7 @@ html.resizing{user-select:none}
 #xp.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
 #xp [hidden],#xp .in [hidden]{display:none}
 #xp:focus{outline:none}
-#xp .hd{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px 6px 18px;box-shadow:inset 0 -1px 0 var(--line)}
+#xp .hd{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px 6px 18px}
 #xp .path{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;font-weight:600}
 #xp .pf{color:var(--mut);font-weight:500;white-space:nowrap}
 #xp .sep{width:12px;height:12px;color:var(--mut)}
@@ -531,6 +531,7 @@ html.resizing{user-select:none}
 .qr .qmi{min-height:0;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .16s}
 .qr.open .qmi{opacity:1;visibility:visible;transition:opacity .2s,visibility 0s}
 .qr dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:10px 0 4px;font-size:13px}
+/* biome-ignore lint/style/noDescendingSpecificity: not the rail count */
 .qr dl .n{display:none}
 .qr dl:not(:has(>:not(.n))){display:none}
 .qr dt{color:var(--mut);font-size:12px;line-height:18px}
@@ -539,8 +540,8 @@ html.resizing{user-select:none}
 .qr .qob:hover{opacity:.75}
 /* the quick open: shows on hover, holds its room at rest so nothing shifts */
 .qr .qo1{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:var(--mut);opacity:0;transition:opacity .15s,background-color .15s,color .15s}
-.qr:is(:hover,:focus-within):not(.open) .qo1{opacity:1}
 .qr.open .qo1{visibility:hidden}
+.qr:is(:hover,:focus-within):not(.open) .qo1{opacity:1}
 .qr .qo1:hover{background:var(--btnh);color:var(--fg)}
 .qr :is(.qo1,.qob):focus-visible{outline:2px solid var(--ring);outline-offset:1px;opacity:1}
 .qr{--fg2:color-mix(in srgb,var(--fg) 62%,transparent)}
@@ -554,6 +555,7 @@ html.resizing{user-select:none}
 .qr .qst{display:grid;place-items:center;width:16px;height:16px;color:var(--s-todo);transition:color .2s}
 .qr .qst[data-s=run]{color:var(--s-run)}
 .qr .qst:is([data-s=held],[data-s=other]){color:var(--s-held)}
+/* biome-ignore lint/style/noDescendingSpecificity: not the crumb icon */
 .qr .qst svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
 .qr .qst .f{fill:currentColor;stroke:none}
 .qr .qx{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
@@ -2371,7 +2373,7 @@ function askSync(li) {
 /** a feed write: each sent answer from it counts one; an item gone takes its pick */
 function pickWrites(f) {
   if (!f || typeof f.source !== 'string') return;
-  const live = new Set((Array.isArray(f.items) ? f.items : []).filter((it) => it && it.ask).map((it) => String(it.id)));
+  const live = new Set((Array.isArray(f.items) ? f.items : []).filter((it) => it?.ask).map((it) => String(it.id)));
   for (const [k, p] of picks) {
     const [src, id] = [k.slice(0, k.indexOf('\n')), k.slice(k.indexOf('\n') + 1)];
     if (src !== f.source) continue;
