@@ -618,20 +618,21 @@ html.resizing{user-select:none}
 #xp.board .qsec{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 10px 24px}
 #xp.board .qsec:not([hidden])~.qsec{box-shadow:inset 1px 0 var(--line)}
 #xp.board .qsh,#xp.board .qsec:first-child .qsh{margin:0;padding-inline:10px}
-#xp.board .qr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t m" "l l"}
+#xp.board .qr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t m" "l l";margin-inline:-4px;padding-inline:14px;border-radius:6px}
 #xp.board .qr .qst{display:none}
 #xp.board .qr .qtt{display:flex;flex-direction:column}
-#xp.board .qr :is(.qt,.qs){overflow:hidden;text-overflow:ellipsis}
+/* a card wraps; it grows, never cuts a name */
+#xp.board .qr :is(.qtt,.ql){white-space:normal;overflow-wrap:anywhere;text-wrap:pretty}
 #xp.board .qr .qt+.qs::before{content:none}
 #xp.board .qr[aria-current=true]:not(:hover){background:none}
 /* Held: one block per reason (count, reason, companies); a click opens List filtered to it */
 #xp.board .qag{display:flex;flex-direction:column;gap:2px}
-#xp .qag button{display:grid;justify-items:start;gap:2px;margin:0 -10px;padding:10px 20px;border-radius:6px;text-align:left;transition:background-color .12s}
+#xp .qag button{display:grid;justify-items:start;gap:2px;margin:0 -4px;padding:10px 14px;border-radius:6px;text-align:left;transition:background-color .12s}
 #xp .qag button:hover{background:var(--qhov)}
 #xp .qag button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 #xp .qag b{font-size:20px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
 #xp .qag .w{color:var(--fg);overflow-wrap:anywhere}
-#xp .qag .co{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);font-size:12px}
+#xp .qag .co{overflow-wrap:anywhere;color:var(--mut);font-size:12px}
 .xd .dh{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:48px;padding-top:8px;color:var(--mut);font-size:12.5px}
 .xd .crumb{flex:1 1 0;display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
 .xd .crumb b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg);font-weight:500}
@@ -698,7 +699,7 @@ html.resizing{user-select:none}
   </nav>
   <div id="stage" class="single">
     <div id="sizers" aria-hidden="true"></div>
-    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><div class="seg3 n2 xpv" role="radiogroup" aria-label="Layout" hidden><span class="th"></span><button type="button" role="radio" data-v="list" aria-checked="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.01M2.5 8h.01M2.5 11.5h.01"/></svg><span class="w">List</span></button><button type="button" role="radio" data-v="board" aria-checked="false" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10M8 3v6M12.5 3v8"/></svg><span class="w">Board</span></button></div><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="xb"><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div><section class="xd" aria-label="Picked item" hidden><div class="xdh"></div><div class="frame" hidden><iframe title="Live run"></iframe></div><div class="xdb"></div></section></div></section>
+    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><div class="seg3 n2 xpv" hidden></div><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="xb"><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div><section class="xd" aria-label="Picked item" hidden><div class="xdh"></div><div class="frame" hidden><iframe title="Live run"></iframe></div><div class="xdb"></div></section></div></section>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
@@ -2430,6 +2431,8 @@ function setXpv(v, det = false) {
     try { if (v === 'board') localStorage.setItem(xpvKey(xpOf), v); else localStorage.removeItem(xpvKey(xpOf)); } catch {}
     xpEl.classList.toggle('det', det);
     fillXp();
+    // List: the pick in view (a card far down a column)
+    if (v === 'list') xpEl.querySelector('.qr[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   };
   // crossfade (150 ms): a view transition over the window
   if (!document.startViewTransition) { go(); return; }
@@ -2667,6 +2670,9 @@ xpMenu.addEventListener('click', (e) => {
 });
 $('xpx').addEventListener('click', () => xpOpen(null, true));
 const xpvEl = xpEl.querySelector('.xpv');
+// built here, as every seg3 (a radiogroup of buttons)
+xpvEl.setAttribute('role', 'radiogroup'); xpvEl.setAttribute('aria-label', 'Layout');
+xpvEl.innerHTML = `<span class="th"></span><button type="button" role="radio" data-v="list" aria-checked="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.01M2.5 8h.01M2.5 11.5h.01"/></svg><span class="w">List</span></button><button type="button" role="radio" data-v="board" aria-checked="false" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10M8 3v6M12.5 3v8"/></svg><span class="w">Board</span></button>`;
 xpvEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== xpv) setXpv(b.dataset.v); });
 xpvEl.addEventListener('keydown', (e) => ctlKeys(e));
 // a reason block: List, filtered to the reason, Held on

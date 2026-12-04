@@ -59,7 +59,13 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 | Inbox, long text | row title and sub end in an ellipsis; the detail wraps | data | none | none |
 | Inbox, empty after a filter | "No match" line, the detail hides | the filter has no hits | the filter clears | the detail hides (instant) |
 | Inbox, narrow (< 760 px) | the list only; a click opens the detail over it with Back | container width | wide | instant |
-| Board | columns per state | layout pick | Inbox, Focus | crossfade (150 ms) |
+| List / Board switch | two buttons in the queue head (icon and word), the pick pressed; kept per feed (`hub.xpv.<feed>`) | a queue with 2+ filled sections opens | the other layout | crossfade (150 ms) |
+| Board, open | one column per section (Running, In line, Held; a grouped feed: Queue, then one per count). Head: name and count. Each column scrolls. No chips, no detail; the filter stays | Board pick, or Board kept for the feed | List, a card click, a reason click | crossfade (150 ms) |
+| Board, card | the row's lines on two or three lines (name, role, step or hold); no status icon (the column says it) | data | List with that row picked | crossfade (150 ms) |
+| Board, Held by reason | one block per hold reason: the count, the reason, up to 3 companies (×n for repeats) | held items | List, filtered to the reason, Held chip on | crossfade (150 ms) |
+| Board, filter | cards and reason blocks that match; a column with no match hides; no match at all: the "No match" line | typing | the filter clears | instant (typing, MO-4) |
+| Board, one section | no switch; List shows | the feed has one filled section | 2+ sections | the switch fades in |
+| Board, narrow | columns keep 260 px and scroll sideways | container < 760 px | wide | none |
 | Focus answer | one question, options, Send, Skip | layout pick on an ask feed | next question | slide left 12 px and fade (180 ms) |
 | narrow (390) | sidebar rail, the queue view as one column (list, then detail) | width | wide | the existing rail motion |
 
@@ -82,3 +88,13 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - 12-04, slice 3: no run log in the detail. The host sends no log data.
 - 12-04, slice 3: rows are two lines (title and sub, then the step or hold). The number moves to a gray `#n` on the right; tags move to the detail meta.
 - 12-04, slice 3: the result word ("Sent", an error) sits right after Answer, before Open. It no longer wraps under the buttons at 390.
+- 12-04, slice 4: Board has no run thumbnails. The hub has no frame data for a run it does not show.
+- 12-04, slice 4: Held on Board is one block per reason, not one card per job (source 1 mockup Board). A reason click opens List filtered to it.
+- 12-04, slice 4: the switch is two buttons in the queue head (PT-8, PT-17 List and Board). Focus joins it in slice 5.
+
+## v3 mockup asks (owner, 12-04; add after v2 slices 4-7, before the v3 build)
+
+- Keep the live run circles. The Held icon must not be the pause bars; draw another mark.
+- List section heads ("Held 4", "In line 298"): wrap each head (a band or a held shape) so it reads cleaner.
+- This Mac: remove the dot by the status word. The word takes the colour: Running green, Paused purple, Stopped red.
+- This Mac: keep Run / Pause / Stop, Load and Memory. Load and Memory graphs expand to a 2D time series (time on x, value on y, the limit or cap as a line), or take more space by default.
