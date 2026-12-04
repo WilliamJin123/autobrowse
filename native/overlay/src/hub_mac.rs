@@ -36,7 +36,10 @@ use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use wry::http::Response;
-use wry::{WebView, WebViewBuilder};
+use wry::{WebView, WebViewBuilder, WebViewExtMacOS};
+
+#[path = "hub_rec.rs"]
+mod rec;
 
 const VERSION: u64 = 1;
 /// the bundle's stamp (Contents/Resources/stamp): `autobrowse hub` spots a hub from an older build
@@ -102,6 +105,10 @@ enum Ev {
     Toast(String),
     Picked(u64, Value, Vec<String>),
     Tick,
+    /// the recorder's timer: one frame of the hub page
+    Snap,
+    /// the recorder's threads: a frame, an error, a roll (`rec::Rec::patch`)
+    Rec(Map<String, Value>),
 }
 
 struct ViewHandle(NonNull<std::ffi::c_void>);
@@ -257,6 +264,8 @@ struct Hub {
     update: Option<String>,
     /// this hub replaced one on the person's Update: it comes front at launch
     relaunched: bool,
+    /// the timelapse of this window (WA-1566)
+    rec: rec::Rec,
     delegate: Retained<Delegate>,
 }
 
@@ -786,6 +795,13 @@ impl Hub {
                 }
             }
             Ev::Tick => self.tick(),
+            Ev::Snap => self
+                .rec
+                .snap(self.mtm, &self.web.webview(), &self.win, self.ready),
+            Ev::Rec(p) => {
+                self.rec.patch(&p);
+                self.page(json!({"t": "rec", "rec": self.rec.status()}));
+            }
         }
     }
 
@@ -1018,11 +1034,16 @@ impl Hub {
                     s.icons_sent = true;
                 }
                 self.page(
-                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all(), "update": self.update, "updateRestart": self.update.is_some() && !exe_same()}),
+                    json!({"t": "all", "rows": rows, "visible": self.hub_visible, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all(), "update": self.update, "updateRestart": self.update.is_some() && !exe_same(), "rec": self.rec.status()}),
                 );
             }
             "watch" => self.tell(&id, json!({"t": "watch"})),
             "relaunch" => self.relaunch(),
+            "rec" => {
+                self.rec.set(&o);
+                self.page(json!({"t": "rec", "rec": self.rec.status()}));
+            }
+            "rec-show" => self.rec.show(),
             // a tab line in the sidebar: that tab to the front
             "tab" => {
                 if let Some(n) = o.get("tab").and_then(Value::as_u64) {
@@ -1691,6 +1712,7 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
             feeds: Feeds::default(),
             update: None,
             relaunched,
+            rec: rec::Rec::start(),
             delegate,
         })
     });

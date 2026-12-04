@@ -14,17 +14,20 @@ raw-window-handle = "0.6"
 objc2 = "0.6"
 block2 = "0.6"
 dispatch2 = "0.3"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSString"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSString", "NSDictionary", "NSValue", "NSData", "NSError"] }
+# the hub recorder (src/hub_rec.rs): a snapshot of the hub page
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
+libc = "0.2"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std", "libc", "objc2-core-foundation", "NSApplication", "NSRunningApplication", "NSColor", "NSEvent",
   "NSGraphics", "NSPanel", "NSResponder", "NSScreen", "NSView", "NSWindow",
-  "NSButton", "NSControl", "NSPasteboard", "NSImage", "NSMenu", "NSMenuItem", "NSStatusBar", "NSStatusBarButton", "NSStatusItem",
+  "NSButton", "NSControl", "NSPasteboard", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphicsContext", "objc2-core-graphics", "NSMenu", "NSMenuItem", "NSStatusBar", "NSStatusBarButton", "NSStatusItem",
 ] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = [
   "std", "CFArray", "CFDictionary", "CFNumber", "CFString", "CFCGTypes",
 ] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = [
-  "std", "CGWindow", "CGGeometry",
+  "std", "CGWindow", "CGGeometry", "CGImage",
 ] }
 
 [target.'cfg(windows)'.dependencies]

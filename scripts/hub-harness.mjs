@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 // The hub page outside the app, for shots and checks (ui-design step 5): serves assets/live-view, stubs the app's ipc,
 // feeds synthetic data (test/fixtures/hub-feeds.mjs). Each state is a URL:
-//   /?f=<typical|empty|one|many|long|partial|stale|nohost>&host=<running|idle|busy|paused|stopped>&theme=<dark|light>&do=<css>|<css>
-// `do`: clicks in order, 350 ms apart (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app.
+//   /?f=<typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|none>
+//     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&do=<css>|<css>
+// `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub.
+// `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
+// (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app;
+// window.__row(id, patch) sends the app's `row` message (a stale echo: patch `{state: {...}}` with the old value).
 // usage: node scripts/hub-harness.mjs [port]   (default 4710)
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -31,7 +35,26 @@ const STUB = `<script>
   window.webkit = { messageHandlers: { ipc: { postMessage: (m) => window.__sent.push(JSON.parse(m)) } } };
   addEventListener('load', async () => {
     const feeds = await (await fetch('/feeds?' + q)).json();
-    window.hub.recv({ t: 'all', visible: true, prefs: {}, rows: [], feeds });
+    // the recorder (WA-1566): none = an app without it
+    const base = { on: false, every: 5, width: 1280, fps: 30, dir: '~/Movies/Autobrowse Live', last: null, frames: 0, error: null, roll: null };
+    const recs = { off: base, on: { ...base, on: true, last: Date.now() - 2000, frames: 412 }, err: { ...base, on: true, last: Date.now() - 4000, frames: 37, roll: 'ffmpeg is not installed (brew install ffmpeg). The frames are kept.' }, none: undefined };
+    const at = Date.now() - 4 * 60_000, live = (n) => location.origin + '/stub?n=' + n;
+    const rows = q.get('rows') === 'mix' ? [
+      { id: 'run:1', kind: 'explore', site: 'jobs.example.com', url: live(1), pausable: true, since: at, state: { agent: true } },
+      { id: 'run:2', kind: 'flow', site: 'careers.example.org', url: live(2), pausable: true, since: at, state: { agent: true, pace: 2, flow: { name: 'apply-workday', label: 'Apply on Workday', type: 'flow' } } },
+      { id: 'run:3', kind: 'explore', site: 'portal.example.net', url: live(3), pausable: true, since: at, state: { agent: true, held: true } },
+      { id: 'run:4', kind: 'workflow', site: 'apply.example.com', url: null, lazy: true, pausable: true, since: at, state: {} },
+      { id: 'run:5', kind: 'run', site: 'mail.example.com', url: null, lazy: true, pausable: true, since: at, state: {} },
+    ] : [];
+    window.__row = (id, patch) => { const r = rows.find((x) => x.id === id); window.hub.recv({ t: 'row', row: { ...r, ...patch } }); };
+    window.hub.recv({ t: 'all', visible: true, prefs: {}, rows, feeds, rec: recs[q.get('rec') || 'off'] });
+    // host writes: the load walks over the limit and back; one write per 40 ms
+    const hw = Number(q.get('hostw') || 0);
+    for (let i = 1; i <= hw && feeds.host; i++) {
+      await new Promise((r) => setTimeout(r, 40));
+      const load = Math.round(14 + 10 * Math.sin(i / 4));
+      window.hub.recv({ t: 'feeds', feeds: { host: { ...feeds.host, updatedAt: new Date(Date.now() + i * 1000).toISOString(), load } } });
+    }
     for (const sel of (q.get('do') || '').split('|').filter(Boolean)) {
       await new Promise((r) => setTimeout(r, 350));
       document.querySelector(sel)?.click();

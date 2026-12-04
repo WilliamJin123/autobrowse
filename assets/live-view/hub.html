@@ -48,6 +48,15 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 @starting-style{#update.on{opacity:0;transform:scale(.95)}}
 #update:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 #update:disabled{opacity:.6}
+/* recorder (WA-1566): still in the bar, it is in every frame; red dot on, warning tint on an error */
+:root{--rec:#e5484d}:root[data-theme=dark],:root[data-look=dark]{--rec:#ff6369}
+#recbtn{display:none}
+#recbtn.has{display:inline-flex}
+#recbtn .rd{fill:currentColor;stroke:none;transition:fill .15s ease}
+#recbtn.on{color:var(--fg)}
+#recbtn.on .rd{fill:var(--rec)}
+#recbtn.err,#recbtn.err:hover{color:var(--over)}
+#recbtn.err .rd{fill:var(--over)}
 /* 390: traffic lights + all controls fit */
 @media (max-width:759px){#top{gap:4px}#seg button{width:26px}#pauseall{padding:0 8px}}
 #main{position:absolute;inset:38px 0 0 0;display:flex}
@@ -320,6 +329,21 @@ html.resizing{user-select:none}
 #menu .sl input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:9px}
 #menu .rs{color:var(--mut);overflow-wrap:anywhere}
 #menu .rs:empty{display:none}
+#menu .rpn .rh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#menu .rpn .rh .mh{padding:0;font-size:13px;font-weight:600;color:var(--fg)}
+#menu button.sw{position:relative;flex:none;width:32px;height:18px;padding:0;border-radius:9px;background:color-mix(in srgb,var(--fg) 20%,transparent);transition:background-color .15s ease}
+#menu button.sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.3);transition:transform .2s cubic-bezier(.23,1,.32,1)}
+#menu button.sw:hover:not(:disabled){background:color-mix(in srgb,var(--fg) 28%,transparent)}
+#menu button.sw[aria-checked=true]:not(:disabled){background:var(--accent)}
+#menu button.sw[aria-checked=true]::after{transform:translateX(14px)}
+#menu button.sw:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+#menu .rpn .hint{margin:0}
+#menu .rpn .mv{-webkit-user-select:text;user-select:text}
+#menu .rpn .rerr{margin:0;padding:7px 8px;border-radius:7px;background:color-mix(in srgb,var(--over) 12%,transparent);color:var(--over);font-size:12px;line-height:1.35;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;transition:opacity .15s ease,display .15s allow-discrete}
+@starting-style{#menu .rpn .rerr{opacity:0}}
+#menu .rpn .rerr[hidden]{display:none;opacity:0}
+#menu .rpn .shw{width:auto;margin:-8px -6px 0;padding:0 6px;color:var(--accent)}
+@media (prefers-reduced-motion:reduce){#menu button.sw::after{transition:none}}
 /* the rail: one 40 px cell a row, the icon and its badge; the name stays for screen readers */
 .railrows #list{scrollbar-width:none}
 .railrows #list .row{display:flex;align-items:center;justify-content:center;width:40px;height:34px;padding:0}
@@ -459,8 +483,7 @@ html.resizing{user-select:none}
 /* each section a frosted card over the wall: translucent paper, a top highlight, a hairline; no backdrop blur (panes repaint under it) */
 .qi{position:relative;list-style:none;margin:0;padding:3px;border-radius:12px;background:var(--card);box-shadow:inset 0 1px 0 var(--cardhi),0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.05)}
 /* a job: one line in the feed's columns (Linear-style); the place number hangs in a marker column, not selectable */
-.qr{--pt:7px;position:relative;display:grid;grid-template-columns:var(--cols,minmax(0,1fr) auto);align-items:center;column-gap:14px;min-height:34px;padding:var(--pt) 10px;border-radius:9px;font-size:13px;content-visibility:auto;contain-intrinsic-size:auto 34px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s}
-.qr+.qr::after{content:"";position:absolute;left:10px;right:10px;top:0;height:1px;background:var(--line)}
+.qr{--pt:7px;position:relative;display:grid;grid-template-columns:var(--cols,minmax(0,1fr) auto);align-items:baseline;column-gap:14px;min-height:34px;padding:var(--pt) 10px;border-radius:9px;font-size:13px;content-visibility:auto;contain-intrinsic-size:auto 34px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .15s}
 @starting-style{.qr{opacity:0}}
 .qr:hover,.qr.open{background:var(--rowh)}
 .qr:is(:hover,.open)::after,.qr:is(:hover,.open)+.qr::after{opacity:0}
@@ -516,6 +539,7 @@ html.resizing{user-select:none}
 <div id="top">
   <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Collapse or expand the sidebar (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
   <button type="button" class="nb" id="update" title="A newer hub is ready. Click to load it; runs keep going"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.55M13 2.5v2.5h-2.5"/></svg><span id="updl">Update</span></button>
+  <button type="button" class="nb" id="recbtn" title="Record this window" aria-label="Recorder" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><circle class="rd" cx="8" cy="8" r="2.75"/></svg></button>
   <div class="sp" id="drag"></div>
   <span id="segs">
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
@@ -718,10 +742,12 @@ window.hub = {
         for (const r of m.rows) put(r);
         hubOn = !!m.visible;
         offerUpdate(m.update, m.updateRestart);
+        takeRec(m.rec);
         fill(); render();
         break;
       case 'update': offerUpdate(m.build, m.restart); break;
       case 'update-failed': updating(false, m.error); break;
+      case 'rec': takeRec(m.rec); break;
       case 'row': put(m.row); fill(); soon(); break;
       case 'gone': end(m.id); break;
       case 'show': show(m.id); break;
@@ -2821,7 +2847,68 @@ function setQueue(a) {
   app({ t: 'host-ctl', ...ctl });
   renderLines();
 }
+// --- recorder (WA-1566): a timelapse of this window; the app snapshots the page, the panel sets the rate ---
+const recbtn = $('recbtn');
+const REC_W = 292; // outer, as HOST_W
+const REC_ROWS = [['every', 'Frame every', [[1, '1 s'], [5, '5 s'], [15, '15 s']]], ['width', 'Size', [[960, '960 px'], [1280, '1280 px'], [1920, '1920 px']]], ['fps', 'Playback', [[15, '15 fps'], [30, '30 fps'], [60, '60 fps']]]];
+let rec = null;
+const recPanel = () => `<div class="hpn rpn" role="group" aria-label="Recorder">
+<div class="rh"><span class="mh" id="recl">Record this window</span><button type="button" class="sw" role="switch" data-a="r:on" aria-labelledby="recl"></button></div>
+${REC_ROWS.map(([k, l, opts]) => `<div><div class="mh" id="rec-${k}">${l}</div><div class="seg3" role="radiogroup" aria-labelledby="rec-${k}"><span class="th"></span>${opts.map(([v, t]) => `<button type="button" role="radio" data-a="r:${k}:${v}">${t}</button>`).join('')}</div></div>`).join('')}
+<p class="hint rhint"></p>
+<div class="mt rlast"><span class="ml">Last frame</span><span class="mv"></span><span class="rs"></span></div>
+<div class="mt"><span class="ml">Folder</span><span class="mv rdir"></span></div>
+<button type="button" class="shw" data-a="r:show">Show in Finder</button>
+<p class="rerr" role="status" hidden></p></div>`;
+const recClock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+/** one hour of frames, played back: "24 s", "4 min" */
+function recLength(r) {
+  const s = Math.round(3600 / r.every / r.fps);
+  return s < 120 ? `${s} s` : `${Math.round(s / 60)} min`;
+}
+const recErr = (r) => [r.error, r.roll].filter(Boolean).join(' ');
+function takeRec(r) {
+  rec = r && typeof r === 'object' ? r : null;
+  recbtn.classList.toggle('has', !!rec);
+  if (!rec) return;
+  const err = recErr(rec);
+  recbtn.classList.toggle('on', !!rec.on);
+  recbtn.classList.toggle('err', !!err);
+  attr(recbtn, 'title', err ? `Recorder: ${err}` : rec.on ? `Recording this window: a frame every ${rec.every} s${rec.last ? `, last at ${recClock(rec.last)}` : ''}` : 'Record this window: off');
+  if (menuAt === recbtn) syncRec();
+}
+function syncRec() {
+  const p = menuAt === recbtn && menu.querySelector('.rpn');
+  if (!p || !rec) return;
+  const sw = p.querySelector('.sw');
+  attr(sw, 'aria-checked', String(!!rec.on));
+  REC_ROWS.forEach(([k, , opts], n) => {
+    const seg = p.querySelectorAll('.seg3')[n], i = Math.max(0, opts.findIndex(([v]) => v === rec[k]));
+    seg.querySelector('.th').style.setProperty('--i', String(i));
+    seg.querySelectorAll('button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+  });
+  txt(p.querySelector('.rhint'), `1 hour of recording gives ${recLength(rec)} of video. A new video each hour.`);
+  const last = p.querySelector('.rlast');
+  txt(last.querySelector('.mv'), rec.last ? recClock(rec.last) : rec.on ? 'Waiting' : 'None');
+  txt(last.querySelector('.rs'), rec.frames ? `${nf.format(rec.frames)} frames this hour` : '');
+  txt(p.querySelector('.rdir'), rec.dir || '');
+  const e = p.querySelector('.rerr'), err = recErr(rec);
+  e.hidden = !err;
+  txt(e, err);
+}
+/** the pick shows at once; the app saves it and answers with `rec` */
+function setRec(a) {
+  if (!rec) return;
+  if (a === 'r:show') { app({ t: 'rec-show' }); return; }
+  const ch = {};
+  if (a === 'r:on') ch.on = !rec.on;
+  else { const [, k, v] = a.split(':'); ch[k] = Number(v); }
+  takeRec({ ...rec, ...ch });
+  app({ t: 'rec', ...ch });
+}
+recbtn.addEventListener('click', () => { if (menuOpen() && menuAt === recbtn) { menu.hidePopover(); return; } menuAt = recbtn; menu.showPopover(); });
 function fillMenu() {
+  if (menuAt === recbtn) { menu.innerHTML = recPanel(); syncRec(); return; }
   if (menuAt) { menu.innerHTML = hostPanel(); syncHost(); return; }
   menu.innerHTML = menuItems().map((x) => !x ? '<hr>' : x.h ? `<div class="mh" role="presentation">${esc(x.h)}</div>`
     : `<button type="button" role="${'radio' in x ? 'menuitemradio' : 'check' in x ? 'menuitemcheckbox' : 'menuitem'}" data-a="${esc(x.a)}"${x.tip ? ` title="${esc(x.tip)}"` : ''}${'check' in x || 'radio' in x ? ` aria-checked="${x.check ?? x.radio}"` : ''}${x.off ? ' disabled' : ''}>${'check' in x || 'radio' in x ? CHECK : '<span class="ck"></span>'}${esc(x.l)}${x.k ? kbds(x.k === true ? ['⌘', '\\'] : x.k) : ''}</button>`).join('');
@@ -2831,9 +2918,11 @@ menu.addEventListener('beforetoggle', (e) => {
   if (e.newState !== 'open') return;
   fillMenu();
   if (menuAt) {
-    const r = menuAt.getBoundingClientRect(), left = Math.max(8, Math.min(r.right - HOST_W, innerWidth - HOST_W - 8));
-    Object.assign(menu.style, { top: `${r.bottom + 6}px`, bottom: 'auto', maxHeight: `${Math.max(120, innerHeight - r.bottom - 14)}px`, left: `${left}px`, right: 'auto', minWidth: `${HOST_W}px` });
-    menu.style.setProperty('--org', 'right top');
+    // the host's panel hangs from its button's right edge; the recorder's (top left of the bar) from its left
+    const byLeft = menuAt === recbtn, w = byLeft ? REC_W : HOST_W, r = menuAt.getBoundingClientRect();
+    const left = Math.max(8, Math.min(byLeft ? r.left : r.right - w, innerWidth - w - 8));
+    Object.assign(menu.style, { top: `${r.bottom + 6}px`, bottom: 'auto', maxHeight: `${Math.max(120, innerHeight - r.bottom - 14)}px`, left: `${left}px`, right: 'auto', minWidth: `${w}px` });
+    menu.style.setProperty('--org', `${byLeft ? 'left' : 'right'} top`);
     return;
   }
   menu.style.minWidth = '';
@@ -2845,7 +2934,7 @@ menu.addEventListener('toggle', (e) => {
   const open = e.newState === 'open';
   (menuAt ?? more).setAttribute('aria-expanded', String(open));
   if (!open && menuAt) { menuAt = null; return; }
-  if (open) { menu.querySelector(menuAt ? '.seg3 [aria-checked=true]' : 'button:not(:disabled)')?.focus(); return; }
+  if (open) { menu.querySelector(menuAt === recbtn ? '.sw' : menuAt ? '.seg3 [aria-checked=true]' : 'button:not(:disabled)')?.focus(); return; }
   if (peek && !pin) {
     clearTimeout(peekT);
     peekT = setTimeout(() => { if (!sidein.matches(':hover') && !sidein.contains(document.activeElement) && !menuOpen()) setPeek(false); }, 250);
@@ -2881,6 +2970,7 @@ menu.addEventListener('click', (e) => {
   if (!a) return;
   // the host's pick keeps its panel open: the thumb slides, the hint says what the pick does
   if (a.startsWith('q:')) { setQueue(a); return; }
+  if (a.startsWith('r:')) { setRec(a); return; }
   menu.hidePopover();
   if (a.startsWith('topic:')) toggleTopic(a.slice(6), e.altKey);
   else if (a === 'topics') setTopics(null);
