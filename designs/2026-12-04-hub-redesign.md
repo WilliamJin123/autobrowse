@@ -68,3 +68,10 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - 12-04, slice 2: the This Mac card replaces the host popover. The rail hides the card; the peek flyout shows it.
 - 12-04, slice 2: the pane header shows the company first, then `site · state`. The site name was the old title.
 - 12-04, slice 2: a new page message `quit` closes the hub (Hard quit in the footer).
+- 12-04, slice 3: a pick fills the detail pane. It replaces the row that opened in place (the source 1 mockup Inbox). A click on a row does not open the link; Open and ⌘↩ do.
+- 12-04, slice 3: the ask form lives in the detail, not in the row.
+- 12-04, slice 3: every feed shape (careers, answers, any later topic) gets the same list and detail.
+- 12-04, slice 3: the live run shows in the detail as an iframe of its pane.
+- 12-04, slice 3: no run log in the detail. The host sends no log data.
+- 12-04, slice 3: rows are two lines (title and sub, then the step or hold). The number moves to a gray `#n` on the right; tags move to the detail meta.
+- 12-04, slice 3: the result word ("Sent", an error) sits right after Answer, before Open. It no longer wraps under the buttons at 390.

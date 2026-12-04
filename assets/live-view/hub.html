@@ -2092,7 +2092,7 @@ function askHtml(it, a, src, link = '') {
     ? (n > 12 ? `<input class="qaf" type="search" placeholder="Filter ${nf.format(n)} options" aria-label="Filter options" autocomplete="off" spellcheck="false">` : '')
       + `<div class="qac" role="radiogroup" aria-label="${esc(t)}">${a.options.map((o) => `<button type="button" class="qao" role="radio" aria-checked="false" data-v="${esc(o)}" dir="auto">${esc(o)}</button>`).join('')}</div>`
     : `<textarea class="qat" rows="2" placeholder="Your answer" aria-label="${esc(t)}" dir="auto"></textarea>`;
-  return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}">${pick}<div class="qab"><button type="button" class="qan" disabled>Answer</button>${link}<span class="qaw" role="status"></span></div></div>`;
+  return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}">${pick}<div class="qab"><button type="button" class="qan" disabled>Answer</button><span class="qaw" role="status"></span>${link}</div></div>`;
 }
 const untilWord = (ms) => until(ms);
 /** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */

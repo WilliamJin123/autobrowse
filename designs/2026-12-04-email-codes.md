@@ -72,7 +72,25 @@ William: each email account names its browser profile (`google@wren` is william@
 
 The forward stays in `MAIL_FORWARDS`: one source; `*` belongs to no account. The record's profile also names its credential, so `outlook@uw` counts as w3jin's login.
 
-Not built: reading an inbox through its signed-in browser profile (Outlook on the web). The forward covers w3jin today with no browser per code.
+## Reading a mailbox in its browser (WA-1583)
+
+**Why.** Since about 2026-12-03 23:30 UTC no Greenhouse mail reaches bootlegman (inbox, spam or trash), yet it lands in the Waterloo inbox. Waterloo's forward rewrites the envelope sender to `w3jin+SRS=<hash>=<tt>=<original domain>=<original local part>@connect.uwaterloo.ca` (before: a short hash at `uofwaterloo.onmicrosoft.com`). Greenhouse's envelope is `bounce+<id>-w3jin=uwaterloo.ca@us.greenhouse-mail.io`, so the rewritten local part is about 81 characters, past the 64 that mail allows. Every copy that arrived since then is 36 to 60 characters. Waterloo's inbox has no bounce notices: the loss is silent. 7 careers runs ended "security code (none found)" (Point72, Stripe, Coinbase, The Nuclear Company, OneEthos, Akuna, StackAV). The cause is inferred from the headers; only Waterloo's logs can prove it.
+
+| | How | For | Against |
+|---|---|---|---|
+| A. Read the mailbox in its signed-in profile (chosen) | A compiled read flow opens Outlook on the web in `microsoft@uw` and keeps the page's own list call (`FindConversation`): sender, subject, time, a 250-character preview that holds the code. | Sees every mail, whatever the forward does. No new secret. The sign-in is the Outlook walk plus the university's (Duo texts; texts are free). | A browser per read: about 15 s from a cold CLI, less with the browser kept between polls. Duo signs it out after some weeks; the next read signs in again. |
+| B. An inbox rule that forwards (not redirects) code mail | Exchange sends the copy as w3jin, so the envelope is short. | No browser. | Changes his mailbox (his yes). Still rides Waterloo's transport, which changed once without notice. Not tested. |
+| C. Each caller reads Outlook itself | careers adds its own reader. | — | A second code path per caller; the next tool repeats it. |
+
+Priorities, in order: every code arrives, then one way to ask for a code, then no change to his mailbox. A wins.
+
+**How.**
+- `accounts.json` `inbox: "web"` with `profile` names it (`accounts add <address> --inbox web`). w3jin: `profile: outlook@uw`, whose sign-in keeps its session in the `microsoft@uw` profile (the credential `microsoft@uw`; moved from `outlook@uw` 12-04, and LEARN uses it too).
+- `inboxRoute` reads a web entry first: `{read: "web:outlook@uw", to: null}`. Its mailbox holds all of its mail; a forward can drop some.
+- `routedMailReader` (services-signin.ts) runs `outlookInbox` for `web:` reads and Gmail for the rest. One runner per process; asks in the same 2 s share one read.
+- `autobrowse accounts code <address> --since <iso> --prefer <company>` waits for the code by the address's route and prints it; `accounts mail <address>` prints the mail as JSON. A caller names the address the application used, never an inbox.
+- The Outlook sign-in: the app opens `outlook.office.com/mail/` (signed out, `outlook.live.com` shows Microsoft's product page, with no wall). It ends only on the mailbox (outlook.live/office.com or outlook.cloud.microsoft). Its sign-in also runs on `adfs.uwaterloo.ca`, with the university's screens (`walks/logins/uwaterloo.ts`, shared with LEARN). Microsoft's "Do you trust uwaterloo.ca?" is a screen of the Microsoft walk. `login` signs in on a wall that a script redirect reaches after the open settles.
+- Not read: Junk Email (the code mails seen sit in the inbox).
 
 ## Non-goals
 
@@ -83,3 +101,4 @@ Not built: reading an inbox through its signed-in browser profile (Outlook on th
 
 - 2026-12-04: A over B, C, D (priorities above). `*` keeps B one setting away.
 - 2026-12-04: account record gains `profile` and `tokenBlocked`; `accounts list` shows mail token and code route per address. lana (itslanaleeds@gmail.com) consented in `google@lana` after the Google walk learned the reCAPTCHA page and the passkey offer (WA-1576).
+- 2026-12-04: WA-1583: A (read the mailbox in its browser) over an inbox rule and a reader per caller (priorities above). Measured: forward on ("Email is being forwarded to bootlegman101oof@gmail.com"), no bounce notices, Greenhouse mail in the Waterloo inbox only. Live: `accounts mail` 9 rows in 16 s, `accounts code --prefer dell` gave Dell's 235177. Open: B needs his yes.

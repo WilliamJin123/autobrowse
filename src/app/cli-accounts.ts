@@ -6,6 +6,7 @@
  */
 import type { Command } from "commander";
 import type { CredentialStore } from "credvault";
+import type { Message } from "../auth/codes.js";
 import {
   assignPurpose,
   DEFAULT_PURPOSE,
@@ -39,6 +40,17 @@ export interface AccountsCliDeps {
   /** Read one message's headers from the inbox; throws when it cannot (a dead token). */
   readInbox?: (inbox: string) => Promise<void>;
   push: (text: string) => Promise<void>;
+  /** The newest code mailed to the address after `since`, by its route; null after `timeoutMs`. */
+  code?: (address: string, o: CodeWait) => Promise<string | null>;
+  /** The address's mail after `since`, by its route (a forward by To, or its signed-in mailbox). */
+  mail?: (address: string, since: Date) => Promise<Message[]>;
+}
+
+export interface CodeWait {
+  since: Date;
+  /** Words of the asking page (the company): a mail whose sender or subject has one goes first. */
+  prefer: string[];
+  timeoutMs: number;
 }
 
 export interface AccountReadiness {
@@ -89,6 +101,9 @@ export async function readiness(deps: AccountsCliDeps, id: Identity): Promise<Ac
       env: deps.env,
       workspaceDomain: deps.workspaceDomain,
       forwards: parseForwards(deps.forwards),
+      ...(id.inbox === "web" && id.profile
+        ? { web: new Map([[id.address.toLowerCase(), id.profile]]) }
+        : {}),
     }),
     tokens: deps
       .envNames()
@@ -192,6 +207,7 @@ interface AddOptions {
   note?: string;
   profile?: string;
   tokenBlocked?: string;
+  inbox?: string;
 }
 
 /** `accounts add` on one address: purposes add up; a value given replaces; one left out stays. */
@@ -209,6 +225,7 @@ export function changedIdentity(
     ...(o.note ? { note: o.note } : {}),
     ...(o.profile ? { profile: o.profile } : {}),
     ...(o.tokenBlocked ? { tokenBlocked: o.tokenBlocked } : {}),
+    ...(o.inbox ? { inbox: o.inbox } : {}),
   });
 }
 
@@ -258,6 +275,10 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
     .option(
       "--token-blocked <why>",
       "no mail token can be made (a school tenant): codes by a forward",
+    )
+    .option(
+      "--inbox <how>",
+      "web: read its codes in its signed-in mailbox (--profile; Outlook on the web), before any forward",
     )
     .action(async (addresses: string[], o: AddOptions) => {
       const d = deps();
@@ -317,6 +338,56 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       console.log(`removed ${address}`);
     });
   accounts
+    .command("code <address>")
+    .description(
+      "Wait for a code mailed to the address and print it: its route picks the inbox (a forward, a token or its signed-in mailbox); a code another run typed is skipped",
+    )
+    .option(
+      "--since <iso>",
+      "only mail after this (when the page sent the code); default 5 minutes ago",
+    )
+    .option("--prefer <words>", "the asking page's words (the company), comma-separated")
+    .option(
+      "--timeout <s>",
+      "give up after this many seconds (the code read waits 90 s at most)",
+      "90",
+    )
+    .option("--json", "{address, code} or {address, code: null}")
+    .action(
+      async (
+        address: string,
+        o: { since?: string; prefer?: string; timeout: string; json?: boolean },
+      ) => {
+        const d = deps();
+        if (!d.code) throw new Error("no code reader here");
+        const code = await d.code(address, {
+          since: sinceOf(o.since),
+          prefer: (o.prefer ?? "")
+            .split(",")
+            .map((w) => w.trim().toLowerCase())
+            .filter(Boolean),
+          timeoutMs: Number(o.timeout) * 1000,
+        });
+        if (o.json) console.log(JSON.stringify({ address, code }));
+        else console.log(code ?? `no code for ${address} in ${o.timeout} s`);
+        if (!code) process.exitCode = 1;
+      },
+    );
+  accounts
+    .command("mail <address>")
+    .description(
+      "The address's mail after --since, by its route, as JSON (from, subject, text, at): for a code extractCode does not know",
+    )
+    .option("--since <iso>", "only mail after this; default 5 minutes ago")
+    .action(async (address: string, o: { since?: string }) => {
+      const d = deps();
+      if (!d.mail) throw new Error("no mail reader here");
+      const rows = await d.mail(address, sinceOf(o.since));
+      console.log(
+        JSON.stringify(rows.map(({ from, subject, text, at }) => ({ from, subject, text, at }))),
+      );
+    });
+  accounts
     .command("push")
     .description("This policy into the env store as AUTOBROWSE_ACCOUNTS, so the box follows it too")
     .action(async () => {
@@ -326,4 +397,12 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       await d.push(formatIdentities(all));
       console.log(`pushed ${all.length} account(s); the box reads it on its next deploy`);
     });
+}
+
+/** `--since`: an ISO time; default 5 minutes ago. */
+function sinceOf(raw: string | undefined): Date {
+  if (!raw) return new Date(Date.now() - 5 * 60_000);
+  const at = new Date(raw);
+  if (Number.isNaN(at.getTime())) throw new Error(`--since: not a time: ${raw}`);
+  return at;
 }

@@ -86,7 +86,7 @@ describe("setup", () => {
       "hubspot",
       "perplexity",
       "aws",
-      "outlook@uw",
+      "microsoft@uw",
       "microsoft",
     ]);
     expect((await store.get("cloudflare"))?.via).toBe("google");
@@ -117,7 +117,7 @@ describe("setup", () => {
       hubspot: { username: "w@x.com", password: "-", via: "google" },
       intuit: { username: "w@x.com", password: "i" },
       costco: { username: "w@x.com", password: "c" },
-      "outlook@uw": { username: "w@uwaterloo.ca", password: "u" },
+      "microsoft@uw": { username: "w@uwaterloo.ca", password: "u" },
     });
     const { io, asked, said } = scripted([]);
     await runSetup(io, store, LOGINS, {

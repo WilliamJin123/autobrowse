@@ -18,7 +18,16 @@ export interface RouteOptions {
   workspaceDomain: string | null;
   /** `MAIL_FORWARDS`: address → the inbox it forwards to; `*` → the inbox for every other address. */
   forwards: ReadonlyMap<string, string>;
+  /** Address → the login whose signed-in mailbox holds its mail (accounts.json `inbox: "web"`). */
+  web?: ReadonlyMap<string, string>;
 }
+
+/** A `read` that names a signed-in mailbox, not an inbox address: `web:outlook@uw`. */
+const WEB = "web:";
+export const webRead = (login: string): string => `${WEB}${login}`;
+/** The login a `read` names, or null for a token-read inbox. */
+export const webLogin = (read: string): string | null =>
+  read.startsWith(WEB) ? read.slice(WEB.length) : null;
 
 /** `a@x.com=b@gmail.com;*=dump@gmail.com` (`,` also splits); addresses lowercased. */
 export function parseForwards(raw: string | undefined): Map<string, string> {
@@ -40,9 +49,14 @@ export function ownInbox(address: string, o: Omit<RouteOptions, "forwards">): bo
   return Boolean(o.workspaceDomain && domain === o.workspaceDomain.toLowerCase());
 }
 
-/** A forward named for the address first, then its own inbox, then `*`; null: nothing reads it. */
+/**
+ * Its signed-in mailbox first (all its mail lands there; a forward can drop some: WA-1583), then
+ * a forward named for it, then its own inbox, then `*`; null: nothing reads it.
+ */
 export function inboxRoute(address: string, o: RouteOptions): InboxRoute | null {
   const a = address.trim().toLowerCase();
+  const login = o.web?.get(a);
+  if (login) return { read: webRead(login), to: null };
   const fwd = o.forwards.get(a);
   if (fwd && fwd !== a) return { read: fwd, to: a };
   if (ownInbox(a, o)) return { read: a, to: null };

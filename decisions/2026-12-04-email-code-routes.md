@@ -29,3 +29,7 @@ A. One seam (`inboxRoute`) answers for `--codes`, `<site>.code`, `code@<address>
 ## When to switch
 
 A forward that rewrites `To` (forward-as-attachment), or a provider that lets us read without forwarding: give that address its own reader in `inboxRoute`.
+
+## Later: a mailbox read in its browser (WA-1583, 12-04)
+
+Waterloo's forward began to drop Greenhouse mail (its rewritten sender passes 64 characters; design "Reading a mailbox in its browser"). An address marked `inbox: "web"` in accounts.json now routes first to its signed-in mailbox: `{read: "web:<login>"}`, read by the `outlookInbox` flow (the page's `FindConversation` list). The forward stays for everything else. Switch back when the forward carries every sender again, or a token becomes possible.

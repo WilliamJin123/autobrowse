@@ -1,5 +1,5 @@
 /**
- * LEARN (learn.uwaterloo.ca, D2L Brightspace), signed in as `outlook@uw`
+ * LEARN (learn.uwaterloo.ca, D2L Brightspace), signed in as `microsoft@uw`
  * (`walks/logins/learn.ts`). Mapped 2026-10-23 in explore on PD 10 (ou 1285415).
  *
  * Reads call D2L's own REST API (Valence) from inside the signed-in page:

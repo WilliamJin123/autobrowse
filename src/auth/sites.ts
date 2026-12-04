@@ -13,6 +13,7 @@ import "./github.js";
 import "./google.js";
 import type { PasskeySetupSpec, PasswordChangeSpec, SiteLogin, TotpSetupSpec } from "./login.js";
 import "./microsoft.js";
+import { uwSignIn } from "../walks/logins/uwaterloo.js";
 import type { WalkSpecInput } from "../walks/spec.js";
 
 /** Where any Google account turns on an authenticator app. Mapped 2026-09-19 in explore mode. */
@@ -129,6 +130,8 @@ export interface WalkApp {
   signedIn?: WalkScreen;
   /** Its own refusals, before the walk's screens. */
   screens?: readonly WalkScreen[];
+  /** Where its sign-in runs in place; default the walk's (a school's own host joins Microsoft's). */
+  signInHere?: WalkSpecInput["signInHere"];
 }
 type WalkScreen = WalkSpecInput["screens"][number];
 
@@ -154,6 +157,22 @@ export const WALK_APPS: Readonly<Record<string, readonly WalkApp[]>> = {
     {
       site: "outlook",
       ask: "The Microsoft account whose mailbox Outlook shows (personal or work)",
+      // signed out, outlook.live.com shows Microsoft's product page (no wall, so no sign-in);
+      // outlook.office.com goes to the sign-in for work and personal accounts alike
+      start: "https://outlook.office.com/mail/",
+      home: "https://outlook.office.com/mail/",
+      // only the mailbox: a school's own sign-in (adfs.uwaterloo.ca) is off Microsoft's host too
+      signedIn: {
+        name: "mailbox",
+        looks: "Outlook's mailbox",
+        at: "/^https:\\/\\/outlook\\.(live|office|cloud\\.microsoft)(\\.com)?\\/mail\\//",
+        goal: true,
+      },
+      // a work account Microsoft sends on to its school (`outlook@uw` signs in as `microsoft@uw`, WA-1583)
+      screens: uwSignIn("uw-"),
+      // Microsoft remembers the account and opens the school's page first: a sign-in there too
+      signInHere:
+        "/^https:\\/\\/(login\\.(microsoftonline|live|microsoft)\\.com|adfs\\.uwaterloo\\.ca\\/adfs)\\//",
     },
   ],
   google: [

@@ -85,6 +85,21 @@ export default {
       refused: { says: "Microsoft refused the code", case: "code" },
     },
     {
+      name: "trust-domain",
+      looks: "'Do you trust uwaterloo.ca?' after a school's own sign-in, with Cancel and Continue",
+      at: MS,
+      says: "/do you trust [a-z0-9.-]+\\?/i",
+      // the account's own school (its address's domain); Microsoft asks once per browser
+      ops: [
+        {
+          kind: "click",
+          goal: "trust the school's sign-in",
+          hints: { role: "button", name: "/^continue$/i" },
+          irreversible: false,
+        },
+      ],
+    },
+    {
       name: "stay-signed-in",
       looks: "'Stay signed in?' with Yes and No",
       at: MS,

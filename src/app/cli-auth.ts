@@ -30,6 +30,7 @@ import { type LinkField, linkLabel, linkTtl, mintCredentialLink } from "../auth/
 import { EMAIL_CODE, fileSignInHolds, liftHolds } from "../auth/login.js";
 import { dropRole, giveRole } from "../auth/roles.js";
 import { defineFlow, type FlowPage, flowRunner } from "../browser/flow.js";
+import { looksLikeWall } from "../browser/session.js";
 import { envFileSink } from "../deps/sink.js";
 import { expandHome } from "../google/auth.js";
 
@@ -1036,6 +1037,12 @@ export function registerAuthCommands(
         // A single-page app draws its sign-in form after load: judge the page it settles on.
         await fp.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
         if (await login.loggedIn(fp)) return "signed in";
+        // a sign-in reached by script redirects after the open settled (outlook.office.com →
+        // Microsoft → adfs.uwaterloo.ca): the wall is here now, so sign in where it stands
+        if (!headedRun && (await looksLikeWall(fp.page)) && (await fp.signIn()) === "signed-in") {
+          await fp.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+          if (await login.loggedIn(fp)) return "signed in";
+        }
         if (!headedRun) fp.human("not signed in after opening the home page");
         console.log("log in, then close the browser window");
         await new Promise<void>((resolve) => fp.page.context().on("close", () => resolve()));

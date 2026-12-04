@@ -976,7 +976,7 @@ export function passwordDomains(
 ): string[] {
   const base = name.split("@")[0] ?? name;
   const login = sites.find((s) => (s.credential ?? s.site) === base) ?? resolveLogin(sites, base);
-  // A login that names this exact credential (`learn` signs in as `outlook@uw`) adds its own.
+  // A login that names this exact credential (`learn` signs in as `microsoft@uw`) adds its own.
   const named = name === base ? [] : sites.filter((s) => s.credential === name);
   const out = new Set<string>();
   for (const l of [...(login ? [login] : []), ...named]) {

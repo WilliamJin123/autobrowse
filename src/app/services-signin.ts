@@ -1,9 +1,11 @@
 /** Signing in: walks and their secrets, watchers, the paired phone, one-time codes, logins, Linq, the runner's pace. */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Logger } from "pino";
-import { typedInFile } from "../auth/codes.js";
-import { type InboxRoute, inboxRoute, parseForwards } from "../auth/inbox-route.js";
+import { z } from "zod";
+import { type Message, type MessageReader, typedInFile } from "../auth/codes.js";
+import { identitySchema } from "../auth/identities.js";
+import { type InboxRoute, inboxRoute, parseForwards, webLogin } from "../auth/inbox-route.js";
 import {
   type CodeSource,
   codeSources,
@@ -229,8 +231,61 @@ export function inboxRouteFor(
     env,
     workspaceDomain: settings.googleWorkspaceDomain ?? null,
     forwards: parseForwards(settings.mailForwards),
+    web: webInboxes(settings.accountsFile),
   };
   return (address) => inboxRoute(address, o);
+}
+
+/** accounts.json: address → the login of its signed-in mailbox, for each `inbox: "web"` account. */
+export function webInboxes(accountsFile: string | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!accountsFile) return out;
+  const file = expandHome(accountsFile);
+  if (!existsSync(file)) return out;
+  const all = z.array(identitySchema).parse(JSON.parse(readFileSync(file, "utf8")));
+  for (const id of all)
+    if (id.inbox === "web" && id.profile) out.set(id.address.toLowerCase(), id.profile);
+  return out;
+}
+
+/**
+ * Reads a `web:<login>` route in that login's signed-in mailbox (`outlookInbox`); every other
+ * inbox through Gmail. One runner per process: the profile's browser stays parked between polls,
+ * and asks in the same 2 s share one read.
+ */
+export function routedMailReader(
+  settings: Settings,
+  gmail: GmailUserClient,
+  http = httpClient(),
+): MessageReader {
+  let runner: Promise<FlowRunner> | null = null;
+  const fresh = new Map<string, { at: number; read: Promise<Message[]> }>();
+  const web = async (login: string, since: Date): Promise<Message[]> => {
+    const [{ flowRunner }, { browserFor, captchaFor }, { outlookInbox }] = await Promise.all([
+      import("../browser/flow.js"),
+      import("./services-browser.js"),
+      import("../browser/flows/outlook-inbox.js"),
+    ]);
+    runner ??= browserFor(settings, login).then((opts) =>
+      flowRunner(opts, { login: loginFor(settings, gmail, http), captcha: captchaFor(settings) }),
+    );
+    const r = await runner;
+    const out = await r.run({ ...outlookInbox, site: login }, { since: since.toISOString() });
+    return out.messages;
+  };
+  return {
+    async recent(inbox, since, o) {
+      const login = webLogin(inbox);
+      if (!login) return gmail.recent(inbox, since, o);
+      const key = `${login}\n${since.toISOString()}`;
+      const hit = fresh.get(key);
+      if (hit && Date.now() - hit.at < 2_000) return hit.read;
+      const read = web(login, since);
+      fresh.set(key, { at: Date.now(), read });
+      read.catch(() => fresh.delete(key));
+      return read;
+    },
+  };
 }
 
 /**
@@ -247,7 +302,7 @@ export function codesFor(
     totpSource(),
     messageSource({
       kind: "email",
-      reader: gmail,
+      reader: routedMailReader(settings, gmail, http),
       route: inboxRouteFor(settings),
       // every process on this Mac: one session never types the code another already did
       typed: typedInFile(join(dirname(expandHome(settings.credentialsFile)), "codes-typed.json")),

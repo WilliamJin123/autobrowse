@@ -1534,9 +1534,9 @@ describe("learn walk", () => {
     home: { url: HOME, has: [] },
   } satisfies Record<string, State>;
 
-  it("signs in as outlook@uw; signInHere covers the university's sign-in, not Duo or LEARN", () => {
+  it("signs in as microsoft@uw; signInHere covers the university's sign-in, not Duo or LEARN", () => {
     const l = loginOf("learn");
-    expect(l.credential).toBe("outlook@uw");
+    expect(l.credential).toBe("microsoft@uw");
     const at = l.signInHere?.at as RegExp;
     expect(at.test(ADFS)).toBe(true);
     expect(at.test(DUO)).toBe(false);
@@ -1870,7 +1870,8 @@ describe("microsoft walk", () => {
       );
       const l = loginOf("outlook");
       await l.signIn(ctxFor(s.fp, [], { username: "w@outlook.com" }).ctx);
-      expect(s.opened).toEqual([MAIL]);
+      // outlook.live.com shows a product page when signed out; office.com walls
+      expect(s.opened).toEqual(["https://outlook.office.com/mail/"]);
       expect(s.acts).toEqual([
         "fill Email, phone, or Skype=w@outlook.com",
         "click Next",
@@ -2648,5 +2649,116 @@ describe("google walk", () => {
       .signIn(ctxOf(locked.fp, ["sms"]))
       .catch((e: unknown) => e);
     expect((err2 as LoginFailed).case).toBe("account");
+  });
+});
+
+describe("outlook through the university's sign-in (WA-1583)", () => {
+  const LIVE = "https://login.live.com/login.srf";
+  const MS = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x";
+  const ADFS = "https://adfs.uwaterloo.ca/adfs/ls/?SAMLRequest=x";
+  const DUO = "https://api-1234.duosecurity.com/frame/v4/auth/prompt";
+  const MAIL = "https://outlook.office.com/mail/";
+  const states = {
+    email: {
+      url: LIVE,
+      has: ["textbox:Email, phone, or Skype", "button:Next"],
+      on: { "click button:Next": "user" },
+    },
+    user: {
+      url: ADFS,
+      has: ["textbox:User Account", "button:Next"],
+      on: { "click button:Next": "password" },
+    },
+    password: {
+      url: ADFS,
+      has: ["textbox:Password", "button:Sign in"],
+      on: { "click button:Sign in": "methods" },
+    },
+    methods: {
+      url: DUO,
+      has: ["button:Send a passcode", "textbox:Passcode", "button:Verify"],
+      on: { "click button:Verify": "trust" },
+    },
+    trust: {
+      url: DUO,
+      has: ["button:Yes, this is my device"],
+      on: { "click button:Yes, this is my device": "trustDomain" },
+    },
+    // seen live 2026-12-04 after Duo
+    trustDomain: {
+      url: "https://login.microsoftonline.com/login.srf",
+      has: ["button:Cancel", "button:Continue"],
+      text: "Do you trust uwaterloo.ca? You're about to sign in with your uwaterloo.ca account.",
+      on: { "click button:Continue": "kmsi" },
+    },
+    kmsi: {
+      url: `${MS}&kmsi`,
+      has: ["button:Yes", "button:No"],
+      text: "Stay signed in?",
+      on: { "click button:Yes": "mail" },
+    },
+    mail: { url: MAIL, has: [], text: "Inbox" },
+  } satisfies Record<string, State>;
+
+  it("Microsoft hands a school address to adfs; the texted Duo passcode; ends only on the mailbox", async () => {
+    const s = siteOf(states, "email");
+    const { ctx, asked } = ctxFor(s.fp, ["sms"], { username: "w3jin@uwaterloo.ca" });
+    const l = loginOf("outlook");
+    await l.signIn(ctx);
+    expect(s.acts).toEqual([
+      "fill Email, phone, or Skype=w3jin@uwaterloo.ca",
+      "click Next",
+      "fill User Account=w3jin@uwaterloo.ca",
+      "click Next",
+      "fill Password=pw-ig-1",
+      "click Sign in",
+      "click Send a passcode",
+      "fill Passcode=123456",
+      "click Verify",
+      "click Yes, this is my device",
+      "click Continue",
+      "click Yes",
+    ]);
+    expect(asked).toEqual(["sms"]);
+    expect(await l.loggedIn(s.fp)).toBe(true);
+  });
+
+  it("Microsoft remembers the account and opens the school's password page: the sign-in runs there", async () => {
+    const l = loginOf("outlook");
+    expect(l.signInHere?.at.test(ADFS)).toBe(true);
+    expect(l.signInHere?.at.test(LIVE)).toBe(true);
+    expect(l.signInHere?.at.test(DUO)).toBe(false);
+    const s = siteOf(states, "password");
+    await l.signInHere?.run(ctxFor(s.fp, ["sms"], { username: "w3jin@uwaterloo.ca" }).ctx);
+    expect(s.acts[0]).toBe("fill Password=pw-ig-1");
+    expect(s.acts.at(-1)).toBe("click Yes");
+    expect(await l.loggedIn(s.fp)).toBe(true);
+  });
+
+  it("Microsoft's product page (where a signed-out mailbox lands) is not signed in", async () => {
+    const s = siteOf(
+      {
+        promo: {
+          url: "https://www.microsoft.com/en-us/microsoft-365/outlook/x?deeplink=%2Fmail%2F0%2F",
+          has: [],
+        },
+      },
+      "promo",
+    );
+    expect(await loginOf("outlook").loggedIn(s.fp)).toBe(false);
+  });
+
+  it("the university's page is no signed-in app: a wrong password there is refused", async () => {
+    const s = siteOf(
+      {
+        ...states,
+        password: { ...states.password, on: { "click button:Sign in": "rejected" } },
+        rejected: { url: ADFS, has: ["textbox:Password"], text: "Incorrect user ID or password." },
+      },
+      "email",
+    );
+    await expect(
+      loginOf("outlook").signIn(ctxFor(s.fp, ["sms"], { username: "w3jin@uwaterloo.ca" }).ctx),
+    ).rejects.toMatchObject({ refused: true, case: "password" });
   });
 });

@@ -46,7 +46,7 @@ export function walkLogin(
       `${spec.site}/walk-${spec.name}: a sign-in walk needs a start (the page it lands on)`,
     );
   const goal = spec.screens.find((s) => s.goal);
-  // The credential its secrets name (`outlook@uw.password`), when not given.
+  // The credential its secrets name (`microsoft@uw.password`), when not given.
   const named = spec.secrets.map((x) => x.key).find((k) => /\.(username|password)$/.test(k));
   const credential = o.credential ?? named?.slice(0, named.lastIndexOf("."));
   const totp = spec.screens.some((s) =>
@@ -176,12 +176,14 @@ export function repoWalkLogins(
 
 /** The walk as one app signs in with it: the app's pages, its refusals, its signed-in page as the goal. */
 function appSpec(file: WalkSpecInput, app: WalkApp): WalkSpec {
-  if (!app.signedIn && !app.screens && !app.start && !app.home) return walkSpecSchema.parse(file);
+  if (!app.signedIn && !app.screens && !app.start && !app.home && !app.signInHere)
+    return walkSpecSchema.parse(file);
   const screens = app.signedIn ? file.screens.filter((s) => !s.goal) : file.screens;
   return walkSpecSchema.parse({
     ...file,
     ...(app.start ? { start: app.start } : {}),
     ...(app.home ? { home: app.home } : {}),
+    ...(app.signInHere ? { signInHere: app.signInHere } : {}),
     screens: [...(app.signedIn ? [app.signedIn] : []), ...(app.screens ?? []), ...screens],
   });
 }

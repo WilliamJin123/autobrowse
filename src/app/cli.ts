@@ -1115,6 +1115,30 @@ registerAccountsCommands(program, () => ({
   },
   // The list is this command's own: each push is the whole list again.
   push: (text) => envStoreFor(settings).put("AUTOBROWSE_ACCOUNTS", text, { replace: true }),
+  // one route per address (a forward, a token, its signed-in mailbox: WA-1583)
+  code: async (address, o) => {
+    const { codesFor, gmailFor } = await import("./services.js");
+    const ask = new AbortController();
+    const stop = setTimeout(() => ask.abort(), o.timeoutMs);
+    try {
+      return await codesFor(settings, gmailFor(settings)).get(
+        { site: "mail", kind: "email", since: o.since, prefer: o.prefer, signal: ask.signal },
+        { username: address, password: "-", codesInbox: address, recoveryCodes: [], passkeys: [] },
+      );
+    } finally {
+      clearTimeout(stop);
+    }
+  },
+  mail: async (address, since) => {
+    const { gmailFor, inboxRouteFor, routedMailReader } = await import("./services.js");
+    const route = inboxRouteFor(settings)(address);
+    if (!route) throw new Error(`${address}: no inbox here reads it`);
+    return routedMailReader(settings, gmailFor(settings)).recent(
+      route.read,
+      since,
+      route.to ? { to: route.to } : {},
+    );
+  },
 }));
 registerEnvCommands(program, settings, {
   store: () => envStoreFor(settings),

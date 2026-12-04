@@ -46,6 +46,8 @@ export const identitySchema = z.object({
   profile: z.string().trim().min(1).optional(),
   /** Why no mail token can be made (a school tenant that blocks consent): codes come by a forward. */
   tokenBlocked: z.string().trim().min(1).optional(),
+  /** "web": its codes are read in `profile`'s signed-in mailbox (Outlook on the web), not a token or forward (WA-1583). */
+  inbox: z.literal("web").optional(),
 });
 export type Identity = z.infer<typeof identitySchema>;
 
