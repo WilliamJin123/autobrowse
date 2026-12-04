@@ -1,4 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { WebSocket } from "ws";
 import {
@@ -313,5 +317,75 @@ describe("liveTerms", () => {
     expect(await s.terms.ghostty()).toEqual({ ok: true });
     expect(s.runs.at(-1)).toEqual(["/usr/bin/open", ...ghosttyArgv(T)]);
     s.terms.close();
+  });
+});
+
+const TMUX = ["/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux"].find((p) =>
+  existsSync(p),
+);
+describe.skipIf(!TMUX)("the strip's tmux control client (real tmux)", () => {
+  it("captures over one client, never sizes the window, ends at once on %exit", async () => {
+    const tmux = TMUX as string;
+    const was = process.env.TMUX_TMPDIR;
+    // its own tmux server: the test never touches a real session
+    process.env.TMUX_TMPDIR = mkdtempSync(join(tmpdir(), "wa1552-"));
+    const sh = (...a: string[]) =>
+      execFileSync(tmux, a, { env: process.env, stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
+      return ok();
+    };
+    try {
+      sh(
+        "new-session",
+        "-d",
+        "-s",
+        "strip",
+        "-x",
+        "100",
+        "-y",
+        "20",
+        "echo alpha; echo beta; sleep 30",
+      );
+      const sent: Array<{ t: string; [k: string]: unknown }> = [];
+      const terms = liveTerms({
+        send: (m) => void sent.push(m as never),
+        clip: () => undefined,
+        log: () => undefined,
+        pollMs: 50,
+      });
+      terms.set({ tmux, name: "strip" });
+      terms.watchers(1);
+      expect(
+        await until(() =>
+          sent.some((m) => m.t === "term-line" && (m.lines as string[])[1] === "beta"),
+        ),
+      ).toBe(true);
+      expect(sh("list-clients", "-F", "#{client_control_mode}")).toBe("1");
+      expect(sh("display", "-p", "-t", "=strip:", "#{window_width}x#{window_height}")).toBe(
+        "100x20",
+      );
+
+      terms.watchers(0);
+      expect(await until(() => sh("list-clients") === "")).toBe(true);
+
+      terms.watchers(1);
+      expect(await until(() => sh("list-clients") !== "")).toBe(true);
+      sh("kill-session", "-t", "=strip");
+      expect(
+        await until(() => sent.some((m) => m.t === "term" && (m.term as { ended: boolean }).ended)),
+      ).toBe(true);
+      terms.close();
+    } finally {
+      try {
+        sh("kill-server");
+      } catch {
+        // no server left
+      }
+      if (was === undefined) delete process.env.TMUX_TMPDIR;
+      else process.env.TMUX_TMPDIR = was;
+    }
   });
 });

@@ -59,6 +59,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Single hub process per Mac over a Unix socket, tear-off windows](decisions/2026-11-28-live-view-hub.md)
 - **2026-12-02** 12-02: careers queue sent nothing for 40+ min, no screen said why. Hub showed running sessions only; a paused host starts no runs, so the hub quit after 30 s.
   → [File-based status feeds polled by the hub; hub stays up while paused](decisions/2026-12-02-hub-shows-local-feeds.md)
+- **2026-12-04** The owner (WA-1552, 12-04): the terminal transport must be "as performant as possible". Each watched session forked `tmux capture-pane` every second for its 2-line strip. The panel used the xterm DOM renderer with no measured basis.
+  → [Hub terminal: tmux attach in a pty per panel, xterm DOM renderer, strip over one tmux control client](decisions/2026-12-04-terminal-bridge.md)
 
 ## Observability
 

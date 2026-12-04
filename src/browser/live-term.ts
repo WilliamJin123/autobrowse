@@ -1,9 +1,9 @@
 /**
  * The Claude terminal beside the live view (designs/2026-12-01-agent-task.md §The terminal in the hub).
  * A `/term` socket per open panel: `tmux attach` in a pty, bytes out, keys in. The 2-line strip of a
- * bare pane comes from `tmux capture-pane`, with no pty.
+ * bare pane comes from `tmux capture-pane` each second, sent over one `tmux -C` client (how-it-works/terminal-bridge.md).
  */
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -138,6 +138,97 @@ const capture = (t: LiveTerm): Promise<string | null> =>
     ),
   );
 
+/** A strip capture over the control client: undefined = no answer from it (ask `execFile`). */
+export interface TermControl {
+  capture(): Promise<string | undefined>;
+  close(): void;
+}
+/** A session name safe on a tmux command line unquoted. */
+const SAFE_NAME = /^[\w.@+-]+$/;
+/** No answer in this time: the client is dropped. */
+const CONTROL_WAIT_MS = 5_000;
+/**
+ * One `tmux -C` client per watched session: the strip's capture with no fork each second.
+ * no-output: no copy of the pane's bytes; ignore-size: never sizes the window; read-only: no keys.
+ * `ended` fires on `%exit` (the session went) or when the client dies.
+ */
+export function termControl(t: LiveTerm, ended: () => void): TermControl {
+  const c = spawn(
+    t.tmux,
+    ["-C", "attach-session", "-t", `=${t.name}`, "-f", "no-output,ignore-size,read-only"],
+    {
+      stdio: ["pipe", "pipe", "ignore"],
+      env: ptyEnv(process.env),
+    },
+  );
+  /** Captures in flight, in order: tmux answers each command in turn. */
+  const waits: ((s: string | undefined) => void)[] = [];
+  let dead = false;
+  let rest = "";
+  /** The block now open: `%begin <time> <n> <flags>`, its lines; flags 1 = our command, 0 = the attach. */
+  let block: { id: string; ours: boolean; lines: string[] } | null = null;
+  let timer: NodeJS.Timeout | undefined;
+  const die = () => {
+    if (dead) return;
+    dead = true;
+    clearTimeout(timer);
+    for (const w of waits.splice(0)) w(undefined);
+    try {
+      c.kill();
+    } catch {
+      // gone already
+    }
+    ended();
+  };
+  c.on("error", die);
+  c.on("exit", die);
+  c.stdin.on("error", die);
+  c.stdout.setEncoding("utf8");
+  c.stdout.on("data", (s: string) => {
+    const lines = (rest + s).split("\n");
+    rest = lines.pop() ?? "";
+    for (const l of lines) {
+      if (block) {
+        const end = /^%(end|error) (\S+ \S+)/.exec(l);
+        if (end?.[2] !== block.id) {
+          block.lines.push(l);
+          continue;
+        }
+        const out = end[1] === "end" ? `${block.lines.join("\n")}\n` : undefined;
+        const ours = block.ours;
+        block = null;
+        if (!ours) continue;
+        clearTimeout(timer);
+        waits.shift()?.(out);
+        if (waits.length) timer = setTimeout(die, CONTROL_WAIT_MS);
+        continue;
+      }
+      const begin = /^%begin (\S+ \S+) (\d+)/.exec(l);
+      if (begin) block = { id: begin[1] as string, ours: begin[2] === "1", lines: [] };
+      else if (l.startsWith("%exit")) die();
+    }
+  });
+  return {
+    capture() {
+      // a name tmux's command parser would split: execFile takes it as one argv
+      if (dead || !SAFE_NAME.test(t.name)) return Promise.resolve(undefined);
+      return new Promise((ok) => {
+        waits.push(ok);
+        if (waits.length === 1) timer = setTimeout(die, CONTROL_WAIT_MS);
+        c.stdin.write(`capture-pane -p -t =${t.name}:\n`);
+      });
+    },
+    close() {
+      if (dead) return;
+      dead = true;
+      clearTimeout(timer);
+      for (const w of waits.splice(0)) w(undefined);
+      c.stdin.end();
+      c.kill();
+    },
+  };
+}
+
 export interface TermDeps {
   /** To every viewer socket. */
   send(m: object): void;
@@ -148,6 +239,8 @@ export interface TermDeps {
   spawn?: () => Promise<PtySpawn | string>;
   run?: Run;
   capture?: (t: LiveTerm) => Promise<string | null>;
+  /** The strip's control client; tests with a fake `capture` get none unless they pass one. */
+  control?: (t: LiveTerm, ended: () => void) => TermControl;
   /** The strip's poll; 1 s. */
   pollMs?: number;
 }
@@ -164,6 +257,9 @@ export function liveTerms(d: TermDeps) {
   const spawnPty = d.spawn ?? loadPty;
   const tmuxRun = d.run ?? run;
   const grab = d.capture ?? capture;
+  const openControl = d.control ?? (d.capture ? null : termControl);
+  /** The strip's tmux client while a viewer looks; a dead one leaves `execFile` until the next look. */
+  let ctl: TermControl | null = null;
   let term: LiveTerm | null = null;
   let lines: string[] = [];
   let ended = false;
@@ -176,7 +272,7 @@ export function liveTerms(d: TermDeps) {
   const tick = async () => {
     const t = term;
     if (!t) return;
-    const screen = await grab(t);
+    const screen = (await ctl?.capture()) ?? (await grab(t));
     if (term !== t) return;
     const next = screen === null ? [] : stripLines(screen);
     const gone = screen === null;
@@ -192,7 +288,18 @@ export function liveTerms(d: TermDeps) {
   const polling = () => {
     clearInterval(poll);
     poll = undefined;
+    ctl?.close();
+    ctl = null;
     if (!term || !watchers) return;
+    if (openControl) {
+      const c = openControl(term, () => {
+        // the session went or the client died: execFile tells which, now
+        if (ctl !== c) return;
+        ctl = null;
+        void tick();
+      });
+      ctl = c;
+    }
     void tick();
     poll = setInterval(() => void tick(), d.pollMs ?? 1_000);
     poll.unref();
@@ -380,6 +487,8 @@ export function liveTerms(d: TermDeps) {
     close() {
       term = null;
       clearInterval(poll);
+      ctl?.close();
+      ctl = null;
       for (const ws of socks) ws.close(4000, "ended");
     },
   };

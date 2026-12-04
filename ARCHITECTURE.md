@@ -78,6 +78,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **RQ-7 Access control** Viewer on 127.0.0.1 with a per-session token [live view](decisions/2026-11-25-live-view-headless-stream.md); hub socket in a 0700 folder [hub](decisions/2026-11-28-live-view-hub.md).
 - **RQ-8 Viewer failure** The run continues: the session owns Chrome; the hub never drives a page [hub](decisions/2026-11-28-live-view-hub.md).
 - **RQ-9 Attention** Non-activating window [native window](decisions/2026-11-04-overlay-native-window.md); hub toast [hub](decisions/2026-11-28-live-view-hub.md); Dock bounce [person step](decisions/2026-11-10-person-step-reruns-headed.md).
+- **RQ-10 Terminal** `tmux attach` in a pty per open panel, xterm DOM renderer; the strip captures over one read-only tmux control client ([terminal bridge](how-it-works/terminal-bridge.md)) [terminal](decisions/2026-12-04-terminal-bridge.md).
 
 ## Run and change
 
@@ -121,6 +122,7 @@ The mechanisms the cards name, explained step by step.
 - [Screen state machine: the page picks the next state, not a script](how-it-works/screen-state-machine.md): A walk is a set of screens (states), each with a recognizer and ops. The runner looks at the page, picks the first screen that matches, runs its ops, and looks again until a goal screen. A new branch is a new screen, never a new script.
 - [Set-of-marks: numbered boxes on a screenshot, resolved to locator hints](how-it-works/set-of-marks.md): When the accessibility tree misses a target, the agent asks for marks: a screenshot with a numbered box on each control in view. It picks a number; the number turns into locator hints plus `nth`, never a coordinate.
 - [Storage-state snapshots: sealed sign-in versions in S3 behind a compare-and-swap pointer](how-it-works/storage-state-snapshots.md): After a run that signed in, the profile's cookies, localStorage and IndexedDB are saved as a new sealed version in S3. A `latest.json` pointer names the newest version and the one machine that may save; it changes only by compare-and-swap.
+- [Terminal bridge: tmux attach in a pty per panel, the strip over one tmux control client](how-it-works/terminal-bridge.md): An open terminal panel gets its own `tmux attach` in a pty, sent as bytes to xterm in the viewer. The 2-line strip of a closed panel comes from `capture-pane` each second, sent over one read-only tmux control client.
 
 <!-- /notes -->
 
