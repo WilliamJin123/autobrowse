@@ -390,7 +390,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
 });
 
 describe("hub page: explorer (WA-1548)", () => {
-  it("a queue: Running, Up next (1–5, no held job), Later numbered on; a run that ends gives its job back", async () => {
+  it("a queue: Running, In line (numbered), Held (no number); a run that ends gives its job back", async () => {
     const list = items(9);
     list[1] = {
       ...list[1],
@@ -410,31 +410,39 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await text(page, "#xpn")).toEqual(["Careers queue"]);
     expect(await text(page, "#xp .qsec .qsh span:first-child")).toEqual([
       "Running",
-      "Up next",
-      "Later",
+      "In line",
+      "Held",
     ]);
     expect(await keysIn(page, "#xp .qsec[data-g=run] .qr")).toEqual(["gh:0"]);
-    // the run's row: a Running capsule and its time; one number column for every section
-    expect(await text(page, "#xp .qsec[data-g=run] .cap")).toEqual(["Running1m"]);
-    expect(await page.$eval("#xp .qsecs", (e) => e.classList.contains("num"))).toBe(true);
-    expect(await keysIn(page, "#xp .qsec[data-g=next] .qr")).toEqual([
+    // the run's row: its time on the right, its step under the name
+    expect(await text(page, "#xp .qsec[data-g=run] .qx .el")).toEqual(["1m"]);
+    expect(await text(page, "#xp .qsec[data-g=run] .ql")).toEqual(["Running"]);
+    expect(await keysIn(page, "#xp .qsec[data-g=line] .qr")).toEqual([
       "gh:2",
       "gh:3",
       "gh:4",
       "gh:5",
       "gh:6",
+      "gh:7",
+      "gh:8",
     ]);
     expect(
-      await page.$$eval("#xp .qsec[data-g=next] .qr", (els) =>
-        els.map((e) => getComputedStyle(e, "::before").content),
+      await page.$$eval("#xp .qsec[data-g=line] .qr", (els) =>
+        els.map((e) => e.querySelector(".qn")?.textContent),
       ),
-    ).toEqual(['"1"', '"2"', '"3"', '"4"', '"5"']);
-    expect(await keysIn(page, "#xp .qsec[data-g=later] .qr")).toEqual(["gh:1", "gh:7", "gh:8"]);
-    expect(
-      await page.$$eval("#xp .qsec[data-g=later] .qr", (els) =>
-        els.map((e) => (e as HTMLElement).dataset.n),
-      ),
-    ).toEqual(["6", "7", "8"]);
+    ).toEqual(["#1", "#2", "#3", "#4", "#5", "#6", "#7"]);
+    expect(await keysIn(page, "#xp .qsec[data-g=held] .qr")).toEqual(["gh:1"]);
+    expect(await page.$$("#xp .qsec[data-g=held] .qr[data-n]")).toHaveLength(0);
+    // chips: All, then each section with rows
+    expect(await text(page, "#xp .qchips .qch")).toEqual([
+      "All 9",
+      "Running 1",
+      "In line 7",
+      "Held 1",
+    ]);
+    await page.click("#xp .qch[data-g=held]");
+    expect(await text(page, "#xp .qsec:not([hidden]) .qsh span:first-child")).toEqual(["Held"]);
+    await page.click("#xp .qch[data-g=held]");
     expect(await page.$$("#xp .qsec[data-g=run] .qr[data-n]")).toHaveLength(0);
     // totals: number, then word; zero drops
     // the run ends: its job is first in line again
@@ -443,12 +451,10 @@ describe("hub page: explorer (WA-1548)", () => {
       row: row("s1", { job: { name: "CareersApply", ref: "gh:0" }, ended: true }),
     });
     await page.clock.runFor(500);
-    expect(await keysIn(page, "#xp .qsec[data-g=next] .qr")).toEqual([
+    expect((await keysIn(page, "#xp .qsec[data-g=line] .qr")).slice(0, 3)).toEqual([
       "gh:0",
       "gh:2",
       "gh:3",
-      "gh:4",
-      "gh:5",
     ]);
     expect(await page.$eval("#xp .qsec[data-g=run]", (e) => (e as HTMLElement).hidden)).toBe(true);
     await page.close();
@@ -477,7 +483,7 @@ describe("hub page: explorer (WA-1548)", () => {
     const first = (await text(page, "#xp .qr .cd"))[0];
     await page.clock.runFor(61_000);
     expect((await text(page, "#xp .qr .cd"))[0]).not.toBe(first);
-    // the filter: title, role, reason; places kept; the column fits 3 digits
+    // the filter: title, role, reason; places kept
     await page.fill("#qfilter", "Co 72");
     expect(await keysIn(page, "#xp .qr")).toEqual([
       "gh:72",
@@ -488,11 +494,8 @@ describe("hub page: explorer (WA-1548)", () => {
     ]);
     expect(
       await page.$$eval("#xp .qr", (els) => els.map((e) => (e as HTMLElement).dataset.n)),
-    ).toEqual(["73", "721", "722", "723", "724"]);
-    expect(
-      await page.$eval("#xp .qsecs", (e) => (e as HTMLElement).style.getPropertyValue("--nw")),
-    ).toBe("3ch");
-    expect(await text(page, "#xp .qsec:not([hidden]) .qshn")).toEqual(["5 of 719"]);
+    ).toEqual(["71", "719", "720", "721", "722"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qshn")).toEqual(["5 of 722"]);
     // a 60 s rewrite keeps the filter and the scroll
     await send(page, {
       t: "feeds",
@@ -514,20 +517,30 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("a click opens a row in place; only its ↗ or Open opens the link, and a bad link gets neither", async () => {
-    const list = items(2);
+  it("a click picks a row into the detail pane; only Open or ⌘↩ opens the link, and a bad link gets none", async () => {
+    const list = items(3);
     list[0] = { ...list[0], url: "https://boards.greenhouse.io/x/jobs/1" } as never;
     list[1] = { ...list[1], url: "javascript:alert(1)" } as never;
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
-    expect(await page.$$("#xp .qr[data-k='gh:0'] .qo")).toHaveLength(2);
-    expect(await page.$$("#xp .qr[data-k='gh:1'] .qo")).toHaveLength(0);
-    await page.click("#xp .qr[data-k='gh:0'] .qt");
-    expect(await page.getAttribute("#xp .qr[data-k='gh:0']", "aria-expanded")).toBe("true");
-    expect((await sent(page)).filter((m) => m.t === "open-url")).toEqual([]);
-    await page.click("#xp .qr[data-k='gh:0'] .qob");
+    // the first row is picked
+    expect(await page.getAttribute("#xp .qr[data-k='gh:0']", "aria-current")).toBe("true");
+    expect(await text(page, "#xp .xd h1")).toEqual([list[0].sub]);
+    expect(await page.$$("#xp .xd .qo")).toHaveLength(1);
     await page.click("#xp .qr[data-k='gh:1'] .qt");
+    expect(await page.getAttribute("#xp .qr[data-k='gh:1']", "aria-current")).toBe("true");
+    expect(await page.getAttribute("#xp .qr[data-k='gh:0']", "aria-current")).toBe("false");
+    expect(await page.$$("#xp .xd .qo")).toHaveLength(0);
+    expect((await sent(page)).filter((m) => m.t === "open-url")).toEqual([]);
+    // ↑↓ move the pick
+    await page.focus("#xp .qr[data-k='gh:1']");
+    await page.keyboard.press("ArrowUp");
+    expect(await page.getAttribute("#xp .qr[data-k='gh:0']", "aria-current")).toBe("true");
+    await page.click("#xp .xd .qo");
+    await page.focus("#xp .qr[data-k='gh:0']");
+    await page.keyboard.press("Meta+Enter");
     expect((await sent(page)).filter((m) => m.t === "open-url")).toEqual([
+      { t: "open-url", url: "https://boards.greenhouse.io/x/jobs/1" },
       { t: "open-url", url: "https://boards.greenhouse.io/x/jobs/1" },
     ]);
     await page.close();
@@ -567,35 +580,36 @@ describe("hub page: explorer (WA-1548)", () => {
     });
     const page = await open({ answers: ask() });
     await explore(page, "answers");
-    const r1 = "#xp .qr[data-k='q/1']";
+    const r1 = "#xp .qr[data-k='q/1']",
+      d = "#xp .xd";
     await page.click(`${r1} .qt`);
-    expect(await text(page, `${r1} .qao`)).toEqual(["2027", "2028"]);
-    expect(await text(page, `${r1} dt`)).toEqual([]);
-    expect(await text(page, `${r1} .qob`)).toEqual(["Open first posting"]);
-    expect(await page.$eval(`${r1} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(true);
-    await page.click(`${r1} .qao[data-v='2028']`);
-    expect(await page.getAttribute(`${r1} .qao[data-v='2028']`, "aria-checked")).toBe("true");
+    expect(await text(page, `${d} .qao`)).toEqual(["2027", "2028"]);
+    expect(await text(page, `${d} dt`)).toEqual([]);
+    expect(await text(page, `${d} .qob`)).toEqual(["Open first posting"]);
+    expect(await page.$eval(`${d} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(true);
+    await page.click(`${d} .qao[data-v='2028']`);
+    expect(await page.getAttribute(`${d} .qao[data-v='2028']`, "aria-checked")).toBe("true");
     // a feed write rebuilds nothing it did not change; a changed item keeps its pick
     await send(page, { t: "feeds", feeds: { answers: ask({ updatedAt: iso(T0) }) } });
-    expect(await page.getAttribute(`${r1} .qao[data-v='2028']`, "aria-checked")).toBe("true");
-    await page.click(`${r1} .qan`);
+    expect(await page.getAttribute(`${d} .qao[data-v='2028']`, "aria-checked")).toBe("true");
+    await page.click(`${d} .qan`);
     expect((await sent(page)).filter((m) => m.t === "feed-reply")).toEqual([
       { t: "feed-reply", source: "answers", id: "q/1", value: "2028" },
     ]);
-    expect(await text(page, `${r1} .qaw`)).toEqual(["Sent"]);
+    expect(await text(page, `${d} .qaw`)).toEqual(["Sent"]);
     expect(await page.$eval(r1, (e) => e.classList.contains("sent"))).toBe(true);
     for (let i = 0; i < 3; i++) await send(page, { t: "feeds", feeds: { answers: ask() } });
     await page.clock.runFor(100); // the word crossfades
-    expect(await text(page, `${r1} .qaw`)).toEqual(["Not picked up yet"]);
+    expect(await text(page, `${d} .qaw`)).toEqual(["Not picked up yet"]);
     await send(page, { t: "feed-reply", source: "answers", id: "q/1", ok: false });
     await page.clock.runFor(100);
-    expect(await text(page, `${r1} .qaw`)).toEqual(["Not sent. Try again."]);
-    expect(await page.$eval(`${r1} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(false);
+    expect(await text(page, `${d} .qaw`)).toEqual(["Not sent. Try again."]);
+    expect(await page.$eval(`${d} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(false);
     // no options: a text box
     const r2 = "#xp .qr[data-k='q/2']";
     await page.click(`${r2} .qt`);
-    await page.fill(`${r2} .qat`, "From May 2027");
-    await page.click(`${r2} .qan`);
+    await page.fill(`${d} .qat`, "From May 2027");
+    await page.click(`${d} .qan`);
     expect((await sent(page)).filter((m) => m.t === "feed-reply").at(-1)).toEqual({
       t: "feed-reply",
       source: "answers",
@@ -608,7 +622,7 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("all held: Up next is empty, Later holds them all from 1", async () => {
+  it("all held: one Held section, no numbers, no chips", async () => {
     const list = items(2).map((x) => ({
       ...x,
       state: "held",
@@ -616,10 +630,9 @@ describe("hub page: explorer (WA-1548)", () => {
     }));
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
-    expect(await text(page, "#xp .qsec:not([hidden]) .qsh span:first-child")).toEqual(["Later"]);
-    expect(
-      await page.$$eval("#xp .qr", (els) => els.map((e) => (e as HTMLElement).dataset.n)),
-    ).toEqual(["1", "2"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qsh span:first-child")).toEqual(["Held"]);
+    expect(await page.$$("#xp .qr[data-n]")).toHaveLength(0);
+    expect(await page.$eval("#xp .qchips", (e) => (e as HTMLElement).hidden)).toBe(true);
     await page.close();
   });
 
@@ -794,12 +807,9 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await soon("gh:2")).toBe(false);
     expect(await due("gh:3")).toEqual([]);
     expect(await due("gh:4")).toEqual([]);
-    expect(await text(page, '#xp .qr[data-k="gh:0"] .qx .tg')).toEqual([
-      "Greenhouse",
-      "Tier A",
-      "x",
-    ]);
-    expect(await text(page, '#xp .qr[data-k="gh:1"] .tg')).toEqual([]);
+    expect(await text(page, "#xp .xd .meta .tg")).toEqual(["Greenhouse", "Tier A", "x"]);
+    await page.click('#xp .qr[data-k="gh:1"] .qt');
+    expect(await text(page, "#xp .xd .meta .tg")).toEqual([]);
     await page.close();
   });
 

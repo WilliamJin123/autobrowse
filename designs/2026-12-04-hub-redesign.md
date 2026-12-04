@@ -50,8 +50,15 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 | long names | ellipsis, title tooltip | data | none | none |
 | empty queue | hidden (shown dim with ⌘⇧.) | 0 items | items | row height |
 | stale or bad feed | the word in mute or over-tone | updatedAt old or error | fresh | color ease |
-| Inbox, no item | first item picked | open | pick | crossfade on the detail (120 ms) |
-| Inbox, item running | live frame, progress, log | a run ref matches | ended | progress bar sweeps |
+| Inbox, open | list left, the first item picked, its detail right | a queue opens | another pick | instant (the queue view's own open motion) |
+| Inbox, pick by click | the row gets the hover fill and `aria-current`; the detail shows it | click on a row | another pick, Open | the detail fades in (opacity .35 to 1, 120 ms) |
+| Inbox, pick by ↑↓ | the same | arrow key on a focused row | the next pick | instant (MO-4: many per minute) |
+| Inbox, item running | live frame in the detail, the step line, Pause and Show | a run ref matches the item | the run ends | the frame hides; the step word crossfades |
+| Inbox, item held | the hold reason on the row's 2nd line and in the detail | the item is held | queued, running | the word crossfades |
+| Inbox, item needs an answer | the ask form in the detail: chips or a text box, Answer, the status word | an ask item is picked | Sent, Not picked up yet, Not sent | the word crossfades (100 ms) |
+| Inbox, long text | row title and sub end in an ellipsis; the detail wraps | data | none | none |
+| Inbox, empty after a filter | "No match" line, the detail hides | the filter has no hits | the filter clears | the detail hides (instant) |
+| Inbox, narrow (< 760 px) | the list only; a click opens the detail over it with Back | container width | wide | instant |
 | Board | columns per state | layout pick | Inbox, Focus | crossfade (150 ms) |
 | Focus answer | one question, options, Send, Skip | layout pick on an ask feed | next question | slide left 12 px and fade (180 ms) |
 | narrow (390) | sidebar rail, the queue view as one column (list, then detail) | width | wide | the existing rail motion |
