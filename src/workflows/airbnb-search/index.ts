@@ -15,22 +15,28 @@ import {
   type FlowPage,
   type FlowRunner,
   records,
+  rejected,
   type StepDef,
 } from "../../index.js";
 
-export const planSchema = z.object({
-  dryRun: z.boolean().default(false),
-  where: z.string().min(1).describe("Where: the first suggestion is taken"),
-  checkIn: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .describe("Check-in, YYYY-MM-DD"),
-  checkOut: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .describe("Check-out, YYYY-MM-DD"),
-  adults: z.number().int().min(1).max(16).default(2).describe("Adults"),
-});
+export const planSchema = z
+  .object({
+    dryRun: z.boolean().default(false),
+    where: z.string().min(1).describe("Where: the first suggestion is taken"),
+    checkIn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("Check-in, YYYY-MM-DD"),
+    checkOut: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("Check-out, YYYY-MM-DD"),
+    adults: z.number().int().min(1).max(16).default(2).describe("Adults"),
+  })
+  .refine((p) => p.checkOut > p.checkIn, {
+    message: "checkOut must be after checkIn",
+    path: ["checkOut"],
+  });
 export type Plan = z.infer<typeof planSchema>;
 
 export interface Deps {
@@ -118,6 +124,12 @@ const wwwAirbnbCaFlow = defineFlow<WwwAirbnbCaInput, Record<string, unknown>>({
 const wwwAirbnbCa: Step<"www-airbnb-ca"> = {
   name: "www-airbnb-ca",
   async run({ fx, deps, plan }) {
+    // a past day has no button: the calendar waited ~90 s on it (12-04); journaled, so a replay sees the same day
+    const today = await fx.run("today", async () => new Date().toLocaleDateString("en-CA"));
+    if (plan.checkIn < today)
+      return rejected(
+        `check-in ${plan.checkIn} is past (today ${today}): give new dates in the plan`,
+      );
     const out = await fx.run("browser www-airbnb-ca", () =>
       deps.browser.run(wwwAirbnbCaFlow, {
         where: plan.where,
