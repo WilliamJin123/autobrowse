@@ -82,7 +82,9 @@ const RULE = /^\s*[╭─]─{7,}/;
 const PROMPT = /^\s*(❯|>|│\s*>)/;
 /** A right-aligned notice over the box (`● high · /effort`): never Claude's words. */
 const NOTICE = /^ {16,}\S/;
-/** Claude's last 2 lines on a screen: above the input box, else the screen's last 2. */
+/** The peers mod's band over the box (`peers  task 0|0 12m  …  [+] [-]`): chrome. */
+const BAND = /^\s*peers\s{2,}|\[\+\] \[-\]\s*$/;
+/** Claude's last line on a screen, a wrapped line joined: above the input box, else the screen's last. */
 export function stripLines(screen: string): string[] {
   const lines = screen.split("\n").map((l) => l.trimEnd());
   let end = lines.length;
@@ -91,11 +93,15 @@ export function stripLines(screen: string): string[] {
       end = i - 1;
       break;
     }
-  return lines
-    .slice(0, end)
-    .filter((l) => l.trim() && !NOTICE.test(l) && !RULE.test(l))
-    .slice(-2)
-    .map((l) => l.trim());
+  // an indented line continues the one above it (Claude wraps a message 2 spaces in)
+  const said: string[] = [];
+  for (const l of lines.slice(0, end)) {
+    if (!l.trim() || NOTICE.test(l) || RULE.test(l) || BAND.test(l)) continue;
+    if (/^\s/.test(l) && said.length) said[said.length - 1] += ` ${l.trim()}`;
+    else said.push(l.trim());
+  }
+  // the strip has its own dot: drop Claude's leading glyph (`⏺ `, `✻ `)
+  return said.slice(-1).map((l) => l.replace(/^[^\p{L}\p{N}\s]\s+/u, ""));
 }
 
 /** `open` argv: a new Ghostty on the same session, opened behind the front app (`-g`). */

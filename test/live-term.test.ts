@@ -33,12 +33,12 @@ const IDLE = [
 ].join("\n");
 
 describe("the strip", () => {
-  it("takes Claude's last 2 lines above the input box", () => {
-    expect(stripLines(IDLE)).toEqual(["Done.", "✻ Crunched for 1s · done 8:08 PM"]);
+  it("takes Claude's last line above the input box", () => {
+    expect(stripLines(IDLE)).toEqual(["Crunched for 1s · done 8:08 PM"]);
   });
   it("drops a right-aligned notice over the box", () => {
     const s = IDLE.replace(RULE, `${" ".repeat(70)}● high · /effort\n${RULE}`);
-    expect(stripLines(s)).toEqual(["Done.", "✻ Crunched for 1s · done 8:08 PM"]);
+    expect(stripLines(s)).toEqual(["Crunched for 1s · done 8:08 PM"]);
   });
   it("shows the working line while Claude works", () => {
     const s = [
@@ -50,14 +50,28 @@ describe("the strip", () => {
       "❯ ",
       RULE,
     ].join("\n");
-    expect(stripLines(s)).toEqual(["⏺ Opening the site", "✢ Reading… (3s · esc to interrupt)"]);
+    expect(stripLines(s)).toEqual(["Reading… (3s · esc to interrupt)"]);
+  });
+  it("joins a wrapped line and drops the peers band", () => {
+    const s = [
+      "⏺ Slice 4 is committed. Next is the strip fix: drop the peers band, join",
+      "  wrapped lines, and show one clean line.",
+      "",
+      "  peers  task 0|0 12m  WA-1578 hub  [+] [-]",
+      RULE,
+      "❯ ",
+      RULE,
+    ].join("\n");
+    expect(stripLines(s)).toEqual([
+      "Slice 4 is committed. Next is the strip fix: drop the peers band, join wrapped lines, and show one clean line.",
+    ]);
   });
   it("reads the older ╭ box", () => {
     const s = ["⏺ one", "⏺ two", `╭${"─".repeat(60)}╮`, "│ > ", `╰${"─".repeat(60)}╯`].join("\n");
-    expect(stripLines(s)).toEqual(["⏺ one", "⏺ two"]);
+    expect(stripLines(s)).toEqual(["two"]);
   });
-  it("with no box: the screen's last 2 lines", () => {
-    expect(stripLines("$ ls\na\nb\n\n")).toEqual(["a", "b"]);
+  it("with no box: the screen's last line", () => {
+    expect(stripLines("$ ls\na\nb\n\n")).toEqual(["b"]);
     expect(stripLines("")).toEqual([]);
   });
 });
@@ -180,7 +194,7 @@ describe("liveTerms", () => {
     await tick();
     expect(s.sent).toContainEqual({
       t: "term-line",
-      lines: ["Done.", "✻ Crunched for 1s · done 8:08 PM"],
+      lines: ["Crunched for 1s · done 8:08 PM"],
     });
     s.terms.close();
 
@@ -362,13 +376,13 @@ describe.skipIf(!TMUX)("the strip's tmux control client (real tmux)", () => {
       terms.watchers(1);
       expect(
         await until(() =>
-          sent.some((m) => m.t === "term-line" && (m.lines as string[])[1] === "beta"),
+          sent.some((m) => m.t === "term-line" && (m.lines as string[])[0] === "beta"),
         ),
       ).toBe(true);
       expect(sh("list-clients", "-F", "#{client_control_mode}")).toBe("1");
       // the control path itself, with no execFile behind it
       const ctl = termControl({ tmux, name: "strip" }, () => undefined);
-      expect(stripLines((await ctl.capture()) ?? "")).toEqual(["alpha", "beta"]);
+      expect(stripLines((await ctl.capture()) ?? "")).toEqual(["beta"]);
       ctl.close();
       expect(sh("display", "-p", "-t", "=strip:", "#{window_width}x#{window_height}")).toBe(
         "100x20",
