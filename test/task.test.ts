@@ -39,6 +39,7 @@ describe("the task (zod)", () => {
       tools: { signIn: true, codes: null, allowDomains: [], commands: [] },
       retry: "once",
       humanWaitMin: 15,
+      claude: {},
     });
   });
   it("holds budget.min + humanWaitMin to timeoutMin - 5", () => {
@@ -166,18 +167,18 @@ describe("the clocks", () => {
 });
 
 describe("Claude's session", () => {
-  it("drives the browser only: Sonnet high, dontAsk, Bash and Read, the cmd prefix, no MCP", () => {
+  it("drives the browser only: Sonnet high, permissions bypassed, Bash and Read, the cmd prefix, no MCP", () => {
     const a = claudeArgv("/bin/claude", "/x/prompt.md", "t1");
     expect(a[1]).toMatch(/^Read \/x\/prompt\.md/);
     expect(a.slice(2)).toEqual([
-      "--name",
-      "task-t1",
       "--model",
       "claude-sonnet-5-5",
       "--effort",
       "high",
+      "--name",
+      "task-t1",
       "--permission-mode",
-      "dontAsk",
+      "bypassPermissions",
       "--tools",
       "Bash,Read",
       "--allowedTools",
@@ -190,6 +191,14 @@ describe("Claude's session", () => {
     expect(own[own.indexOf("--allowedTools") + 1]).toBe(
       "Bash(autobrowse cmd:*),Bash(node /c/tools/answer.mjs --bank:*),Read",
     );
+    // the task's own launch wins over the defaults; the tool set does not move
+    const mine = claudeArgv("/bin/claude", "/x/prompt.md", "t1", [], {
+      model: "opus",
+      resume: "s1",
+    });
+    expect(mine[mine.indexOf("--model") + 1]).toBe("opus");
+    expect(mine[mine.indexOf("--resume") + 1]).toBe("s1");
+    expect(mine[mine.indexOf("--tools") + 1]).toBe("Bash,Read");
     expect(
       claudeEnvNames({
         CLAUDECODE: "1",
@@ -329,7 +338,7 @@ describe("a task run", () => {
     expect(r.closed).toBe(true);
     const run = readFileSync(join(r.root, "t1", "run.sh"), "utf8");
     expect(run).toMatch(/export AUTOBROWSE_TASK_PORT='9555'/);
-    expect(run).toMatch(/--permission-mode' 'dontAsk'/);
+    expect(run).toMatch(/--permission-mode' 'bypassPermissions'/);
     expect(readFileSync(join(r.root, "t1", "prompt.md"), "utf8")).toMatch(/Goal: read the title/);
     expect(readFileSync(join(r.root, "t1", "bin", "autobrowse"), "utf8")).toMatch(
       /exec '\/bin\/node' 'cli.js' "\$@"/,

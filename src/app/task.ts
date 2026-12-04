@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { z } from "zod";
 import type { DoneActs } from "../browser/attempt.js";
+import { type ClaudeLaunch, claudeFlags, claudeLaunch } from "../claude/launch.js";
 
 /** A dir name and a tmux target: tmux turns `.` and `:` into `_`. */
 export const TASK_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -56,6 +57,20 @@ export const taskSchema = (timeoutMin: number) =>
         .prefault({}),
       retry: z.enum(["once", "safe"]).default("once"),
       humanWaitMin: z.number().int().min(1).max(120).default(15),
+      // the session's own launch: model, effort, resume and the like; the tool set stays the task's
+      claude: claudeLaunch
+        .pick({
+          model: true,
+          effort: true,
+          fallbackModel: true,
+          permissionMode: true,
+          resume: true,
+          forkSession: true,
+          sessionId: true,
+          appendSystemPrompt: true,
+          agent: true,
+        })
+        .prefault({}),
     })
     .strict()
     .refine((t) => t.budget.min + t.humanWaitMin <= timeoutMin - SLACK_MIN, {
@@ -256,30 +271,32 @@ export const claudeEnvNames = (env: Record<string, string | undefined>): string[
   );
 
 /** Claude Code's argv: the allow-list, `dontAsk` (the user default may be bypassPermissions), no MCP. */
+/** An agent run's Claude: Sonnet at high effort, permissions bypassed (the owner's pick, 12-03); the task's `claude` overrides. */
+export const TASK_CLAUDE: ClaudeLaunch = {
+  model: "claude-sonnet-5-5",
+  effort: "high",
+  permissionMode: "bypassPermissions",
+};
+
 export function claudeArgv(
   claude: string,
   promptFile: string,
   id: string,
   commands: Task["tools"]["commands"] = [],
+  own: Task["claude"] = {},
 ): string[] {
   return [
     claude,
     // the prompt first: --tools and --allowedTools take a list
     `Read ${promptFile} and do the task in it.`,
-    "--name",
-    `task-${id}`,
-    // agent runs: Sonnet at high effort, not the operator's default (Opus)
-    "--model",
-    "claude-sonnet-5-5",
-    "--effort",
-    "high",
-    "--permission-mode",
-    "dontAsk",
-    "--tools",
-    "Bash,Read",
-    "--allowedTools",
-    ["Bash(autobrowse cmd:*)", ...commands.map((c) => `Bash(${c.run}:*)`), "Read"].join(","),
-    "--strict-mcp-config",
+    ...claudeFlags({
+      name: `task-${id}`,
+      ...TASK_CLAUDE,
+      ...own,
+      tools: ["Bash", "Read"],
+      allowedTools: ["Bash(autobrowse cmd:*)", ...commands.map((c) => `Bash(${c.run}:*)`), "Read"],
+      strictMcpConfig: true,
+    }),
   ];
 }
 
@@ -442,7 +459,7 @@ export async function runTask(
     writeFileSync(
       script,
       runScript({
-        argv: claudeArgv(d.claude, promptFile, t.id, t.tools.commands),
+        argv: claudeArgv(d.claude, promptFile, t.id, t.tools.commands, t.claude),
         bin,
         env: {
           AUTOBROWSE_TASK_DIR: taskDir,

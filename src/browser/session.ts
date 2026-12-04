@@ -5,6 +5,7 @@
  * same idea. Either way the session is opened for one flow and closed
  * after it; `flow.ts` decides when and holds the per-site lock.
  */
+
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import type { Browser, BrowserContext, BrowserType, Page } from "playwright";
@@ -13,6 +14,7 @@ import { type HttpClient, safeUrls } from "../clients/http.js";
 import { expandHome } from "../google/auth.js";
 import { REAL_BROWSER_ENV, relayShim } from "./background-launch.js";
 import { assertProfileFree } from "./browsers.js";
+import { type ChromeLaunch, chromeFlags } from "./chrome-launch.js";
 import { type Dialogs, watchDialogs } from "./dialogs.js";
 import { boundRequests } from "./driver-memory.js";
 import type { Egress, Exit } from "./egress.js";
@@ -239,6 +241,8 @@ export interface BrowserOptions {
   timezone?: string;
   /** Film every page into a take (`AUTOBROWSE_FILM`, `browser/film`); never the person's own browser. */
   film?: FilmOptions | null;
+  /** Chrome's own launch switches (`browser/chrome-launch`). */
+  chrome?: ChromeLaunch;
   /** Headed: where the window opens (`explore --window`). */
   window?: WindowPlace;
   /** What headed means on a Mac (`HEADED_VIEW`): Chrome's window, or the live view. */
@@ -772,6 +776,7 @@ async function launchLocal(
       ...(headless ? [] : [...X11_ARGS, ...HEADED_ARGS]),
       ...(opts.restoreLastSession ? ["--restore-last-session"] : []),
       ...(testing ? TESTING_ARGS : []),
+      ...chromeFlags(opts.chrome),
       ...jobArgs(), // the job that owns it, in `ps` (`browser/owner`)
     ],
     ignoreDefaultArgs: ["--enable-automation"],
