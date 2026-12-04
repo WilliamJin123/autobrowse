@@ -189,6 +189,7 @@ export function helpTree(c: Command): HelpNode {
   return {
     name: c.name(),
     summary: c.summary() || firstClause(c.description()),
+    flags: c.options.flatMap((o) => (o.long ? [o.long] : [])),
     commands: c.commands.map(helpTree),
   };
 }

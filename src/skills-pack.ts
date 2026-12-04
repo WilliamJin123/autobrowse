@@ -89,6 +89,8 @@ export function installSkill(dest: string, o: { force?: boolean; from?: string }
 export interface HelpNode {
   name: string;
   summary: string;
+  /** Its own long flags (`--json`); the skill check reads them. */
+  flags?: string[];
   commands: HelpNode[];
 }
 
