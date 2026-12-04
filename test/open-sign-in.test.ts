@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { defineFlow, flowRunner } from "../src/browser/flow.js";
 import { wallOf } from "../src/browser/session.js";
-import { wallAnswer } from "../src/explore/server.js";
+import { foreignSignIn, wallAnswer } from "../src/explore/server.js";
 
 // WA-1022's cause: a page whose text looks like a sign-in started one nobody asked for.
 describe("who signs in on open", () => {
@@ -88,5 +88,21 @@ describe("who signs in on open", () => {
       signIn: "linkedin-login",
     });
     expect(wallAnswer(null, "https://x.com/")).toBeNull();
+  });
+
+  it("Google signs in only in the profile that owns the account (WA-1573)", () => {
+    const cases: [string, string, string | undefined, boolean][] = [
+      ["navyfederal", "gmail", "google", false], // 12-04: Google pushed William's phone
+      ["navyfederal", "google", undefined, false],
+      ["gmail", "gmail", "google@wren", false],
+      ["gmail", "gmail", "google", true],
+      ["gmail", "gmail", undefined, true],
+      ["youtube@wren", "youtube", "google@wren", true],
+      ["navyfederal", "navyfederal", undefined, true],
+      ["navyfederal", "github", undefined, true],
+    ];
+    const got = cases.map(([s, site, a]) => foreignSignIn(s, site, a) === null);
+    expect(got).toEqual(cases.map((c) => c[3]));
+    expect(foreignSignIn("navyfederal", "gmail", "google")).toMatch(/"secret":"code"/);
   });
 });

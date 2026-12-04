@@ -324,6 +324,22 @@ const TO_PERSON = "a person: say what the step is and wait";
 /** Commands that answer their own captcha: no second look after them. */
 const CAPTCHA_SELF = new Set<Command["cmd"]>(["open", "captcha", "flow"]);
 
+/** Platforms whose sign-in in a new browser profile asks the owner's phone (Google: "Is it you?"). */
+const OWN_PROFILE_ONLY: ReadonlySet<string> = new Set(["google"]);
+
+/**
+ * Why `site`'s sign-in as `account` is refused in `session`'s profile, or null.
+ * WA-1573: a careers task signed Gmail into the navyfederal profile for a code; Google pushed William's phone.
+ */
+export function foreignSignIn(session: string, site: string, account?: string): string | null {
+  const platform = credentialFor(SITE_LOGINS, site).split("@")[0] ?? site;
+  if (!OWN_PROFILE_ONLY.has(platform)) return null;
+  const name = account ?? credentialFor(SITE_LOGINS, site);
+  const [row] = loginAccounts(session, platform, SITE_LOGINS, [{ name, username: "", roles: [] }]);
+  if (row?.profile) return null;
+  return `${site}: ${name} signs in only in its own browser profile, never in ${session}: Google sees a new device and asks William's phone. An emailed code: place{"secret":"code"} or "code@<address>"`;
+}
+
 /** A wall for the agent: a sign-in wall names the site's `<site>-login` tool (the provider's on its products). */
 export function wallAnswer(wall: Wall | null, url: string): (Wall & { signIn?: string }) | null {
   if (!wall || wall.kind === "captcha") return wall;
@@ -603,9 +619,11 @@ export async function startExplore(opts: ExploreOptions): Promise<Explorer> {
         ? {
             // the session's site = no site named (a wall): the leg's; a named one (OAuth) stays
             login: async (lfp: FlowPage, site: string, account?: string) => {
-              if (site !== opts.site) return login(lfp, site, account);
-              if (leg.stop) throw new Error(leg.stop);
-              return login(lfp, leg.site ?? site, account);
+              const to = site !== opts.site ? site : (leg.site ?? site);
+              if (site === opts.site && leg.stop) throw new Error(leg.stop);
+              const refused = foreignSignIn(opts.site, to, account);
+              if (refused) throw new Error(refused);
+              return login(lfp, to, account);
             },
           }
         : {}),
