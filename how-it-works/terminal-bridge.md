@@ -1,7 +1,7 @@
 ---
 title: "Terminal bridge: tmux attach in a pty per panel, the strip over one tmux control client"
 covers: [src/browser/live-term.ts, assets/live-view/viewer.html]
-verified: 849b353
+verified: 74f208a
 ---
 ## In one line
 

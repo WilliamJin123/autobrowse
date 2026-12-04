@@ -6,7 +6,7 @@ area: Live view
 replaces: []
 replaced_by: []
 covers: [src/browser/live-term.ts, assets/live-view/viewer.html]
-verified: 849b353
+verified: 74f208a
 sources: [designs/2026-12-01-agent-task.md, how-it-works/terminal-bridge.md]
 ---
 ## Problem
