@@ -1,7 +1,7 @@
 # Hub recorder (WA-1566)
 
 covers:
-  - assets/live-view/hub.html e99c653aec599bc73458215a91e31528cdc19c64
+  - assets/live-view/hub.html 7e27af6c328432f91d64a60edb47edbb21fdea5d
 
 ## Precedent
 
@@ -29,6 +29,7 @@ Shots: /private/tmp/claude-502/-Users-williamjin-Documents-wren-automation/06194
 ## Checks
 
 - box-fit: 1 found and fixed. At 390 the panel ran 4 px past the right edge (REC_W was the inner width); now 90 to 382.
+- biome: `#menu .rpn .mv` came after `#menu .mt.over .mv` (noDescendingSpecificity); now `#menu .rpn .mt .mv`, same rows.
 - tells: 22 FAIL in hub.html, 2 on my lines, both false alarms: `--rec` (line 52) is a token in the dark token block, like `--t-gold`; the `#fff` switch knob (line 335) matches the slider thumb (macOS knobs are white in both looks). The other 20 are older lines.
 - Animation review: 1 finding fixed (the error line left with no fade). Approve.
 
