@@ -355,6 +355,45 @@ export function registerRecordCommands(
     });
 
   program
+    .command("open <profile> [url]")
+    .description(
+      "A stored account's own profile in a Chrome window, for you (instagram@lana): the same sign-in the runs use, no copy. Desk calls on it wait while the window is open",
+    )
+    .action(async (asked: string, url: string | undefined) => {
+      const [{ browserOptions }, { openPlan, holderOfDir }, browsers, reap, engines, session] =
+        await Promise.all([
+          import("./services-browser.js"),
+          import("./open-profile.js"),
+          import("../browser/browsers.js"),
+          import("../browser/reap.js"),
+          import("../browser/engines.js"),
+          import("../browser/session.js"),
+        ]);
+      const { SITE_LOGINS } = await import("../auth/sites.js");
+      const { expandHome } = await import("../google/auth.js");
+      const opts = browserOptions(settings);
+      const engine = opts.engine ?? "chrome";
+      const profile = (await opts.profileName?.(asked)) ?? asked;
+      const profileDir = engines.profileDirOf(expandHome(settings.profilesDir), profile, engine);
+      if (!existsSync(profileDir))
+        throw new Error(`no profile ${profile}: \`autobrowse browsers\` lists them`);
+      const procs = await reap.listProcs().catch(() => []);
+      const plan = openPlan(profile, url, {
+        profileDir,
+        exit: opts.egress?.exitFor(profile)?.name ?? null,
+        holder: holderOfDir(procs, profileDir, (p, d) => browsers.holderPid(p, d)),
+        logins: SITE_LOGINS,
+      });
+      if (!plan.open) throw new Error(plan.why);
+      await session.openInWindow(profileDir, plan.urls, engine, opts.chromeBuild);
+      console.log(
+        plan.again
+          ? `${profile}: its window is open already; ${plan.urls[0] ?? "it"} opens there`
+          : `${profile} opened in Chrome; desk calls on it wait until you quit that Chrome (⌘Q)`,
+      );
+    });
+
+  program
     .command("bring-back <port>")
     .description(
       "An explore session the person moved to Chrome (⌘⇧O) comes back to the live view on its port: Chrome quits and saves its tabs, the session reopens them with its journal and sign-ins (the hub's Bring back runs this)",

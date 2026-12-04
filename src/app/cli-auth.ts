@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Command } from "commander";
-import { credentialSchema } from "credvault";
+import { type Credential, credentialSchema } from "credvault";
 import { accountsOn, formatAccounts, pickAccount, platformOf } from "../auth/accounts.js";
 import { accountSite } from "../auth/identities.js";
 import {
@@ -90,6 +90,39 @@ function oneLine(text: string): string {
   if (/[\r\n]/.test(v))
     throw new Error("the clipboard holds more than one line; copy just the password");
   return v;
+}
+
+/** `creds link --text`: the link to the paired phone; one login: its emailed code follows. */
+async function textLink(
+  settings: Settings,
+  link: string,
+  one: { site: string; cred: Credential } | null,
+): Promise<void> {
+  const [{ codesFor, gmailFor, phoneFor }, { phoneNotifier }, { codeAfterLink, codeText }] =
+    await Promise.all([
+      import("./services.js"),
+      import("../devices/phone.js"),
+      import("../auth/link-code.js"),
+    ]);
+  const phone = phoneFor(settings);
+  if (!phone) throw new Error("--text: no paired phone (PHONE_NUMBER)");
+  const text = phoneNotifier(phone);
+  const since = new Date();
+  await text(`${one ? `${one.site} sign-in` : "Your logins"}, one-time link: ${link}`);
+  console.log("link sent to the phone");
+  if (!one) return;
+  const site = one.site.split("@")[0] ?? one.site;
+  const inbox = one.cred.codesInbox ?? one.cred.username;
+  console.log(`waiting up to 10 min for ${site}'s code to ${inbox}`);
+  const got = await codeAfterLink({
+    source: codesFor(settings, gmailFor(settings)),
+    cred: one.cred,
+    site,
+    since,
+    windowMs: 10 * 60_000,
+  });
+  await text(codeText(site, inbox, got));
+  console.log("code" in got ? "code sent to the phone" : codeText(site, inbox, got));
 }
 
 export function registerAuthCommands(
@@ -518,10 +551,14 @@ export function registerAuthCommands(
     .option("--open", "no sign-in: anyone holding the link opens it once (default TTL 24h)")
     .option("--ttl <time>", "dies unopened after 15m, 24h, 7d (default 15m, open 24h)")
     .option("--label <text>", "what the page names before Reveal (default: what's inside)")
+    .option(
+      "--text",
+      "send the link to the paired phone, not here; one login: then text its emailed sign-in code (10 min)",
+    )
     .action(
       async (
         given: string[],
-        o: { keys?: string; open?: boolean; ttl?: string; label?: string },
+        o: { keys?: string; open?: boolean; ttl?: string; label?: string; text?: boolean },
       ) => {
         if (!settings.credLinkSecret)
           throw new Error("no CRED_LINK_SECRET in the env (wren deploy/phone.md)");
@@ -533,6 +570,7 @@ export function registerAuthCommands(
         const many = given.length + keys.length > 1;
         const fields: LinkField[] = [];
         const uses: { credential: string; site: string; field: "password" | "secret" }[] = [];
+        const creds: { site: string; cred: Credential }[] = [];
         for (const item of given) {
           const [siteArg, account] = item.split(":") as [string, string | undefined];
           const site = await pickAccount(
@@ -542,6 +580,7 @@ export function registerAuthCommands(
           );
           const cred = await credentialsFor(settings).get(site);
           if (!cred?.password) throw new Error(`${site} has no password stored`);
+          creds.push({ site, cred });
           const pre = many ? `${site} ` : "";
           fields.push(
             { name: `${pre}username`, value: cred.username },
@@ -570,7 +609,12 @@ export function registerAuthCommands(
             by: o.open ? "creds link --open" : "creds link",
             allowed: true,
           });
-        console.log(link);
+        if (!o.text) return console.log(link);
+        await textLink(
+          settings,
+          link,
+          creds.length === 1 && !keys.length ? (creds[0] ?? null) : null,
+        );
       },
     );
   creds

@@ -331,7 +331,7 @@ export function isLive(
 }
 
 /** ⌘⇧O: the same Chromium build on the profile, in a window, the tabs reopened; no automation attached. */
-async function openInWindow(
+export async function openInWindow(
   profileDir: string,
   urls: string[],
   engine: Engine,

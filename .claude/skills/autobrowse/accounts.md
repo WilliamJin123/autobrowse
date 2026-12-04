@@ -24,6 +24,8 @@ A failed sign-in holds the account ("no sign-in till …"). Our code caused it a
 autobrowse creds list [platform]           # stored sites; reads SSM in prod, so not in a loop
 autobrowse creds copy <site> [account]     # one field on the clipboard for 5 minutes; never printed
 autobrowse creds link <site[:account]>... [--keys A,B] [--open] [--ttl 24h]  # one-time link (one reveal): logins and env keys; --open = no sign-in, only when William asks for one to send out; Wren's accounts only unless he names one; one per ask
+autobrowse creds link <site[:account]> --text  # the link to William's phone; one login: its emailed code follows by text (10 min)
+autobrowse open <profile> [url]            # William's own window on the account's profile (instagram@lana); desk calls wait while open
 autobrowse creds paste <site>@<label>      # William's `email password [key]` from the clipboard
 autobrowse creds push <site> | --all       # to SSM, so the box signs in too; `pull` the other way
 autobrowse creds history <site>            # versions kept; `restore <site> <version>`
