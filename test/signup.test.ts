@@ -211,6 +211,9 @@ describe("loginSecrets", () => {
     await store.put("threads", { username: "itswyyj", password: "t-pw" });
     expect(await l.secrets("threads.password")).toBe("t-pw");
     expect(await l.secrets("code")).toBe("1");
+    // bare names are the session's own: never parsed as site "cod" / "emai"
+    expect(l.hosts("www.figma.com", "code")).toBe(true);
+    expect(l.hosts("www.figma.com", "email")).toBe(true);
     expect(l.hosts("accountscenter.instagram.com", "threads.password")).toBe(true);
     expect(l.hosts("www.instagram.com", "threads.password")).toBe(false);
     expect(l.hosts("evil.example", "threads.password")).toBe(false);

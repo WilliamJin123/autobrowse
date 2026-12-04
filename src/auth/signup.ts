@@ -155,6 +155,7 @@ export function loginSecrets(
   // The domain of each login's address, once read: a work account signs in on its own domain.
   const domains = new Map<string, string>();
   const own = (name: string) => {
+    if (!name.includes(".")) return null; // bare `email`/`code`: the session's own, not <site>.<field>
     const [site, field] = [
       name.slice(0, name.lastIndexOf(".")),
       name.slice(name.lastIndexOf(".") + 1),
