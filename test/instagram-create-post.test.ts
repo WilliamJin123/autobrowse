@@ -49,7 +49,7 @@ describe("instagram/create-post", () => {
       account: "wrenautomation",
     });
     expect(acts.map(line)).toEqual([
-      "click New post",
+      "click /^new post\\b/i",
       "upload div[role=dialog] input[type=file]",
       "click /^next$/i",
       "click /^next$/i",
@@ -81,7 +81,7 @@ describe("instagram/create-post", () => {
       account: "wrenautomation",
     });
     expect(acts.map(line)).toEqual([
-      "click New post",
+      "click /^new post\\b/i",
       'click a:has(svg[aria-label="Post"])',
       "upload div[role=dialog] input[type=file]",
       "click /^next$/i",
@@ -130,6 +130,9 @@ describe("instagram/create-post", () => {
     await expect(instagramCreatePost.run(fp, { file: "/tmp/a.png" })).rejects.toThrow(
       /composer did not open/,
     );
-    expect(acts.map(line)).toEqual(["click New post", 'click a:has(svg[aria-label="Post"])']);
+    expect(acts.map(line)).toEqual([
+      "click /^new post\\b/i",
+      'click a:has(svg[aria-label="Post"])',
+    ]);
   });
 });
