@@ -532,9 +532,9 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
             : {}),
         })
       : null;
-  // a headless run: a lazy hub row; nothing runs in its page until a person opens it
+  // a run with no live view (headless, or a hidden window): a lazy hub row; nothing runs in its page until a person opens it
   const watched =
-    local && !live && (opts.headless ?? true) && familyOf(engine) === "chromium"
+    local && !live && familyOf(engine) === "chromium"
       ? watchRun(
           context,
           {
@@ -716,8 +716,15 @@ const LOCAL_ARGS = [
 const X11_ARGS =
   process.platform === "linux" && process.env.DISPLAY ? ["--ozone-platform=x11"] : [];
 
-/** Headed: no "unsupported command-line flag" infobar over the page (shows in films, shifts the view). */
-const HEADED_ARGS = ["--test-type"];
+/**
+ * Headed: no "unsupported command-line flag" infobar over the page (shows in films, shifts the view).
+ * A hidden window (appHider) keeps painting and its timers run: the hub's screencast gets frames.
+ */
+const HEADED_ARGS = [
+  "--test-type",
+  "--disable-backgrounding-occluded-windows",
+  "--disable-renderer-backgrounding",
+];
 
 /**
  * Behind a proxy, WebRTC would still ask STUN over UDP from the machine's
