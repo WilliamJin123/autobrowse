@@ -1136,10 +1136,12 @@ if (asJson) {
 }
 program
   .hook("postAction", async (_, cmd) => {
+    await local.closeBrowsers();
     if (cmd.parent?.name() !== "share") await sendAfterCommand();
   })
   .parseAsync()
   .catch(async (err: unknown) => {
+    await local.closeBrowsers();
     // Name the command that failed, so a bare exit code always says why.
     const command = process.argv
       .slice(2)

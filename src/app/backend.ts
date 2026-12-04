@@ -19,6 +19,7 @@ import { sessionHosts } from "../auth/signup.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { fileFixes } from "../browser/fixes.js";
 import { type FlowRunner, flowRunner } from "../browser/flow.js";
+import { SessionPark } from "../browser/park.js";
 import { fileScreens } from "../browser/screens.js";
 import type { FailureRecord } from "../browser/session.js";
 import type { Compiled, FinishOutcome, Known, Outline } from "../compiler/index.js";
@@ -469,7 +470,7 @@ export type BackendParts = Pick<
  */
 export function localParts(
   settings: Settings,
-  o: { headless?: boolean; overlay?: boolean } = {},
+  o: { headless?: boolean; overlay?: boolean; park?: SessionPark } = {},
 ): BackendParts {
   const catalog = catalogFor(settings);
   const gmail = gmailFor(settings);
@@ -479,6 +480,7 @@ export function localParts(
     captcha: captchaFor(settings),
     pace: paceFor(settings),
     overlay: overlayOn(settings, o),
+    ...(o.park ? { park: o.park } : {}),
   });
   const sink = sinkFor(settings);
   return {
@@ -611,7 +613,10 @@ export interface LocalOptions {
   llm?: boolean;
   proveAfterHeal?: boolean;
 }
-export type LocalBackend = (o?: LocalOptions) => { backend: Backend; parts: BackendParts };
+export type LocalBackend = ((o?: LocalOptions) => { backend: Backend; parts: BackendParts }) & {
+  /** Close the parked browsers; a live one holds the process open. */
+  closeBrowsers(): Promise<void>;
+};
 
 /**
  * The CLI's backend: the same port the UI's HTTP API serves, composed from
@@ -619,8 +624,20 @@ export type LocalBackend = (o?: LocalOptions) => { backend: Backend; parts: Back
  * the worker's own code and not a second copy of it.
  */
 export function localBackend(settings: Settings, ingress: Ingress): LocalBackend {
-  return (o = {}) => {
-    const parts = localParts(settings, o);
+  // as on the worker: the next step on a profile takes the last one's browser (one Chrome launch per `try`, not per step)
+  const parks: SessionPark[] = [];
+  const parkFor = (): SessionPark | undefined => {
+    if (settings.browserKeepMinutes <= 0) return undefined;
+    const park = new SessionPark({
+      idleMs: settings.browserKeepMinutes * 60_000,
+      max: settings.browserKeepMax,
+    });
+    parks.push(park);
+    return park;
+  };
+  const make = (o: LocalOptions = {}) => {
+    const park = parkFor();
+    const parts = localParts(settings, { ...o, ...(park ? { park } : {}) });
     const backend = backendFor(settings, parts, {
       llm: o.llm === false ? null : llmFor(settings),
       ingress,
@@ -630,4 +647,9 @@ export function localBackend(settings: Settings, ingress: Ingress): LocalBackend
     });
     return { backend, parts };
   };
+  return Object.assign(make, {
+    closeBrowsers: async () => {
+      await Promise.all(parks.map((p) => p.closeAll()));
+    },
+  });
 }

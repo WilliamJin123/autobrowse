@@ -120,6 +120,8 @@ a row; it is work.
   persistent profile and approves; the step reruns. The worker keeps the
   browser open across the wait (`BROWSER_KEEP_MINUTES`, default 10; at most
   `BROWSER_KEEP_MAX`, default 2), so the rerun starts on the same page.
+  `try` parks the same way, so its steps share one browser; it closes them
+  when the command ends.
 - **Verified.** A browser step is proved by an API read afterwards (the
   purchase by the Registrar API, DKIM by the record's shape, the user by
   Directory). The trace is for the person; the API read is for the machine.
