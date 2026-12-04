@@ -8,11 +8,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const DIR = join(import.meta.dirname, "../.claude/skills/autobrowse");
-/** Bytes; 11-11 sizes plus about a fifth. */
-const CEILING: Record<string, number> = { "explore.md": 28_000, "SKILL.md": 6_500 };
+/** Bytes; 11-11 sizes plus about a fifth; explore.md cut to 17 KB on 12-04 (WA-1574). */
+const CEILING: Record<string, number> = { "explore.md": 18_500, "SKILL.md": 6_500 };
 const DEFAULT_CEILING = 5_500;
 const FLOOR = 800;
-const TOTAL = 56_000;
+const TOTAL = 47_000;
 
 const files = readdirSync(DIR).filter((f) => f.endsWith(".md"));
 const size = (f: string) => Buffer.byteLength(readFileSync(join(DIR, f), "utf8"));
