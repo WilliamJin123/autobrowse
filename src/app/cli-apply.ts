@@ -83,13 +83,23 @@ export const openOf = (message: string): string[] => {
     : [...message.slice(at).matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "").filter(Boolean);
 };
 
+/** `accounts code --match` words: the company, its first word, the tenant host's own parts (senders vary: dellrecruiting@, exvu.fa.sender@). */
+export function mailMatch(company?: string, tenant?: string): string {
+  const words = [company, company?.split(/[\s,.']/)[0]]
+    .concat((tenant ?? "").split("-").filter((w) => w.length > 2 && !/saas|prod/i.test(w)))
+    .map((w) => w?.trim())
+    .filter((w): w is string => !!w && !w.includes('"'));
+  return [...new Set(words)].join(",");
+}
+
 /** Waits for the person's agent to write what the site emailed (a code, a link) into the file; each ask starts empty. */
+type Hint = (company?: string, since?: number, o?: { tenant?: string }) => string;
 const fromFile =
-  (file: string, what: string, hint?: (company?: string, since?: number) => string) =>
-  async (company?: string, since?: number): Promise<string | null> => {
+  (file: string, what: string, hint?: Hint) =>
+  async (company?: string, since?: number, o?: { tenant?: string }): Promise<string | null> => {
     rmSync(file, { force: true });
     console.error(
-      `the site emailed ${what}: write it to ${file}${hint ? ` (${hint(company, since)})` : ""}`,
+      `the site emailed ${what}: write it to ${file}${hint ? ` (${hint(company, since, o)})` : ""}`,
     );
     const end = Date.now() + MAIL_WAIT_MS;
     while (Date.now() < end) {
@@ -138,12 +148,10 @@ export function applicantFiles(
     mail: {
       link: fromFile(join(work, "mail-link.txt"), "a link (verify or reset)"),
       // a mailbox autobrowse can read: the command that fetches the code
-      code: fromFile(
-        codeFile,
-        "a code",
-        (company, since) =>
-          `autobrowse accounts code ${String(profile.email ?? "")}${since ? ` --since ${new Date(since).toISOString()}` : ""}${company ? ` --match "${company}"` : ""} --json`,
-      ),
+      code: fromFile(codeFile, "a code", (company, since, o) => {
+        const match = mailMatch(company, o?.tenant);
+        return `autobrowse accounts code ${String(profile.email ?? "")}${since ? ` --since ${new Date(since).toISOString()}` : ""}${match ? ` --match "${match}"` : ""} --json`;
+      }),
     },
   };
 }
