@@ -260,6 +260,17 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #mac .mc .ln{stroke:var(--fg);stroke-width:1.5;stroke-linejoin:round}
 #mac .ax:not([hidden]){display:flex;justify-content:space-between;color:var(--mute);font-size:10.5px;line-height:14px;font-variant-numeric:tabular-nums}
 #mac .cp{margin:0;text-wrap:pretty;color:var(--mute);font-size:11.5px;line-height:15px}
+/* hover scrubber (Robinhood, Stripe charts): a hairline at the nearest sample, a dot on the line, a pill with the value and the time */
+#mac .mt,#xp .mx .blk{position:relative}
+.scr{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .12s cubic-bezier(.23,1,.32,1)}
+.scr.on{opacity:1}
+/* the pill takes the header row while it shows: the row fades out under it */
+#mac .mk,#xp .mx .bh{transition:opacity .12s cubic-bezier(.23,1,.32,1)}
+#mac .mt:has(>.scr.on) .mk,#xp .mx .blk:has(>.scr.on) .bh{opacity:0}
+.scr .sl{position:absolute;left:var(--x);top:var(--t);width:1px;height:var(--h);margin-left:-.5px;background:var(--mid)}
+.scr .sd{position:absolute;left:var(--x);top:var(--y);width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--paper)}
+.scr.load .sd{background:var(--accent)}
+.scr .sp{position:absolute;left:var(--px);top:var(--t);display:flex;align-items:center;height:20px;padding:0 7px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:11px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;transform:translateY(calc(-100% - 4px))}
 #mac .cp:empty{display:none}
 /* the dock takes the sidebar foot: the list ends on its line, no fade under the bar */
 #sidein:has(#macw:not(.shut)) #list{padding-bottom:8px;mask-image:none}
@@ -3930,6 +3941,7 @@ function renderMac(now = Date.now()) {
     txt(ld.querySelector('.v'), `${nf.format(load)} / ${nf.format(lim)}`);
     // no series yet (under two samples): the limit and the value now, no line
     const ok = hist.length > 1, h = ok ? hist : [[0, load, lim], [1, load, lim]], top = Math.max(...h.flatMap((x) => [x[1], x[2]])) * 1.15;
+    ld.dataset.top = String(top);
     tweenPath(ld.querySelector('.ln'), ok ? chartD(hist, 1, top) : '');
     tweenPath(ld.querySelector('.lim'), chartD(h, 2, top));
     tweenPath(ld.querySelector('.pt'), `M232 ${(39 - (load / top) * 37).toFixed(1)}h0`);
@@ -3946,6 +3958,7 @@ function renderMac(now = Date.now()) {
   const mc = mac.querySelector('.mc'), mok = memHist.length > 1, cap = f.memMb > 0 ? f.memMb : null;
   const mh = mok ? memHist : [[0, used, cap], [1, used, cap]], hi = Math.max(0, ...mh.flatMap((x) => [x[1], x[2] ?? 0]));
   const mtop = Math.max(hi > 6656 ? 16384 : 8192, hi * 1.05), md = mok ? chartD(memHist, 1, mtop) : '';
+  mc.dataset.top = String(mtop);
   tweenPath(mc.querySelector('.ln'), md);
   tweenPath(mc.querySelector('.ar'), md && `${md}V39H0Z`);
   tweenPath(mc.querySelector('.lim'), mh.some((x) => x[2]) ? chartD(mh, 2, mtop) : '');
@@ -3971,6 +3984,51 @@ mx.innerHTML = `<h2>This Mac<span class="st"></span></h2><p class="why"></p>
 <div class="ax2"><span class="a0"></span><span class="a1"></span><span>now</span></div>
 <div class="key"><span><i class="kn"></i>Used, last hour</span><span><i class="km"></i>Cap: drag the tag, 0.5 GB steps</span></div></div>`;
 xpBody.after(mx);
+// hover scrubber: snaps to the nearest kept sample; the value and its time in a pill over the chart
+const hmFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const nf1 = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+/** host: the positioned box; chart: the plot; h: the series; y(v, top): 0 at the top, 1 at the base; fmt: the value's words */
+function scrubber(host, chart, h, y, fmt, kind) {
+  const s = document.createElement('div');
+  s.className = `scr ${kind}`;
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<i class="sl"></i><i class="sd"></i><span class="sp"></span>';
+  host.append(s);
+  const off = () => s.classList.remove('on');
+  host.addEventListener('pointerleave', off);
+  host.addEventListener('pointerdown', off);
+  host.addEventListener('pointermove', (e) => {
+    const c = chart(), top = Number(host.dataset.top);
+    // the drag tag keeps the pointer: no scrub over it or during a drag
+    if (!c || c.closest('[hidden]') || h.length < 2 || !(top > 0) || mxDrag || e.target.classList?.contains('drg') || e.buttons) return off();
+    const r = c.getBoundingClientRect(), hr = host.getBoundingClientRect();
+    if (!r.width) return off();
+    const t0 = h[0][0], span = Math.max(h.at(-1)[0] - t0, 1), t = t0 + Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * span;
+    let at = null;
+    for (const x of h) if (Number.isFinite(x[1]) && (!at || Math.abs(x[0] - t) < Math.abs(at[0] - t))) at = x;
+    if (!at) return off();
+    const x = r.left - hr.left + ((at[0] - t0) / span) * r.width, sp = s.lastChild;
+    txt(sp, `${fmt(at[1])} · ${hmFmt.format(at[0])}`);
+    const w = sp.offsetWidth, lo = r.left - hr.left, hi = r.right - hr.left - w;
+    s.style.setProperty('--x', `${x.toFixed(1)}px`);
+    s.style.setProperty('--y', `${(r.top - hr.top + y(at[1], top) * r.height).toFixed(1)}px`);
+    s.style.setProperty('--t', `${(r.top - hr.top).toFixed(1)}px`);
+    s.style.setProperty('--h', `${r.height.toFixed(1)}px`);
+    s.style.setProperty('--px', `${Math.max(lo, Math.min(hi, x - w / 2)).toFixed(1)}px`);
+    s.classList.add('on');
+  });
+}
+// the dock's 40-unit plot (chartD: 2 above, 1 below); the full view's runs edge to edge
+const dockY = (v, top) => (39 - (v / top) * 37) / 40, fullY = (v, top) => 1 - v / top;
+const loadWords = (v) => `Load ${nf1.format(v)}`, memWords = (v) => `Memory ${gb(v)}`;
+{
+  const ld = mac.querySelector('.ld'), mc = mac.querySelector('.mc');
+  scrubber(ld, () => ld.querySelector('.ch'), hist, dockY, loadWords, 'load');
+  scrubber(mc, () => mc.querySelector('.ch'), memHist, dockY, memWords, 'mem');
+  const lx = mx.querySelector('.ldx'), mcx = mx.querySelector('.mcx');
+  scrubber(lx, () => lx.querySelector('.graph svg'), hist, fullY, loadWords, 'load');
+  scrubber(mcx, () => mcx.querySelector('.graph svg'), memHist, fullY, memWords, 'mem');
+}
 /** a series in a W×H box, y by value under `top`; x by time over the kept span */
 const pathIn = (h, i, top, W, H) => { const t0 = h[0][0], span = Math.max(h.at(-1)[0] - t0, 1); return h.filter((x) => Number.isFinite(x[i])).map((x, j) => `${j ? 'L' : 'M'}${(((x[0] - t0) / span) * W).toFixed(1)} ${(H - (x[i] / top) * H).toFixed(1)}`).join(''); };
 const minsOf = (h) => (h.length > 1 ? Math.round((h.at(-1)[0] - h[0][0]) / 60_000) : 0);
@@ -3995,6 +4053,7 @@ function fillMx(f) {
     const inp = lx.querySelector('.drg'), set = fixed ?? lim, shown = mxDrag === inp ? Number(inp.value) : set;
     const h = hist.length > 1 ? hist : [[0, load, lim], [1, load, lim]];
     const top = Number(inp.dataset.top) || Math.ceil((Math.max(shown, band?.[1] ?? 0, ...h.flatMap((x) => [x[1], x[2]])) * 1.5) / 3) * 3, y = (v) => 150 - (v / top) * 150;
+    lx.dataset.top = String(top);
     txt(lx.querySelector('.v'), `${nf.format(load)} / ${nf.format(shown)}`);
     const yl = lx.querySelectorAll('.yl'); txt(yl[0], nf.format(top / 3)); txt(yl[1], nf.format((top * 2) / 3));
     const r = lx.querySelector('.band'); r.classList.toggle('off', !band);
@@ -4017,6 +4076,7 @@ function fillMx(f) {
   const mh = memHist.length > 1 ? memHist : used ? [[0, used, cap], [1, used, cap]] : [];
   const hi = Math.max(cap ?? 0, ...mh.map((x) => x[1]));
   const mtop = Number(inp.dataset.top) || (hi > 6656 || cap == null ? 16384 : 8192), my = (v) => 120 - (v / mtop) * 120;
+  mcx.dataset.top = String(mtop);
   txt(mcx.querySelector('.v'), used ? `${gb(used)} used · ${cap ? `cap ${gb(cap)}` : 'no cap'}` : cap ? `Cap ${gb(cap)}` : 'No cap');
   const yl = mcx.querySelectorAll('.yl'); txt(yl[0], nf.format(mtop / 1024)); txt(yl[1], nf.format(mtop / 2048));
   const md = memHist.length > 1 ? pathIn(memHist, 1, mtop, 480, 120) : '';

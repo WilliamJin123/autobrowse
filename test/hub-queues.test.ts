@@ -439,6 +439,22 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(
       await page.evaluate(() => JSON.parse(localStorage.getItem("hub.memHist") ?? "[]").length),
     ).toBe(2);
+    // hover scrubber: the nearest sample's value and time in a pill; gone on leave
+    const pill = () =>
+      page.$$eval(".scr.on .sp", (els) =>
+        els.map((e) => e.textContent?.replace(/\d+:\d+\s*[AP]M/, "t")),
+      );
+    const lb = await page.locator("#mac .ld .ch").boundingBox();
+    const mb = await page.locator("#mac .mc .ch").boundingBox();
+    if (!lb || !mb) throw new Error("no dock chart");
+    await page.mouse.move(lb.x + 4, lb.y + 20);
+    expect(await pill()).toEqual(["Load 12 · t"]);
+    await page.mouse.move(lb.x + lb.width - 4, lb.y + 20);
+    expect(await pill()).toEqual(["Load 20 · t"]);
+    await page.mouse.move(mb.x + mb.width - 4, mb.y + 20);
+    expect(await pill()).toEqual(["Memory 2.3 GB · t"]);
+    await page.mouse.move(2, 2);
+    expect(await pill()).toEqual([]);
     expect(await text(page, "#mac .st")).toEqual(["Running"]);
     expect(await text(page, "#list .q .tph")).toEqual(["Topics"]);
     await page.keyboard.press("Meta+k");
