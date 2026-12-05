@@ -12,8 +12,8 @@
 </script>
 <style>
 /* black and white, Linear light and dark (designs/2026-12-04-hub-redesign.md; mockup tokens): purple only marks running and the picked answer */
-:root{color-scheme:light;--accent:#6e56cf;--ok:#1a7f37;--bad:#cf222e;--ink:#0a0a0a;--mute:#737373;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--fg2:#5c5c5c;--mid:#c4c4c4;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:var(--well);--needsfg:var(--accent);--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ok:#3fb950;--bad:#f85149;--ink:#ededed;--mute:#7c7c7c;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#a1a1a1;--fg2:#a1a1a1;--mid:#4d4d52;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:var(--well);--needsfg:var(--accent);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
+:root{color-scheme:light;--accent:#6e56cf;--ok:#1a7f37;--bad:#cf222e;--ink:#0a0a0a;--mute:#6b6b6b;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--fg2:#5c5c5c;--mid:#c4c4c4;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:var(--well);--needsfg:var(--accent);--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ok:#3fb950;--bad:#f85149;--ink:#ededed;--mute:#9a9a9a;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#b4b4b4;--fg2:#c4c4c4;--mid:#4d4d52;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:var(--well);--needsfg:var(--accent);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
 /* tier inks (a feed's column tones), 4.5:1 on the card in each look */
 :root{--t-gold:var(--fg);--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:var(--accent)}
 /* the explorer: a solid sheet (Linear), a band per section, status inks */
@@ -61,6 +61,10 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #recbtn.on .rd{fill:var(--rec)}
 #recbtn.err,#recbtn.err:hover{color:var(--over)}
 #recbtn.err .rd{fill:var(--over)}
+/* the look: a sun in dark (go light), a moon in light (go dark); the icons crossfade with the look */
+#lookbtn .ic{grid-area:1/1;transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1)}
+#lookbtn{display:inline-grid;place-items:center}
+:root[data-theme=dark] #lookbtn .moon,:root:not([data-theme=dark]) #lookbtn .sun{opacity:0;transform:rotate(-30deg) scale(.9)}
 /* 390: traffic lights + all controls fit */
 @media (max-width:759px){#top{gap:4px}#seg button{width:26px}#pauseall{padding:0 8px}}
 #main{position:absolute;inset:38px 0 0 0;display:flex}
@@ -537,11 +541,11 @@ html.resizing{user-select:none}
 #xp{inset:0;border-radius:0;box-shadow:none}
 #xp{top:-38px}
 .xping #top>:is(#segs,#pauseall,#keysbtn){visibility:hidden}
-/* rail and hidden: the window buttons (sidebar, record) sit over the stage; the head starts past them, at 150 px */
-.m-rail #xp .hd{padding-left:98px}
-.m-hidden #xp .hd{padding-left:150px}
+/* rail and hidden: the window buttons (sidebar, record) sit over the stage; the head starts past them, at 182 px */
+.m-rail #xp .hd{padding-left:126px}
+.m-hidden #xp .hd{padding-left:182px}
 .xping #top{z-index:5;pointer-events:none}
-.xping #top>:is(#sidebtn,#recbtn,#update){pointer-events:auto}
+.xping #top>:is(#sidebtn,#recbtn,#lookbtn,#update){pointer-events:auto}
 #xp.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
 #xp [hidden],#xp .in [hidden]{display:none}
 #xp:focus{outline:none}
@@ -715,6 +719,9 @@ html.resizing{user-select:none}
 .qr .ql:empty{display:none}
 .qr .ql .qh+.qd::before{content:" · ";color:var(--mut)}
 .qr .qh{color:var(--mute)}
+/* a hold that waits on you (hold.you): accent and the warn mark, same as its open detail; any other hold stays grey */
+.qr .qh.you{color:var(--accent)}
+.qr .qh .ic{width:12px;height:12px;margin-right:4px;vertical-align:-2px}
 .qr .ql .qd{color:var(--fg2)}
 .qr .qh .cap{color:var(--fg2)}
 .qr .qh .cap.run{color:var(--fg)}
@@ -771,7 +778,7 @@ html.resizing{user-select:none}
 #xp{container:xp/inline-size}
 #xp .xb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
 /* narrow: name over role, no step or pills (mockup Q narrow); the open row tells the rest */
-@container xp (max-width:759px){.qr{grid-template-columns:16px minmax(0,1fr) auto;grid-template-areas:"s t m";min-height:48px;padding-block:6px}#xp:not(.board) .qr :is(.ql,.qp){display:none}.qr .qtt{flex-direction:column;align-items:stretch;gap:0}.qr :is(.qt,.qs){flex:none;max-width:none}}
+@container xp (max-width:759px){.qr{grid-template-columns:16px minmax(0,1fr) auto;grid-template-areas:"s t m";min-height:48px;padding-block:6px}#xp:not(.board) .qr :is(.ql,.qp){display:none}#xp:not(.board) .qr:has(.qh.you){grid-template-areas:"s t m" ". l l"}#xp:not(.board) .qr:has(.qh.you) .ql{display:block;max-width:none;padding-top:2px;white-space:normal;overflow-wrap:anywhere}.qr .qtt{flex-direction:column;align-items:stretch;gap:0}.qr :is(.qt,.qs){flex:none;max-width:none}}
 /* the layout switch (PT-8, PT-17): List or Board, kept per feed; the shared segment, 2 wide */
 #xp .xpv{flex:none;width:164px}
 #xp .seg3.n2{grid-template-columns:repeat(2,1fr)}
@@ -849,7 +856,9 @@ html.resizing{user-select:none}
 #xp .qag button:hover{background:var(--qhov)}
 #xp .qag button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 #xp .qag b{font-size:20px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
-#xp .qag .w{color:var(--fg);overflow-wrap:anywhere}
+#xp .qag .w{color:var(--fg2);overflow-wrap:anywhere}
+#xp .qag .w.you{color:var(--accent)}
+#xp .qag .w .ic{width:12px;height:12px;margin-right:4px;vertical-align:-2px}
 #xp .qag .co{overflow-wrap:anywhere;color:var(--mut);font-size:12px}
 /* the open row's detail, in place under it (mockup .exp): the live frame, then the body; the row's hover tint joins them */
 #xp .xd{margin-inline:-10px;list-style:none}
@@ -882,7 +891,8 @@ html.resizing{user-select:none}
 .xd .prog .pc{flex:none;color:var(--mut);font-variant-numeric:tabular-nums}
 .xd .prog .pb i{display:block;height:100%;border-radius:2px;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s cubic-bezier(.23,1,.32,1)}
 .xd .prog .el{flex:none;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
-.xd .hw{display:flex;align-items:flex-start;gap:6px;margin:0;color:var(--accent);overflow-wrap:anywhere}
+.xd .hw{display:flex;align-items:flex-start;gap:6px;margin:0;color:var(--mute);overflow-wrap:anywhere}
+.xd .hw.you{color:var(--accent)}
 .xd .hw .ic{flex:none;width:14px;height:14px;margin-top:1px}
 .xd .hw .cd{font-variant-numeric:tabular-nums}
 /* the fields: two label/value pairs a line (mockup .kv); one pair a line when narrow */
@@ -917,7 +927,7 @@ html.resizing{user-select:none}
 #xp .none small{display:block;margin-top:6px;color:var(--mut);font-size:12.5px;font-weight:400}
 @media (max-width:759px){#xp .in{padding:4px 10px 20px}}
 /* narrow head (mockup Q-narrow): the feed name, then icon buttons; saved views wait for a wider sheet */
-@container xp (max-width:759px){#xp .path :is(.pf,.sep),#xp .views,#xp .rt #xpsave{display:none}#xp .path{flex:1 1 0;max-width:none}#xp .rt .btn{justify-content:center;width:32px;padding:0}#xp .rt .btn .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+@container xp (max-width:759px){#xp .path :is(.pf,.sep),#xp .views,#xp .rt #xpsave{display:none}#xp .path{flex:1 1 0;max-width:none}#xp .hd{gap:4px;padding-right:8px}#xp .rt{gap:4px}#xp .rt .btn{justify-content:center;width:28px;padding:0}#xp .rt .btn .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
 </style>
 </head>
@@ -927,6 +937,7 @@ html.resizing{user-select:none}
   <button type="button" class="nb" id="sidebtn" title="Sessions (⌘\)" aria-label="Collapse or expand the sidebar (⌘\)" aria-pressed="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
   <button type="button" class="nb" id="update" title="A newer hub is ready. Click to load it; runs keep going"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.55M13 2.5v2.5h-2.5"/></svg><span id="updl">Update</span></button>
   <button type="button" class="nb" id="recbtn" title="Record this window" aria-label="Recorder" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><circle class="rd" cx="8" cy="8" r="2.75"/></svg></button>
+  <button type="button" class="nb" id="lookbtn" title="Switch to light" aria-label="Switch to light"><svg class="ic sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"/></svg><svg class="ic moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 9.6A5.5 5.5 0 0 1 6.4 2.75a5.5 5.5 0 1 0 6.85 6.85z"/></svg></button>
   <div class="sp" id="drag"></div>
   <span id="segs">
   <button type="button" class="nb" id="unmax" title="Restore the layout (⌘⇧↩)" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg>Restore</button>
@@ -2164,9 +2175,11 @@ function renderRows(was = places()) {
   // the list as it should be: a label per non-empty group, then its rows unless folded
   const want = [];
   // by state (v3 mockup, Linear's sidebar): one Live runs row, then every run flat, needs-you first
-  if (groupBy === 'state') {
+  // no runs: no row (a "0" here reads as broken; the empty stage says it)
+  const runIds = groupBy === 'state' ? gl.flatMap((g) => g.ids) : [];
+  if (runIds.length) {
     // past 10 runs: the first 8, then "N more" (Topics stay in view); it opens in place
-    const ids = gl.flatMap((g) => g.ids), cut = ids.length > 10 && !fold.liveAll ? 8 : ids.length;
+    const ids = runIds, cut = ids.length > 10 && !fold.liveAll ? 8 : ids.length;
     want.push({ k: 'sec:live', sec: 'live', label: 'Live runs', n: ids.length, nn: 0 });
     for (const id of ids.slice(0, cut)) want.push({ k: id, id });
     if (ids.length > 10) want.push({ k: 'sec:more', sec: 'more', label: fold.liveAll ? 'Show less' : `${nf.format(ids.length - cut)} more`, n: ids.length, nn: 0 });
@@ -2363,7 +2376,8 @@ function itemHtml(it, run, step = false, logo = null, pills = '') {
   const st = run ? 'running' : typeof it.state === 'string' && !['queued', 'held'].includes(it.state) ? it.state : '';
   const since = sinceOf(run) || Date.parse(it.added) || 0;
   // a live run's step beats a stale hold
-  const cap = h && !run ? `<span class="qh">${esc(h.why || 'Held')}${cd}</span>` : st && !run ? `<span class="qh"><span class="cap${st === 'submitting' ? ' run' : ''}">${esc(word(st))}</span></span>` : '';
+  const you = !!h?.you;
+  const cap = h && !run ? `<span class="qh${you ? ' you' : ''}">${you ? WARN_IC : ''}${esc(h.why || 'Held')}${cd}</span>` : st && !run ? `<span class="qh"><span class="cap${st === 'submitting' ? ' run' : ''}">${esc(word(st))}</span></span>` : '';
   const sk = run || st === 'submitting' ? 'run' : ask ? 'ask' : h ? 'held' : st ? 'other' : 'todo';
   const dw = typeof it.detail === 'string' ? it.detail.trim() : '', d = dw.replace(/\s*\n\s*/g, ' · '), at = run ? flowAt(run) || 'Running' : '';
   const t = it.title || it.id || (ask ? 'Question' : 'Job'), sub = typeof it.sub === 'string' ? it.sub : '';
@@ -2404,7 +2418,7 @@ function detHtml(it, run, cols, f, n) {
     + (ask ? askHtml(it, ask, f.source, '<button type="button" class="xa qsk">Skip</button>', '<kbd>⌘↩</kbd>') : '')
     + (n != null && !run && !h && !ask ? `<p class="ln"><b>In line, place ${nf.format(n)}</b><span>Starts when a slot opens</span></p>` : '')
     + (kv.length ? `<dl>${kv.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd dir="auto">${v}</dd></div>`).join('')}</dl>` : '')
-    + (h && !run ? `<p class="hw" dir="auto">${WARN_IC}<span>${esc(h.why || 'Held')}${Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : ''}</span></p>` : '')
+    + (h && !run ? `<p class="hw${h.you ? ' you' : ''}" dir="auto">${h.you ? WARN_IC : ''}<span>${esc(h.why || 'Held')}${Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : ''}</span></p>` : '')
     + (d ? `<p class="dt" dir="auto">${esc(d)}</p>` : '')
     + (acts ? `<div class="acts">${acts}</div>` : '');
 }
@@ -2838,17 +2852,18 @@ function setXpv(v) {
 }
 /** Held on Board: one block per reason, most first; up to 3 companies, ×n for repeats */
 function heldAgg(rows) {
-  const by = new Map();
+  const by = new Map(), you = new Set();
   for (const r of rows) {
     const o = itemOf(r.raw), w = (typeof o.hold?.why === 'string' && o.hold.why.trim()) || 'Held';
     if (!by.has(w)) by.set(w, []);
     by.get(w).push(typeof o.title === 'string' ? o.title.trim() : '');
+    if (o.hold?.you) you.add(w);
   }
   return [...by].sort((a, b) => b[1].length - a[1].length).map(([w, ts]) => {
     const c = new Map();
     for (const t of ts) if (t) c.set(t, (c.get(t) ?? 0) + 1);
     const co = [...c].slice(0, 3).map(([t, n]) => (n > 1 ? `${t} ×${n}` : t)).join(', ');
-    return `<button type="button" data-why="${esc(w)}"><b>${nf.format(ts.length)}</b><span class="w" dir="auto">${esc(w)}</span>${co ? `<span class="co" dir="auto">${esc(co)}</span>` : ''}</button>`;
+    return `<button type="button" data-why="${esc(w)}"><b>${nf.format(ts.length)}</b><span class="w${you.has(w) ? ' you' : ''}" dir="auto">${you.has(w) ? WARN_IC : ''}${esc(w)}</span>${co ? `<span class="co" dir="auto">${esc(co)}</span>` : ''}</button>`;
   }).join('');
 }
 // --- v3 filters (WA-1578; Linear's views, filter bar, facet menu and Display, PT-17): one model per feed ---
@@ -4275,9 +4290,13 @@ function setTheme(k) { theme = k; store.set('hub.theme', k); applyLook(); }
 function applyLook() {
   const look = theme === 'system' ? (darkQ.matches ? 'dark' : 'light') : theme;
   if (root.dataset.theme === look) return;
-  const go = () => { root.dataset.theme = look; tellViewers(); };
+  const go = () => { root.dataset.theme = look; syncLookBtn(); tellViewers(); };
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go); else go();
 }
+const lookbtn = $('lookbtn');
+function syncLookBtn() { const t = root.dataset.theme === 'dark' ? 'Switch to light' : 'Switch to dark'; attr(lookbtn, 'title', t); attr(lookbtn, 'aria-label', t); }
+lookbtn.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+syncLookBtn();
 darkQ.addEventListener('change', () => { if (theme === 'system') applyLook(); });
 function setEmpty(on) { showEmpty = on; store.set('hub.empty', on ? '1' : '0'); const was = places(); renderQueues(); settle(was); }
 /** compact rows: lines fade (100 ms), then rows slide to their new places (FLIP 200 ms) */

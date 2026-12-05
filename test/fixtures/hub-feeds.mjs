@@ -89,7 +89,7 @@ function job(i, o = {}) {
     site === "Oracle"
       ? { why: "Waiting: no live apply flow for this site" }
       : i % 11 === 3
-        ? { why: "Waiting for answers: Minimum base pay expectation" }
+        ? { why: "Waiting for answers: Minimum base pay expectation", you: true }
         : null;
   return {
     id: `job:${i}`,
@@ -356,7 +356,7 @@ export function feeds(name = "typical", h = "running") {
             job(i, {
               title: `${CO[i % CO.length]} International Holdings Incorporated Worldwide`,
               sub: LONG,
-              ...(i % 3 === 1 ? { hold: { why: LONG_HOLD }, state: "held" } : {}),
+              ...(i % 3 === 1 ? { hold: { why: LONG_HOLD, you: true }, state: "held" } : {}),
               ...(i % 2
                 ? {
                     loc: [

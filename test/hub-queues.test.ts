@@ -162,6 +162,8 @@ describe("hub page: Queues tree (WA-1548)", () => {
   it("shows no section with no feed", async () => {
     const page = await open({});
     expect(await page.$("#list .q")).toBeNull();
+    // no runs: no Live runs row (a "0" there read as broken)
+    expect(await page.$("#list .lr")).toBeNull();
     await page.close();
   });
 
@@ -367,6 +369,12 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.click('#menu button[data-a="theme:light"]');
     await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
     expect(await page.evaluate(() => localStorage.getItem("hub.theme"))).toBe("light");
+    // the top bar's look button flips it back, and names the next look
+    expect(await page.getAttribute("#lookbtn", "aria-label")).toBe("Switch to dark");
+    await page.click("#lookbtn");
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+    expect(await page.evaluate(() => localStorage.getItem("hub.theme"))).toBe("dark");
+    expect(await page.getAttribute("#lookbtn", "aria-label")).toBe("Switch to light");
     await page.close();
   });
 
@@ -635,7 +643,11 @@ describe("hub page: explorer (WA-1548)", () => {
       [2, "Waiting for approval"],
       [3, "No flow"],
     ] as const)
-      list[i] = { ...list[i], state: "held", hold: { why, until: null } } as never;
+      list[i] = {
+        ...list[i],
+        state: "held",
+        hold: { why, until: null, ...(why === "No flow" ? {} : { you: true }) },
+      } as never;
     const page = await open({ careers: careers({ items: list }) }, [
       row("s1", { job: { name: "CareersApply", ref: "gh:0" } }),
     ]);
@@ -655,6 +667,10 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.$$("#xp .qsec[data-g=held] .qr")).toHaveLength(0);
     expect(await text(page, "#xp .qag b")).toEqual(["2", "1"]);
     expect(await text(page, "#xp .qag .w")).toEqual(["Waiting for approval", "No flow"]);
+    // the block that waits on William: accent and the warn mark, as in the list
+    expect(
+      await page.$$eval("#xp .qag .w", (els) => els.map((e) => e.classList.contains("you"))),
+    ).toEqual([true, false]);
     // a reason: List, filtered to Held and its words
     await page.click('#xp .qag button[data-why="No flow"]');
     await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("board"));
@@ -727,7 +743,7 @@ describe("hub page: explorer (WA-1548)", () => {
     list[1] = {
       ...list[1],
       state: "held",
-      hold: { why: "Waiting for approval", until: null },
+      hold: { why: "Waiting for approval", until: null, you: true },
     } as never;
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
@@ -736,6 +752,15 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await text(page, "#xp .qr .qh")).toEqual([
       expect.stringMatching(/^Ashby board wait, /),
       "Waiting for approval",
+    ]);
+    // only a hold that waits on William gets the accent and the warn mark
+    expect(
+      await page.$$eval("#xp .qr .qh", (els) =>
+        els.map((e) => [e.classList.contains("you"), !!e.querySelector("svg")]),
+      ),
+    ).toEqual([
+      [false, false],
+      [true, true],
     ]);
     const first = (await text(page, "#xp .qr .cd"))[0];
     await page.clock.runFor(61_000);
