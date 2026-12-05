@@ -532,6 +532,38 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
+  it("a company logo: on Board cards, the detail and a run's tile; List rows keep the status icon", async () => {
+    const LOGO = "data:image/png;base64,iVBORw0KGgo=";
+    const list = items(9).map((x, i) =>
+      i === 0 || i === 4 ? { ...x, icon: "co.example" } : i === 5 ? { ...x, icon: "bad" } : x,
+    );
+    const page = await open(
+      {
+        careers: careers({
+          items: list,
+          icons: { "co.example": LOGO, bad: "https://x.test/a.png" },
+        }),
+      },
+      [row("s1", { job: { name: "CareersApply", ref: "gh:0" } })],
+    );
+    // the run's tile: the company, not the tab's favicon
+    expect(await page.getAttribute('#list .row[data-k="s1"] img', "src")).toBe(LOGO);
+    await explore(page, "careers");
+    const lg = (k: string) => page.$(`#xp .qr[data-k="${k}"] .qlg img`);
+    const shown = (k: string) =>
+      page.$eval(`#xp .qr[data-k="${k}"] .qlg`, (e) => getComputedStyle(e).display !== "none");
+    // List: in the DOM, not shown; a URL that is not a data: image never renders
+    expect(await shown("gh:4")).toBe(false);
+    expect(await lg("gh:5")).toBeNull();
+    expect(await lg("gh:6")).toBeNull();
+    await page.click('#xp .qr[data-k="gh:4"]');
+    expect(await page.getAttribute("#xp .xd .fav", "src")).toBe(LOGO);
+    await page.click("#xp .xpv [data-v=board]");
+    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
+    expect(await shown("gh:4")).toBe(true);
+    await page.close();
+  });
+
   it("Board needs 2+ sections: one section has no switch and shows List", async () => {
     const page = await open({ careers: careers({ items: items(3) }) });
     await page.evaluate(() => localStorage.setItem("hub.xpv.careers", "board"));

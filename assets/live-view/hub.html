@@ -706,7 +706,13 @@ html.resizing{user-select:none}
 .xd .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin-left:-27px;color:var(--fg2)}
 .xd .meta>*{max-width:100%;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .xd .meta>::before{content:"";display:inline-block;width:3px;height:3px;margin:0 12px;border-radius:50%;background:var(--mut);vertical-align:middle}
-.xd .fav{display:inline-block;width:14px;height:14px;margin-right:6px;border-radius:3px;vertical-align:-2px}
+/* a hairline ring: a dark logo stays a tile on the dark sheet */
+.xd .fav{display:inline-block;width:14px;height:14px;margin-right:6px;border-radius:3px;vertical-align:-2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
+/* a card's marker column: its company logo (a list row keeps its status icon); a card with none keeps the column, so names share one edge */
+.qr .qlg{display:none}
+#xp.board .qr:has(>.qlg){grid-template-columns:14px minmax(0,1fr) auto;grid-template-areas:"g t m" ". l l";column-gap:10px}
+#xp.board .qr .qlg{grid-area:g;align-self:start;display:block;width:14px;height:14px;margin-top:2px}
+.qlg img{display:block;width:14px;height:14px;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
 .xd .frame{flex:1 0 320px;min-height:0;margin-top:20px;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
 .xd .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--band)}
 .xd .prog{display:flex;align-items:center;gap:12px;margin-top:14px}
@@ -1648,7 +1654,7 @@ function render() {
     const nm = p.el.querySelector('.nm');
     const co = companyOf(r), [, pw] = stateOf(r);
     txt(nm, co || r.site || 'session');
-    const pi = p.el.querySelector('.ph .pi'), pimg = pi.querySelector('img'), psrc = typeof r.state?.icon === 'string' ? r.state.icon : '';
+    const pi = p.el.querySelector('.ph .pi'), pimg = pi.querySelector('img'), psrc = tileIcon(r);
     txt(pi.querySelector('.lt'), letterOf(r.site));
     if (!psrc) { pi.classList.remove('has'); pimg.removeAttribute('src'); }
     else if (pimg.getAttribute('src') !== psrc) pimg.src = psrc;
@@ -1832,6 +1838,8 @@ function secEl(sec, label) {
 }
 /** the company of the job a run took (its queue item's title); '' with none */
 const companyOf = (r) => { const it = typeof r.job?.ref === 'string' ? byRef.get(r.job.ref) : null; return it && typeof it.title === 'string' ? it.title.trim() : ''; };
+/** a run's tile: its job's company logo, else the tab's favicon */
+const tileIcon = (r) => (typeof r.job?.ref === 'string' && refIcon.get(r.job.ref)) || (typeof r.state?.icon === 'string' ? r.state.icon : '');
 /** a row: the site's tile with its state dot, the company (the job it took) or the site, its age, one gray line for the step */
 function fillRow(el, r, onIds) {
   const [dot, word] = stateOf(r);
@@ -1840,7 +1848,7 @@ function fillRow(el, r, onIds) {
   el.classList.toggle('on', onIds.has(r.id) && hubOn);
   cls(el.querySelector('.ico .dot'), `dot ${dot}`);
   txt(el.querySelector('.lt'), letterOf(r.site));
-  const img = el.querySelector('img'), src = typeof r.state?.icon === 'string' ? r.state.icon : '';
+  const img = el.querySelector('img'), src = tileIcon(r);
   if (!src) { el.querySelector('.ico').classList.remove('has'); img.removeAttribute('src'); }
   else if (img.getAttribute('src') !== src) img.src = src;
   const it = typeof r.job?.ref === 'string' ? byRef.get(r.job.ref) : null, co = companyOf(r);
@@ -2042,6 +2050,8 @@ setInterval(() => {
 const feeds = new Map();
 /** queue item id → item, every feed: a run row names the job it took */
 const byRef = new Map();
+/** a job ref → its company logo (the feed's `icons` by `item.icon`): a careers run's tile shows the company, not the ATS */
+const refIcon = new Map();
 /** feed versions this page knows */
 const FEED_V = 1;
 /** topic folders a person shut (Finder's outline, kept; WA-1548) */
@@ -2055,8 +2065,8 @@ function takeFeeds(m, whole) {
     if (v && typeof v === 'object') { feeds.set(k, v); pickWrites(v); } else feeds.delete(k);
   }
   const vis = () => [...rows.keys()].filter(seen).join('\n'), before = vis();
-  byRef.clear(); refTopic.clear();
-  for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') { byRef.set(it.id, it); refTopic.set(it.id, feedTopic(f)); }
+  byRef.clear(); refTopic.clear(); refIcon.clear();
+  for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') { byRef.set(it.id, it); refTopic.set(it.id, feedTopic(f)); const u = iconOf(f.icons, it.icon); if (u) refIcon.set(it.id, u); }
   // rows too: a run's title and topic come from its item; panes move only when a run's topic turned it in or out
   if (vis() !== before) { fill(); render(); } else renderRows();
   fillXp();
@@ -2125,7 +2135,7 @@ const STATUS_IC = {
 };
 const OPEN_IC = '<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>';
 /** a job's row (two lines): status; name and role; its place, age or due; then its step, hold or state. `run`: the live run that holds it */
-function itemHtml(it, run, step = false) {
+function itemHtml(it, run, step = false, logo = null) {
   const ask = !!askOf(it), h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   const until = h && Date.parse(h.until);
   const cd = Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : '';
@@ -2139,6 +2149,7 @@ function itemHtml(it, run, step = false) {
   // a question: the question, then its postings under it
   const line = ask ? esc(sub) : `${cap}${at || (step || !cap) && d ? `<span class="qd"${at ? '' : ` title="${esc(dw)}"`}>${esc(at || d)}</span>` : ''}`;
   return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : h ? 'Held' : word(st || 'queued'))}">${STATUS_IC[sk]}</span>`
+    + (logo == null ? '' : `<span class="qlg">${logo ? `<img src="${esc(logo)}" alt="">` : ''}</span>`)
     + `<span class="qtt" dir="auto" title="${esc(sub && !ask ? `${t} · ${sub}` : t)}"><span class="qt">${esc(t)}</span>${sub && !ask ? `<span class="qs">${esc(sub)}</span>` : ''}</span>`
     + `<span class="qx">${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : dueHtml(it.due)}<span class="qn"></span></span>`
     + `<span class="ql" dir="auto">${line}</span>`;
@@ -2161,7 +2172,8 @@ function detHtml(it, run, sec, cols, f, back) {
     + (ask ? '' : ob) + (run ? '<button type="button" class="xa pri" data-a="show">Show run</button>' : '');
   const head = `<div class="dh"><button type="button" class="bk" data-a="back">${BACK_IC}${esc(back)}</button><span class="crumb">${sec ? esc(sec) : ''}${sec && !ask ? SEP_IC : ''}${ask ? '' : `<b dir="auto">${esc(t)}</b>`}</span><span class="acts">${acts}</span></div>`
     + `<h1 dir="auto">${esc(ask || !sub ? t : sub)}</h1>`;
-  const meta = [...(!ask && sub ? [esc(t)] : []), ...cols.map((c) => {
+  const logo = iconOf(f.icons, it.icon);
+  const meta = [...(!ask && sub ? [`${logo ? `<img class="fav" src="${esc(logo)}" alt="">` : ''}${esc(t)}`] : []), ...cols.map((c) => {
     const v = cellText(it[c.k]);
     if (!v) return '';
     if (c.kind === 'site') { const u = iconOf(f.icons, v); return `${u ? `<img class="fav" src="${esc(u)}" alt="">` : ''}${esc(v)}`; }
@@ -2219,13 +2231,15 @@ function keyed(ol, list) {
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
 function itemRows(items, refs, from = 1, cols = [], step = false, f = {}) {
   const seen = new Map();
+  // a marker column for logos only when some item has one
+  const logos = items.some((x) => iconOf(f.icons, itemOf(x).icon));
   return items.map((raw, i) => {
     const o = itemOf(raw);
     const id = String(o.id ?? o.title ?? ''), n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
     // the tier's ink on the place number: the first toned column
     const t = cols.map((c) => toneOf(c, cellText(o[c.k]))).find(Boolean) ?? '';
-    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step), raw };
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null), raw };
   });
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };

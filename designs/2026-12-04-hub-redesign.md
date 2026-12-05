@@ -33,7 +33,7 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 4. Board.
 5. Focus answers.
 6. Auto load (the wren host agent). Replay the rule on 12-01..12-04 data before it goes live. Readers of `loadLimit`: runtime host feed.ts, agent.ts, autobrowse hub-queues.test.ts and the fixture.
-7. Logos and details: favicons the session already loaded. Queued rows get logos from the ATS posting page through the careers feed `icons` (data URIs), so no third-party logo service.
+7. Logos: the company's own site icon (careers jobs/logos.mjs, cached), sent as data URIs in the feed's `icons`, keyed by `item.icon`. No third-party logo service.
 
 ## State table (sidebar and queue view)
 
@@ -66,6 +66,10 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 | List / Board switch | two buttons in the queue head (icon and word), the pick pressed; kept per feed (`hub.xpv.<feed>`) | a queue with 2+ filled sections opens | the other layout | crossfade (150 ms) |
 | Board, open | one column per section (Running, In line, Held; a grouped feed: Queue, then one per count). Head: name and count. Each column scrolls. No chips, no detail; the filter stays | Board pick, or Board kept for the feed | List, a card click, a reason click | crossfade (150 ms) |
 | Board, card | the row's lines on two or three lines (name, role, step or hold); no status icon (the column says it) | data | List with that row picked | crossfade (150 ms) |
+| Board, card logo | the company logo (14 px) in a marker column before the name; a card with none keeps the empty column, so every name starts on one edge. A feed with no logos has no column | the feed's `icons` has the item's `icon` | data | none |
+| List row logo | none: the status icon stays the only marker (one marker column per list) | — | — | — |
+| Detail, logo | the logo before the company in the meta line; none: the name alone | a pick | another pick | the detail crossfade |
+| Run tile logo | a careers run's tile in Sessions and the pane head shows its job's company logo, else the tab favicon, else the letter | the feed lists the run's `job.ref` with a logo | the run ends | none |
 | Board, Held by reason | one block per hold reason: the count, the reason, up to 3 companies (×n for repeats) | held items | List, filtered to the reason, Held chip on | crossfade (150 ms) |
 | Board, filter | cards and reason blocks that match; a column with no match hides; no match at all: the "No match" line | typing | the filter clears | instant (typing, MO-4) |
 | Board, one section | no switch; List shows | the feed has one filled section | 2+ sections | the switch fades in |
@@ -111,6 +115,9 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - 12-04, slice 5 review: on the done line, Back (K) steps into the answers; Next (J) past the last returns to the done line.
 - 12-04, slice 5 review: no posting count in Up next. The answers feed puts the count only in `sub` text, and the hub does not parse text.
 - 12-04, slice 6: the Load chip is a button. A click fixes the limit at its number, or goes back to auto (controls `load`, wren 8bb4b4ad5). Low shows the agent's `loadWhy` as the caption. The warning colour stays amber until v3.
+- 12-04, slice 7: logos come from the company's own site icon (careers jobs/logos.mjs: domain guess, then icon links, shrunk to 32 px, cached in ~/.local/state/careers/logos.json). Options: A, the company's own icon (picked: free, no third party, right brand); B, a hosted logo API (rejected: a third-party service and a rate limit); C, og:image (rejected: wide wordmarks and banners, not icons); D, the session favicons only (rejected: they show the ATS, not the company).
+- 12-04, slice 7: List rows keep the status icon, not the logo ("keep the live circles"; one marker column per list). Board cards, the detail meta and run tiles show the logo.
+- 12-04, slice 7: the hub shows only `data:image/` URIs, so a feed cannot make the hub fetch a URL.
 
 ## v3 mockup asks (owner, 12-04; add after v2 slices 4-7, before the v3 build)
 

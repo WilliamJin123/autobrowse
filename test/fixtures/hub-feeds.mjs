@@ -40,12 +40,42 @@ const PAY = [
 ];
 const SITES = ["Workday", "Greenhouse", "Lever", "iCIMS", "Ashby", "Oracle"];
 const TINT = ["#2f6fde", "#1f9d55", "#7a3fd0", "#c2410c", "#0e7490", "#b91c1c"];
-const ICONS = Object.fromEntries(
-  SITES.map((s, i) => [
-    s,
-    `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="${TINT[i]}"/></svg>`).toString("base64")}`,
-  ]),
-);
+const svg = (body) =>
+  `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${body}</svg>`).toString("base64")}`;
+// a company's logo by its domain (careers jobs/logos.mjs: item.icon = domain); Proseware and Margie Freight have none
+const DOMAIN = CO.map((c) => `${c.split(" ")[0].toLowerCase()}.example`);
+const NO_LOGO = new Set([5, 9]);
+const LOGO = [
+  "#111",
+  "#e11d48",
+  "#0f766e",
+  "#1d4ed8",
+  "#16a34a",
+  "",
+  "#ea580c",
+  "#7c3aed",
+  "#0369a1",
+  "",
+];
+const ICONS = {
+  ...Object.fromEntries(
+    SITES.map((s, i) => [s, svg(`<rect width="16" height="16" rx="4" fill="${TINT[i]}"/>`)]),
+  ),
+  ...Object.fromEntries(
+    DOMAIN.flatMap((d, i) =>
+      NO_LOGO.has(i)
+        ? []
+        : [
+            [
+              d,
+              svg(
+                `<rect width="16" height="16" rx="3" fill="${LOGO[i]}"/><circle cx="8" cy="8" r="${3 + (i % 3)}" fill="#fff"/>`,
+              ),
+            ],
+          ],
+    ),
+  ),
+};
 const LONG =
   "Senior Staff Principal Distinguished Software Engineering Internship Program, Infrastructure Reliability and Developer Productivity (Hybrid, 4 days in office), Summer 2027";
 // a 150-character hold (ST-27: holds wrap, never cut)
@@ -71,6 +101,7 @@ function job(i, o = {}) {
     loc: PLACES[i % PLACES.length],
     ...(PAY[i % PAY.length] ? { pay: PAY[i % PAY.length] } : {}),
     site,
+    ...(NO_LOGO.has(i % CO.length) ? {} : { icon: DOMAIN[i % CO.length] }),
     url: `https://example.com/jobs/${i}`,
     ...o,
   };
