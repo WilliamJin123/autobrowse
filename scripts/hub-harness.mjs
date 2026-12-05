@@ -30,7 +30,12 @@ const TYPES = {
 // runs before the page's own theme script: the look and fresh prefs per URL
 const STUB = `<script>
 { const q = new URLSearchParams(location.search);
-  try { localStorage.clear(); localStorage.setItem('hub.theme', q.get('theme') || 'dark'); localStorage.setItem('hub.empty', q.get('empty') || '0'); } catch {}
+  try { localStorage.clear(); localStorage.setItem('hub.theme', q.get('theme') || 'dark'); localStorage.setItem('hub.empty', q.get('empty') || '0');
+    // hist=1: an hour of dock samples, [time, value, limit or cap]
+    if (q.get('hist')) { const t0 = Date.now() - 3600_000, n = 60, at = (i) => t0 + i * 60_000;
+      localStorage.setItem('hub.loadHist', JSON.stringify(Array.from({ length: n }, (_, i) => [at(i), Math.round(10 + 3 * Math.sin(i / 5) + (i % 7) / 3), 30])));
+      localStorage.setItem('hub.memHist', JSON.stringify(Array.from({ length: n }, (_, i) => [at(i), Math.round(3300 + 300 * Math.sin(i / 9) + (i % 5) * 20), 4608]))); }
+  } catch {}
   window.__sent = [];
   window.webkit = { messageHandlers: { ipc: { postMessage: (m) => window.__sent.push(JSON.parse(m)) } } };
   addEventListener('load', async () => {
@@ -45,7 +50,10 @@ const STUB = `<script>
       { id: 'run:3', kind: 'explore', site: 'portal.example.net', url: live(3), pausable: true, since: at, state: { agent: true, held: true } },
       { id: 'run:4', kind: 'workflow', site: 'apply.example.com', url: null, lazy: true, pausable: true, since: at, state: {} },
       { id: 'run:5', kind: 'run', site: 'mail.example.com', url: null, lazy: true, pausable: true, since: at, state: {} },
-    ] : [];
+    ] : q.get('rows') === 'many' ? Array.from({ length: 30 }, (_, i) => (
+      // 30 runs: the flat Live runs list past the sidebar's height
+      { id: 'run:' + (i + 1), kind: i % 3 ? 'flow' : 'explore', site: 'site' + (i + 1) + '.example.com', url: i < 9 ? live(i + 1) : null, lazy: i >= 9, pausable: true, since: at - i * 60_000, job: { ref: 'job:' + (i + 1) }, state: i < 9 ? { agent: true, ...(i === 4 ? { held: true } : {}) } : {} }
+    )) : [];
     window.__row = (id, patch) => { const r = rows.find((x) => x.id === id); window.hub.recv({ t: 'row', row: { ...r, ...patch } }); };
     window.hub.recv({ t: 'all', visible: true, prefs: {}, rows, feeds, rec: recs[q.get('rec') || 'off'] });
     // host writes: the load walks over the limit and back; one write per 40 ms

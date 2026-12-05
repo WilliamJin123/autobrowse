@@ -191,3 +191,14 @@ Motion:
 - WebKit has no `moveBefore`. The fallback is `insertBefore`, which reloads a moved iframe. So in keyed() the rows before the open row move, never the row itself; the frame loads once over feed writes in Chromium and WebKit.
 - The run pie does not sweep: its row's innerHTML is rebuilt on each write. A named MO-3 exception until rows patch in place.
 - Not built here: the count tabs and the filter field fold into the queue head in slice 4 (Filters and Display).
+
+### v3 mockup match log (12-05, WA-1578)
+
+- The owner kept the v3 build and asked for a 99 % match to the mockup, apart from what is clearly mockup-only.
+- The filters come from Linear: named views (All, Tier A, Due this week), a facet menu (⌘K), a chip bar ("Match all filters"), and Display (group, order, properties). The Board needs 2 or more sections.
+- The State facet lists only sections that have rows. Text search also matches the section label.
+- The run detail's primary button is "Open live view", as in the mockup. A held job with no run gets no preview box, because no live view exists.
+- Live runs shows at 0. An empty list feed shows a 0 count. The rail hides the Live runs dot at 0.
+- The mail feed sends `icon: "tray"` (careers `jobs/queue-feed.mjs`), so its sidebar place stays fixed when it empties.
+- The host feed sends `loadBand: [low, high]` while the load limit is auto, and null when it is fixed (wren `host/feed.ts`, `agent.ts`). The full view draws it as the Auto band.
+- Deviations: "Mail" is labelled "High-prio" (the feed's label). No Run next, Hold, Retry or Skip (open call above). No text box when a question has options. No "Saved to the answer bank" hint. The filter bar appears with no animation. The Board's held counts stay large (no mockup frame). The rail is 52 px. No traffic lights (the native window draws them).

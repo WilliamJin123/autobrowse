@@ -103,6 +103,8 @@ function job(i, o = {}) {
     site,
     ...(NO_LOGO.has(i % CO.length) ? {} : { icon: DOMAIN[i % CO.length] }),
     url: `https://example.com/jobs/${i}`,
+    // when it joined the queue (optional: some rows have none)
+    ...(i % 9 === 5 ? {} : { added: iso(20 + ((i * 397) % 4300)) }),
     ...o,
   };
 }
@@ -206,6 +208,7 @@ const mail = (n) => ({
   source: "careers-mail",
   topic: "careers",
   label: "Careers high-prio",
+  icon: "tray",
   updatedAt: iso(),
   everySec: 1800,
   status: {
@@ -253,6 +256,7 @@ export const HOSTS = {
     load: 12,
     loadLimit: 30,
     loadAuto: true,
+    loadBand: [25, 30],
   },
   idle: {
     state: "running",
@@ -264,6 +268,7 @@ export const HOSTS = {
     load: 4,
     loadLimit: 30,
     loadAuto: true,
+    loadBand: [25, 30],
   },
   busy: {
     state: "held",
@@ -275,6 +280,7 @@ export const HOSTS = {
     load: 27,
     loadLimit: 25,
     loadAuto: true,
+    loadBand: [25, 30],
     loadWhy: "Load passed 30 twice. Limit 25 until it stays under 30 for 30 min.",
   },
   paused: {
@@ -287,6 +293,7 @@ export const HOSTS = {
     load: 6,
     loadLimit: 30,
     loadAuto: true,
+    loadBand: [25, 30],
   },
   stopped: {
     state: "held",

@@ -124,6 +124,33 @@ async function pick(page: Page, k: string) {
   await page.click("#xpc");
   await page.click(`#xpmenu button[data-f="${k}"]`);
 }
+/** ⌘K, the words, ↩: a Text filter */
+async function filterText(page: Page, q: string) {
+  await page.keyboard.press("Meta+k");
+  await page.clock.runFor(50);
+  await page.fill("#xpfm .fmi", q);
+  await page.keyboard.press("Enter");
+}
+/** ⌘K, a facet, its values, Esc */
+async function facet(page: Page, k: string, ...vs: string[]) {
+  await page.keyboard.press("Meta+k");
+  await page.clock.runFor(50);
+  await page.click(`#xpfm .fml .mi[data-k="${k}"]`);
+  for (const v of vs) await page.click(`#xpfm .fmv .mi[data-v="${v}"]`);
+  await page.keyboard.press("Escape");
+}
+/** the facets ⌘K offers; Esc shuts the menu */
+async function facetKeys(page: Page) {
+  await page.keyboard.press("Meta+k");
+  await page.clock.runFor(50);
+  const ks = await page.$$eval("#xpfm .fml .mi[data-k]", (els) =>
+    els.map((e) => (e as HTMLElement).dataset.k),
+  );
+  await page.keyboard.press("Escape");
+  return ks;
+}
+const allView = (page: Page) => page.click('#xp .views [data-view=""]');
+const chips = (page: Page) => text(page, "#xp .fbar .fc .ff");
 const keysIn = (page: Page, sel: string) =>
   page.$$eval(sel, (els) =>
     els
@@ -169,7 +196,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await page.$("#list .q")).toBeNull();
     await send(page, { t: "feeds", feeds: { host: null } });
     expect(await page.$eval("#macw", (e) => (e as HTMLElement).inert)).toBe(true);
-    // a status feed with a topic is a row in its folder: its state word, amber
+    // a status feed with a topic is a row in its folder: its state word, gray (purple marks only a feed of questions)
     await send(page, {
       t: "feeds",
       feeds: { host: host({ topic: "careers" }), careers: careers(), mail: mail() },
@@ -177,17 +204,17 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await folders(page)).toEqual(["careers", ""]);
     expect(await feedKeys(page)).toEqual(["mail", "host", "careers"]);
     expect(await text(page, `${feedRow("host")} .cap`)).toEqual(["Paused"]);
-    expect(await page.getAttribute(`${feedRow("host")} .cap`, "class")).toBe("cap held");
-    // a feed that needs you: its size, amber
+    expect(await page.getAttribute(`${feedRow("host")} .cap`, "class")).toBe("cap");
+    // a feed that needs you, not by questions: its size, gray
     expect(await text(page, `${feedRow("mail")} .cap`)).toEqual(["3"]);
-    expect(await page.getAttribute(`${feedRow("mail")} .cap`, "class")).toBe("cap held");
+    expect(await page.getAttribute(`${feedRow("mail")} .cap`, "class")).toBe("cap");
     expect(await page.getAttribute(`${feedRow("mail")} .qfi`, "data-i")).toBe("tray");
     expect(await page.getAttribute(`${feedRow("careers")} .qfi`, "data-i")).toBe("list");
     expect(await page.getAttribute(`${feedRow("host")} .qfi`, "data-i")).toBe("pulse");
     await page.close();
   });
 
-  it("This Mac: Run, Pause, Stop and the memory cap live on the card; the sidebar menu has none", async () => {
+  it("This Mac: Run, Pause, Stop on the dock; its name opens the full view, where the tags set the cap; the sidebar menu has none", async () => {
     const page = await open({
       host: host({ pause: "soft", memMb: 2048, usedMb: 1200, load: 23, loadLimit: 20 }),
     });
@@ -195,29 +222,41 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await page.$$('#menu [data-a^="q:"], #menu .hpn')).toHaveLength(0);
     expect(await text(page, "#menu .mh")).toContain("Appearance");
     await page.evaluate(() => document.getElementById("menu")?.hidePopover());
-    const checked = () =>
-      page.$$eval('#mac .seg3 [aria-checked="true"]', (els) =>
+    const checked = (sel: string) =>
+      page.$$eval(`${sel} .seg3 [aria-checked="true"]`, (els) =>
         els.map((e) => (e as HTMLElement).dataset.a),
       );
-    expect(await checked()).toEqual(["q:soft"]);
+    expect(await checked("#mac")).toEqual(["q:soft"]);
     expect(await text(page, "#mac .st")).toEqual(["Paused"]);
     expect(await page.getAttribute("#mac .st", "class")).toBe("st pause");
     expect(await text(page, "#mac .ld .v")).toEqual(["23 / 20"]);
     expect(await page.$eval("#mac .ld", (e) => e.classList.contains("over"))).toBe(true);
     // paused: the word and the thumb say it; no caption
     expect(await text(page, "#mac .ld .cp")).toEqual([""]);
-    expect(await page.inputValue("#mac .mc input")).toBe("2048");
-    expect(await text(page, "#mac .mc output")).toEqual(["1.2 GB of 2 GB"]);
+    expect(await text(page, "#mac .mc .v")).toEqual(["1.2 / 2 GB"]);
     // a pick moves the thumb at once; the word says it until the feed echoes it
     await page.click('#mac button[data-a="q:hard"]');
-    expect(await checked()).toEqual(["q:hard"]);
+    expect(await checked("#mac")).toEqual(["q:hard"]);
     await page.clock.runFor(400);
     expect(await text(page, "#mac .st")).toEqual(["Stopping"]);
     expect(await page.getAttribute("#mac .st", "class")).toBe("st stop");
-    // the label names the 0.5 GB step while dragging; the release sends it; past 12 GB = no cap
+    // the name opens This Mac in the stage: the same word and pick, wide
+    await page.click("#mac .mo");
+    await page.clock.runFor(400);
+    expect(
+      await page.$eval("#xp", (e) => ["on", "mac"].every((c) => e.classList.contains(c))),
+    ).toBe(true);
+    expect(await page.getAttribute("#mac .mo", "aria-expanded")).toBe("true");
+    expect(await text(page, "#xp .mx h2 .st")).toEqual(["Stopping"]);
+    expect(await text(page, "#xp .mx .why")).toEqual([
+      "Runs end. Their jobs go back to the queue.",
+    ]);
+    expect(await checked("#xp .mx")).toEqual(["q:hard"]);
+    expect(await text(page, "#xp .mcx .v")).toEqual(["1.2 GB used · cap 2 GB"]);
+    // the cap's tag: a drag names the 0.5 GB step, the release sends it; the scale holds under a drag, then refits (8 GB, 16 past 6.5)
     const slide = async (v: string) => {
       await page.$eval(
-        "#mac .mc input",
+        "#xp .mcx .drg",
         (el, v) => {
           const i = el as HTMLInputElement;
           i.value = v;
@@ -228,23 +267,77 @@ describe("hub page: Queues tree (WA-1548)", () => {
       );
       await page.clock.runFor(300);
     };
+    expect(await page.$eval("#xp .mcx .drg", (e) => (e as HTMLInputElement).max)).toBe("8192");
     await slide("4608");
-    expect(await text(page, "#mac .mc output")).toEqual(["1.2 GB of 4.5 GB"]);
-    await slide("12800");
-    expect(await text(page, "#mac .mc output")).toEqual(["1.2 GB, no cap"]);
-    await page.click('#mac button[data-a="q:run"]');
-    expect(await checked()).toEqual(["q:run"]);
+    expect(await text(page, "#xp .mcx .v")).toEqual(["1.2 GB used · cap 4.5 GB"]);
+    expect(await text(page, "#xp .mcx .tag")).toEqual(["4.5 GB"]);
+    await slide("8192");
+    expect(await page.$eval("#xp .mcx .drg", (e) => (e as HTMLInputElement).max)).toBe("16384");
+    // past 12 GB: no cap
+    await slide("16384");
+    expect(await text(page, "#xp .mcx .v")).toEqual(["1.2 GB used · no cap"]);
+    expect(await text(page, "#xp .mcx .tag")).toEqual(["No cap"]);
+    await page.click('#xp .mx button[data-a="q:run"]');
+    expect(await checked("#xp .mx")).toEqual(["q:run"]);
+    expect(await checked("#mac")).toEqual(["q:run"]);
     expect(await text(page, "#mac .ld .cp")).toEqual(["Load 23 is over 20. New runs wait."]);
     const ctl = (await sent(page)).filter((m) => m.t === "host-ctl");
     expect(ctl).toEqual([
       { t: "host-ctl", pause: "hard", memMb: 2048, load: null },
       { t: "host-ctl", pause: "hard", memMb: 4608, load: null },
+      { t: "host-ctl", pause: "hard", memMb: 8192, load: null },
       { t: "host-ctl", pause: "hard", memMb: null, load: null },
       { t: "host-ctl", pause: null, memMb: null, load: null },
     ]);
-    // no loadAuto (an agent with no auto load): the chip reads Fixed and does nothing
+    // no loadAuto (an agent with no auto load): the chip reads Fixed and does nothing; the limit takes no drag
     expect(await text(page, "#mac .ld .chip")).toEqual(["Fixed"]);
     expect(await page.$eval("#mac .ld .chip", (e) => (e as HTMLButtonElement).disabled)).toBe(true);
+    expect(await page.$eval("#xp .ldx .drg", (e) => (e as HTMLInputElement).disabled)).toBe(true);
+    // Esc: back to the stage, the focus on the name
+    await page.keyboard.press("Escape");
+    expect(await page.$eval("#xp", (e) => e.classList.contains("mac"))).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.className)).toBe("mo");
+    await page.close();
+  });
+
+  it("This Mac full view: a drag on the limit's tag fixes it there; Auto draws its band; the dock's name closes it", async () => {
+    const page = await open({
+      host: host({
+        status: { state: "running", why: null },
+        load: 22,
+        loadLimit: 30,
+        loadAuto: true,
+        loadBand: [25, 30],
+      }),
+    });
+    await page.click("#mac .mo");
+    expect(await text(page, "#xp .ldx .chip")).toEqual(["Auto"]);
+    expect(await page.$eval("#xp .ldx .band", (e) => e.classList.contains("off"))).toBe(false);
+    expect(await text(page, "#xp .ldx .kb")).toEqual(["Auto band 25 to 30"]);
+    expect(await text(page, "#xp .ldx .cap2")).toEqual(["Auto: the limit floats 25 to 30."]);
+    // the tag follows a drag at once; the scale holds; the release sends the number
+    await page.$eval("#xp .ldx .drg", (el) => {
+      const i = el as HTMLInputElement;
+      i.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      i.value = "18";
+      i.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(await text(page, "#xp .ldx .tag")).toEqual(["18"]);
+    expect(await text(page, "#xp .ldx .v")).toEqual(["22 / 18"]);
+    expect((await sent(page)).filter((m) => m.t === "host-ctl")).toEqual([]);
+    await page.$eval("#xp .ldx .drg", (el) =>
+      el.dispatchEvent(new Event("change", { bubbles: true })),
+    );
+    expect((await sent(page)).filter((m) => m.t === "host-ctl")).toEqual([
+      { t: "host-ctl", pause: null, memMb: null, load: 18 },
+    ]);
+    // fixed: no band, the caption says it
+    expect(await text(page, "#xp .ldx .chip")).toEqual(["Fixed"]);
+    expect(await page.$eval("#xp .ldx .band", (e) => e.classList.contains("off"))).toBe(true);
+    expect(await text(page, "#xp .ldx .cap2")).toEqual(["Fixed at 18. New runs wait above it."]);
+    expect(await text(page, "#xp .ldx .tag")).toEqual(["18"]);
+    await page.click("#mac .mo");
+    expect(await page.$eval("#xp", (e) => e.classList.contains("on"))).toBe(false);
     await page.close();
   });
 
@@ -343,7 +436,9 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.keyboard.press("Meta+k");
     await page.clock.runFor(100);
     expect(await page.$eval("#xp", (e) => e.classList.contains("on"))).toBe(true);
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("qfilter");
+    // ⌘K: the facet menu, its search focused
+    expect(await page.$eval("#xpfm", (e) => e.matches(":popover-open"))).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.className)).toBe("fmi");
     await page.close();
   });
 
@@ -499,16 +594,23 @@ describe("hub page: explorer (WA-1548)", () => {
     ).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
     expect(await keysIn(page, "#xp .qsec[data-g=held] .qr")).toEqual(["gh:1"]);
     expect(await page.$$("#xp .qsec[data-g=held] .qr[data-n]")).toHaveLength(0);
-    // chips: All, then each section with rows
-    expect(await text(page, "#xp .qchips .qch")).toEqual([
-      "All 9",
-      "Running 1",
-      "Held 1",
-      "In line 7",
-    ]);
-    await page.click("#xp .qch[data-g=held]");
+    // the All view counts every job; the State facet lists each section with rows
+    expect(await text(page, '#xp .views [data-view=""]')).toEqual(["All 9"]);
+    await page.keyboard.press("Meta+k");
+    await page.clock.runFor(50);
+    await page.click('#xpfm .fml .mi[data-k="state"]');
+    expect(await text(page, "#xpfm .fmv .mi")).toEqual(["Running1", "Held1", "In line7"]);
+    await page.click('#xpfm .fmv .mi[data-v="held"]');
+    await page.keyboard.press("Escape");
+    expect(await chips(page)).toEqual(["State"]);
     expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Held"]);
-    await page.click("#xp .qch[data-g=held]");
+    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Unsaved view 1"]);
+    await page.click("#xp .fbar .fx");
+    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual([
+      "Running",
+      "Held",
+      "In line",
+    ]);
     expect(await page.$$("#xp .qsec[data-g=run] .qr[data-n]")).toHaveLength(0);
     // totals: number, then word; zero drops
     // the run ends: its job is first in line again
@@ -553,17 +655,17 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.$$("#xp .qsec[data-g=held] .qr")).toHaveLength(0);
     expect(await text(page, "#xp .qag b")).toEqual(["2", "1"]);
     expect(await text(page, "#xp .qag .w")).toEqual(["Waiting for approval", "No flow"]);
-    // a reason: List, filtered to it, Held on
+    // a reason: List, filtered to Held and its words
     await page.click('#xp .qag button[data-why="No flow"]');
     await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("board"));
-    expect(await page.inputValue("#qfilter")).toBe("No flow");
-    expect(await page.getAttribute("#xp .qch[aria-pressed=true]", "data-g")).toBe("held");
+    expect(await chips(page)).toEqual(["State", "Text"]);
+    expect(await text(page, "#xp .fbar .fv")).toEqual(["Held", "“No flow”"]);
     expect(await keysIn(page, "#xp .qsec:not([hidden]) .qr")).toEqual(["gh:3"]);
     expect(await page.evaluate(() => localStorage.getItem("hub.xpv.careers"))).toBe("list");
     // a card: List with it open
+    await allView(page);
     await page.click("#xp .xpv [data-v=board]");
     await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
-    await page.fill("#qfilter", "");
     await page.click('#xp .qsec[data-g=line] .qr[data-k="gh:5"]');
     await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("board"));
     expect(await page.getAttribute("#xp .qr[aria-expanded=true]", "data-k")).toBe("gh:5");
@@ -629,7 +731,7 @@ describe("hub page: explorer (WA-1548)", () => {
     } as never;
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
-    expect((await text(page, "#xp .hd .sub"))[0]).toMatch(/^724 jobs, updated /);
+    expect(await page.getAttribute("#xp .path", "title")).toMatch(/^724 jobs, updated /);
     expect(await page.$$("#xp .qr")).toHaveLength(724);
     expect(await text(page, "#xp .qr .qh")).toEqual([
       expect.stringMatching(/^Ashby board wait, /),
@@ -638,8 +740,8 @@ describe("hub page: explorer (WA-1548)", () => {
     const first = (await text(page, "#xp .qr .cd"))[0];
     await page.clock.runFor(61_000);
     expect((await text(page, "#xp .qr .cd"))[0]).not.toBe(first);
-    // the filter: title, role, reason; places kept
-    await page.fill("#qfilter", "Co 72");
+    // the Text filter: title, role, reason; places kept
+    await filterText(page, "Co 72");
     expect(await keysIn(page, "#xp .qr")).toEqual([
       "gh:72",
       "gh:720",
@@ -650,18 +752,21 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(
       await page.$$eval("#xp .qr", (els) => els.map((e) => (e as HTMLElement).dataset.n)),
     ).toEqual(["71", "719", "720", "721", "722"]);
-    expect(await text(page, "#xp .qsec:not([hidden]) .qshn")).toEqual(["5 of 722"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qshn")).toEqual(["5"]);
+    expect(await text(page, "#xp .fbar .fv")).toEqual(["“Co 72”"]);
     // a 60 s rewrite keeps the filter and the scroll
     await send(page, {
       t: "feeds",
       feeds: { careers: careers({ items: list, updatedAt: iso(T0 + 60_000) }) },
     });
-    expect(await page.inputValue("#qfilter")).toBe("Co 72");
+    expect(await text(page, "#xp .fbar .fv")).toEqual(["“Co 72”"]);
     expect(await keysIn(page, "#xp .qr")).toHaveLength(5);
-    await page.fill("#qfilter", "approval");
+    // a new text takes the old one's place
+    await filterText(page, "approval");
+    expect(await chips(page)).toEqual(["Text"]);
     expect(await keysIn(page, "#xp .qr")).toEqual(["gh:1"]);
-    await page.fill("#qfilter", "zzz");
-    expect(await text(page, "#xp .none")).toEqual(["No job matches “zzz”"]);
+    await filterText(page, "zzz");
+    expect(await text(page, "#xp .none")).toEqual(["No job matches these filters"]);
     // Esc: shut, focus back on the feed's row
     await page.keyboard.press("Escape");
     expect(await xpOn(page)).toBe(false);
@@ -745,25 +850,27 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.$eval(frame, (f) => (f as never as { tag: number }).tag)).toBe(7);
     expect(await page.evaluate(() => (window as never as { loads: number }).loads)).toBe(0);
     // filtered out: closed, the frame dropped
-    await page.fill("#qfilter", "zzz");
+    await filterText(page, "zzz");
     await expect.poll(() => page.$eval("#xp .xd", (e) => (e as HTMLElement).hidden)).toBe(true);
     expect(await page.getAttribute(frame, "src")).toBe("about:blank");
-    await page.fill("#qfilter", "");
+    await page.click("#xp .fbar .fx");
     expect(await page.getAttribute("#xp .qr[data-k='gh:1']", "aria-expanded")).toBe("false");
     await page.close();
   });
 
-  it("an empty queue says so; no filter", async () => {
+  it("an empty queue says so under a list mark; the views read 0", async () => {
     const page = await open({ careers: careers({ items: [], status: {} }) });
     await page.keyboard.press("Meta+Shift+Period");
-    expect(await text(page, `${feedRow("careers")} .cap`)).toEqual([""]);
+    expect(await text(page, `${feedRow("careers")} .cap`)).toEqual(["0"]);
     await explore(page, "careers");
     expect(await text(page, "#xp .none")).toEqual(["No jobs yet"]);
-    expect(await page.$eval("#qfilter", (e) => (e as HTMLElement).hidden)).toBe(true);
+    // the views and Filter stay, at 0 (mockup Q-empty)
+    expect(await text(page, '#xp .views [data-view=""]')).toEqual(["All 0"]);
+    expect(await page.$$("#xp .none svg")).toHaveLength(1);
     await page.close();
   });
 
-  it("an ask item: chips, Answer off until a pick, the reply sent, kept over feed writes; a failed send says so", async () => {
+  it("an ask item: options, Answer off until a pick, Skip to the next, the reply sent, kept over feed writes; a failed send says so", async () => {
     const ask = (over: Record<string, unknown> = {}) => ({
       v: 1,
       source: "answers",
@@ -794,7 +901,8 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.click(`${r1} .qt`);
     expect(await text(page, `${d} .qao`)).toEqual(["2027", "2028"]);
     expect(await text(page, `${d} dt`)).toEqual([]);
-    expect(await text(page, `${d} .qob`)).toEqual(["Open first posting"]);
+    expect(await text(page, `${d} .qsk`)).toEqual(["Skip"]);
+    expect(await text(page, `${d} .qan`)).toEqual(["Answer⌘↩"]);
     expect(await page.$eval(`${d} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(true);
     await page.click(`${d} .qao[data-v='2028']`);
     expect(await page.getAttribute(`${d} .qao[data-v='2028']`, "aria-checked")).toBe("true");
@@ -814,11 +922,12 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.clock.runFor(100);
     expect(await text(page, `${d} .qaw`)).toEqual(["Not sent. Try again."]);
     expect(await page.$eval(`${d} .qan`, (e) => (e as HTMLButtonElement).disabled)).toBe(false);
-    // no options: a text box
+    // Skip opens the next question; no options: a text box, ⌘↩ answers
     const r2 = "#xp .qr[data-k='q/2']";
-    await page.click(`${r2} .qt`);
+    await page.click(`${d} .qsk`);
+    expect(await page.getAttribute(r2, "aria-expanded")).toBe("true");
     await page.fill(`${d} .qat`, "From May 2027");
-    await page.click(`${d} .qan`);
+    await page.keyboard.press("Meta+Enter");
     expect((await sent(page)).filter((m) => m.t === "feed-reply").at(-1)).toEqual({
       t: "feed-reply",
       source: "answers",
@@ -911,7 +1020,7 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("all held: one Held section, no numbers, no chips", async () => {
+  it("all held: one Held section, no numbers, no State facet", async () => {
     const list = items(2).map((x) => ({
       ...x,
       state: "held",
@@ -921,21 +1030,19 @@ describe("hub page: explorer (WA-1548)", () => {
     await explore(page, "careers");
     expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Held"]);
     expect(await page.$$("#xp .qr[data-n]")).toHaveLength(0);
-    expect(await page.$eval("#xp .qchips", (e) => (e as HTMLElement).hidden)).toBe(true);
+    expect(await facetKeys(page)).not.toContain("state");
     await page.close();
   });
 
-  it("a grouped feed: sections by count, one chip per kind, a search across all", async () => {
+  it("a grouped feed: sections by count, a State value per kind, a text search across all", async () => {
     const page = await open({ "careers-mail": mail() });
     await explore(page, "careers-mail");
     const sh = "#xp";
-    expect(await text(page, `${sh} .hd .sub`)).toEqual([
-      expect.stringMatching(/^3 items, updated /),
-    ]);
+    expect(await page.getAttribute(`${sh} .path`, "title")).toMatch(/^3 items, updated /);
     expect(await page.$$(`${sh} .qy .cap`)).toHaveLength(0);
     expect(await text(page, `${sh} .qy .qyw`)).toEqual(["2 need you"]);
-    expect(await text(page, `${sh} .qch`)).toEqual(["All 3", "Need you 2", "Rejections held 1"]);
-    expect(await text(page, `${sh} .qch[aria-pressed=true]`)).toEqual(["All 3"]);
+    expect(await text(page, `${sh} .views button`)).toEqual(["All 3"]);
+    expect(await text(page, `${sh} .views [aria-checked=true]`)).toEqual(["All 3"]);
     // a count with no items stays a total
     const heads = () => text(page, `${sh} .qsec:not([hidden]) .qgn`);
     expect(await heads()).toEqual(["Need you", "Rejections held"]);
@@ -953,29 +1060,35 @@ describe("hub page: explorer (WA-1548)", () => {
     );
     // kinds are not a line: no place numbers
     expect(await page.$$(`${sh} .qr[data-n]`)).toHaveLength(0);
-    // a chip shows one kind; again shows all
-    await page.click(`${sh} .qch[data-g=rejection]`);
+    // a State value shows one kind; its × shows all
+    await page.keyboard.press("Meta+k");
+    await page.clock.runFor(50);
+    await page.click('#xpfm .fml .mi[data-k="state"]');
+    expect(await text(page, "#xpfm .fmv .mi")).toEqual(["Need you2", "Rejections held1"]);
+    await page.keyboard.press("Escape");
+    await facet(page, "state", "rejection");
     expect(await heads()).toEqual(["Rejections held"]);
-    await page.click(`${sh} .qch[data-g=rejection]`);
+    await page.click(`${sh} .fbar .fx`);
     expect(await heads()).toEqual(["Need you", "Rejections held"]);
-    // search: words, details and kind names
-    await page.fill("#qfilter", "codesignal");
+    // text: words, details and kind names
+    await filterText(page, "codesignal");
     expect(await text(page, `${sh} .qsec:not([hidden]) .qt`)).toEqual(["Stripe"]);
-    expect(await text(page, `${sh} .qsec:not([hidden]) .qshn`)).toEqual(["1 of 2"]);
-    await page.fill("#qfilter", "rejections");
+    expect(await text(page, `${sh} .qsec:not([hidden]) .qshn`)).toEqual(["1"]);
+    await filterText(page, "rejections");
     expect(await text(page, `${sh} .qsec:not([hidden]) .qt`)).toEqual(["Jump Trading"]);
-    await page.click(`${sh} .qch[data-g=needYou]`);
-    expect(await text(page, `${sh} .none`)).toEqual(["No item in Need you matches “rejections”"]);
+    await facet(page, "state", "needYou");
+    expect(await chips(page)).toEqual(["Text", "State"]);
+    expect(await text(page, `${sh} .none`)).toEqual(["No item matches these filters"]);
     await page.close();
   });
 
-  it("a grouped feed with one kind: no chips", async () => {
+  it("a grouped feed with one kind: no State facet", async () => {
     const page = await open({
       "careers-mail": mail({ items: [{ id: "m1", group: "needYou", title: "Stripe" }] }),
     });
     await explore(page, "careers-mail");
     expect(await text(page, "#xp .qsec .qgn")).toEqual(["Need you"]);
-    expect(await page.$eval("#xp .qchips", (e) => (e as HTMLElement).hidden)).toBe(true);
+    expect(await facetKeys(page)).not.toContain("state");
     await page.close();
   });
 
@@ -985,11 +1098,15 @@ describe("hub page: explorer (WA-1548)", () => {
     });
     await explore(page, "careers");
     expect(await text(page, "#xp .qsec .qgn")).toEqual(["Queue", "Held"]);
-    expect(await text(page, "#xp .qch")).toEqual(["All 3", "Queue 2", "Held 1"]);
+    expect(await text(page, "#xp .views button")).toEqual(["All 3"]);
+    await page.keyboard.press("Meta+k");
+    await page.clock.runFor(50);
+    await page.click('#xpfm .fml .mi[data-k="state"]');
+    expect(await text(page, "#xpfm .fmv .mi")).toEqual(["Queue2", "Held1"]);
     await page.close();
   });
 
-  it("the folder's feeds are a menu on the crumb: short names, one checked; a pick resets the search", async () => {
+  it("the folder's feeds are a menu on the crumb: short names, one checked; each feed keeps its own filters", async () => {
     const page = await open({ careers: careers({ topic: "careers" }), mail: mail() });
     await explore(page, "careers");
     expect(await text(page, "#xp .pf")).toEqual(["Careers"]);
@@ -999,19 +1116,22 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.getAttribute(feedRow("careers"), "title")).toMatch(/^Careers queue/);
     await page.click("#xpc");
     expect(await menuOpen(page)).toBe(true);
-    expect(await page.getAttribute("#xpc", "aria-expanded")).toBe("true");
-    expect(await text(page, "#xpmenu .qn")).toEqual(["Mail", "Queue"]);
+    await expect.poll(() => page.getAttribute("#xpc", "aria-expanded")).toBe("true");
+    expect(await text(page, "#xpmenu .qn")).toEqual(["Queue", "Mail"]);
     expect(await text(page, "#xpmenu [aria-checked=true] .qn")).toEqual(["Queue"]);
     // focus starts on the open feed
     expect(await page.evaluate(() => (document.activeElement as HTMLElement)?.dataset.f)).toBe(
       "careers",
     );
     await page.keyboard.press("Escape");
-    await page.fill("#qfilter", "Co 1");
+    await filterText(page, "Co 1");
     await pick(page, "mail");
     expect(await menuOpen(page)).toBe(false);
     expect(await text(page, "#xpn")).toEqual(["Mail"]);
-    expect(await page.inputValue("#qfilter")).toBe("");
+    expect(await chips(page)).toEqual([]);
+    await pick(page, "careers");
+    expect(await text(page, "#xp .fbar .fv")).toEqual(["“Co 1”"]);
+    await pick(page, "mail");
     expect(await page.getAttribute(feedRow("mail"), "aria-current")).toBe("page");
     expect(await page.getAttribute(feedRow("careers"), "aria-current")).toBeNull();
     // a second click on the open feed's row shuts it
@@ -1036,7 +1156,8 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await menuOpen(page)).toBe(false);
     expect(await xpOn(page)).toBe(true);
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("xpc");
-    expect(await page.getAttribute("#xpc", "aria-expanded")).toBe("false");
+    // the toggle event is a later task
+    await expect.poll(() => page.getAttribute("#xpc", "aria-expanded")).toBe("false");
     // a second Esc shuts the explorer
     await page.keyboard.press("Escape");
     expect(await xpOn(page)).toBe(false);
@@ -1085,21 +1206,28 @@ describe("hub page: explorer (WA-1548)", () => {
     // 07:00 Dec 2 in LA: "2026-12-04" read as UTC would be Dec 3 there
     const page = await open({ careers: careers({ items: list }) }, [], "America/Los_Angeles");
     await explore(page, "careers");
-    const due = (k: string) => text(page, `#xp .qr[data-k="${k}"] .qx .due`);
-    const soon = (k: string) =>
-      page.$eval(`#xp .qr[data-k="${k}"] .qx .due`, (e) => e.classList.contains("soon"));
-    expect(await due("gh:0")).toEqual(["Due Fri, Dec 4"]);
-    expect(await soon("gh:0")).toBe(true);
-    expect(await due("gh:1")).toEqual(["Overdue Dec 1"]);
-    expect(await soon("gh:1")).toBe(true);
-    expect(await due("gh:2")).toEqual(["Due Sun, Dec 20"]);
-    expect(await soon("gh:2")).toBe(false);
+    // the row: a gray pill (mockup); the open row: the weekday, overdue and soon
+    const due = (k: string) =>
+      page.$$eval(`#xp .qr[data-k="${k}"] .qp`, (els) =>
+        els.map((e) => e.textContent ?? "").filter((t) => t.startsWith("Due ")),
+      );
+    expect(await due("gh:0")).toEqual(["Due Dec 4"]);
+    expect(await due("gh:1")).toEqual(["Due Dec 1"]);
+    expect(await due("gh:2")).toEqual(["Due Dec 20"]);
     expect(await due("gh:3")).toEqual([]);
     expect(await due("gh:4")).toEqual([]);
+    const det = async () => ({
+      due: await text(page, "#xp .xd .due"),
+      soon: await page.$eval("#xp .xd .due", (e) => e.classList.contains("soon")),
+    });
     await page.click('#xp .qr[data-k="gh:0"] .qt');
+    expect(await det()).toEqual({ due: ["Due Fri, Dec 4"], soon: true });
     expect(await text(page, "#xp .xd .tg")).toEqual(["Greenhouse", "Tier A", "x"]);
     await page.click('#xp .qr[data-k="gh:1"] .qt');
+    expect(await det()).toEqual({ due: ["Overdue Dec 1"], soon: true });
     expect(await text(page, "#xp .xd .tg")).toEqual([]);
+    await page.click('#xp .qr[data-k="gh:2"] .qt');
+    expect(await det()).toEqual({ due: ["Due Sun, Dec 20"], soon: false });
     await page.close();
   });
 
