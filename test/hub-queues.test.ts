@@ -1,6 +1,6 @@
 // hub.html Queues (wren designs/2026-12-02-queue-feed.md §4; WA-1520, WA-1548): feeds by push as a topic tree, each feed in the explorer over the panes, stale by the page's own clock
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, chromium, type Page, webkit } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const HUB = `file://${fileURLToPath(new URL("../assets/live-view/hub.html", import.meta.url))}`;
@@ -692,6 +692,67 @@ describe("hub page: explorer (WA-1548)", () => {
     await explore(page, "careers");
     expect(await board()).toBe(true);
     await page.close();
+  });
+
+  it("Board by a column: tall held cards keep every line inside the card (no clip, no overlap)", async () => {
+    const why =
+      "Waiting for answers: Do you have hands-on experience using ANSYS for an academic project?";
+    const list = Array.from({ length: 40 }, (_, i) => ({
+      id: `gh:${i}`,
+      title: `Co ${i}`,
+      sub: "Digital Twin Developer Intern, Summer 2027",
+      tier: i % 2 ? "A" : "B",
+      state: "held",
+      hold: { why, until: null, you: true },
+    }));
+    // the hub runs in WKWebView: WebKit kept content-visibility rows at their 40 px List size and clipped the cards
+    const chrome = browser;
+    browser = await webkit.launch();
+    try {
+      const page = await open({
+        careers: careers({
+          items: list,
+          columns: [{ k: "tier", l: "Tier", tones: { A: "gold", B: "purple" } }],
+        }),
+      });
+      await page.evaluate(() =>
+        localStorage.setItem("hub.disp.careers", JSON.stringify({ group: "tier" })),
+      );
+      await explore(page, "careers");
+      // List first: rows lay out at 40 px, then Board
+      await page.click("#xp .xpv [data-v=board]");
+      await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
+      // each card in view, top and bottom of each column: its lines end inside it, the next starts below it
+      const inView = () =>
+        page.$$eval("#xp.board .qsec:not([hidden])", (secs) =>
+          secs.flatMap((s) => {
+            const v = s.getBoundingClientRect(),
+              rs = [...s.querySelectorAll(".qr")];
+            return rs.flatMap((r, i) => {
+              const b = r.getBoundingClientRect();
+              if (b.bottom < v.top || b.top > v.bottom) return [];
+              const low = Math.max(
+                ...[...r.querySelectorAll("*")].map((c) => c.getBoundingClientRect().bottom),
+              );
+              const next = rs[i + 1]?.getBoundingClientRect().top ?? Infinity;
+              return low > b.bottom + 0.5 || next < b.bottom - 0.5
+                ? [r.getAttribute("data-k")]
+                : [];
+            });
+          }),
+        );
+      expect(await inView()).toEqual([]);
+      await page.$$eval("#xp.board .qsec", (secs) => {
+        for (const s of secs) s.scrollTop = s.scrollHeight;
+      });
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+      );
+      expect(await inView()).toEqual([]);
+    } finally {
+      await browser.close();
+      browser = chrome;
+    }
   });
 
   it("a company logo: on Board cards and a run's tile; List rows keep the status icon", async () => {
