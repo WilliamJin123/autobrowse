@@ -515,6 +515,8 @@ export interface ExploreOptions {
    * teach on by default builds a draft walk from it (designs/2026-10-05-teach-mode.md).
    */
   onHandRun?: (r: { site: string; run: string; outcome: RunOutcome; acts: number }) => void;
+  /** JS source strings run in every document via runInEveryDocument (presets). */
+  initScripts?: string[];
   now?: () => number;
 }
 
@@ -1219,6 +1221,9 @@ async function serve(
       journal(redactRaw(raw));
     },
   }).catch(() => undefined);
+  // preset init scripts: anti-blur, fullscreen fakes, etc.
+  for (const src of opts.initScripts ?? [])
+    await runInEveryDocument(page.context(), { isolated: "", main: src }).catch(() => undefined);
   // A load between commands is a person's only when they also acted (a slow redirect is not).
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;

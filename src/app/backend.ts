@@ -343,9 +343,12 @@ export function explorerOpener(
     | "fenceHops"
     | "bringBack"
     | "tabs"
+    | "initScripts"
   > & {
     /** false: a wall on `open` stays a wall (a signup page must not sign in as a stored account). */
     signIn?: boolean;
+    /** Chrome launch flags from a preset (merged into browser options). */
+    chrome?: import("../browser/chrome-launch.js").ChromeLaunch;
   },
 ) => Promise<Explorer> {
   // an explore session has a panel: with no phone set, the person answers there
@@ -358,10 +361,17 @@ export function explorerOpener(
   const files = filesForExplore(settings);
   const catalog = catalogFor(settings);
   const plans = filePlans(settings.plansDir);
-  return async (site, port, { signIn = true, ...extra } = {}) =>
-    startExplore({
+  return async (site, port, { signIn = true, chrome, ...extra } = {}) => {
+    const browser = await browserFor(settings, site, display);
+    if (chrome)
+      browser.chrome = {
+        ...browser.chrome,
+        ...chrome,
+        extra: [...(browser.chrome?.extra ?? []), ...(chrome.extra ?? [])],
+      };
+    return startExplore({
       site,
-      browser: await browserFor(settings, site, display),
+      browser,
       recordingsDir: expandHome(settings.recordingsDir),
       port,
       ...(signIn
@@ -412,6 +422,7 @@ export function explorerOpener(
       ...(approver ? { approve: approver } : {}),
       ...extra,
     });
+  };
 }
 
 /** Agent sessions over that opener; session views persist under the recordings dir. */

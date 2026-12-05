@@ -163,6 +163,10 @@ export function registerRecordCommands(
       "return once the session takes commands; it keeps running (`autobrowse cmd` talks to it)",
     )
     .option("--force", "open even when memory is critical (a person's call)")
+    .option(
+      "--preset <name>",
+      "a named bundle of Chrome flags and page scripts (proctored: fake webcam + anti-blur + fullscreen)",
+    )
     .addOption(
       new Option("--restore <file>", "bring-back's tabs and Chrome's session cookies").hideHelp(),
     )
@@ -190,6 +194,7 @@ export function registerRecordCommands(
           files?: string;
           background?: boolean;
           force?: boolean;
+          preset?: string;
           lookOnly?: boolean;
           restore?: string;
         },
@@ -223,6 +228,10 @@ export function registerRecordCommands(
           ? (await import("../explore/bring-back.js")).readRestore(o.restore)
           : null;
         const front = restored?.tabs[restored.active];
+        const [presetName, presetArg] = o.preset?.split(":") ?? [];
+        const preset = presetName
+          ? (await import("../explore/presets.js")).loadPreset(presetName, presetArg)
+          : null;
         const ex = await (await opener(o))(site, port, {
           tokenFile,
           journalFile,
@@ -233,6 +242,8 @@ export function registerRecordCommands(
           ...(o.files ? { fileSets: listOf(o.files) } : {}),
           ...(o.lookOnly ? { lookOnly: true } : {}),
           ...(restored ? { tabs: restored.tabs.filter((_, i) => i !== restored.active) } : {}),
+          ...(preset?.chrome ? { chrome: preset.chrome } : {}),
+          ...(preset?.initScripts ? { initScripts: preset.initScripts } : {}),
           bringBack: {
             argv: process.argv.slice(2).filter((a) => a !== "--background"),
             start: () => startBringBack(port, tokenFile),
@@ -242,6 +253,10 @@ export function registerRecordCommands(
         console.log(
           `exploring ${site} on http://127.0.0.1:${ex.port}\ntoken file ${tokenFile}\ncurl -s -X POST -H "Authorization: Bearer $(cat ${tokenFile})" http://127.0.0.1:${ex.port}/ -d '{"cmd":"aria"}'`,
         );
+        if (preset)
+          console.log(
+            `preset: ${o.preset} (${preset.initScripts?.length ?? 0} init scripts, ${preset.chrome?.extra?.length ?? 0} chrome flags)`,
+          );
         if (ex.files.length)
           console.log(
             `files at the ready (upload{files:["file:<name>"]}, read_file{name}):\n${ex.files
