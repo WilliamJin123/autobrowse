@@ -462,7 +462,11 @@ describe("hub page: explorer (WA-1548)", () => {
 
   it("Board: a column per section, Held by reason; a reason or a card opens List; kept per feed", async () => {
     const list = items(9);
-    for (const [i, why] of [[1, "Waiting for approval"], [2, "Waiting for approval"], [3, "No flow"]] as const)
+    for (const [i, why] of [
+      [1, "Waiting for approval"],
+      [2, "Waiting for approval"],
+      [3, "No flow"],
+    ] as const)
       list[i] = { ...list[i], state: "held", hold: { why, until: null } } as never;
     const page = await open({ careers: careers({ items: list }) }, [
       row("s1", { job: { name: "CareersApply", ref: "gh:0" } }),
@@ -489,7 +493,7 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.inputValue("#qfilter")).toBe("No flow");
     expect(await page.getAttribute("#xp .qch[aria-pressed=true]", "data-g")).toBe("held");
     expect(await keysIn(page, "#xp .qsec:not([hidden]) .qr")).toEqual(["gh:3"]);
-    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.careers"))).toBe(null);
+    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.careers"))).toBe("list");
     // a card: List with it picked
     await page.click("#xp .xpv [data-v=board]");
     await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
@@ -635,6 +639,8 @@ describe("hub page: explorer (WA-1548)", () => {
     });
     const page = await open({ answers: ask() });
     await explore(page, "answers");
+    // a feed of questions opens in Focus; this case answers from List
+    await page.click("#xp .xpv [data-v=list]");
     const r1 = "#xp .qr[data-k='q/1']",
       d = "#xp .xd";
     await page.click(`${r1} .qt`);
@@ -674,6 +680,86 @@ describe("hub page: explorer (WA-1548)", () => {
     // the item left the feed: its row and pick go
     await send(page, { t: "feeds", feeds: { answers: ask({ items: [] }) } });
     expect(await page.$$(r1)).toHaveLength(0);
+    await page.close();
+  });
+
+  it("Focus: one question at a time; keys pick, answer, skip and go back; done; List kept", async () => {
+    const feed = {
+      v: 1,
+      source: "answers",
+      label: "Answers",
+      updatedAt: iso(T0 - 5_000),
+      everySec: 60,
+      ordered: false,
+      unit: ["question", "questions"],
+      status: { state: "attention", why: "Each answer applies to every posting that asks it." },
+      items: [
+        {
+          id: "q/1",
+          title: "Graduation year",
+          sub: "2 postings",
+          ask: { kind: "select", options: ["2027", "2028"] },
+        },
+        { id: "q/2", title: "Context", sub: "1 posting", ask: { kind: "text" } },
+        {
+          id: "q/3",
+          title: "Relocate?",
+          sub: "4 postings",
+          ask: { kind: "select", options: ["Yes", "No"] },
+        },
+      ],
+    };
+    const page = await open({ answers: feed });
+    await explore(page, "answers");
+    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("focus"));
+    expect(await page.getAttribute("#xp .xpv [aria-checked=true]", "data-v")).toBe("focus");
+    expect(await page.textContent("#xp .fn")).toBe("1 / 3");
+    expect(await page.textContent("#xp .fq")).toBe("Graduation year");
+    expect(await text(page, "#xp .fu button")).toEqual(["Context", "Relocate?"]);
+    await page.keyboard.press("2");
+    expect(await page.getAttribute("#xp .xf .qao[data-v='2028']", "aria-checked")).toBe("true");
+    await page.keyboard.press("Enter");
+    expect((await sent(page)).filter((m) => m.t === "feed-reply")).toEqual([
+      { t: "feed-reply", source: "answers", id: "q/1", value: "2028" },
+    ]);
+    expect(await page.textContent("#xp .fn")).toBe("2 / 3");
+    expect(await page.textContent("#xp .fq")).toBe("Context");
+    await page.keyboard.press("j");
+    expect(await page.textContent("#xp .fq")).toBe("Relocate?");
+    await page.keyboard.press("k");
+    expect(await page.textContent("#xp .fq")).toBe("Context");
+    await page.fill("#xp .xf .qat", "From May 2027");
+    await page.keyboard.press("Meta+Enter");
+    expect((await sent(page)).filter((m) => m.t === "feed-reply").at(-1)).toMatchObject({
+      id: "q/2",
+      value: "From May 2027",
+    });
+    expect(await page.textContent("#xp .fq")).toBe("Relocate?");
+    // Skip with one left: nowhere to go
+    expect(await page.$eval("#xp .fk[data-a=skip]", (e) => (e as HTMLButtonElement).disabled)).toBe(
+      true,
+    );
+    await page.click("#xp .xf .qao[data-v='Yes']");
+    await page.click("#xp .xf .qan");
+    expect(await page.textContent("#xp .fn")).toBe("3 answered");
+    expect(await page.textContent("#xp .fdone")).toBe("Every question has an answer.");
+    expect(await page.$eval("#xp .fu", (e) => (e as HTMLElement).hidden)).toBe(true);
+    // done: Back walks into the answers, Next past the last returns to the done line
+    await page.keyboard.press("k");
+    expect(await page.textContent("#xp .fq")).toBe("Relocate?");
+    expect(await page.textContent("#xp .xf .qaw")).toBe("Sent");
+    await page.keyboard.press("k");
+    expect(await page.textContent("#xp .fq")).toBe("Context");
+    await page.keyboard.press("j");
+    await page.keyboard.press("j");
+    expect(await page.textContent("#xp .fdone")).toBe("Every question has an answer.");
+    // List: kept for the feed over a reopen
+    await page.click("#xp .xpv [data-v=list]");
+    await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("focus"));
+    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.answers"))).toBe("list");
+    await page.keyboard.press("Escape");
+    await explore(page, "answers");
+    expect(await page.getAttribute("#xp .xpv [aria-checked=true]", "data-v")).toBe("list");
     await page.close();
   });
 

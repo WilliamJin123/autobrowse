@@ -66,7 +66,15 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 | Board, filter | cards and reason blocks that match; a column with no match hides; no match at all: the "No match" line | typing | the filter clears | instant (typing, MO-4) |
 | Board, one section | no switch; List shows | the feed has one filled section | 2+ sections | the switch fades in |
 | Board, narrow | columns keep 260 px and scroll sideways | container < 760 px | wide | none |
-| Focus answer | one question, options, Send, Skip | layout pick on an ask feed | next question | slide left 12 px and fade (180 ms) |
+| Focus, open | "i / n", the feed's why, a 2 px track (accent); the question, its postings line, the answer form as numbered rows; Answer ↩, Skip J, Back K, Open | a feed of questions opens (the default when every item asks), or the Focus pick | pick, Skip, Back, List | crossfade (150 ms) to List |
+| Focus, pick | the number badge fills with the accent; the row gets the selected fill | 1-9 or a click | answer, another pick | colour .15 s |
+| Focus, answered | the reply goes out; the next question with no answer shows | ↩, ⌘↩ from the text box, or Answer | next question, done | slide 12 px the way it moved and fade (180 ms); reduced motion: the fade |
+| Focus, Skip / Back | Skip: the next with no answer, around the end (off when none); Back: the one before (off on the first) | J, K, the buttons | any question | slide (180 ms) |
+| Focus, sent | options and Answer off, "Sent" | Back to an answered question | Skip, Back | slide |
+| Focus, done | "n answered", a full track, "Every question has an answer." | the last answer | a feed write with new questions | slide |
+| Focus, many options | a filter over 12; the keys number the first 9 shown | > 12 options | typing | instant (typing, MO-4) |
+| Focus, Up next | the next 5 questions with no answer; a click jumps | container ≥ 900 px | the clicked question | slide |
+| Focus, narrow | tighter padding, no Up next, the switch shows icons | container < 760 px | wide | none |
 | narrow (390) | sidebar rail, the queue view as one column (list, then detail) | width | wide | the existing rail motion |
 
 ## Motion
@@ -91,6 +99,13 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - 12-04, slice 4: Board has no run thumbnails. The hub has no frame data for a run it does not show.
 - 12-04, slice 4: Held on Board is one block per reason, not one card per job (source 1 mockup Board). A reason click opens List filtered to it.
 - 12-04, slice 4: the switch is two buttons in the queue head (PT-8, PT-17 List and Board). Focus joins it in slice 5.
+- 12-04, slice 5: Focus is the third button. It shows only when a feed has questions; Board only with 2+ sections.
+- 12-04, slice 5: a feed where every item asks opens in Focus. A List or Board pick is kept per feed (`hub.xpv.<feed>` now stores "list" too).
+- 12-04, slice 5: Focus reuses the detail's answer form (`askHtml`, `picks`) and the List pick, so both layouts stay on one question.
+- 12-04, slice 5: no recommended tag, no "why this one", no "Guide the draft": the feed sends none of these. No live-run thumbnails beside Up next: the hub has no frames for runs it does not show.
+- 12-04, slice 5 review: the action row pins to the pane foot and only the options scroll, so Answer stays in one place (mockup Focus). The question is 26/34 and Up next is 320 px.
+- 12-04, slice 5 review: on the done line, Back (K) steps into the answers; Next (J) past the last returns to the done line.
+- 12-04, slice 5 review: no posting count in Up next. The answers feed puts the count only in `sub` text, and the hub does not parse text.
 
 ## v3 mockup asks (owner, 12-04; add after v2 slices 4-7, before the v3 build)
 
