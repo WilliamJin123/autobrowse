@@ -73,6 +73,17 @@ describe("code sources", () => {
     expect(extractCode("nothing")).toBeNull();
     expect(extractCode("FB-48291 is your Facebook confirmation code")).toBe("48291");
     expect(extractCode("Your confirmation code: 48291")).toBe("48291");
+    // Greenhouse: 8 letters or digits, often with no digit
+    expect(
+      extractCode(
+        "Copy and paste this code into the security code field on your application: qRtXbWmK\nThis code expires in 1 hour.",
+      ),
+    ).toBe("qRtXbWmK");
+    expect(
+      extractCode(
+        "Copy and paste this code into the security code field on your application: aB3dEf9h",
+      ),
+    ).toBe("aB3dEf9h");
     expect(extractCode("Welcome, member since 2026")).toBeNull();
     expect(extractCode("Here is the pin that you requested: A1B2C3 The team")).toBe("A1B2C3");
     expect(extractCode("If you didn't request this PIN, no action is needed")).toBeNull();

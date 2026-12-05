@@ -5,29 +5,28 @@ Names only, ever: every command here prints names, states and dates, never a val
 ## Which account does what
 
 ```sh
-autobrowse accounts [--json]               # each address: profile, purposes, login, mail token, where codes are read
+autobrowse accounts [--json]               # each address: profile, purposes, login, mail sources
 autobrowse accounts list --for <purpose>   # one purpose or group (pays, default, signup, sends, …)
 autobrowse accounts add <address…> --for <purpose> [--profile google@wren] [--at microsoft]
 autobrowse accounts add <address> --token-blocked "<why>"  # no token can be made (a school tenant)
-autobrowse accounts add <address> --mail outlook-web:<profile>,forward:<inbox>  # its mail sources, raced; none: nothing
-autobrowse accounts code <address> --since <iso> --match <company>  # wait for its emailed code; a miss says each source's result
+autobrowse accounts add <address> --mail outlook-web:<profile>,forward:<inbox>  # its mail sources, raced
+autobrowse accounts code <address> --since <iso> --match <company>  # wait for its emailed code; a miss names each source
 autobrowse accounts link <address> --since <iso> --match <company> --host <host>  # wait for its verify link
-autobrowse accounts mail <address> --since <iso>  # its mail as JSON, each row with its source
-autobrowse accounts migrate-mail [--write]  # once: inbox web and mailForwards → each account's mail list
+autobrowse accounts mail <address> --since <iso>  # its mail as JSON, with sources
 autobrowse accounts push                   # the policy to the box
 ```
 
 Consents, signups and a site's `via` provider read this policy. A site made
 through a provider (`creds via <site> google`) signs in as that provider account.
-A site with no password, only a code emailed each time (Cap), is
+A site with only an emailed code (Cap) is
 `creds via <site> email --account <address> --url <login page>`.
 
-A failed sign-in holds the account ("no sign-in till …"). Our code caused it and you fixed it: `autobrowse login <name> --past-hold` tries once past the hold, logged. Never in a loop. An account that pushes to a phone (google@wren) gets a push each try.
+A failed sign-in holds the account ("no sign-in till …"). Fixed our bug: `autobrowse login <name> --past-hold` tries once past the hold, logged. Never in a loop. An account that pushes to a phone (google@wren) gets a push each try.
 
 ## Credentials (sealed store)
 
 ```sh
-autobrowse creds list [platform]           # stored sites; reads SSM in prod, so not in a loop
+autobrowse creds list [platform]           # stored sites; reads SSM in prod: not in a loop
 autobrowse creds copy <site> [account]     # one field on the clipboard for 5 minutes; never printed
 autobrowse creds link <site[:account]>... [--keys A,B] [--open] [--ttl 24h]  # one-time link (one reveal): logins and env keys; --open = no sign-in, only when William asks for one to send out; Wren's accounts only unless he names one; one per ask
 autobrowse creds link <site[:account]> --text  # the link to William's phone; one login: its emailed code follows by text (10 min)
@@ -55,9 +54,9 @@ autobrowse env restore <NAME> <version>    # an earlier version back, in the sto
 
 **Many keys per vendor.** The vault holds a list of keys for each vendor, one label each: `autobrowse creds key add cloudflare@pages --env CLOUDFLARE_PAGES_TOKEN --clipboard`. `--env` names the env names that key fills; one name, one key. With no `--purpose`, the key fills only those names: it is not in the vendor's rotation (`<VENDOR>_API_KEY`, `_1..n`), so scoped tokens are never a pool. Add `--purpose default` for a key that is both. `creds key ls --vendor <vendor>` lists labels, ids and env names, never a value. A name a vault key fills is not set by hand: `creds key rotate <address>` gives it a new value.
 
-A wrong value under an existing name: `env history`, then `env restore`. The store keeps the newest 100 versions.
+A wrong value under an existing name: `env history`, then `env restore`. The store keeps 100 versions.
 
-`env get` puts a value on William's clipboard. `--print` exists; don't use it.
+`env get` puts a value on William's clipboard. Never `--print`.
 Never open `.env` for values; never source it in a shell.
 
 ## What only William can give
