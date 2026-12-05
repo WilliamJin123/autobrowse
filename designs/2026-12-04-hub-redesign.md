@@ -125,3 +125,12 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - List section heads ("Held 4", "In line 298"): wrap each head (a band or a held shape) so it reads cleaner.
 - This Mac: remove the dot by the status word. The word takes the colour: Running green, Paused purple, Stopped red.
 - This Mac: keep Run / Pause / Stop, Load and Memory. Load and Memory graphs expand to a 2D time series (time on x, value on y, the limit or cap as a line), or take more space by default.
+- In the mockup since 12-05 (artifact ETk39CMUqp56iH2h2LSJ5V, version 1796439658-6afa): Held is an hourglass; each section head is a chip on the group band with the section's mark (pie, hourglass, list); This Mac has no dot, the status word is green, purple or red; the dock shows Load and Memory as 40 px charts of the last hour; the full view has Load at 150 px and Memory at 120 px with axes, the cap as a middle-tone line with a tag you drag (0.5 GB steps), scale 8 GB (16 when the cap is above 6.5).
+
+## v3 build slices (source 1: the v3 mockup above)
+
+1. Tokens and colour: no yellow; a warning is purple text with the warning glyph; `--ok` and `--bad` for the status word only.
+2. Sidebar: the brand row with search (⌘K); Live runs one line each; the Topics label; This Mac as the bottom dock (status word, Run / Pause / Stop icons, two charts); the icon swaps with the theme.
+3. Queue: one list grouped Running, Held, In line; head chips; row marks (pie, hourglass, place number); a click expands the row in place (live frame, progress, details, actions). No run log: the host sends none. List, Board and Focus stay as the view switch in the queue head.
+4. Filters and Display: filter chips (field, operator, value), the facet menu with counts, Display (group by state, site or tier; order; row properties), saved views.
+5. This Mac full view: Load and Memory charts of the last hour; drag the limit tag and the cap tag. Needs a load and memory series in the host feed, or kept by the hub from each feed write.
