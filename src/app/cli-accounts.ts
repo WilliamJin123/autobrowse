@@ -24,6 +24,7 @@ import type { GmailState } from "../mail/migrate.js";
 import type { SourceResult } from "../mail/race.js";
 import { mailSpecs, parseSpec, specName } from "../mail/registry.js";
 import type { MailSpec } from "../mail/source.js";
+import { revokedCode } from "../oauth/core.js";
 import { gmailOAuth } from "../sites/gmail.js";
 import { accountEnv } from "../sites/oauth.js";
 import { profileOf } from "../sites/wire.js";
@@ -429,17 +430,17 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       const { migrateMail, mailDiff } = await import("../mail/migrate.js");
       const records = await d.legacy.records();
       const forwards = d.legacy.forwards();
-      // its own Gmail reads it: the Workspace, or a token that still reads (a deleted account's fails)
+      // its own Gmail reads it: a token or the Workspace, probed as `accounts list` does
       const gmail = new Map<string, GmailState>();
       for (const raw of records) {
         const id = identitySchema.parse(raw);
         const a = id.address.toLowerCase();
         const r = await readiness(d, id);
-        if (r.token === "workspace") gmail.set(a, "reads");
-        if (r.token !== "kept") continue;
+        if (r.token !== "kept" && r.token !== "workspace") continue;
         await liveInbox(d, r);
-        const dead = Boolean(r.inboxError && /deleted|invalid_grant/i.test(r.inboxError));
-        if (dead) console.error(`${id.address}: its token does not read: ${r.inboxError}`);
+        // a gone grant only (`invalid_grant: Account has been deleted`); a network blip stays "reads"
+        const dead = Boolean(r.inboxError && isGone(r.inboxError));
+        if (r.inboxError) console.error(`${id.address}: its Gmail read failed: ${r.inboxError}`);
         gmail.set(a, dead ? "dead" : "reads");
       }
       const after = migrateMail(records, forwards, { gmail: (a) => gmail.get(a) ?? "none" });
@@ -460,6 +461,10 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       console.log(`pushed ${all.length} account(s); the box reads it on its next deploy`);
     });
 }
+
+/** The read's error names a revoked grant or a deleted account. */
+export const isGone = (err: string): boolean =>
+  /deleted/i.test(err) || (err.match(/\b[A-Za-z_]+\b/g) ?? []).some(revokedCode);
 
 const wordList = (raw: string | undefined): string[] =>
   (raw ?? "")

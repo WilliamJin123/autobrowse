@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   changedIdentity,
   formatReadiness,
+  isGone,
   parseMailList,
   readiness,
 } from "../src/app/cli-accounts.js";
@@ -346,5 +347,9 @@ describe("accounts readiness", () => {
     expect(parseMailList("gmail-api")).toEqual([{ via: "gmail-api" }]);
     expect(() => parseMailList("pigeon:x")).toThrow(/gmail-api/);
     expect(() => parseMailList("forward:not-an-address")).toThrow();
+    // migrate-mail pins [] only for a gone grant, never a network blip
+    expect(isGone("invalid_grant: Account has been deleted")).toBe(true);
+    expect(isGone("gmail: invalid_token")).toBe(true);
+    expect(isGone("fetch failed: ECONNRESET")).toBe(false);
   });
 });

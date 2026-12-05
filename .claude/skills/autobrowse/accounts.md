@@ -8,10 +8,12 @@ Names only, ever: every command here prints names, states and dates, never a val
 autobrowse accounts [--json]               # each address: profile, purposes, login, mail token, where codes are read
 autobrowse accounts list --for <purpose>   # one purpose or group (pays, default, signup, sends, …)
 autobrowse accounts add <address…> --for <purpose> [--profile google@wren] [--at microsoft]
-autobrowse accounts add <address> --token-blocked "<why>"  # no token can be made (a school tenant): codes by a forward
-autobrowse accounts add <address> --inbox web --profile <login>  # codes read in its signed-in Outlook
-autobrowse accounts code <address> --since <iso> --match <company>  # wait for its emailed code
-autobrowse accounts mail <address> --since <iso>  # its mail as JSON
+autobrowse accounts add <address> --token-blocked "<why>"  # no token can be made (a school tenant)
+autobrowse accounts add <address> --mail outlook-web:<profile>,forward:<inbox>  # its mail sources, raced; none: nothing
+autobrowse accounts code <address> --since <iso> --match <company>  # wait for its emailed code; a miss says each source's result
+autobrowse accounts link <address> --since <iso> --match <company> --host <host>  # wait for its verify link
+autobrowse accounts mail <address> --since <iso>  # its mail as JSON, each row with its source
+autobrowse accounts migrate-mail [--write]  # once: inbox web and mailForwards → each account's mail list
 autobrowse accounts push                   # the policy to the box
 ```
 
