@@ -754,7 +754,8 @@ async function addItem(fp, input, item, filled) {
     { goal: `add ${item.toLowerCase()}` },
   );
   let form = "";
-  for (let t = 0; t < 5_000 && !form; t += 250) {
+  // TI (edbz) draws the inline form late: the region sits empty past 5 s
+  for (let t = 0; t < 15_000 && !form; t += 250) {
     await fp.wait(250);
     form = await fp.page.evaluate(() => {
       const f = [
