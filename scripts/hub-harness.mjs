@@ -33,7 +33,9 @@ const STUB = `<script>
   try { localStorage.clear(); localStorage.setItem('hub.theme', q.get('theme') || 'dark'); localStorage.setItem('hub.empty', q.get('empty') || '0');
     // hist=1: an hour of dock samples, [time, value, limit or cap]
     if (q.get('hist')) { const t0 = Date.now() - 3600_000, n = 60, at = (i) => t0 + i * 60_000;
-      localStorage.setItem('hub.loadHist', JSON.stringify(Array.from({ length: n }, (_, i) => [at(i), Math.round(10 + 3 * Math.sin(i / 5) + (i % 7) / 3), 30])));
+      // hist=step: a load peak, then auto's limit 25 for the last 20 min (the feed may say 30 now)
+      const step = q.get('hist') === 'step', lv = (i) => (step ? Math.round(12 + 50 * Math.exp(-(((i - 35) / 5) ** 2)) + (i % 7) / 2) : Math.round(10 + 3 * Math.sin(i / 5) + (i % 7) / 3));
+      localStorage.setItem('hub.loadHist', JSON.stringify(Array.from({ length: n }, (_, i) => [at(i), lv(i), step && i >= 40 ? 25 : 30])));
       localStorage.setItem('hub.memHist', JSON.stringify(Array.from({ length: n }, (_, i) => [at(i), Math.round(3300 + 300 * Math.sin(i / 9) + (i % 5) * 20), 4608]))); }
   } catch {}
   window.__sent = [];

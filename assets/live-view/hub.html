@@ -667,7 +667,7 @@ html.resizing{user-select:none}
 #xp .mx .graph path{fill:none;vector-effect:non-scaling-stroke}
 #xp .mx .graph .g{stroke:var(--line);stroke-width:1}
 #xp .mx .graph .g2{stroke:var(--line);stroke-width:1;stroke-dasharray:1 4}
-#xp .mx .band{fill:var(--well);transition:opacity .2s cubic-bezier(.23,1,.32,1)}
+#xp .mx .band{fill:var(--qsel);transition:opacity .2s cubic-bezier(.23,1,.32,1)}
 #xp .mx .band.off{opacity:0}
 #xp .mx .ldx .lim{stroke:var(--fg2);stroke-width:1.25;stroke-dasharray:4 4}
 #xp .mx .ldx .ln{stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
@@ -690,7 +690,7 @@ html.resizing{user-select:none}
 #xp .mx .key>span[hidden]{display:none}
 #xp .mx .key i{width:14px;height:0;border-top:2px solid var(--accent)}
 #xp .mx .key i.kd{border-top:1.5px dashed var(--fg2)}
-#xp .mx .key i.kbx{height:10px;border:0;border-radius:2px;background:var(--well)}
+#xp .mx .key i.kbx{height:10px;border:0;border-radius:2px;background:var(--qsel)}
 #xp .mx .key i.km{height:4px;border:0;border-radius:2px;background:var(--mid)}
 #xp .mx .key i.kn{height:4px;border:0;border-radius:2px;background:var(--ink)}
 #xp .mx .cap2{margin:0;color:var(--mute);font-size:12px;line-height:16px;text-wrap:pretty}
@@ -3958,10 +3958,11 @@ function renderMac(now = Date.now()) {
     attr(chip, 'title', chip.disabled ? 'This agent has a fixed limit' : auto ? `Auto lowers the limit while the Mac runs hot. Click to fix it at ${nf.format(lim)}.` : `Fixed at ${nf.format(lim)}. Click for auto.`);
     txt(ld.querySelector('.v'), `${nf.format(load)} / ${nf.format(lim)}`);
     // no series yet (under two samples): the limit and the value now, no line
-    const ok = hist.length > 1, h = ok ? hist : [[0, load, lim], [1, load, lim]], top = Math.max(...h.flatMap((x) => [x[1], x[2]])) * 1.15;
+    const ok = hist.length > 1, h = ok ? hist : [[0, load, lim], [1, load, lim]], top = Math.max(lim, ...h.map((x) => x[1])) * 1.15;
     ld.dataset.top = String(top);
     tweenPath(ld.querySelector('.ln'), ok ? chartD(hist, 1, top) : '');
-    tweenPath(ld.querySelector('.lim'), chartD(h, 2, top));
+    // the limit now, flat: the same line the big chart drags (a past limit is not drawn)
+    tweenPath(ld.querySelector('.lim'), `M0 ${(39 - (lim / top) * 37).toFixed(1)}H232`);
     tweenPath(ld.querySelector('.pt'), `M232 ${(39 - (load / top) * 37).toFixed(1)}h0`);
     attr(ld, 'title', `Runs wait while load is over ${nf.format(lim)}`);
     // the caption only when it says more than the line: the auto limit's reason, or load over the limit
@@ -3974,12 +3975,13 @@ function renderMac(now = Date.now()) {
   txt(mac.querySelector('.mc .v'), !used ? capName(memMb) : memMb ? `${gbn(used)} / ${gb(memMb)}` : `${gb(used)} · no cap`);
   // y: 8 GB, 16 when a cap is over 6.5 (v3 mockup); no series yet: the cap and the use now
   const mc = mac.querySelector('.mc'), mok = memHist.length > 1, cap = f.memMb > 0 ? f.memMb : null;
-  const mh = mok ? memHist : [[0, used, cap], [1, used, cap]], hi = Math.max(0, ...mh.flatMap((x) => [x[1], x[2] ?? 0]));
+  const mh = mok ? memHist : [[0, used, cap], [1, used, cap]], hi = Math.max(cap ?? 0, ...mh.map((x) => x[1]));
   const mtop = Math.max(hi > 6656 ? 16384 : 8192, hi * 1.05), md = mok ? chartD(memHist, 1, mtop) : '';
   mc.dataset.top = String(mtop);
   tweenPath(mc.querySelector('.ln'), md);
   tweenPath(mc.querySelector('.ar'), md && `${md}V39H0Z`);
-  tweenPath(mc.querySelector('.lim'), mh.some((x) => x[2]) ? chartD(mh, 2, mtop) : '');
+  // the cap now, flat, as the big chart draws it
+  tweenPath(mc.querySelector('.lim'), cap ? `M0 ${(39 - (cap / mtop) * 37).toFixed(1)}H232` : '');
   tweenPath(mc.querySelector('.pt'), used ? `M232 ${(39 - (used / mtop) * 37).toFixed(1)}h0` : '');
   // no use reading and no series: no chart
   mc.querySelector('.ch').toggleAttribute('hidden', !mok && !used);
@@ -3996,7 +3998,7 @@ mx.innerHTML = `<h2>This Mac<span class="st"></span></h2><p class="why"></p>
 <div class="blk ldx"><div class="bh"><b>Load</b><button type="button" class="chip" data-a="q:load"></button><span class="v"></span></div>
 <div class="graph"><svg viewBox="0 0 480 150" preserveAspectRatio="none" aria-hidden="true"><rect class="band" x="0" width="480"/><path class="g" d="M0 150.5H480"/><path class="g2" d="M0 100H480M0 50H480"/><path class="lim"/><path class="ln"/></svg><i class="pt"></i><span class="yl" style="top:100px"></span><span class="yl" style="top:50px"></span><span class="yl" style="top:150px">0</span><span class="tag"></span><input type="range" class="drg" min="1" step="1" aria-label="Load limit"></div>
 <div class="ax2"><span class="a0"></span><span class="a1"></span><span>now</span></div>
-<div class="key"><span><i class="kl"></i>Load, last hour</span><span><i class="kd"></i>Limit: drag the tag</span><span class="kb"><i class="kbx"></i><span></span></span></div><p class="cap2"></p></div>
+<div class="key"><span><i class="kl"></i>Load, last hour</span><span><i class="kd"></i>Limit now: drag the tag</span><span class="kb"><i class="kbx"></i><span></span></span></div><p class="cap2"></p></div>
 <div class="blk mcx"><div class="bh"><b>Memory</b><span class="v"></span></div>
 <div class="graph"><svg viewBox="0 0 480 120" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 120.5H480"/><path class="g2" d="M0 90H480M0 60H480M0 30H480"/><path class="ar"/><path class="ln"/><path class="lim"/></svg><i class="pt"></i><span class="yl" style="top:0"></span><span class="yl" style="top:60px"></span><span class="yl" style="top:120px">0</span><span class="tag"></span><input type="range" class="drg" min="${CAP_STEP}" step="${CAP_STEP}" aria-label="Memory cap"></div>
 <div class="ax2"><span class="a0"></span><span class="a1"></span><span>now</span></div>
@@ -4070,14 +4072,16 @@ function fillMx(f) {
     // the limit sent and not yet echoed shows at once, as the pick does
     const inp = lx.querySelector('.drg'), set = fixed ?? lim, shown = mxDrag === inp ? Number(inp.value) : set;
     const h = hist.length > 1 ? hist : [[0, load, lim], [1, load, lim]];
-    const top = Number(inp.dataset.top) || Math.ceil((Math.max(shown, band?.[1] ?? 0, ...h.flatMap((x) => [x[1], x[2]])) * 1.5) / 3) * 3, y = (v) => 150 - (v / top) * 150;
+    const top = Number(inp.dataset.top) || Math.ceil((Math.max(shown, band?.[1] ?? 0, ...h.map((x) => x[1])) * 1.5) / 3) * 3, y = (v) => 150 - (v / top) * 150;
     lx.dataset.top = String(top);
     txt(lx.querySelector('.v'), `${nf.format(load)} / ${nf.format(shown)}`);
     const yl = lx.querySelectorAll('.yl'); txt(yl[0], nf.format(top / 3)); txt(yl[1], nf.format((top * 2) / 3));
     const r = lx.querySelector('.band'); r.classList.toggle('off', !band);
     if (band) { r.setAttribute('y', y(band[1]).toFixed(1)); r.setAttribute('height', Math.max(0, y(band[0]) - y(band[1])).toFixed(1)); }
     tweenPath(lx.querySelector('.ln'), hist.length > 1 ? pathIn(hist, 1, top, 480, 150) : '');
-    lx.querySelector('.lim').setAttribute('d', mxDrag === inp ? `M0 ${y(shown).toFixed(1)}H480` : pathIn([...h, [h.at(-1)[0], load, set]], 2, top, 480, 150));
+    // the limit now, flat, under its tag; a drag moves it at once, a new value eases
+    const ld2 = `M0 ${y(shown).toFixed(1)}H480`, le = lx.querySelector('.lim');
+    if (mxDrag === inp) { cancelAnimationFrame(le._raf); le.setAttribute('d', ld2); } else tweenPath(le, ld2);
     lx.querySelector('.pt').style.setProperty('--y', `${y(load)}px`);
     const tag = lx.querySelector('.tag'); tag.style.setProperty('--y', `${y(shown)}px`); txt(tag, nf.format(shown));
     // the drag sets a fixed limit; an agent with no auto load takes no pick

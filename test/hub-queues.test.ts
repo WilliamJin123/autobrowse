@@ -338,6 +338,24 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await page.$eval("#xp .ldx .band", (e) => e.classList.contains("off"))).toBe(true);
     expect(await text(page, "#xp .ldx .cap2")).toEqual(["Fixed at 18. New runs wait above it."]);
     expect(await text(page, "#xp .ldx .tag")).toEqual(["18"]);
+    // the dashed line is the limit now, flat at the tag; the feed's old limit (30) draws no step
+    const limY = () =>
+      page.$eval("#xp .ldx", (lx) => [
+        lx.querySelector(".lim")?.getAttribute("d"),
+        (lx.querySelector(".tag") as HTMLElement).style.getPropertyValue("--y"),
+      ]);
+    await expect
+      .poll(async () => {
+        const [d, y] = await limY();
+        const n = (d ?? "").match(/-?[\d.]+/g)?.map(Number) ?? [];
+        return (
+          n.length === 3 &&
+          n[0] === 0 &&
+          n[2] === 480 &&
+          Math.abs(n[1] - Number.parseFloat(y ?? "")) < 0.1
+        );
+      })
+      .toBe(true);
     await page.click("#mac .mo");
     expect(await page.$eval("#xp", (e) => e.classList.contains("on"))).toBe(false);
     await page.close();
