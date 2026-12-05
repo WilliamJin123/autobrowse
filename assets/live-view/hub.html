@@ -559,25 +559,32 @@ html.resizing{user-select:none}
 #xp .qch b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;transition:color .15s}
 #xp .qch[aria-pressed=true] b{color:inherit}
 #xp .qch:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#xp .qsh{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;height:32px;margin:10px -10px 0;padding:0 20px;background:var(--sheet);color:color-mix(in srgb,var(--fg) 62%,transparent);font-size:12px;font-weight:500;-webkit-user-select:none;user-select:none}
+/* a section head: a chip on a band (mockup .grp, Linear's group head) */
+#xp .qsh{position:sticky;top:0;z-index:1;display:flex;align-items:center;height:38px;margin:0 -10px;padding:0 20px 0 15px;background:var(--band);font-size:12.5px;-webkit-user-select:none;user-select:none}
 #xp .qsec:first-child .qsh{margin-top:8px}
+#xp .qgc{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px 0 8px;border-radius:6px;background:var(--sheet);box-shadow:0 0 0 1px var(--line);color:var(--fg);font-weight:500}
+#xp .qgm{display:flex;color:var(--mut)}
+#xp .qgm[data-g=run]{color:var(--s-run)}
+#xp .qgm svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
 #xp .qshn{color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}
 #xp :is(.qi,.qy){-webkit-user-select:text;user-select:text;cursor:auto}
 /* a section is a plain list: the window's frost is the surface; space and the hover fill group the rows */
 .qi{position:relative;list-style:none;margin:0;padding:0}
-/* a job (Linear inbox, mockup Inbox): status, name and role on line 1, the step or hold on line 2; place, age or due on the right. The picked row opens in the detail pane */
-.qr{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) auto;grid-template-areas:"s t m" ". l l";align-items:center;column-gap:12px;min-height:36px;padding:9px 20px;font-size:13px;line-height:18px;cursor:default;content-visibility:auto;contain-intrinsic-size:auto 54px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .12s}
+/* a job, one line (mockup Q, Linear list): mark, name and role, the step or hold, pills, age; a click opens it in place */
+.qr{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) minmax(0,max-content) auto;grid-template-areas:"s t l m";align-items:center;column-gap:12px;min-height:40px;padding:11px 20px;font-size:13px;line-height:18px;cursor:default;content-visibility:auto;contain-intrinsic-size:auto 40px;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .12s}
 @starting-style{.qr{opacity:0}}
 .qr:hover{background:var(--qhov)}
 #xp .qr{margin-inline:-10px}
-.qr[aria-current=true]{background:var(--qsel)}
+.qr[aria-expanded=true]{background:var(--qhov)}
+.qr .ql{transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+.qr[aria-expanded=true] .ql{opacity:0}
 .qr:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
 .qr{--fg2:color-mix(in srgb,var(--fg) 62%,transparent)}
-.qr .qtt{grid-area:t;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.qr .qt{font-weight:500}
-.qr .qs{color:var(--fg2)}
-.qr .qt+.qs::before{content:"  "}
-.qr .ql{grid-area:l;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--fg2)}
+.qr .qtt{grid-area:t;display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
+/* a long company keeps room for the role (mockup .co 60%) */
+.qr .qt{flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.qr .qs{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg2)}
+.qr .ql{grid-area:l;min-width:0;max-width:340px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);font-size:12.5px}
 .qr .ql:empty{display:none}
 .qr .ql .qh+.qd::before{content:" · ";color:var(--mut)}
 .qr .qh{color:var(--mut)}
@@ -590,8 +597,18 @@ html.resizing{user-select:none}
 .qr .qst:is([data-s=held],[data-s=other],[data-s=ask]){color:var(--s-held)}
 .qr .qst svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
 .qr .qst .f,.qfi .f{fill:currentColor;stroke:none}
+/* a run's pie: a wash disc, the done share as a fat stroke */
+:is(.qst,.qgm) .pw{fill:color-mix(in srgb,currentColor 20%,transparent);stroke:none}
+:is(.qst,.qgm) .pp{fill:none;stroke:currentColor;stroke-width:6.5}
 .qr .qx{grid-area:m;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.qr .qn:empty{display:none}
+.qr .qx .el{min-width:34px;text-align:right}
+/* In line: its place in the marker column, in place of a status mark */
+.qr .qn{grid-area:s;justify-self:center;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.qr .qn:empty,.qr[data-n]>.qst{display:none}
+/* a pill (mockup .pill, Linear's labels): the site with its mark, the tier in its ink */
+.qr .qp{flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:11px;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg2);font-size:12px}
+.qr .qp img{width:12px;height:12px;border-radius:3px}
+.qr .qp.tn:not(.gold),.xd .tn:not(.gold){color:var(--fg2)}
 /* the tier: its ink in the detail's meta; never a letter (R15) */
 .tn.gold{color:var(--t-gold)}
 .tn.silver{color:var(--t-silver)}
@@ -602,7 +619,6 @@ html.resizing{user-select:none}
 :is(.qr,.xd) .due{flex:none;display:inline-block;padding:2px 7px;border-radius:9px;background:var(--fill);color:var(--fg2);font-size:11px;font-weight:500;white-space:nowrap;transition:background-color .2s,color .2s}
 :is(.qr,.xd) .due.soon{background:var(--heldt);color:var(--held)}
 /* a question (R26, PT-47 Linear inbox): the question on line 1, its postings on line 2 */
-.qr.ask>.qst{align-self:start;margin-top:1px}
 .qr.ask>:is(.qtt,.ql,.qst){transition:opacity .2s,color .2s}
 .qr.ask.sent>:is(.qtt,.ql,.qst){opacity:.5}
 
@@ -623,14 +639,10 @@ html.resizing{user-select:none}
 .qa .qan:disabled{background:var(--fill);color:var(--mut)}
 .qa .qaw{color:var(--mut);font-size:12.5px;transition:color .2s}
 .qa .qaw.warn{color:var(--held)}
-/* the list and the picked item side by side (mockup Inbox: list 420 px); narrow: one column, the item over the list */
 #xp{container:xp/inline-size}
 #xp .xb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
-#xp .xd{display:none;flex-direction:column;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 28px 24px}
-#xp.det .b{display:none}
-#xp.det .xd:not([hidden]){display:flex}
-@container xp (max-width:759px){#xp .xd .crumb{display:none}#xp:not(.det) .qr[aria-current=true]:not(:hover){background:none}}
-@container xp (min-width:760px){#xp .xb{grid-template-columns:minmax(320px,400px) minmax(0,1fr)}#xp .b,#xp.det .b{display:block}#xp .xd:not([hidden]){display:flex;box-shadow:inset 1px 0 var(--line)}#xp .xd .bk{display:none}}
+/* narrow: name over role, no step or pills (mockup Q narrow); the open row tells the rest */
+@container xp (max-width:759px){.qr{grid-template-columns:16px minmax(0,1fr) auto;grid-template-areas:"s t m";min-height:48px;padding-block:6px}#xp:not(.board) .qr :is(.ql,.qp){display:none}.qr .qtt{flex-direction:column;align-items:stretch;gap:0}.qr :is(.qt,.qs){flex:none;max-width:none}}
 /* the layout switch (PT-8, PT-17): List or Board, kept per feed; the shared segment, 2 wide */
 #xp .xpv{flex:none;width:164px}
 #xp .seg3.n2{grid-template-columns:repeat(2,1fr)}
@@ -645,7 +657,7 @@ html.resizing{user-select:none}
 /* Focus (mockup Focus): one question at a time, the answer form as numbered rows; Up next on the right when wide */
 #xp .xf{display:none}
 #xp.focus .xb{grid-template-columns:minmax(0,1fr)}
-#xp.focus .xb>:is(.b,.xd:not([hidden])){display:none}
+#xp.focus .xb>.b{display:none}
 #xp.focus .xf:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}
 #xp .fm{display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px 40px 24px}
 #xp .fh{display:flex;align-items:baseline;gap:12px;color:var(--mut);font-size:12px}
@@ -689,20 +701,20 @@ html.resizing{user-select:none}
 /* Board (mockup Board): a column per section, each scrolls; no chips, no detail */
 #xp .qag{display:none}
 #xp.board .xb{grid-template-columns:minmax(0,1fr)}
-#xp.board :is(.xd,.qchips){display:none}
+#xp.board .qchips{display:none}
 #xp.board .b{display:flex;flex-direction:column;overflow:hidden}
 #xp.board .in{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
 #xp.board .qsecs{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,1fr);margin:4px -10px 0;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #xp.board .qsec{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 10px 24px}
 #xp.board .qsec:not([hidden])~.qsec{box-shadow:inset 1px 0 var(--line)}
-#xp.board .qsh,#xp.board .qsec:first-child .qsh{margin:0;padding-inline:10px}
-#xp.board .qr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t m" "l l";margin-inline:-4px;padding-inline:14px;border-radius:6px}
-#xp.board .qr .qst{display:none}
-#xp.board .qr .qtt{display:flex;flex-direction:column}
+#xp.board .qsh,#xp.board .qsec:first-child .qsh{margin:0 -10px;padding-inline:15px}
+#xp.board .qr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t m" "l l";min-height:0;padding-block:9px;margin-inline:-4px;padding-inline:14px;border-radius:6px}
+#xp.board .qr :is(.qst,.qn,.qp){display:none}
+#xp.board .qr .ql{max-width:none;font-size:13px}
+#xp.board .qr .qtt{flex-direction:column;align-items:stretch;gap:0}
+#xp.board .qr :is(.qt,.qs){flex:none;max-width:none}
 /* a card wraps; it grows, never cuts a name */
 #xp.board .qr :is(.qtt,.ql){white-space:normal;overflow-wrap:anywhere;text-wrap:pretty}
-#xp.board .qr .qt+.qs::before{content:none}
-#xp.board .qr[aria-current=true]:not(:hover){background:none}
 /* Held: one block per reason (count, reason, companies); a click opens List filtered to it */
 #xp.board .qag{display:flex;flex-direction:column;gap:2px}
 #xp .qag button{display:grid;justify-items:start;gap:2px;margin:0 -4px;padding:10px 14px;border-radius:6px;text-align:left;transition:background-color .12s}
@@ -711,25 +723,20 @@ html.resizing{user-select:none}
 #xp .qag b{font-size:20px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
 #xp .qag .w{color:var(--fg);overflow-wrap:anywhere}
 #xp .qag .co{overflow-wrap:anywhere;color:var(--mut);font-size:12px}
-.xd .dh{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:48px;padding-top:8px;color:var(--mut);font-size:12.5px}
-.xd .crumb{flex:1 1 0;display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
-.xd .crumb b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg);font-weight:500}
-.xd .crumb svg{flex:none;width:12px;height:12px}
-.xd .bk{display:inline-flex;align-items:center;gap:2px;height:28px;margin-left:-8px;padding:0 8px 0 4px;border-radius:6px;color:var(--fg);font-weight:500}
-.xd .bk:hover{background:var(--btnh)}
-.xd .bk svg{width:14px;height:14px}
-.xd .acts{margin-left:auto;display:flex;gap:6px}
+/* the open row's detail, in place under it (mockup .exp): the live frame, then the body; the row's hover tint joins them */
+#xp .xd{margin-inline:-10px;list-style:none}
+.xd:not([hidden]){display:block}
+.xdi{display:grid;grid-template-columns:272px minmax(0,1fr);gap:20px;padding:6px 20px 18px 48px;background:var(--qhov);font-size:12.5px;-webkit-user-select:text;user-select:text;cursor:auto}
+.xd.one .xdi{grid-template-columns:minmax(0,1fr)}
+.xd.one .xdb{max-width:640px}
+.xdb{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
+.xdb>*{max-width:100%}
+.xd .acts{display:flex;flex-wrap:wrap;gap:6px}
 .xd .xa{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg2);font-size:12.5px;white-space:nowrap;transition:background-color .15s,color .15s}
-.xd .xa:hover{background:var(--qhov);color:var(--fg)}
+.xd .xa:hover{background:var(--qsel);color:var(--fg)}
 .xd .xa.pri{background:var(--fg);box-shadow:none;color:var(--sheet);font-weight:500}
 .xd .xa.pri:hover{opacity:.88}
-.xd :is(.xa,.bk):focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-.xd h1{margin:10px 0 4px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}
-/* a dot before each value; the one that starts a line hangs in the clipped margin */
-.xd .mw{overflow:hidden}
-.xd .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin-left:-27px;color:var(--fg2)}
-.xd .meta>*{max-width:100%;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.xd .meta>::before{content:"";display:inline-block;width:3px;height:3px;margin:0 12px;border-radius:50%;background:var(--mut);vertical-align:middle}
+.xd .xa:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 /* a hairline ring: a dark logo stays a tile on the dark sheet */
 .xd .fav{display:inline-block;width:14px;height:14px;margin-right:6px;border-radius:3px;vertical-align:-2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
 /* a card's marker column: its company logo (a list row keeps its status icon); a card with none keeps the column, so names share one edge */
@@ -737,20 +744,30 @@ html.resizing{user-select:none}
 #xp.board .qr:has(>.qlg){grid-template-columns:14px minmax(0,1fr) auto;grid-template-areas:"g t m" ". l l";column-gap:10px}
 #xp.board .qr .qlg{grid-area:g;align-self:start;display:block;width:14px;height:14px;margin-top:2px}
 .qlg img{display:block;width:14px;height:14px;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
-.xd .frame{flex:1 0 320px;min-height:0;margin-top:20px;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.xd .frame{position:relative;width:272px;height:170px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:var(--band)}
 .xd .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--band)}
-.xd .prog{display:flex;align-items:center;gap:12px;margin-top:14px}
-.xd .prog .live{display:flex;align-items:center;gap:6px;min-width:0;color:var(--fg);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.xd .prog .live i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--s-run)}
-.xd .prog .pb{flex:1;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
-.xd .prog .pb i{display:block;height:100%;border-radius:2px;background:var(--s-run);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s cubic-bezier(.23,1,.32,1)}
+.xd .lv{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:5px;background:var(--sheet);font-size:11.5px;font-weight:500;pointer-events:none}
+.xd .lv i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.xd .prog{display:flex;align-items:center;gap:10px;width:100%}
+.xd .prog b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+.xd .prog .pb{flex:1 0 120px;max-width:260px;height:4px;border-radius:2px;background:var(--fill);overflow:hidden}
+.xd .prog .pc{flex:none;color:var(--mut);font-variant-numeric:tabular-nums}
+.xd .prog .pb i{display:block;height:100%;border-radius:2px;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s cubic-bezier(.23,1,.32,1)}
 .xd .prog .el{flex:none;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
-.xd .hw{margin:16px 0 0;color:var(--mut);overflow-wrap:anywhere}
+.xd .hw{display:flex;align-items:flex-start;gap:6px;margin:0;color:var(--accent);overflow-wrap:anywhere}
+.xd .hw .ic{flex:none;width:14px;height:14px;margin-top:1px}
 .xd .hw .cd{font-variant-numeric:tabular-nums}
-.xd dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 24px;margin:20px 0 0;font-size:13px}
-.xd dt{color:var(--mut);font-size:12px;line-height:18px}
-.xd dd{margin:0;line-height:18px;white-space:pre-line;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-.xd .qa{margin:18px 0 0}
+/* the fields: two label/value pairs a line (mockup .kv); one pair a line when narrow */
+.xd dl{display:grid;grid-template-columns:72px minmax(0,max-content) 72px minmax(0,1fr);gap:4px 10px;width:100%;max-width:640px;margin:0}
+.xd dl>div{display:contents}
+.xd dt{color:var(--mut)}
+/* the second pair keeps a gap from the first (mockup .kv) */
+.xd dl>div:nth-child(even)>dt{padding-left:22px}
+.xd .ln{margin:0;color:var(--fg2)}
+.xd dd{margin:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.xd .dt{margin:0;color:var(--fg2);white-space:pre-line;overflow-wrap:anywhere}
+.xd .qa{margin:0}
+@container xp (max-width:759px){.xdi{grid-template-columns:minmax(0,1fr);padding:6px 12px 14px 48px}.xd .frame{width:100%;height:150px}.xd dl{grid-template-columns:72px minmax(0,1fr)}.xd dl>div:nth-child(even)>dt{padding-left:0}.xd .prog{flex-wrap:wrap;row-gap:6px}.xd .prog b{flex:1 0 100%}.xd dd{white-space:normal;overflow-wrap:anywhere}}
 .xd .qob,#xp .xf .qob{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg2);font-size:12.5px;white-space:nowrap}
 .xd .qob:hover,#xp .xf .qob:hover{background:var(--qhov);color:var(--fg)}
 #xp .none{padding:26vh 8px 32px;color:var(--fg);font-weight:500;text-align:center}
@@ -783,7 +800,7 @@ html.resizing{user-select:none}
   </nav>
   <div id="stage" class="single">
     <div id="sizers" aria-hidden="true"></div>
-    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><div class="seg3 n2 xpv" hidden></div><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="xb"><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div><section class="xd" aria-label="Picked item" hidden><div class="xdh"></div><div class="frame" hidden><iframe title="Live run"></iframe></div><div class="xdb"></div></section><section class="xf" aria-label="One question" hidden><div class="fm"><div class="fh"><span class="fn"></span><span class="fw" dir="auto"></span></div><span class="ft"><i></i></span><div class="fs"></div></div><aside class="fu" aria-label="Up next" hidden></aside></section></div></section>
+    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><svg class="ic sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><span class="sub"></span><div class="seg3 n2 xpv" hidden></div><button type="button" class="cl" id="xpx" title="Close (Esc)" aria-label="Close (Esc)"><kbd>esc</kbd></button></div><div class="xb"><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><fieldset class="qchips" aria-label="Show one kind" hidden></fieldset><input type="search" class="fl" id="qfilter" placeholder="Filter by company, role or reason" aria-label="Filter the queue" autocomplete="off" spellcheck="false"><div class="qsecs"></div><div class="none" hidden></div></div></div><li class="xd" hidden><div class="xdi"><div class="frame" hidden><iframe title="Live run"></iframe><span class="lv"><i></i>Live</span></div><div class="xdb"></div></div></li><section class="xf" aria-label="One question" hidden><div class="fm"><div class="fh"><span class="fn"></span><span class="fw" dir="auto"></span></div><span class="ft"><i></i></span><div class="fs"></div></div><aside class="fu" aria-label="Up next" hidden></aside></section></div></section>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
@@ -2155,13 +2172,19 @@ const iconOf = (icons, t) => { const u = icons && typeof icons === 'object' ? ic
 const STATUS_IC = {
   todo: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/></svg>',
   run: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path class="f" d="M8 4.5a3.5 3.5 0 0 1 0 7z"/></svg>',
-  held: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M6.6 5.9v4.2M9.4 5.9v4.2"/></svg>',
+  // an hourglass (v3 ask: not the pause bars)
+  held: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.75 2.5h6.5M4.75 13.5h6.5M5.5 2.5v1.25c0 1.75 2.5 2.6 2.5 4.25S5.5 10.5 5.5 12.25v1.25M10.5 2.5v1.25c0 1.75-2.5 2.6-2.5 4.25s2.5 2.5 2.5 4.25v1.25"/><path class="f" d="M6.6 12.9 8 11.6l1.4 1.3z"/></svg>',
   other: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><circle class="f" cx="8" cy="8" r="2"/></svg>',
   ask: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M6.4 6.6a1.65 1.65 0 1 1 2.35 1.5c-.5.25-.75.6-.75 1.1v.2"/><circle class="f" cx="8" cy="11.1" r=".75"/></svg>',
 };
+/** a run's mark: a pie of its flow (v3 mockup), the half disc when it has no step count */
+const pieIc = (p) => (p == null ? STATUS_IC.run : `<svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pw" cx="8" cy="8" r="6.5"/><circle class="pp" cx="8" cy="8" r="3.25" pathLength="100" stroke-dasharray="${Math.round(p * 100)} 100" transform="rotate(-90 8 8)"/></svg>`);
+const flowOf = (r) => { const fl = r?.state?.flow; return Number(fl?.of) > 0 && Number(fl?.step) > 0 ? Math.min(fl.step / fl.of, 1) : null; };
+const LIST_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h6"/></svg>';
+const WARN_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.13 2.6a1 1 0 0 1 1.74 0l5.2 9.4a1 1 0 0 1-.87 1.5H2.8a1 1 0 0 1-.87-1.5z"/><path d="M8 6.5v2.75M8 11.1h.01"/></svg>';
 const OPEN_IC = '<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>';
 /** a job's row (two lines): status; name and role; its place, age or due; then its step, hold or state. `run`: the live run that holds it */
-function itemHtml(it, run, step = false, logo = null) {
+function itemHtml(it, run, step = false, logo = null, pills = '') {
   const ask = !!askOf(it), h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   const until = h && Date.parse(h.until);
   const cd = Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : '';
@@ -2174,48 +2197,44 @@ function itemHtml(it, run, step = false, logo = null) {
   const t = it.title || it.id || (ask ? 'Question' : 'Job'), sub = typeof it.sub === 'string' ? it.sub : '';
   // a question: the question, then its postings under it
   const line = ask ? esc(sub) : `${cap}${at || (step || !cap) && d ? `<span class="qd"${at ? '' : ` title="${esc(dw)}"`}>${esc(at || d)}</span>` : ''}`;
-  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : h ? 'Held' : word(st || 'queued'))}">${STATUS_IC[sk]}</span>`
+  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : h ? 'Held' : word(st || 'queued'))}">${sk === 'run' && run ? pieIc(flowOf(run)) : STATUS_IC[sk]}</span><span class="qn"></span>`
     + (logo == null ? '' : `<span class="qlg">${logo ? `<img src="${esc(logo)}" alt="">` : ''}</span>`)
     + `<span class="qtt" dir="auto" title="${esc(sub && !ask ? `${t} · ${sub}` : t)}"><span class="qt">${esc(t)}</span>${sub && !ask ? `<span class="qs">${esc(sub)}</span>` : ''}</span>`
-    + `<span class="qx">${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : dueHtml(it.due)}<span class="qn"></span></span>`
-    + `<span class="ql" dir="auto">${line}</span>`;
+    + `<span class="ql" dir="auto">${line}</span>`
+    + `<span class="qx">${pills}${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : dueHtml(it.due)}</span>`;
 }
-const SEP_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 10.5 8l-4 4"/></svg>';
-const BACK_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 4 5.5 8l4 4"/></svg>';
 /** an item's Open button, named by the feed's `labels.url` */
 function openBtn(it, f) {
   const url = linkOf(it), lab = f.labels && typeof f.labels === 'object' ? f.labels : {};
   const ln = typeof lab.url === 'string' && lab.url.trim() ? `Open ${lab.url.trim().toLocaleLowerCase()}` : `Open ${hostOf(url)}`;
   return url ? `<button type="button" class="qo qob" data-url="${esc(url)}">${OPEN_IC}${esc(ln)}</button>` : '';
 }
-/** the picked item, whole: head (where it sits, its actions), title, meta, then the live run, its hold, its question and every field */
-function detHtml(it, run, sec, cols, f, back) {
-  const ask = askOf(it), h = it.hold && typeof it.hold === 'object' ? it.hold : null, url = linkOf(it);
-  const t = it.title || it.id || (ask ? 'Question' : 'Job'), sub = typeof it.sub === 'string' ? it.sub.trim() : '';
-  const lab = f.labels && typeof f.labels === 'object' ? f.labels : {};
+/** the open row's body (v3: the row above names it): progress, the hold, the question, every field, then its actions */
+function detHtml(it, run, cols, f, n) {
+  const ask = askOf(it), h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   const ob = openBtn(it, f);
-  const acts = (run && canPause(run) ? `<button type="button" class="xa" data-a="pause">${run.state?.held ? 'Resume' : 'Pause'}</button>` : '')
-    + (ask ? '' : ob) + (run ? '<button type="button" class="xa pri" data-a="show">Show run</button>' : '');
-  const head = `<div class="dh"><button type="button" class="bk" data-a="back">${BACK_IC}${esc(back)}</button><span class="crumb">${sec ? esc(sec) : ''}${sec && !ask ? SEP_IC : ''}${ask ? '' : `<b dir="auto">${esc(t)}</b>`}</span><span class="acts">${acts}</span></div>`
-    + `<h1 dir="auto">${esc(ask || !sub ? t : sub)}</h1>`;
-  const logo = iconOf(f.icons, it.icon);
-  const meta = [...(!ask && sub ? [`${logo ? `<img class="fav" src="${esc(logo)}" alt="">` : ''}${esc(t)}`] : []), ...cols.map((c) => {
+  const until = h && Date.parse(h.until);
+  const of = flowOf(run), since = sinceOf(run);
+  const field = (c) => {
     const v = cellText(it[c.k]);
     if (!v) return '';
     if (c.kind === 'site') { const u = iconOf(f.icons, v); return `${u ? `<img class="fav" src="${esc(u)}" alt="">` : ''}${esc(v)}`; }
-    if (c.kind === 'place') return esc(cellList(it[c.k]).join(', '));
+    if (c.kind === 'place') return esc(cellList(it[c.k]).join(' · '));
     const tone = toneOf(c, v);
-    return tone ? `<span class="tn ${tone}">${esc(`${c.l} ${v}`)}</span>` : esc(v);
-  }).filter(Boolean), ...(it.due ? [dueHtml(it.due)] : []), ...(Array.isArray(it.tags) ? it.tags : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 3).map((x) => `<span class="tg">${esc(x.trim())}</span>`)].filter(Boolean);
-  const until = h && Date.parse(h.until);
-  const fl = run?.state?.flow, of = Number(fl?.of) > 0 && Number(fl?.step) > 0 ? Math.min(fl.step / fl.of, 1) : null, since = sinceOf(run);
+    return tone ? `<span class="tn ${tone}">${esc(v)}</span>` : esc(v);
+  };
   const d = typeof it.detail === 'string' ? it.detail.trim() : '';
-  const dl = [...(d ? [['Details', d]] : []), ...cols.filter((c) => c.kind === 'place' && cellList(it[c.k]).length > 1).map((c) => [c.l, cellList(it[c.k]).join('\n')])];
-  const body = (run ? `<div class="prog"><span class="live"><i></i>${esc(flowAt(run) || 'Running')}</span>${of == null ? '' : `<span class="pb"><i style="--p:${of.toFixed(3)}"></i></span>`}${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : ''}</div>` : '')
-    + (h && !run ? `<p class="hw" dir="auto">${esc(h.why || 'Held')}${Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : ''}</p>` : '')
+  const tags = (Array.isArray(it.tags) ? it.tags : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 3).map((x) => `<span class="tg">${esc(x.trim())}</span>`).join('');
+  const kv = [...cols.map((c) => [c.l, field(c)]), ...(it.due ? [['Due', dueHtml(it.due)]] : []), ...(tags ? [['Tags', tags]] : [])].filter(([, v]) => v);
+  const pri = run ? `<button type="button" class="xa pri" data-a="show">${enterOf(run) === 'Bring back' ? 'Bring back' : 'Show run'}</button>` : '';
+  const acts = pri + (run && canPause(run) ? `<button type="button" class="xa" data-a="pause">${run.state?.held ? 'Resume' : 'Pause'}</button>` : '') + (ask ? '' : ob);
+  return (run ? `<div class="prog"><b dir="auto">${esc(flowAt(run) || 'Running')}</b>${of == null ? '' : `<span class="pb"><i style="--p:${of.toFixed(3)}"></i></span><span class="pc">${Math.round(of * 100)}%</span>`}${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : ''}</div>` : '')
+    + (h && !run ? `<p class="hw" dir="auto">${WARN_IC}<span>${esc(h.why || 'Held')}${Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : ''}</span></p>` : '')
     + (ask ? askHtml(it, ask, f.source, ob) : '')
-    + (dl.length ? `<dl>${dl.map(([l, v]) => `<dt>${esc(l)}</dt><dd dir="auto">${esc(v)}</dd>`).join('')}</dl>` : '');
-  return [head + (meta.length ? `<div class="mw"><div class="meta">${meta.map((m) => `<span dir="auto">${m}</span>`).join('')}</div></div>` : ''), body];
+    + (n != null && !run && !h && !ask ? `<p class="ln">In line, place ${nf.format(n)} · Starts when a slot opens</p>` : '')
+    + (kv.length ? `<dl>${kv.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd dir="auto">${v}</dd></div>`).join('')}</dl>` : '')
+    + (d ? `<p class="dt" dir="auto">${esc(d)}</p>` : '')
+    + (acts ? `<div class="acts">${acts}</div>` : '');
 }
 /** an item's question (`ask`: {kind, options?}); null when none */
 function askOf(it) {
@@ -2236,22 +2255,31 @@ function askHtml(it, a, src, link = '') {
 const untilWord = (ms) => until(ms);
 /** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
 function keyed(ol, list) {
-  const old = new Map([...ol.children].map((el) => [el.dataset.k, el]));
+  // the open row's detail (.xd) is not a row: never moved or dropped here, so its live frame keeps its load
+  const old = new Map([...ol.children].filter((el) => el.classList.contains('qr')).map((el) => [el.dataset.k, el]));
+  let at = ol.firstElementChild;
   const keep = new Set(list.map((it) => it.k));
   for (const [k, el] of old) if (!keep.has(k)) { old.delete(k); el.remove(); }
-  list.forEach((it, i) => {
+  list.forEach((it) => {
     let el = old.get(it.k);
     if (!el) { el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k; }
     if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
     el.classList.toggle('ask', !!it.raw?.ask);
     el.classList.toggle('sent', !!it.raw?.ask && picks.get(`${feeds.get(xpOf)?.source}\n${itemOf(it.raw).id}`)?.sent != null);
-    txt(el.querySelector('.qn'), it.n == null ? '' : `#${it.n}`);
+    txt(el.querySelector('.qn'), it.n == null ? '' : String(it.n));
     if (it.n == null) delete el.dataset.n;
     else if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
     if (it.t) { if (el.dataset.t !== it.t) el.dataset.t = it.t; } else delete el.dataset.t;
     if (it.url) el.dataset.url = it.url; else delete el.dataset.url;
     if (el.tabIndex !== 0) el.tabIndex = 0;
-    if (ol.children[i] !== el) ol.insertBefore(el, ol.children[i] ?? null);
+    while (at && !at.classList.contains('qr')) at = at.nextElementSibling;
+    if (at === el) at = el.nextElementSibling;
+    else if (at && el.nextElementSibling === xdEl) {
+      // the open row moves up: the rows before it move down instead, so its live frame never reloads (WebKit has no moveBefore)
+      const after = xdEl.nextSibling;
+      for (let n = at; n !== el;) { const nx = n.nextSibling; ol.insertBefore(n, after); n = nx; }
+      at = el.nextElementSibling;
+    } else ol.insertBefore(el, at);
   });
 }
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
@@ -2259,13 +2287,22 @@ function itemRows(items, refs, from = 1, cols = [], step = false, f = {}) {
   const seen = new Map();
   // a marker column for logos only when some item has one
   const logos = items.some((x) => iconOf(f.icons, itemOf(x).icon));
+  // row pills (v3 mockup, Linear's labels): the site with its mark, then each toned column (the tier)
+  const pc = [...cols.filter((c) => c.kind === 'site'), ...cols.filter((c) => c.kind !== 'site' && c.tones)];
+  const pills = (o) => pc.map((c) => {
+    const v = cellText(o[c.k]);
+    if (!v) return '';
+    if (c.kind === 'site') { const u = iconOf(f.icons, v); return `<span class="qp">${u ? `<img src="${esc(u)}" alt="">` : ''}${esc(v)}</span>`; }
+    const tone = toneOf(c, v);
+    return `<span class="qp${tone ? ` tn ${tone}` : ''}">${esc(`${c.l} ${v}`)}</span>`;
+  }).join('');
   return items.map((raw, i) => {
     const o = itemOf(raw);
     const id = String(o.id ?? o.title ?? ''), n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
     // the tier's ink on the place number: the first toned column
     const t = cols.map((c) => toneOf(c, cellText(o[c.k]))).find(Boolean) ?? '';
-    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null), raw };
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null, pills(o)), raw };
   });
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
@@ -2430,8 +2467,10 @@ function renderLines(now = Date.now()) {
   w.classList.toggle('shut', !on);
   if (w.inert === on) w.inert = !on;
 }
-/** the picked row per feed (key); a feed rewrite keeps it */
+/** List: the open row per feed (key); a feed rewrite keeps it while it shows */
 const xpSel = new Map();
+/** Focus: its own question per feed (List opens a row only on a click) */
+const fSel = new Map();
 /** answers, `source\nid` → {v, q: filter, sent: feed writes since the send (null: not sent), bad: the send failed} */
 const picks = new Map();
 const pickOf = (qa) => { const k = `${qa.dataset.src}\n${qa.dataset.id}`; if (!picks.has(k)) picks.set(k, { v: '', q: '', sent: null, bad: false }); return picks.get(k); };
@@ -2454,7 +2493,7 @@ function askSync(li) {
   swapText(qa.querySelector('.qaw'), p.bad ? 'Not sent. Try again.' : late ? 'Not picked up yet' : sent ? 'Sent' : '');
   qa.querySelector('.qaw').classList.toggle('warn', p.bad || late);
   li.classList.toggle('sent', sent);
-  xpEl.querySelector('.qr[aria-current=true]')?.classList.toggle('sent', sent);
+  xpEl.querySelector('.qr[aria-expanded=true]')?.classList.toggle('sent', sent);
 }
 /** a feed write: each sent answer from it counts one; an item gone takes its pick */
 function pickWrites(f) {
@@ -2466,18 +2505,19 @@ function pickWrites(f) {
     if (!live.has(id)) picks.delete(k); else if (p.sent != null) p.sent++;
   }
 }
-// a click or ↩ picks a row: the detail pane shows it (narrow: over the list); ↑↓ move the pick (instant, MO-4: many a minute); ⌘↩ and Open open the link
+// a click or ↩ opens a row in place, again closes it; ↑↓ move the focus (instant, MO-4: many a minute); ⌘↩ and Open open the link
 function openJob(e) {
   const go = e.type === 'click' && e.target.closest('.qo');
   if (go) { app({ t: 'open-url', url: go.dataset.url }); return; }
+  if (e.target.closest('.xd')) return;
   const el = e.target.closest('.qr');
   if (!el) return;
   if (e.type === 'keydown') {
     if (e.target !== el) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const all = [...xpEl.querySelectorAll('.qsec:not([hidden]) .qr')], to = all[all.indexOf(el) + (e.key === 'ArrowDown' ? 1 : -1)];
-      if (to) { if (xpv !== 'board') pickRow(to.dataset.k, false); to.focus({ preventScroll: false }); }
+      const all = [...xpEl.querySelectorAll('.qsec:not([hidden]) .qr')];
+      all[all.indexOf(el) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
       return;
     }
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -2487,21 +2527,75 @@ function openJob(e) {
     const sel = getSelection();
     if (sel && !sel.isCollapsed && el.contains(sel.anchorNode)) return;
   }
-  pickRow(el.dataset.k, true);
+  pickRow(el.dataset.k);
 }
-/** `det`: narrow, the item goes over the list */
-function pickRow(k, det) {
-  // a card: List with it picked; a chip would hide it
-  if (xpv === 'board') { xpSel.set(xpOf, k); qgroup = ''; setXpv('list', det); return; }
-  const was = xpSel.get(xpOf);
-  xpSel.set(xpOf, k);
-  if (det) xpEl.classList.add('det');
+/** open a row in place (one at a time), or close the open one; a card on Board opens List with it open */
+function pickRow(k) {
+  if (xpv === 'board') { xpSel.set(xpOf, k); qgroup = ''; setXpv('list'); return; }
+  const row = xpEl.querySelector(`.qr[data-k="${CSS.escape(k)}"]`), y = row?.getBoundingClientRect().top;
+  if (xpSel.get(xpOf) === k) xpSel.delete(xpOf); else xpSel.set(xpOf, k);
   fillXp();
-  // click pick: the detail fades in; arrow moves stay instant (MO-4)
-  if (det && was !== k) for (const e of xpEl.querySelectorAll('.xd>:is(.xdh,.xdb)')) e.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  // the clicked row keeps its place while a row above it closes
+  if (row && y != null) xpBody.scrollTop += row.getBoundingClientRect().top - y;
 }
 // --- the explorer (WA-1548): a feed fills the stage as a window over the panes; the panes keep their places ---
 const xpEl = $('xp'), xpBody = xpEl.querySelector('.b'), qfilterEl = $('qfilter');
+/** the open row's detail: one node, moved under the open row; parked (hidden) in the body while none is open */
+const xdEl = xpEl.querySelector('.xd'), xdPark = xpEl.querySelector('.in');
+// moveBefore keeps the live frame loaded across a move (Chrome 133+)
+const mv = (p, el, ref) => (p.moveBefore && el.isConnected ? p.moveBefore(el, ref) : p.insertBefore(el, ref));
+mv(xdPark, xdEl, null);
+let xdAnim = null;
+/** hidden in the park, frame dropped */
+function xdParkIt() {
+  xdAnim = null; xdEl.style.overflow = '';
+  if (xdEl.parentNode !== xdPark) mv(xdPark, xdEl, null);
+  show1(xdEl, false);
+  const ifr = xdEl.querySelector('iframe');
+  if (ifr.dataset.src) { ifr.dataset.src = ''; ifr.src = 'about:blank'; }
+}
+/** fold `el` from its live [height, opacity] (150 ms; reduced: a 120 ms fade) */
+function xdFoldOut(el, live) {
+  const [h, o] = live ?? [el.offsetHeight, 1], rm = reduceQ.matches;
+  el.style.overflow = 'hidden';
+  return el.animate(rm ? [{ opacity: o }, { opacity: 0 }] : [{ height: `${h}px`, opacity: o }, { height: '0px', opacity: 0 }], { duration: rm ? 120 : 150, easing: EASE });
+}
+/** the detail under `row`; returns the [height, opacity] a new open grows from, else null. A close in List folds, then parks */
+function xdPlace(row, k, fold) {
+  const was = xdEl.dataset.k ?? '';
+  // no change (a feed write): a running grow or fold plays on
+  if (row && was === k) { if (row.nextElementSibling !== xdEl) mv(row.parentNode, xdEl, row.nextElementSibling); return null; }
+  if (!row && !was) { if (!xdAnim) xdParkIt(); return null; }
+  const cs = xdAnim && getComputedStyle(xdEl), live = cs ? [xdEl.offsetHeight, +cs.opacity] : null;
+  xdAnim?.cancel(); xdAnim = null; xdEl.style.overflow = '';
+  const on = fold && motionOn() && !xdEl.hidden && xdEl.isConnected;
+  if (row) {
+    const same = row.nextElementSibling === xdEl;
+    // a switch: a frameless copy folds where the old one was, so the rows between slide
+    if (on && was && !same && !reduceQ.matches) {
+      const g = xdEl.cloneNode(true);
+      g.inert = true; g.removeAttribute('data-k'); g.querySelector('iframe')?.remove();
+      xdEl.before(g); xdFoldOut(g, live).onfinish = () => g.remove();
+    }
+    if (!same) mv(row.parentNode, xdEl, row.nextElementSibling);
+    xdEl.dataset.k = k;
+    return same && live ? live : [0, 0];
+  }
+  delete xdEl.dataset.k;
+  if (!on) { xdParkIt(); return null; }
+  xdAnim = xdFoldOut(xdEl, live);
+  xdAnim.onfinish = xdParkIt;
+  return null;
+}
+/** open: the detail grows from `from` (200 ms; reduced: a 150 ms fade) */
+function xdGrow([h, o]) {
+  if (!motionOn()) return;
+  const rm = reduceQ.matches;
+  xdEl.style.overflow = 'hidden';
+  const a = xdEl.animate(rm ? [{ opacity: o }, { opacity: 1 }] : [{ height: `${h}px`, opacity: o }, { height: `${xdEl.offsetHeight}px`, opacity: 1 }], { duration: rm ? 150 : 200, easing: EASE });
+  xdAnim = a;
+  a.onfinish = () => { xdAnim = null; xdEl.style.overflow = ''; };
+}
 xpEl.addEventListener('click', openJob); xpEl.addEventListener('keydown', openJob);
 const askLi = (e) => e.target.closest('.xd,.xf');
 xpEl.addEventListener('click', (e) => {
@@ -2517,7 +2611,7 @@ xpEl.addEventListener('click', (e) => {
 xpEl.querySelector('.xf').addEventListener('click', (e) => {
   const s = e.target.closest('.fk'), u = e.target.closest('.fu button');
   if (s) focusStep(s.dataset.a === 'back' ? -1 : 1);
-  else if (u) { fDir = 1; xpSel.set(xpOf, u.dataset.k); fillXp(); }
+  else if (u) { fDir = 1; fSel.set(xpOf, u.dataset.k); fillXp(); }
 });
 // Focus keys: 1-9 pick, ↩ answers, J skips, K goes back; ⌘↩ answers from the text box
 xpEl.addEventListener('keydown', (e) => {
@@ -2541,15 +2635,13 @@ let qgroup = '';
 /** the layout (PT-8): 'list', 'board' or 'focus', kept per feed; a feed of questions opens in Focus */
 let xpv = 'list';
 const xpvKey = (k) => `hub.xpv.${k}`;
-/** `det`: List opens with the pick's detail (narrow: over the list) */
-function setXpv(v, det = false) {
+function setXpv(v) {
   const go = () => {
     xpv = v;
     try { localStorage.setItem(xpvKey(xpOf), v); } catch {}
-    xpEl.classList.toggle('det', det);
     fillXp();
     // List: the pick in view (a card far down a column)
-    if (v === 'list') xpEl.querySelector('.qr[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+    if (v === 'list') xpEl.querySelector('.qr[aria-expanded=true]')?.scrollIntoView({ block: 'nearest' });
   };
   // crossfade (150 ms): a view transition over the window
   if (!document.startViewTransition) { go(); return; }
@@ -2578,9 +2670,8 @@ function xpOpen(k, back = false) {
   xpOf = k && feeds.has(k) && inQueues(feeds.get(k)) ? k : null;
   if (xpOf === was) return;
   if (!xpOf && xpMenu.matches(':popover-open')) xpMenu.hidePopover();
-  xpEl.classList.remove('det');
   // a closed explorer drops its live frame
-  if (!xpOf) { const ifr = xpEl.querySelector('.xd iframe'); ifr.dataset.src = ''; ifr.src = 'about:blank'; }
+  if (!xpOf) { xdPlace(null); delete xdEl.dataset.k; }
   xpSig = '';
   if (xpOf) {
     qfilterEl.value = ''; qgroup = ''; xpBody.scrollTop = 0; fLast = '';
@@ -2605,7 +2696,8 @@ function xpOpen(k, back = false) {
 function qsecEl(g) {
   const el = document.createElement('section');
   el.className = 'qsec'; el.dataset.g = g;
-  el.innerHTML = '<h3 class="qsh"><span dir="auto"></span><span class="qshn"></span></h3><ol class="qi"></ol><div class="qag"></div>';
+  // the head: a chip on a band (v3 mockup, Linear's group head): the section's mark, words, count
+  el.innerHTML = `<h3 class="qsh"><span class="qgc"><span class="qgm" data-g="${esc(g)}">${g === 'run' ? pieIc(0.66) : g === 'held' ? STATUS_IC.held : LIST_IC}</span><span class="qgn" dir="auto"></span><span class="qshn"></span></span></h3><ol class="qi"></ol><div class="qag"></div>`;
   return el;
 }
 /** the feed's word for its items (`unit`: [one, many]) */
@@ -2654,7 +2746,8 @@ function fillXp() {
     const run = queue.filter((it) => refs.has(jobId(it)));
     const rest = queue.filter((it) => !refs.has(jobId(it)));
     const held = (it) => !!itemOf(it).hold && typeof itemOf(it).hold === 'object';
-    secs = [['run', 'Running', rowsOf(run)], ['line', 'In line', rowsOf(rest.filter((it) => !held(it)), 1)], ['held', 'Held', rowsOf(rest.filter(held))]];
+    // v3: Held above In line (it may need you), as in Linear's In Review over Todo
+    secs = [['run', 'Running', rowsOf(run)], ['held', 'Held', rowsOf(rest.filter(held))], ['line', 'In line', rowsOf(rest.filter((it) => !held(it)), 1)]];
   }
   if (qgroup && !secs.some(([g, , rs]) => g === qgroup && rs.length)) qgroup = '';
   const full = secs.filter(([, , rs]) => rs.length);
@@ -2694,8 +2787,8 @@ function fillXp() {
     have.delete(g);
     const keep = rs.filter((r) => hit(r.raw, l));
     const on = (board || !qgroup || qgroup === g) && keep.length > 0, agg = board && g === 'held';
-    if (on) { shown += keep.length; for (const r of keep) vis.set(r.k, [r.raw, l]); }
-    txt(el.querySelector('.qsh span'), l);
+    if (on) { shown += keep.length; for (const r of keep) vis.set(r.k, [r.raw, l, r.n]); }
+    txt(el.querySelector('.qgn'), l);
     show1(el.querySelector('.qsh'), !!l);
     txt(el.querySelector('.qshn'), q ? `${nf.format(keep.length)} of ${nf.format(rs.length)}` : nf.format(rs.length));
     keyed(el.querySelector('.qi'), on && !agg ? keep : []);
@@ -2712,13 +2805,15 @@ function fillXp() {
   none.innerHTML = esc(!q ? `No ${unitOf(f, grouped)[1]} yet` : `No ${grouped ? 'item' : 'job'}${chip ? ` in ${chip}` : ''} matches “${qfilterEl.value.trim()}”`) + (fills ? `<small dir="auto">${esc(fills)}</small>` : '');
   show1(none, !!all && !shown);
   // the pick: kept while it shows, else the first row
+  // the open row: none until a click (Linear); a row gone or filtered out closes. Focus keeps its own pick
   let sk = xpSel.get(k);
-  if (!vis.has(sk)) { sk = vis.keys().next().value; if (sk == null) xpSel.delete(k); else xpSel.set(k, sk); }
-  for (const el of box.querySelectorAll('.qr')) attr(el, 'aria-current', String(el.dataset.k === sk));
-  if (sk == null) xpEl.classList.remove('det');
-  const [it, sec] = vis.get(sk) ?? [];
+  if (v === 'list' && !vis.has(sk)) { sk = null; xpSel.delete(k); }
+  for (const el of box.querySelectorAll('.qr')) { if (board) el.removeAttribute('aria-expanded'); else attr(el, 'aria-expanded', String(el.dataset.k === sk)); }
+  const [it, , place] = vis.get(sk) ?? [];
   // Board and Focus: no detail, so no live frame either
-  fillDet(it && v === 'list' ? itemOf(it) : null, sec, cols, f, refs, shortName(f, k));
+  const row = it && v === 'list' ? box.querySelector(`.qr[data-k="${CSS.escape(sk)}"]`) : null;
+  const grow = xdPlace(row, sk, v === 'list');
+  if (row) { fillDet(itemOf(it), cols, f, refs, place); if (grow) xdGrow(grow); }
   fillFocus(v === 'focus' ? asks : null, f, k);
 }
 /** Focus: the question it showed last (a move slides), the way it moved, its rows */
@@ -2730,8 +2825,8 @@ function fillFocus(rs, f, k) {
   show1(xf, !!rs);
   fRows = rs ?? [];
   if (!rs) { fLast = ''; fReview = false; return; }
-  let i = rs.findIndex((r) => r.k === xpSel.get(k));
-  if (i < 0) { i = Math.max(0, rs.findIndex((r) => !sentOf(f, r))); xpSel.set(k, rs[i].k); }
+  let i = rs.findIndex((r) => r.k === fSel.get(k));
+  if (i < 0) { i = Math.max(0, rs.findIndex((r) => !sentOf(f, r))); fSel.set(k, rs[i].k); }
   const left = rs.filter((r) => !sentOf(f, r));
   if (left.length) fReview = false;
   // all answered: the done line, unless Back stepped into the answers
@@ -2764,45 +2859,42 @@ function fillFocus(rs, f, k) {
 function focusStep(dir) {
   const k = xpOf, f = feeds.get(k);
   if (!f || !fRows.length) return;
-  const at = fRows.findIndex((r) => r.k === xpSel.get(k));
+  const at = fRows.findIndex((r) => r.k === fSel.get(k));
   // all answered: Back walks into the answers, Next past the last returns to the done line
   if (fRows.every((r) => sentOf(f, r))) {
     const n = fReview ? at + dir : dir < 0 ? fRows.length - 1 : -1;
     fDir = dir;
-    if (n >= 0 && n < fRows.length) { fReview = true; xpSel.set(k, fRows[n].k); }
+    if (n >= 0 && n < fRows.length) { fReview = true; fSel.set(k, fRows[n].k); }
     else if (n >= fRows.length) fReview = false;
     return fillXp();
   }
   let to = dir < 0 ? at - 1 : -1;
   if (dir > 0) for (let j = 1; j < fRows.length; j++) { const n = (at + j) % fRows.length; if (!sentOf(f, fRows[n])) { to = n; break; } }
-  if (to >= 0) { fDir = dir; xpSel.set(k, fRows[to].k); }
+  if (to >= 0) { fDir = dir; fSel.set(k, fRows[to].k); }
   fillXp();
 }
-/** the detail pane: rebuilt only when its html moved (an answer in progress keeps its box); the live frame stays across */
-function fillDet(it, sec, cols, f, refs, back) {
-  const xd = xpEl.querySelector('.xd');
-  show1(xd, !!it);
-  const fr = xd.querySelector('.frame'), ifr = fr.firstChild;
-  const run = it ? refs.get(String(it.id ?? '')) : null;
+/** the open row's detail: rebuilt only when its html moved (an answer in progress keeps its box); the live frame stays across */
+function fillDet(it, cols, f, refs, n) {
+  show1(xdEl, true);
+  const fr = xdEl.querySelector('.frame'), ifr = fr.firstChild;
+  const run = refs.get(String(it.id ?? ''));
   const src = run?.url ? (() => { const u = new URL(run.url); u.searchParams.set('embed', '1'); return u.href; })() : '';
   show1(fr, !!src);
+  // no run: the body takes the frame's column
+  xdEl.classList.toggle('one', !src);
   if (ifr.dataset.src !== src) { ifr.dataset.src = src; ifr.src = src || 'about:blank'; }
-  if (!it) return;
-  const [h, b] = detHtml(it, run, sec, cols, f, back);
-  const xh = xd.querySelector('.xdh'), xb = xd.querySelector('.xdb');
-  if (xh.dataset.h !== h) { xh.dataset.h = h; xh.innerHTML = h; }
+  const b = detHtml(it, run, cols, f, n), xb = xdEl.querySelector('.xdb');
   if (xb.dataset.h !== b) { xb.dataset.h = b; xb.innerHTML = b; }
-  xd.dataset.run = run?.id ?? '';
-  askSync(xd);
+  xdEl.dataset.run = run?.id ?? '';
+  askSync(xdEl);
 }
 /** the detail's live run: the same look a bare pane gets; on while the explorer shows */
 const xfLook = () => ({ t: 'embed', tile: true, zoom: 0, bare: true, main: false, on: hubOn && !!xpOf, theme: document.documentElement.dataset.theme });
-xpEl.querySelector('.xd iframe').addEventListener('load', (e) => { if (e.target.dataset.src) e.target.contentWindow?.postMessage({ hub: xfLook() }, '*'); });
-xpEl.querySelector('.xd').addEventListener('click', (e) => {
-  const a = e.target.closest('.xa,.bk')?.dataset.a, id = xpEl.querySelector('.xd').dataset.run;
-  if (a === 'back') { xpEl.classList.remove('det'); xpEl.querySelector('.qr[aria-current=true]')?.focus({ preventScroll: true }); }
-  else if (a === 'pause' && id) act(id, 'pause');
-  else if (a === 'show' && id) { xpOpen(null); show(id); }
+xdEl.querySelector('iframe').addEventListener('load', (e) => { if (e.target.dataset.src) e.target.contentWindow?.postMessage({ hub: xfLook() }, '*'); });
+xdEl.addEventListener('click', (e) => {
+  const a = e.target.closest('.xa')?.dataset.a, id = xdEl.dataset.run;
+  if (a === 'pause' && id) act(id, 'pause');
+  else if (a === 'show' && id) { xpOpen(null); enter(id); }
 });
 xpEl.querySelector('.qchips').addEventListener('click', (e) => {
   const b = e.target.closest('.qch');

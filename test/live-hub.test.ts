@@ -114,7 +114,8 @@ describe("hub page: the run's type", () => {
             [...document.querySelectorAll<HTMLElement>("[data-id]")].map((el) => [
               el.dataset.id,
               {
-                k: (el.title.split("\n").at(-1) ?? "").split(" · ").at(-1) ?? "",
+                // the kind closes the state line; the step is the last line (v3 slice 2)
+                k: (el.title.split("\n").at(-2) ?? "").split(" · ").at(-1) ?? "",
                 step: el.querySelector(".step")?.textContent ?? "",
               },
             ]),

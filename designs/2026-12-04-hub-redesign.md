@@ -148,3 +148,46 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 3. Queue: one list grouped Running, Held, In line; head chips; row marks (pie, hourglass, place number); a click expands the row in place (live frame, progress, details, actions). No run log: the host sends none. List, Board and Focus stay as the view switch in the queue head.
 4. Filters and Display: filter chips (field, operator, value), the facet menu with counts, Display (group by state, site or tier; order; row properties), saved views.
 5. This Mac full view: Load and Memory charts of the last hour; drag the limit tag and the cap tag. Needs a load and memory series in the host feed, or kept by the hub from each feed write.
+
+## v3 slice 3: Queue as one grouped list
+
+Precedent: PT-10 (Linear issue list). Groups with a head chip, one 40 px row per item, a click expands the row in place. Mockup boards (artifact ETk39CMUqp56iH2h2LSJ5V, version 1796442999-7831): Main, Q-held through Q-narrow-ask.
+
+| State | Shows | Enters on | Next | Motion out |
+|---|---|---|---|---|
+| typical | Running, Held, In line groups; head chip with mark and count; rows: mark, company, role, step, site and tier pills, age | feed write | open, filter, view switch | instant |
+| running row open | live frame 272×170 with a Live tag; step, bar and %; fields in two columns; Watch live, Open posting, Stop run | click or ↩ on the row | closed, another row open | collapse |
+| held row open | a "paused on the page" box; fields; the reason as a purple warning line; Open live view, Retry now, Skip job; no bar | click on a held row | closed | collapse |
+| in line row open | "In line, place n · Starts when a slot opens"; fields at 640 px max; Run next, Open posting, Hold; no preview | click on an in line row | closed | collapse |
+| own window | the box reads "In its own window"; the first action is Show in panels | a run opened in its own window | in panels | crossfade |
+| need answers | one group "Needs your answer"; the open row holds the question, numbered options, a free answer, Answer ⌘↩ and Skip; Focus joins the view switch | the Need answers queue | answer sent | collapse, then the next row opens |
+| long text | the company stops at 60 % and the role, step and detail head cut with an ellipsis; the full text is in the tooltip | any long value | — | none |
+| stale | a purple warning line under the head: "Not updated for n h." and the last write time | no feed write for 2 h | a feed write | fade |
+| empty | a list mark, "Nothing in line", the last scan time; view counts 0 | a feed with no items | a feed write with items | fade |
+| can't read | a warning mark, "This queue can't be read", the parse error | a feed that does not parse | a good write | fade |
+| narrow (390) | the rail; two-line rows (company, then role); no pills or step; the open row stacks; no held box | width < 760 | wide | none |
+
+Motion:
+- Row open: the detail's height runs from 0 to its size with opacity 0 to 1, 200 ms ease-out (`EASE`). Close: back to 0 in 150 ms, the same ease-out (MV-5: no ease-in). Reduced motion: a 150 ms fade in, a 120 ms fade out, no height change.
+- One row is open at a time. Opening another: a copy of the old detail with no frame folds in 150 ms while the new one grows, so the rows between slide (MO-1). Reduced motion: the old one goes at once.
+- A close and a reopen mid-motion start from the live height and opacity (MO-29). A feed write mid-motion lets it play on.
+- A row that changes group (In line to Running) moves with a view transition, 220 ms. A row that leaves (sent, skipped) collapses in 200 ms.
+- Head counts roll to the new number (MO-3).
+- J, K and the arrow keys move the focus instantly (MO-4: used many times a minute).
+
+### Slice 3 build log (12-05)
+
+- The detail animates `height`, a layout property (MO-26). Kept: the rows below must reflow (MO-16), and a transform swap would need a FLIP of every row below.
+- Open and close fire on click and on ↩, tens of times a day. They keep a transition until the owner settles `conflict-ui-motion-frequency-gate` (RV-7).
+- Held is above In line. Held needs the person; In line waits for a slot.
+- No row is open by default (Linear). A row that goes or is filtered out closes.
+- Focus keeps its own pick (`fSel`), apart from the open row in List.
+- Dropped from the detail: the held box (a held job with no run has no frame; a held run shows its frame) and the company logo (the row has the status mark; one marker column).
+- Board loses `#n`. In line rows show a bare place number in the marker column. The open In line row says "In line, place n · Starts when a slot opens".
+- An open row hides its step or reason. The detail says it once.
+- Pills and detail values are grey; only the `gold` tone (Tier A) stays in ink. The other tones show no colour (owner: mostly black and white).
+- The ask form keeps chips (the slice 5 form). The Queue gets no "Needs your answer" group: answers are their own topic, and no job is in two queues.
+- Open call: the verbs Stop run, Retry now, Skip job, Run next and Hold have no host command. Each needs a feed contract (an action the host takes on an item). Until then the detail shows Show run, Pause and Open.
+- WebKit has no `moveBefore`. The fallback is `insertBefore`, which reloads a moved iframe. So in keyed() the rows before the open row move, never the row itself; the frame loads once over feed writes in Chromium and WebKit.
+- The run pie does not sweep: its row's innerHTML is rebuilt on each write. A named MO-3 exception until rows patch in place.
+- Not built here: the count tabs and the filter field fold into the queue head in slice 4 (Filters and Display).

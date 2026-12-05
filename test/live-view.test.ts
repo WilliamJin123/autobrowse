@@ -1222,7 +1222,8 @@ describe("live view session", () => {
         expect(hello.term).toEqual({ name: "t1", ended: false });
         expect(JSON.stringify(hello)).not.toContain(t.bin);
         const line = await v.until(() => v.msgs.find((m) => m.t === "term-line"));
-        expect(line.lines).toEqual(["hello strip", "hello strip"]);
+        // one clean line: the last block (899c8c3)
+        expect(line.lines).toEqual(["hello strip"]);
         // the strip reads over one tmux control client, not a fork each second
         expect(t.run("list-clients", "-t", "=t1", "-F", "#{client_control_mode}")).toBe("1");
         // the panel: tmux attach in a pty at its first size, keys echo back
