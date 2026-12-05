@@ -35,12 +35,12 @@ install can run.
 
 ## Apply to jobs
 
-Flows for Greenhouse, Ashby and Lever fill an application from your profile
+Flows for Greenhouse, Ashby, Lever, Workday, iCIMS and Oracle fill an application from your profile
 and an answer bank, then submit once. Your coding agent writes both from your
 resume and a doc of your facts. Install the skill and ask it to apply:
 
 ```sh
-npm i @william_jin/autobrowse && npx playwright install chromium
+npm i @william_jin/autobrowse && npx autobrowse browsers update-chrome   # Chrome for Testing
 npx autobrowse skills install          # the agent skill, job-apply.md included
 npx autobrowse apply --init me         # me/profile.json and me/answers.json to fill in
 cd me && npx autobrowse apply <posting url> --resume cv.pdf --dry-run --screenshot form.png

@@ -33,6 +33,19 @@
   },
   "overrides": [
     {
+      "includes": ["src/job-apply/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noCommaOperator": "off" },
+          "suspicious": {
+            "noAssignInExpressions": "off",
+            "useIterableCallbackReturn": "off",
+            "noShadowRestrictedNames": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": [
         "src/**",
         "!src/app/client.ts",

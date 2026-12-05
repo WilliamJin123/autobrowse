@@ -40,9 +40,9 @@ export const STARTER = [
   { pattern: "\\b(website|portfolio|personal site)\\b", answer: "SECRET:website" },
   {
     pattern:
-      "^(?!.*(iran|cuba|north korea|syria|embargo|sponsor|otherwise|canad)).*(\\bu\\.?s\\.? (citizen|national|person|worker)|green card|(lawful )?permanent resident)",
+      "^(?!.*(iran|cuba|north korea|syria|embargo|sponsor|otherwise|canad)).*(\\bu\\.?s\\.? (citizen|national|person|worker)|green card|lawful permanent resident|\\bu\\.?s\\.?\\b.{0,30}permanent resident)",
     answer: "SECRET:us_citizen_or_pr",
-    note: "Yes or No; the status guard never lets a Yes through unless profile.status lists us_citizen or us_permanent_resident",
+    note: "Yes or No; U.S. status only (Singapore PR is another question); the status guard never lets a Yes through unless profile.status lists us_citizen or us_permanent_resident",
   },
   { pattern: "without.{0,25}sponsor", answer: "SECRET:authorized_without_sponsorship" },
   { pattern: "^(?!.*without.{0,25}sponsor).*sponsor", answer: "SECRET:needs_sponsorship" },

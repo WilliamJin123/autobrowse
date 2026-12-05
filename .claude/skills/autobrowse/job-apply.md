@@ -1,9 +1,10 @@
 # Apply to jobs
 
-`autobrowse apply` fills and sends one application on Greenhouse, Ashby or Lever, from a profile and an answer bank. It sends each posting once. Another site answers `no-flow`: use explore.md.
+`autobrowse apply` fills and sends one application on Greenhouse, Ashby, Lever, Workday, iCIMS or Oracle, from a profile and an answer bank. It sends each posting once. Another site answers `no-flow`: use explore.md.
 
 ## Set up
 
+0. Once per machine: `autobrowse browsers update-chrome` (Chrome for Testing).
 1. `autobrowse apply --init <dir>` writes `profile.json` and `answers.json`.
 2. Fill `profile.json` from the person's resume and facts only. Leave unknown fields empty.
    - `school`: the full official name. A short name can match another school.
@@ -20,4 +21,4 @@
    - `already-sent`: sent before. `--again` only on the person's word.
 2. Send: the same command without `--dry-run`.
 
-Rules: a "why this company" rule per company, with the company name in its pattern. Never state authorization, citizenship or sponsorship beyond the facts. An emailed code: the run prints `write it to <file>` and waits 10 minutes; run it in the background and write the code there.
+Rules: a "why this company" rule per company, with the company name in its pattern. Never state authorization, citizenship or sponsorship beyond the facts. Workday, iCIMS and Oracle make an account with the profile email and the password in `~/.config/autobrowse/job-apply/ats-password`. An emailed code or link: the run prints `write it to <file>` and waits 10 minutes; run it in the background and write it there.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { bankFrom, match, siteOf } from "./index.js";
+import { STARTER } from "./starter.js";
 
 const yesNo = (label) => ({ label, required: true, options: ["Yes", "No"] });
 
@@ -11,6 +12,13 @@ test("status guard: no U.S. status in the profile, a citizen question never take
 test("status guard: a U.S. citizen in the profile answers Yes", () => {
   const bank = bankFrom([{ pattern: "citizen", answer: "Yes" }], { status: ["us_citizen"] });
   assert.equal(match([yesNo("Are you a U.S. citizen?")], bank, "US").filled[0].answer, "Yes");
+});
+test("starter: a U.S. citizen says Yes to U.S. status, never to another country's permanent residence", () => {
+  const bank = bankFrom(STARTER, { status: ["us_citizen"], us_citizen_or_pr: "Yes" });
+  const ask = (label) => match([yesNo(label)], bank, "US").filled[0]?.answer;
+  assert.equal(ask("Are you a U.S. citizen or permanent resident?"), "Yes");
+  assert.equal(ask("Are you a lawful permanent resident of the United States?"), "Yes");
+  assert.notEqual(ask("Are you a Singapore permanent resident?"), "Yes");
 });
 test("SECRET: takes the profile value; a missing one leaves the field open", () => {
   const bank = bankFrom(

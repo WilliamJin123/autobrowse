@@ -3,7 +3,15 @@
  * (designs/2026-12-05-job-apply-pack.md). The person's agent writes the profile
  * and the answer bank; `open` in the answer is what the bank could not answer.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve as resolveFrom } from "node:path";
 import type { Command } from "commander";
@@ -17,8 +25,9 @@ import type { Settings } from "./config.js";
 import { headed } from "./display.js";
 import { browserOptions } from "./services.js";
 
-const SENT = "~/.config/autobrowse/job-apply/sent.jsonl";
-const CODE_WAIT_MS = 10 * 60_000;
+const HOME = "~/.config/autobrowse/job-apply";
+const SENT = `${HOME}/sent.jsonl`;
+const MAIL_WAIT_MS = 10 * 60_000;
 
 type Opts = {
   init?: string;
@@ -31,6 +40,7 @@ type Opts = {
   headed?: boolean;
   again?: boolean;
   codeFile?: string;
+  resumeText?: string;
   screenshot?: string;
   log?: string;
 };
@@ -73,23 +83,66 @@ export const openOf = (message: string): string[] => {
     : [...message.slice(at).matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "").filter(Boolean);
 };
 
-/** Waits for the person's agent to write the emailed code into the file. */
-const codeFrom = (file: string) => async (): Promise<string | null> => {
-  console.error(`the site emailed a security code: write it to ${file}`);
-  const end = Date.now() + CODE_WAIT_MS;
+/** Waits for the person's agent to write what the site emailed (a code, a link) into the file; each ask starts empty. */
+const fromFile = (file: string, what: string) => async (): Promise<string | null> => {
+  rmSync(file, { force: true });
+  console.error(`the site emailed ${what}: write it to ${file}`);
+  const end = Date.now() + MAIL_WAIT_MS;
   while (Date.now() < end) {
-    const code = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
-    if (code) return code;
+    const got = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+    if (got) return got;
     await new Promise((r) => setTimeout(r, 2000));
   }
   return null;
 };
 
+// one password for every ATS account this install makes: 0600, never printed; upper, lower, digit, symbol for any policy
+function atsPassword(dir: string): string {
+  const file = join(dir, "ats-password");
+  if (!existsSync(file)) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, `${randomBytes(12).toString("base64url")}Aa1!\n`, { mode: 0o600 });
+  }
+  return readFileSync(file, "utf8").trim();
+}
+
+/** input.applicant (job-apply/applicant.js) from this install's files: accounts.json, ats-password, mail by file. */
+export function applicantFiles(
+  profile: Record<string, unknown>,
+  work: string,
+  resumeText: string,
+  codeFile: string,
+) {
+  const dir = expandHome(HOME);
+  const file = join(dir, "accounts.json");
+  const read = (): Record<string, Record<string, string>> =>
+    existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  return {
+    email: String(profile.email ?? ""),
+    password: atsPassword(dir),
+    profile,
+    resumeText,
+    accounts: {
+      has: (site: string, host: string) => !!read()[site]?.[host],
+      remember: (site: string, host: string) => {
+        const all = read();
+        all[site] = { ...all[site], [host]: new Date().toISOString() };
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`);
+      },
+    },
+    mail: {
+      link: fromFile(join(work, "mail-link.txt"), "a link (verify or reset)"),
+      code: fromFile(codeFile, "a code"),
+    },
+  };
+}
+
 export function registerApplyCommand(program: Command, settings: Settings): void {
   program
     .command("apply [url]")
     .description(
-      "Apply to one job posting (Greenhouse, Ashby, Lever): fills the form from your profile and answer bank, submits once. --init writes a starter profile and bank",
+      "Apply to one job posting (Greenhouse, Ashby, Lever, Workday, iCIMS, Oracle): fills the form from your profile and answer bank, submits once. --init writes a starter profile and bank",
     )
     .option("--init <dir>", "write profile.json and answers.json to fill in; never overwrites")
     .option("--profile <file>", "your profile.json", "profile.json")
@@ -101,6 +154,10 @@ export function registerApplyCommand(program: Command, settings: Settings): void
     .option("--headed", "show the browser")
     .option("--again", "send to a posting the ledger says was already sent")
     .option("--code-file <path>", "where to write an emailed security code when asked")
+    .option(
+      "--resume-text <file>",
+      "the resume as plain text, for boxes an ATS's parse leaves blank",
+    )
     .option("--screenshot <path>", "a picture of the filled form or the confirmation")
     .option("--log <path>", "Ashby submit trace (JSONL), for spam-flag checks")
     .action(async (url: string | undefined, o: Opts) => {
@@ -155,6 +212,8 @@ export function registerApplyCommand(program: Command, settings: Settings): void
       const work = join(tmpdir(), `autobrowse-apply-${Date.now()}`);
       const screenshot = o.screenshot ? resolve(o.screenshot) : join(work, "form.png");
       mkdirSync(dirname(screenshot), { recursive: true });
+      mkdirSync(work, { recursive: true });
+      const codeFile = resolve(o.codeFile ?? join(work, "code.txt"));
       const input = {
         url,
         link: url,
@@ -167,7 +226,13 @@ export function registerApplyCommand(program: Command, settings: Settings): void
         beforeSubmit: async () => {
           if (!o.dryRun) mark(sentFile, key, "submitting");
         },
-        fetchCode: codeFrom(resolve(o.codeFile ?? join(work, "code.txt"))),
+        fetchCode: fromFile(codeFile, "a security code"),
+        applicant: applicantFiles(
+          profile,
+          work,
+          o.resumeText ? readFileSync(resolve(o.resumeText), "utf8") : "",
+          codeFile,
+        ),
       };
       const runner = flowRunner(browserOptions(settings, o.headed ? headed : undefined));
       try {
