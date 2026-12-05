@@ -16,7 +16,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install chromium --with-deps
+      # webkit: the hub runs in WKWebView (test/hub-queues "Board by a column")
+      - run: pnpm exec playwright install chromium webkit --with-deps
       - name: gitleaks, which the share gate shells out to
         run: curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | sudo tar -xz -C /usr/local/bin gitleaks
       - run: pnpm lint
