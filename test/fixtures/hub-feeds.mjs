@@ -89,8 +89,25 @@ function job(i, o = {}) {
     site === "Oracle"
       ? { why: "Waiting: no live apply flow for this site" }
       : i % 11 === 3
-        ? { why: "Waiting for answers: Minimum base pay expectation", you: true }
+        ? {
+            why: `Waiting for answers: ${i === 14 ? "Are you legally authorized to work in the United States?" : "Minimum base pay expectation"}`,
+            you: true,
+          }
         : null;
+  // answers in place (careers 12-05): each held row carries its question
+  const ask =
+    i !== 14
+      ? { ask: { q: "Minimum base pay expectation", n: 4, kind: "text" } }
+      : i === 14
+        ? {
+            ask: {
+              q: "Are you legally authorized to work in the United States?",
+              n: 1,
+              kind: "select",
+              options: ["Yes", "No"],
+            },
+          }
+        : {};
   return {
     id: `job:${i}`,
     title: CO[i % CO.length],
@@ -103,6 +120,7 @@ function job(i, o = {}) {
     site,
     ...(NO_LOGO.has(i % CO.length) ? {} : { icon: DOMAIN[i % CO.length] }),
     url: `https://example.com/jobs/${i}`,
+    ...(hold?.you ? ask : {}),
     // when it joined the queue (optional: some rows have none)
     ...(i % 9 === 5 ? {} : { added: iso(20 + ((i * 397) % 4300)) }),
     ...o,

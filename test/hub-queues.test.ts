@@ -1042,6 +1042,39 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
+  it("a queue row held on a question: answered in place, its reason once (purple) when open, the button names the postings", async () => {
+    const why = "Waiting for answers: Minimum base pay expectation";
+    const page = await open({
+      careers: careers({
+        items: [
+          {
+            id: "gh:1",
+            title: "Tailspin",
+            sub: "Quant Intern",
+            state: "held",
+            hold: { why, until: null, you: true },
+            ask: { kind: "text", q: "Minimum base pay expectation", n: 4 },
+          },
+          { id: "gh:2", title: "Proseware", sub: "SWE Intern" },
+        ],
+      }),
+    });
+    await explore(page, "careers");
+    await page.click("#xp .xpv [data-v=list]");
+    const r = "#xp .qr[data-k='gh:1']",
+      d = "#xp .xd";
+    // shut: the reason in the row, purple
+    expect(await text(page, `${r} .qh.you`)).toEqual([why]);
+    await page.click(`${r} .qt`);
+    // open: the head drops it, the detail holds it once; no second label
+    await expect.poll(() => page.$eval(`${r} .ql`, (e) => getComputedStyle(e).opacity)).toBe("0");
+    expect(await text(page, `${d} .hw.you`)).toEqual([why]);
+    expect(await page.$$(`${d} .qq`)).toHaveLength(0);
+    expect(await page.getAttribute(`${d} .qat`, "aria-label")).toBe("Minimum base pay expectation");
+    expect(await text(page, `${d} .qan`)).toEqual(["Answer for 4 postings⌘↩"]);
+    await page.close();
+  });
+
   it("Focus: one question at a time; keys pick, answer, skip and go back; done; List kept", async () => {
     const feed = {
       v: 1,
