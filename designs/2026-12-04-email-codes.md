@@ -96,6 +96,96 @@ Priorities, in order: every code arrives, then one way to ask for a code, then n
 - The Outlook sign-in: the app opens `outlook.office.com/mail/` (signed out, `outlook.live.com` shows Microsoft's product page, with no wall). It ends only on the mailbox (outlook.live/office.com or outlook.cloud.microsoft). Its sign-in also runs on `adfs.uwaterloo.ca`, with the university's screens (`walks/logins/uwaterloo.ts`, shared with LEARN). Microsoft's "Do you trust uwaterloo.ca?" is a screen of the Microsoft walk. `login` signs in on a wall that a script redirect reaches after the open settles.
 - Not read: Junk Email (the code mails seen sit in the inbox).
 
+## v2: one mail module, a source list per account (2026-12-05, WA-1588)
+
+William, 12-05: "the abstraction should be 'use this function in the code to solve this 2 factor flow'. Under the abstraction is all this email forwarding logic (only needed for uw) + fallback, vs api token for other gmail accounts, and an extendible design pattern for future emails with different domains." Also: the function gives the code and never types it; the matching "should be better, have more fallbacks"; migrate the accounts for him and verify.
+
+### What fails today (12-05)
+
+| Finding | Evidence |
+|---|---|
+| careers reads Gmail by its own token (`careers/gmail.mjs`): Greenhouse codes, Oracle PINs, Workday/iCIMS/RippleMatch verify links, replies. It never sees the UW mailbox, and it never marks a code as typed. | Vertiv's "Confirm your identity" sat in the UW mailbox only (12-05) |
+| The route is strings: `web:<login>` in `read`, `MAIL_FORWARDS` in env, a token found by env name. A new kind of inbox adds more parsing. | `inbox-route.ts` |
+| The forward answers only when the mailbox read throws, never when it returns no match. | `messageSource` `read(r).catch(… read(r.or))` |
+| `--match` took one word. Oracle mails name no tenant id (Dell: dellrecruiting@, Goldman: GSRecruiting@oracle.com). Fixed in efaf18d: a word list, any one picks the mail. | dry check 12-05: 3 of 3 "PIN none found" |
+
+### Target
+
+```ts
+import { emailCode, emailLink, emailMail } from "@william_jin/autobrowse/mail";
+const pin = await emailCode("w3jin@uwaterloo.ca", { since, match: ["Dell Technologies", "dell"] });
+const url = await emailLink("w3jin@uwaterloo.ca", { since, match: ["Dell"], host: "myworkdayjobs.com" });
+```
+
+The caller names the address the form used. It never names an inbox, a token or a forward. The page side stays in the caller (Oracle: 6 boxes and Verify; Workday: open the link).
+
+### Options (the extension point)
+
+| | How | For | Against |
+|---|---|---|---|
+| A. Source list per account (chosen) | `accounts.json` `mail: [{via, …}]`; a registry maps `via` to a `MailSource`. | The fallback is the owner's own setup (his forward), so it sits on the address. A new kind is one file. | One migration of `accounts.json` (done by us). |
+| B. One provider per domain | `UwProvider` holds the mailbox plus the forward. | Less config. | The forward is his setup, not Waterloo's. A second UW account with a token needs a new provider. |
+| C. Keep the route strings | More `web:`-style prefixes, `MAIL_FORWARDS`. | No migration. | Logic hidden in strings; each kind adds parsing. |
+
+Priorities, in order: no missed code, no code typed twice, a new kind is one file, migration cost. A wins the first three.
+
+### How the sources are read: race, not chain
+
+William asked "forward first, fall back to UW". Measured: the forward drops all Greenhouse mail since 12-03 and Oracle mail on 12-05, silently. Forward-then-mailbox makes each of those codes wait out the forward (option D, rejected 12-04). So each poll reads every source at its own pace and the first matching mail wins:
+
+- `gmail-api` and `forward` (a Gmail read by `to:`): every 3 s, about 1 s each.
+- `outlook-web`: every 10 s, one browser kept between polls (the 12-04 runner).
+- A source that throws (signed out, profile busy, dead token) is skipped for that poll; the error is kept for the miss report.
+
+When the forward works the code comes in about 1 s; when it drops mail the mailbox answers in one browser read.
+
+### Module (`src/mail/`)
+
+| File | Holds |
+|---|---|
+| `source.ts` | `interface MailSource { id; everyMs; read(q: {since, to?}): Promise<Message[]> }` |
+| `sources/gmail-api.ts` | the address's own token, or the Workspace service account |
+| `sources/forward.ts` | a Gmail read of `inbox`, filtered `to:<address>` |
+| `sources/outlook-web.ts` | the `outlookInbox` flow in `profile` (from services-signin.ts) |
+| `registry.ts` | `via` → factory; unknown `via` is an error that names the known ones |
+| `match.ts` | the matcher (below) |
+| `index.ts` | `emailCode`, `emailLink`, `emailMail`, `mailSources(address)`; package export `./mail` |
+
+`codesFor` (`--codes`, `<site>.code`, `code@<address>`, sign-ins), `accounts code|link|mail`, and `signupInbox` all call this module. `inbox-route.ts`, `routedMailReader`'s `web:` branch and the `mailForwards` setting go.
+
+### Matcher
+
+1. Window: mail at or after `since` minus 60 s (clock skew between the page and the mail server).
+2. Kind: a code mail (`CODE_MAIL`) for `emailCode`; a verify mail (subject or link text) for `emailLink`.
+3. Words: `match` is a list; any one word picks the mail. Words and the mail's sender, subject and text compare lowercased with all but letters and digits dropped ("GM Financial" finds `oracle.gmfinancial.com`). Words under 3 characters are dropped.
+4. Order: a mail whose sender or subject has a `prefer` word first, then newest.
+5. Spent: never a code or link already used for this address (the shared typed file, 1 hour).
+6. Extraction falls through: the existing `extractCode` patterns over subject and text, then the HTML part stripped to text, then digits split by spaces ("1 2 3 4 5 6").
+7. Miss: after the timeout the error lists each source's result (n mails, or its error) and the sender and subject of each code mail it saw but did not match. A caller sees why, not just "none found".
+
+No match-anything fallback: two runs share one inbox, and the lone code in the window can be the other run's.
+
+### Migration (we run it)
+
+| Address | `mail` |
+|---|---|
+| jinwilliam.jin@gmail.com, will@williamjin.dev, bootlegman101oof@gmail.com, itslanaleeds@gmail.com | `[{via: "gmail-api"}]` |
+| william@wrenautomation.com | `[{via: "gmail-api"}]` (token; the Workspace account also works) |
+| william@wren-automation.net | `[]` (account deleted; `accounts list` says so) |
+| w3jin@uwaterloo.ca | `[{via: "outlook-web", profile: "outlook@uw"}, {via: "forward", inbox: "bootlegman101oof@gmail.com"}]` |
+
+`inbox: "web"` and `MAIL_FORWARDS` are read once by the migration and dropped. A record with no `mail` gets `gmail-api` when a token for it exists (new Gmail accounts need no edit). The box reads `AUTOBROWSE_ACCOUNTS`; it has no UW profile, so `outlook-web` is skipped there and the forward answers.
+
+### careers
+
+`pinCode`, `securityCode` and `mailLink` become calls to `emailCode` / `emailLink` (after the npm release that has `./mail`). Its own Gmail token and fallback go. Replies (`ingest`) read through `emailMail`, so replies the forward drops reach the store.
+
+### Proof
+
+- Unit: each source against a fake; the race (fast source wins, slow source wins when the fast one has nothing, a throwing source is skipped); every matcher rule; the migration on a copy of the real file (7 records).
+- Live, every account: one real code per address. Gmail accounts: the newest past code mail in each inbox (`--since` 30 days back), no mail sent. w3jin: a real Oracle PIN and a real Greenhouse code from the mailbox, and one from the forward with the mailbox signed out.
+- careers: the Oracle dry check passes 3 postings.
+
 ## Non-goals
 
 - Login walks that fail on screens they do not know (Google "other-way", Microsoft live.com OAuth, GitHub SMS page, Reddit focus). Those are not code reads; separate tasks.
@@ -106,3 +196,4 @@ Priorities, in order: every code arrives, then one way to ask for a code, then n
 - 2026-12-04: A over B, C, D (priorities above). `*` keeps B one setting away.
 - 2026-12-04: account record gains `profile` and `tokenBlocked`; `accounts list` shows mail token and code route per address. lana (itslanaleeds@gmail.com) consented in `google@lana` after the Google walk learned the reCAPTCHA page and the passkey offer (WA-1576).
 - 2026-12-04: WA-1583: A (read the mailbox in its browser) over an inbox rule and a reader per caller (priorities above). Measured: forward on ("Email is being forwarded to bootlegman101oof@gmail.com"), no bounce notices, Greenhouse mail in the Waterloo inbox only. Live: `accounts mail` 9 rows in 16 s; the HRT, StackAV and Akuna Greenhouse codes sit in the previews (8 digits; 40 of 40 past Greenhouse codes extract right). Two `accounts code` at once: the one turned away read the forward (`--match dell`, 6 s), the other the mailbox (`--match hudson`, 12 s, 76427217, a code bootleg never got). Open: B needs his yes.
+- 2026-12-05: WA-1588: v2, a mail module with a source list per account (A over a provider per domain and the route strings; priorities in v2). Sources race, not chain: the forward dropped Greenhouse (12-03) and Oracle (12-05) mail silently. William asked forward first; the race keeps its speed and loses no code. `--match` takes a word list (efaf18d).
