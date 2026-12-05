@@ -123,6 +123,21 @@ describe("a code from a shared inbox", () => {
       "222222",
     );
   });
+  it("any one of the match words picks the mail, case and dots dropped", async () => {
+    const src = messageSource({
+      kind: "email",
+      reader: dump([]),
+      route,
+      typed: typedInMemory(),
+      ...clock(),
+    });
+    const ask = (hint: string | string[]) =>
+      src.get({ site: "x", kind: "email", since: new Date(0), hint }, cred("me@uni.example"));
+    // a tenant id the mail never names, then the company: the company picks Navy Federal
+    expect(await ask(["fa-exvu-saasfaprod1", "Navy Federal"])).toBe("111111");
+    // "U-ber" → "uber": found in no-reply@uber.example
+    expect(await ask("U-ber")).toBe("222222");
+  });
   it("a requisition number in a newer mail does not beat the code", async () => {
     const asked: Array<{ inbox: string; to?: string }> = [];
     const src = messageSource({

@@ -51,7 +51,7 @@ export interface CodeWait {
   /** Words of the asking page (the company): a mail whose sender or subject has one goes first. */
   prefer: string[];
   /** Only a mail whose sender, subject or text has this (the company): a shared inbox holds other runs' codes. */
-  match?: string;
+  match?: readonly string[];
   timeoutMs: number;
 }
 
@@ -352,7 +352,10 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       "--prefer <words>",
       "the asking page's words (the company), comma-separated: these first",
     )
-    .option("--match <word>", "only mail that names this (the company): never another run's code")
+    .option(
+      "--match <words>",
+      "only mail that names one of these (the company, the tenant), comma-separated: never another run's code",
+    )
     .option(
       "--timeout <s>",
       "give up after this many seconds (the code read waits 90 s at most)",
@@ -373,7 +376,14 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
             .map((w) => w.trim().toLowerCase())
             .filter(Boolean),
           timeoutMs: Number(o.timeout) * 1000,
-          ...(o.match ? { match: o.match } : {}),
+          ...(o.match
+            ? {
+                match: o.match
+                  .split(",")
+                  .map((w) => w.trim())
+                  .filter(Boolean),
+              }
+            : {}),
         });
         if (o.json) console.log(JSON.stringify({ address, code }));
         else console.log(code ?? `no code for ${address} in ${o.timeout} s`);

@@ -19,8 +19,8 @@ export interface CodeRequest {
   kind: CodeKind;
   /** Codes that arrived before this moment are stale (an earlier attempt's). */
   since: Date;
-  /** Something the message would contain, to pick the right one: "Cloudflare", "verification". */
-  hint?: string;
+  /** Words the message would contain, any one picks it: "Cloudflare", ["Goldman Sachs", "exvu"]. Matched with case and punctuation dropped. */
+  hint?: string | readonly string[];
   /** Stop polling: another source already answered (a code read after this is left for the next ask). */
   signal?: AbortSignal;
   /** Words of the page that asks (its title, its host): a mail whose sender or subject has one goes first. */
@@ -173,6 +173,9 @@ const CODE_MAIL =
 const isPhone = (inbox: string | undefined): boolean =>
   Boolean(inbox && !inbox.includes("@") && /^\+?[\d\s().-]{7,}$/.test(inbox));
 
+/** Lowercase letters and digits only: words and senders compare without case, spaces or dots. */
+const flat = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
 /** Polls the inbox until a message newer than `since` with a code (and the hint, if any) arrives. */
 export function messageSource(opts: MessageSourceOptions): CodeSource {
   const now = opts.now ?? Date.now;
@@ -202,7 +205,11 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
       // spent codes by the address they were sent to: one code, whichever inbox showed it
       const inbox = inboxFor(cred) ?? r.read;
       const deadline = now() + timeoutMs;
-      const hint = req.hint?.toLowerCase();
+      // "GM Financial" → "gmfinancial": finds oracle.gmfinancial.com
+      const hints = [req.hint ?? []]
+        .flat()
+        .map(flat)
+        .filter((w) => w.length >= 3);
       const prefer = req.prefer ?? [];
       const liked = (m: Message) => {
         const said = `${m.from} ${m.subject}`.toLowerCase();
@@ -220,7 +227,11 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
         if (req.signal?.aborted) return null;
         const match = messages
           .filter((m) => m.at.getTime() >= req.since.getTime())
-          .filter((m) => !hint || `${m.from} ${m.subject} ${m.text}`.toLowerCase().includes(hint))
+          .filter(
+            (m) =>
+              !hints.length ||
+              hints.some((w) => flat(`${m.from} ${m.subject} ${m.text}`).includes(w)),
+          )
           // an application receipt's req number is no code: the mail must speak of one
           .filter((m) => opts.kind === "sms" || CODE_MAIL.test(`${m.subject}\n${m.text}`))
           // the page's own sender first (two applies share one inbox), then the newest
