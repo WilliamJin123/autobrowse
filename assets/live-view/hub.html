@@ -231,13 +231,16 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #mac .chip:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 /* the charts: time on x (the kept samples, up to an hour), value on y, the limit or cap as a line */
 #mac .ch{display:block;width:100%;height:40px;overflow:visible}
+#mac .ch[hidden]{display:none}
 #mac .ch path{fill:none;vector-effect:non-scaling-stroke}
 #mac .ch .g{stroke:var(--line);stroke-width:1}
+#mac .ch .g2{stroke:var(--line);stroke-width:1;stroke-dasharray:1 3}
 #mac .ld .lim{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
 #mac .ld .ln{stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round}
 /* the last sample: a zero-length round cap, so the stretched viewBox keeps it round */
 #mac .ld .pt{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
-#mac .mc .lim{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+#mac .mc .lim{stroke:color-mix(in srgb,var(--fg) 25%,transparent);stroke-width:1.5}
+#mac .mc .ar{fill:var(--fg);stroke:none;opacity:.08}
 #mac .mc .pt{stroke:var(--fg);stroke-width:5;stroke-linecap:round}
 #mac .mc .ln{stroke:var(--fg);stroke-width:1.5;stroke-linejoin:round}
 #mac .ax:not([hidden]){display:flex;justify-content:space-between;color:var(--mute);font-size:10.5px;line-height:14px;font-variant-numeric:tabular-nums}
@@ -480,7 +483,6 @@ html.resizing{user-select:none}
 /* a state capsule: tint and word, one meaning per colour (the accent runs or needs you, grey is old or plain data) */
 .cap{display:inline-flex;align-items:center;justify-self:end;height:18px;color:var(--mute);font-size:12px;font-weight:400;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
 .cap:empty{display:none}
-.cap.run{color:var(--fg)}
 .cap.held{color:var(--held)}
 /* open and shut: the body's row track eases between 0fr and 1fr (Finder's outline), the rows fade with it */
 .qbw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.4,0,.2,1),opacity .18s}
@@ -3286,11 +3288,11 @@ const snapCap = (v) => Math.round(v / CAP_STEP) * CAP_STEP;
 const mac = $('mac');
 const PICK_IC = ['play', 'pause', 'stop'];
 // the chart frame: a base line and a dashed middle line
-const CH = (k) => `<svg class="ch" viewBox="0 0 232 40" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 39.5H232"/>${k}</svg>`;
+const CH = (k) => `<svg class="ch" viewBox="0 0 232 40" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 39.5H232"/><path class="g2" d="M0 20H232"/>${k}</svg>`;
 mac.innerHTML = `<div class="hh">This Mac<span class="st"></span><div class="seg3" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l, tip], j) => `<button type="button" role="radio" data-a="${a}" aria-label="${l}" title="${l}: ${tip}">${icon(PICK_IC[j])}</button>`).join('')}</div></div>
 <div class="whyw shut"><p class="why"></p></div>
 <div class="mt ld"><div class="mk"><b>Load</b><button type="button" class="chip" data-a="q:load"></button><span class="v"></span></div>${CH('<path class="lim"/><path class="ln"/><path class="pt"/>')}<p class="cp"></p></div>
-<div class="mt mc"><div class="mk"><b id="capl">Memory</b><output class="v"></output></div>${CH('<path class="lim"/><path class="ln"/><path class="pt"/>')}<span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><div class="ax"><span class="a0"></span><span>now</span></div></div>`;
+<div class="mt mc"><div class="mk"><b id="capl">Memory</b><output class="v"></output></div>${CH('<path class="lim"/><path class="ar"/><path class="ln"/><path class="pt"/>')}<span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><div class="ax"><span class="a0"></span><span>now</span></div></div>`;
 // the dock's series: one sample per host write, [time, value, limit or cap], the last hour, kept across reloads (the feed holds no history)
 const HIST_MS = 3600_000, HIST_N = 240;
 function histOf(k) {
@@ -3309,7 +3311,7 @@ function sample(f) {
   if (!Number.isFinite(t) || f.updatedAt === histAt) return;
   histAt = f.updatedAt;
   if (typeof f.load === 'number' && f.loadLimit > 0) keepSample(hist, 'hub.loadHist', [t, f.load, f.loadLimit]);
-  if (Number.isFinite(f.usedMb)) keepSample(memHist, 'hub.memHist', [t, f.usedMb, f.memMb > 0 ? f.memMb : null]);
+  if (f.usedMb > 0) keepSample(memHist, 'hub.memHist', [t, f.usedMb, f.memMb > 0 ? f.memMb : null]);
 }
 /** a series as a path: x by time over the kept span, y by value under `top` */
 function chartD(h, i, top) {
@@ -3414,13 +3416,16 @@ function renderMac(now = Date.now()) {
   if (!sl.classList.contains('drag')) { inp.value = String(memMb ?? CAP_OFF); capShow(inp); }
   sl.style.setProperty('--u', String(capFr(used)));
   sl.querySelector('.used').hidden = !used;
-  // y: use and cap over the span, like load; no series yet: the cap and the use now
+  // y: 8 GB, 16 when a cap is over 6.5 (v3 mockup); no series yet: the cap and the use now
   const mc = mac.querySelector('.mc'), mok = memHist.length > 1, cap = f.memMb > 0 ? f.memMb : null;
-  const mh = mok ? memHist : [[0, used, cap], [1, used, cap]], mtop = Math.max(1, ...mh.flatMap((x) => [x[1], x[2] ?? 0])) * 1.15;
-  const md = mok ? chartD(memHist, 1, mtop) : '';
+  const mh = mok ? memHist : [[0, used, cap], [1, used, cap]], hi = Math.max(0, ...mh.flatMap((x) => [x[1], x[2] ?? 0]));
+  const mtop = Math.max(hi > 6656 ? 16384 : 8192, hi * 1.05), md = mok ? chartD(memHist, 1, mtop) : '';
   tweenPath(mc.querySelector('.ln'), md);
+  tweenPath(mc.querySelector('.ar'), md && `${md}V39H0Z`);
   tweenPath(mc.querySelector('.lim'), mh.some((x) => x[2]) ? chartD(mh, 2, mtop) : '');
   tweenPath(mc.querySelector('.pt'), used ? `M232 ${(39 - (used / mtop) * 37).toFixed(1)}h0` : '');
+  // no use reading and no series: no chart
+  mc.querySelector('.ch').toggleAttribute('hidden', !mok && !used);
   const ax = mac.querySelector('.ax');
   ax.hidden = !mok && hist.length < 2;
   txt(ax.firstChild, spanWord(mok ? memHist : hist));
