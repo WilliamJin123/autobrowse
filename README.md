@@ -1026,6 +1026,18 @@ const gmail = new GmailClient({ key, fetch });
 const ids = await gmail.searchAll("me@example.com", "from:a@example.com");
 ```
 
+**An emailed code or link, by address.** `autobrowse/email` is not a pure
+piece: it reads this install's accounts and tokens. Name the address the form
+used. Its sources (its Gmail, a forward, its signed-in mailbox) race, and the
+first matching mail wins. A miss throws `MailMiss` with each source's result.
+Set the sources with `autobrowse accounts add <address> --mail forward:<inbox>,outlook-web:<profile>`.
+
+```ts
+import { emailCode, emailLink } from "autobrowse/email";
+const pin = await emailCode("me@uni.example", { since, match: ["Dell"] });
+const url = await emailLink("me@uni.example", { since, host: "myworkdayjobs.com" });
+```
+
 Adding a site is one module: a `SiteApi` (routes with `request` schema,
 `api` leg, `browser` leg, `setup` steps that say which env names they make
 and need) and, when it has a login, a `SiteLogin`. `route()` infers the

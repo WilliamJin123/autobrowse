@@ -124,6 +124,7 @@ export {
   projectKeysFor,
   sinkFor,
 } from "./services-keys.js";
+export { localMailbox, mailboxFor, mailSpecsFor } from "./services-mail.js";
 export {
   cardCodeFor,
   cardsFor,
@@ -151,7 +152,6 @@ export {
 export {
   codesFor,
   devicesFor,
-  inboxRouteFor,
   linqFor,
   loginFor,
   ourPhone,
@@ -159,7 +159,6 @@ export {
   paceFor,
   phoneFor,
   recordsFile,
-  routedMailReader,
   walkFor,
   watchersFor,
 } from "./services-signin.js";

@@ -544,7 +544,7 @@ export const WHOLE_PAGE = new Set<Command["cmd"]>([...LOOKS, "aria", "snapshot",
 /** Which explore flag gives a `place` secret, for the error when it is missing. */
 export function placeHint(secret: string): string {
   if (/^code@/i.test(secret))
-    return `${secret}: the code mailed to that address, read from its inbox or the inbox it forwards to (MAIL_FORWARDS)`;
+    return `${secret}: the code mailed to that address, read by its mail sources (its Gmail token, its forward, its signed-in mailbox: autobrowse accounts list)`;
   const dot = secret.lastIndexOf(".");
   if (dot > 0)
     return `${secret} is a field of the stored login ${secret.slice(0, dot)} (autobrowse creds list; one stored mid-session works at once)`;

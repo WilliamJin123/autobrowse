@@ -290,6 +290,8 @@ export interface GmailMessage {
   subject: string;
   text: string;
   at: Date;
+  /** The HTML parts, when any. */
+  html?: string;
 }
 
 interface RawMessage {
@@ -331,6 +333,20 @@ export function messageText(m: RawMessage): string {
       .replace(/&amp;/g, "&")
       .replace(/\s+/g, " ");
   return m.snippet ?? "";
+}
+
+/** The HTML parts as sent, capped: anchors and codes a plain part leaves out. */
+const HTML_CAP = 200_000;
+export function messageHtml(m: RawMessage): string | undefined {
+  const htmls: string[] = [];
+  const walk = (p: RawPart | undefined) => {
+    if (!p) return;
+    if (p.mimeType === "text/html" && p.body?.data)
+      htmls.push(Buffer.from(p.body.data, "base64url").toString("utf8"));
+    for (const c of p.parts ?? []) walk(c);
+  };
+  walk(m.payload);
+  return htmls.length ? htmls.join("\n").slice(0, HTML_CAP) : undefined;
 }
 
 /**
@@ -388,11 +404,13 @@ export function gmailClient(opts: {
           if (kept) return kept;
           const m = (await orNull(reader.getMessage(inbox, id, "full"))) as RawMessage | null;
           if (!m) return null;
+          const html = messageHtml(m);
           const msg: GmailMessage = {
             from: headerOf(m, "from"),
             subject: headerOf(m, "subject"),
             text: messageText(m),
             at: new Date(Number(m.internalDate ?? 0)),
+            ...(html ? { html } : {}),
           };
           if (seen.size >= SEEN_CAP) seen.delete(seen.keys().next().value as string);
           seen.set(key, msg);

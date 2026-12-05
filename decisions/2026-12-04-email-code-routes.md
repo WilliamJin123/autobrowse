@@ -1,11 +1,11 @@
 ---
 title: "Emailed codes: each address read by its route (own token, Workspace, or MAIL_FORWARDS filtered by To)"
-status: current
+status: replaced
 date: 2026-12-04
 area: Sign-in
 replaces: []
-replaced_by: []
-covers: [src/auth/inbox-route.ts, src/auth/codes.ts, src/app/services-signin.ts]
+replaced_by: [2026-12-05-mail-sources]
+covers: []
 verified: 19c8abf
 sources: [designs/2026-12-04-email-codes.md]
 ---

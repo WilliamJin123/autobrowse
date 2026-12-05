@@ -13,6 +13,7 @@ import { dirname } from "node:path";
 import { CONSENT_RECEIVED } from "../browser/flows/oauth-consent.js";
 import { type HttpClient, HttpError } from "../clients/http.js";
 import { pkceChallenge, pkceVerifier } from "../oauth/core.js";
+import { accountEnv } from "./account-env.js";
 import { type OAuthSpec, SiteError } from "./types.js";
 
 interface TokenBody {
@@ -96,13 +97,7 @@ export function pkcePair(): { verifier: string; challenge: string } {
   return { verifier, challenge: pkceChallenge(verifier) };
 }
 
-export function accountEnv(name: string, account?: string | null): string {
-  if (!account) return name;
-  return `${name}__${account
-    .replace(/[^a-zA-Z0-9]+/g, "_")
-    .replace(/^_|_$/g, "")
-    .toUpperCase()}`;
-}
+export { accountEnv };
 
 const POINTER = "=>";
 

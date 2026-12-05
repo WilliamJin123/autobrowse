@@ -112,7 +112,7 @@ William, 12-05: "the abstraction should be 'use this function in the code to sol
 ### Target
 
 ```ts
-import { emailCode, emailLink, emailMail } from "@william_jin/autobrowse/mail";
+import { emailCode, emailLink, emailMail } from "@william_jin/autobrowse/email";
 const pin = await emailCode("w3jin@uwaterloo.ca", { since, match: ["Dell Technologies", "dell"] });
 const url = await emailLink("w3jin@uwaterloo.ca", { since, match: ["Dell"], host: "myworkdayjobs.com" });
 ```
@@ -143,15 +143,21 @@ When the forward works the code comes in about 1 s; when it drops mail the mailb
 
 | File | Holds |
 |---|---|
-| `source.ts` | `interface MailSource { id; everyMs; read(q: {since, to?}): Promise<Message[]> }` |
+| `source.ts` | `interface MailSource { id; everyMs; read(q: {since}): Promise<Message[]> }`; `SourceContext { address, gmail, outlook? }` |
 | `sources/gmail-api.ts` | the address's own token, or the Workspace service account |
 | `sources/forward.ts` | a Gmail read of `inbox`, filtered `to:<address>` |
-| `sources/outlook-web.ts` | the `outlookInbox` flow in `profile` (from services-signin.ts) |
-| `registry.ts` | `via` → factory; unknown `via` is an error that names the known ones |
-| `match.ts` | the matcher (below) |
-| `index.ts` | `emailCode`, `emailLink`, `emailMail`, `mailSources(address)`; package export `./mail` |
+| `sources/outlook-web.ts` | the `outlookInbox` flow in `profile`; `outlookReader` shares one read per 2 s, and the last list across processes |
+| `registry.ts` | `via` → kind; unknown `via` is an error that names the known ones; `parseSpec` (`forward:<inbox>`); `mailSpecs` (the list, else the default) |
+| `race.ts` | `raceSources`: each source in its own loop, the first match wins, errors kept |
+| `match.ts` | the matcher (below); `extractCode` moved here |
+| `mailbox.ts` | `mailbox(deps)`: `code`, `link`, `mail`; `MailMiss`; `mailCodeSource` (a sign-in's `CodeSource`) |
+| `migrate.ts`, `forwards.ts` | the one-time move (`accounts migrate-mail`); the only readers of `inbox: "web"` and `MAIL_FORWARDS` |
+| `email.ts` | `emailCode`, `emailLink`, `emailMail`, `mailSources(address)`; package export `./email` |
+| `src/app/services-mail.ts` | `mailboxFor(settings)`; `localMailbox()` for a library caller (boots once from the caller's folder) |
 
-`codesFor` (`--codes`, `<site>.code`, `code@<address>`, sign-ins), `accounts code|link|mail`, and `signupInbox` all call this module. `inbox-route.ts`, `routedMailReader`'s `web:` branch and the `mailForwards` setting go.
+The calls ship on `./email`, not `./mail` (changed in the build, 12-05). `./mail` is a pure piece (`test/pieces.test.ts`; wren imports its readers). A no-argument `emailCode` loads this install's settings, so it reaches app code. `./mail` keeps the readers only. Each call also takes `{box}` for a caller with its own mailbox.
+
+`codesFor` (`--codes`, `<site>.code`, `code@<address>`, sign-ins), `accounts code|link|mail`, and `signupInbox` all call this module. `inbox-route.ts`, `routedMailReader`'s `web:` branch and the `mailForwards` setting are gone. Boot skips a `mailForwards` left in `settings.json`.
 
 ### Matcher
 
@@ -174,11 +180,11 @@ No match-anything fallback: two runs share one inbox, and the lone code in the w
 | william@wren-automation.net | `[]` (account deleted; `accounts list` says so) |
 | w3jin@uwaterloo.ca | `[{via: "outlook-web", profile: "outlook@uw"}, {via: "forward", inbox: "bootlegman101oof@gmail.com"}]` |
 
-`inbox: "web"` and `MAIL_FORWARDS` are read once by the migration and dropped. A record with no `mail` gets `gmail-api` when a token for it exists (new Gmail accounts need no edit). The box reads `AUTOBROWSE_ACCOUNTS`; it has no UW profile, so `outlook-web` is skipped there and the forward answers.
+`inbox: "web"` and `MAIL_FORWARDS` are read once by the migration and dropped: `autobrowse accounts migrate-mail` prints the change; `--write` saves it. A `*=` forward has no v2 form; the migration warns. Until it runs, an `inbox: "web"` account has no source. A record with no `mail` gets `gmail-api` when a token for it exists (new Gmail accounts need no edit). The box reads `AUTOBROWSE_ACCOUNTS`; it has no UW profile, so `outlook-web` is skipped there and the forward answers.
 
 ### careers
 
-`pinCode`, `securityCode` and `mailLink` become calls to `emailCode` / `emailLink` (after the npm release that has `./mail`). Its own Gmail token and fallback go. Replies (`ingest`) read through `emailMail`, so replies the forward drops reach the store.
+`pinCode`, `securityCode` and `mailLink` become calls to `emailCode` / `emailLink` (after the npm release that has `./email`). Its own Gmail token and fallback go. The tokens stay in careers' own env: `localMailbox` boots from the caller's folder. Replies (`ingest`) read through `emailMail`, so replies the forward drops reach the store.
 
 ### Proof
 
@@ -197,3 +203,4 @@ No match-anything fallback: two runs share one inbox, and the lone code in the w
 - 2026-12-04: account record gains `profile` and `tokenBlocked`; `accounts list` shows mail token and code route per address. lana (itslanaleeds@gmail.com) consented in `google@lana` after the Google walk learned the reCAPTCHA page and the passkey offer (WA-1576).
 - 2026-12-04: WA-1583: A (read the mailbox in its browser) over an inbox rule and a reader per caller (priorities above). Measured: forward on ("Email is being forwarded to bootlegman101oof@gmail.com"), no bounce notices, Greenhouse mail in the Waterloo inbox only. Live: `accounts mail` 9 rows in 16 s; the HRT, StackAV and Akuna Greenhouse codes sit in the previews (8 digits; 40 of 40 past Greenhouse codes extract right). Two `accounts code` at once: the one turned away read the forward (`--match dell`, 6 s), the other the mailbox (`--match hudson`, 12 s, 76427217, a code bootleg never got). Open: B needs his yes.
 - 2026-12-05: WA-1588: v2, a mail module with a source list per account (A over a provider per domain and the route strings; priorities in v2). Sources race, not chain: the forward dropped Greenhouse (12-03) and Oracle (12-05) mail silently. William asked forward first; the race keeps its speed and loses no code. `--match` takes a word list (efaf18d).
+- 2026-12-05: WA-1588 build: the calls ship on `./email`, not `./mail`. `./mail` is a pure piece: wren imports it, and `test/pieces.test.ts` walks lazy imports too. The no-argument `emailCode` loads app settings. Options: relax the piece check (wren's bundle would follow the app import), a hook set at boot (careers imports only the mail entry, so nothing sets it), or a second entry (picked). `migrateMail` leaves `mail` off an account that nothing reads yet, so a later consent reads it by default; `[]` only for a dead token. Card: `decisions/2026-12-05-mail-sources.md`.

@@ -426,7 +426,11 @@ export function fixedNeeds(ctx: NeedsContext): Need[] {
         "or autobrowse accounts use signup <an address whose inbox is readable>",
       ],
       check: async () =>
-        signupInbox(signupId.address, { env: ctx.env, workspaceDomain: ctx.workspaceDomain }),
+        signupInbox(signupId.address, {
+          env: ctx.env,
+          workspaceDomain: ctx.workspaceDomain,
+          records: ctx.identities,
+        }),
     });
   return out;
 }

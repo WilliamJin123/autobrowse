@@ -15,6 +15,7 @@ import { recorded, runLeg } from "../engine/leg.js";
 import { cursorOf } from "../engine/rows.js";
 import { summarize } from "../engine/run.js";
 import { expandHome } from "../google/auth.js";
+import { legacyForwards } from "../mail/forwards.js";
 import { ownerKeys } from "../owner.js";
 import { accent, bad, bold, columns, dim, good, warn } from "../style.js";
 import { DEFAULT_TLDS, domainIdeas } from "../workflows/domain/ideas.js";
@@ -83,6 +84,7 @@ import {
   WORKFLOWS,
   workspaceInboxDepsFor,
 } from "./services.js";
+import { settingsPath } from "./settings-file.js";
 import { stepLines } from "./step-lines.js";
 
 // `--owner` picks whose env, files and names load, so it is read before anything else.
@@ -1109,7 +1111,6 @@ registerAccountsCommands(program, () => ({
   env: (n) => process.env[n],
   envNames: () => Object.keys(process.env),
   workspaceDomain: settings.googleWorkspaceDomain?.toLowerCase() ?? null,
-  forwards: settings.mailForwards ?? "",
   // one read of the inbox, so a dead token shows dead (WA-1572)
   readInbox: async (inbox) => {
     const { gmailFor } = await import("./services.js");
@@ -1117,36 +1118,19 @@ registerAccountsCommands(program, () => ({
   },
   // The list is this command's own: each push is the whole list again.
   push: (text) => envStoreFor(settings).put("AUTOBROWSE_ACCOUNTS", text, { replace: true }),
-  // one route per address (a forward, a token, its signed-in mailbox: WA-1583)
-  code: async (address, o) => {
-    const { codesFor, gmailFor } = await import("./services.js");
-    const ask = new AbortController();
-    const stop = setTimeout(() => ask.abort(), o.timeoutMs);
-    try {
-      return await codesFor(settings, gmailFor(settings)).get(
-        {
-          site: "mail",
-          kind: "email",
-          since: o.since,
-          prefer: o.prefer,
-          signal: ask.signal,
-          ...(o.match ? { hint: o.match } : {}),
-        },
-        { username: address, password: "-", codesInbox: address, recoveryCodes: [], passkeys: [] },
-      );
-    } finally {
-      clearTimeout(stop);
-    }
-  },
-  mail: async (address, since) => {
-    const { gmailFor, inboxRouteFor, routedMailReader } = await import("./services.js");
-    const route = inboxRouteFor(settings)(address);
-    if (!route) throw new Error(`${address}: no inbox here reads it`);
-    return routedMailReader(settings, gmailFor(settings)).recent(
-      route.read,
-      since,
-      route.to ? { to: route.to } : {},
-    );
+  // the address's sources raced (src/mail, WA-1588)
+  code: async (address, o) => (await import("./services.js")).mailboxFor(settings).code(address, o),
+  link: async (address, o) => (await import("./services.js")).mailboxFor(settings).link(address, o),
+  mail: async (address, since) =>
+    (await import("./services.js")).mailboxFor(settings).mail(address, { since }),
+  legacy: {
+    // raw: the store's parse keeps no field it does not know
+    records: () =>
+      readFile(expandHome(settings.accountsFile), "utf8").then(
+        (t) => JSON.parse(t) as unknown[],
+        () => [],
+      ),
+    forwards: () => legacyForwards(process.env, settingsPath()),
   },
 }));
 registerEnvCommands(program, settings, {

@@ -13,6 +13,7 @@ const expect = {
   "./llm": ["makeLlm", "fakeLlm"],
   "./files": ["fileStore", "memoryFiles", "fileOf"],
   "./mail": ["ImapReader", "InstantlyReader", "RoutedReader", "METADATA_HEADERS"],
+  "./email": ["emailCode", "emailLink", "emailMail", "mailSources", "MailMiss", "mailbox"],
   "./google": ["GmailClient", "serviceAccountToken", "loadServiceAccountKey", "gmailClient"],
   "./oauth": [
     "tokenPost",

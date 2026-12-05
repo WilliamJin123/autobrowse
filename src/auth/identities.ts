@@ -46,7 +46,12 @@ export const identitySchema = z.object({
   profile: z.string().trim().min(1).optional(),
   /** Why no mail token can be made (a school tenant that blocks consent): codes come by a forward. */
   tokenBlocked: z.string().trim().min(1).optional(),
-  /** "web": its codes are read in `profile`'s signed-in mailbox (Outlook on the web), not a token or forward (WA-1583). */
+  /**
+   * Where its mail is read, raced (src/mail): `[{via: "gmail-api"}]`, `{via: "forward", inbox}`,
+   * `{via: "outlook-web", profile}`. Absent: its own Gmail when a token reads it. `[]`: nothing.
+   */
+  mail: z.array(z.looseObject({ via: z.string().trim().min(1) })).optional(),
+  /** Pre-v2 (WA-1583); kept so a save keeps it until `accounts migrate-mail` turns it into `mail`. */
   inbox: z.literal("web").optional(),
 });
 export type Identity = z.infer<typeof identitySchema>;
@@ -97,6 +102,8 @@ export function identityAt(
 
 /** `a@x.com=pays;b@y.com=default,signup;c@z.dev@microsoft=personal` — the env form for the box. */
 export function parseIdentities(text: string): Identity[] {
+  // the JSON form carries each account's `mail` list (the box reads the forward by it)
+  if (text.trim().startsWith("[")) return z.array(identitySchema).parse(JSON.parse(text));
   return text
     .split(";")
     .map((s) => s.trim())
@@ -120,7 +127,17 @@ function splitAt(who: string): [string, string] {
   return [who.slice(0, i), who.slice(i + 1)];
 }
 
+/** The short form; JSON (addresses, purposes, mail lists) when any account names its mail. */
 export function formatIdentities(all: readonly Identity[]): string {
+  if (all.some((i) => i.mail))
+    return JSON.stringify(
+      all.map((i) => ({
+        address: i.address,
+        at: i.at,
+        for: i.for,
+        ...(i.mail ? { mail: i.mail } : {}),
+      })),
+    );
   return all
     .map((i) => `${i.address}${i.at === "google" ? "" : `@${i.at}`}=${i.for.join(",")}`)
     .join(";");
@@ -166,6 +183,16 @@ export function fileIdentities(path: string): IdentityStore {
       writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`);
     },
   };
+}
+
+/** The file when it has anything, else the env text, read now (a sign-in's sync `offers`). */
+export function identitiesNow(path: string | undefined, envText: string | undefined): Identity[] {
+  const file = path ? expandHome(path) : null;
+  if (file && existsSync(file)) {
+    const local = z.array(identitySchema).parse(JSON.parse(readFileSync(file, "utf8")));
+    if (local.length) return local;
+  }
+  return envText ? parseIdentities(envText) : [];
 }
 
 /** The env form, read-only: what the box has. */

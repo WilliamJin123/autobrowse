@@ -1,13 +1,13 @@
-/** WA-1583: an address read in its signed-in mailbox (Outlook on the web), before any forward. */
-import { mkdtempSync, writeFileSync } from "node:fs";
+/** WA-1583, WA-1588: an address read in its signed-in mailbox (Outlook on the web), raced with its forward. */
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { webInboxes } from "../src/app/services-signin.js";
-import type { Message } from "../src/auth/codes.js";
-import { messageSource } from "../src/auth/codes.js";
-import { inboxRoute, webLogin, webRead } from "../src/auth/inbox-route.js";
+import { type Message, typedInMemory } from "../src/auth/codes.js";
 import { inboxRows } from "../src/browser/flows/outlook-inbox.js";
+import { mailbox } from "../src/mail/mailbox.js";
+import { mailSpecs, sourceOf } from "../src/mail/registry.js";
+import { outlookReader, WEB_LIST_FRESH_MS } from "../src/mail/sources/outlook-web.js";
 
 // the list call's shape, cut from a live FindConversation answer (12-04)
 const conv = (topic: string, at: string, name: string, address: string, preview: string) => ({
@@ -55,79 +55,110 @@ describe("inboxRows", () => {
   });
 });
 
-describe("the web route", () => {
-  const o = {
-    env: () => undefined,
-    workspaceDomain: null,
-    forwards: new Map([["w3@uni.example", "dump@gmail.com"]]),
-    web: new Map([["w3@uni.example", "outlook@uw"]]),
+describe("the outlook-web source", () => {
+  const W3 = "w3@uni.example";
+  const list = [
+    {
+      address: W3,
+      mail: [
+        { via: "outlook-web", profile: "outlook@uw" },
+        { via: "forward", inbox: "dump@gmail.com" },
+      ],
+    },
+  ];
+  const DELL_MAIL: Message = {
+    from: "Dell <d@dell.com>",
+    subject: "Confirm your identity",
+    text: "pass code : 235177",
+    at: new Date("2026-12-04T22:38:53Z"),
   };
 
-  it("comes before the forward: every mail lands in the mailbox, a forward drops some", () => {
-    expect(inboxRoute("W3@Uni.example", o)).toEqual({
-      read: "web:outlook@uw",
-      to: null,
-      // the forward answers a poll the mailbox cannot
-      or: { read: "dump@gmail.com", to: "w3@uni.example" },
-    });
-    expect(inboxRoute("w3@uni.example", { ...o, web: new Map() })).toEqual({
-      read: "dump@gmail.com",
-      to: "w3@uni.example",
-    });
-    expect(webLogin(webRead("outlook@uw"))).toBe("outlook@uw");
-    expect(webLogin("dump@gmail.com")).toBeNull();
-  });
-
-  it("accounts.json names it: inbox web plus the profile", () => {
-    const file = join(mkdtempSync(join(tmpdir(), "web-inbox-")), "accounts.json");
-    writeFileSync(
-      file,
-      JSON.stringify([
-        { address: "W3@uni.example", at: "microsoft", profile: "outlook@uw", inbox: "web" },
-        { address: "x@gmail.com", profile: "google@x" },
-      ]),
-    );
-    expect([...webInboxes(file)]).toEqual([["w3@uni.example", "outlook@uw"]]);
-    expect(webInboxes(join(file, "..", "none.json")).size).toBe(0);
-  });
-
-  it("a code read on that route asks the mailbox's reader, picks the page's company", async () => {
+  it("a code read asks the mailbox, picks the page's company", async () => {
     const asked: string[] = [];
     const rows = inboxRows([{ Body: { Conversations: [DELL, GH] } }]);
-    const reader = {
-      recent: async (inbox: string, since: Date): Promise<Message[]> => {
-        asked.push(inbox);
-        return rows.filter((m) => m.at >= since);
-      },
-    };
-    const source = messageSource({ kind: "email", reader, route: (a) => inboxRoute(a, o) });
-    const cred = { username: "w3@uni.example", password: "-", recoveryCodes: [], passkeys: [] };
-    const req = { site: "mail", kind: "email" as const, since: new Date("2026-12-04T21:00:00Z") };
-    expect(await source.get({ ...req, prefer: ["dell"] }, cred)).toBe("235177");
-    expect(await source.get({ ...req, prefer: ["hudson"] }, cred)).toBe("Xb7kQ2mZ");
-    expect(asked).toEqual(["web:outlook@uw", "web:outlook@uw"]);
+    const box = mailbox({
+      specs: (a) => mailSpecs(a, list, { env: () => undefined, workspaceDomain: null }),
+      context: (address) => ({
+        address,
+        gmail: { recent: async () => [] },
+        outlook: async (profile, since) => {
+          asked.push(profile);
+          return rows.filter((m) => m.at >= since);
+        },
+      }),
+      spent: typedInMemory(),
+    });
+    const since = new Date("2026-12-04T21:00:00Z");
+    expect(await box.code("W3@Uni.example", { since, prefer: ["dell"] })).toBe("235177");
+    expect(await box.code(W3, { since, prefer: ["hudson"] })).toBe("Xb7kQ2mZ");
+    expect(asked).toEqual(["outlook@uw", "outlook@uw"]);
   });
 
-  it("a mailbox read that fails (busy, signed out) falls to the forward for that poll", async () => {
+  it("a mailbox that throws (busy, signed out) is skipped; the forward answers", async () => {
     const asked: string[] = [];
-    const reader = {
-      recent: async (inbox: string): Promise<Message[]> => {
-        asked.push(inbox);
-        if (inbox.startsWith("web:")) throw new Error("profile microsoft@uw is open in pid 1");
-        return [
-          {
-            from: "Dell <d@dell.com>",
-            subject: "Confirm your identity",
-            text: "pass code : 235177",
-            at: new Date("2026-12-04T22:38:53Z"),
+    const box = mailbox({
+      specs: (a) => mailSpecs(a, list, { env: () => undefined, workspaceDomain: null }),
+      context: (address) => ({
+        address,
+        gmail: {
+          recent: async (inbox, _since, o) => {
+            asked.push(`${inbox} to:${o?.to}`);
+            return [DELL_MAIL];
           },
-        ];
+        },
+        outlook: async () => {
+          throw new Error("profile microsoft@uw is open in pid 1");
+        },
+      }),
+      spent: typedInMemory(),
+    });
+    expect(await box.code(W3, { since: new Date("2026-12-04T22:00:00Z") })).toBe("235177");
+    expect(asked).toEqual([`dump@gmail.com to:${W3}`]);
+  });
+
+  it("with no browser here (the box) the source says so, and the others still read", async () => {
+    const src = sourceOf(
+      { via: "outlook-web", profile: "outlook@uw" },
+      {
+        address: W3,
+        gmail: { recent: async () => [] },
       },
-    };
-    const source = messageSource({ kind: "email", reader, route: (a) => inboxRoute(a, o) });
-    const cred = { username: "w3@uni.example", password: "-", recoveryCodes: [], passkeys: [] };
-    const req = { site: "mail", kind: "email" as const, since: new Date("2026-12-04T22:00:00Z") };
-    expect(await source.get(req, cred)).toBe("235177");
-    expect(asked).toEqual(["web:outlook@uw", "dump@gmail.com"]);
+    );
+    expect(src.id).toBe("outlook-web(outlook@uw)");
+    expect(src.everyMs).toBe(10_000);
+    await expect(src.read({ since: new Date(0) })).rejects.toThrow(/no browser here/);
+  });
+
+  it("asks within 2 s share one read; a busy profile reads the list another process left", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "web-inbox-"));
+    let t = 1_000_000;
+    let runs = 0;
+    const rows = inboxRows([{ Body: { Conversations: [DELL] } }]);
+    const read = outlookReader({
+      dir,
+      now: () => t,
+      busy: () => true,
+      run: async () => {
+        runs++;
+        return rows;
+      },
+    });
+    const since = new Date(0);
+    await Promise.all([read("outlook@uw", since), read("outlook@uw", since)]);
+    expect(runs).toBe(1);
+    // another process: its run throws (the profile is open), the file is fresh
+    const other = outlookReader({
+      dir,
+      now: () => t,
+      busy: () => true,
+      run: async () => {
+        throw new Error("profile open in pid 1");
+      },
+    });
+    expect((await other("outlook@uw", since)).map((m) => m.subject)).toEqual([
+      "Confirm your identity",
+    ]);
+    t += WEB_LIST_FRESH_MS + 3_000;
+    await expect(other("outlook@uw", since)).rejects.toThrow(/pid 1/);
   });
 });

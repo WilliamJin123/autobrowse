@@ -48,6 +48,16 @@ describe("settings.json", () => {
     expect(s.runnerFile).toMatch(/runner\.sqlite$/);
   });
 
+  it("still loads a file that holds the pre-v2 mailForwards (migrate-mail reads it raw)", () => {
+    const path = fresh();
+    writeFileSync(
+      path,
+      JSON.stringify({ mailForwards: "w3@uni.example=dump@gmail.com", logLevel: "warn" }),
+    );
+    expect(readSettings(path)).toEqual({ logLevel: "warn" });
+    expect(() => loadSettings({ MAIL_FORWARDS: "a@b.example=c@d.example" })).not.toThrow();
+  });
+
   it("edits one setting, sorted, and notes before and after beside the file", () => {
     const path = fresh();
     expect(editSetting(path, "PACE", "fast")).toEqual({

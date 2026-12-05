@@ -48,8 +48,8 @@ A missing secret's error names the flag.
 ### Emailed codes
 
 - A page asks for a code we emailed or texted: `place` it. Never open the mail or ask William. An answer's `oneTimeCode` names the exact `place`.
-- The code is read from the address's inbox: its own Gmail token, the Workspace, or the inbox it forwards to (`MAIL_FORWARDS`, filtered by `To`). `autobrowse accounts list` reads each one live.
-- "no inbox here reads it": forward the address (`autobrowse settings set mailForwards "<address>=<inbox>"`, `;` between pairs, `*=<inbox>` for every other address) or connect its Gmail.
+- The code is read from the address's mail sources, raced: its own Gmail token or the Workspace, a forward (filtered by `To`), its signed-in mailbox. `autobrowse accounts list` shows each account's sources.
+- "no mail source reads it": connect its Gmail, or name its sources (`autobrowse accounts add <address> --mail forward:<inbox>,outlook-web:<profile>`).
 - "no new code arrived": press the page's send or resend button, then `place` again. A typed code is never typed again.
 
 Billing email, phone and tax id need no `place`: once a card lands, and again

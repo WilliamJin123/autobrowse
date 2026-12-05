@@ -18,8 +18,8 @@ Codes come from sources the site never sees (TOTP from the vault, an inbox, a ph
 ## Shape
 
 - `SignInContext { fp, cred, code(kind, hint?, after?), serial?, offers(kind), inbox(kind), notify?, credFor(site, account?), as(cred) }` — `src/auth/login.ts:21-54`; built by `signInContext` — `:461`
-- `CodeKind = totp | email | sms`; `CodeSource { get, offers, inbox }`; `totpSource`, `messageSource`, `codeSources`; `MessageReader` — `src/auth/codes.ts:10-142`; `inboxLock` — `:177`
-- Readers: Gmail (`gmailClient`, [[google-piece]], `src/google/gmail.ts:336`), the paired phone (`phoneReader`, `src/devices/phone.ts:78`), Twilio (`src/clients/twilio.ts`); wired by `codesFor` — `src/app/services-signin.ts:209`
+- `CodeKind = totp | email | sms`; `CodeSource { get, offers, inbox }`; `totpSource`, `messageSource`, `codeSources`; `MessageReader` — `src/auth/codes.ts:15-215`; `inboxLock` — `:237`
+- Readers: Gmail (`gmailClient`, [[google-piece]], `src/google/gmail.ts:336`), the paired phone (`phoneReader`, `src/devices/phone.ts:78`), Twilio (`src/clients/twilio.ts`); wired by `codesFor` — `src/app/services-signin.ts:228`; email through the mail module: `mailbox`, `mailCodeSource` — `src/mail/mailbox.ts:101,191`, each account's sources raced (`gmail-api`, `forward`, `outlook-web`) — `src/mail/registry.ts`, `src/mail/race.ts`
 
 ## Connected to
 

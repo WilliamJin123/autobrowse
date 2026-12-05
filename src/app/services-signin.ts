@@ -1,11 +1,7 @@
 /** Signing in: walks and their secrets, watchers, the paired phone, one-time codes, logins, Linq, the runner's pace. */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Logger } from "pino";
-import { z } from "zod";
-import { type Message, type MessageReader, typedInFile } from "../auth/codes.js";
-import { identitySchema } from "../auth/identities.js";
-import { type InboxRoute, inboxRoute, parseForwards, webLogin } from "../auth/inbox-route.js";
 import {
   type CodeSource,
   codeSources,
@@ -35,6 +31,7 @@ import {
 } from "../devices/phone.js";
 import { expandHome } from "../google/auth.js";
 import type { GmailUserClient } from "../google/gmail.js";
+import { mailCodeSource } from "../mail/mailbox.js";
 import type { Profile } from "../money/profile.js";
 import { isDefaultOwner } from "../owner.js";
 import { loadCalls, saveCalls } from "../walks/calls.js";
@@ -44,6 +41,7 @@ import { loadWalk, saveWalk, type WalkSpec } from "../walks/spec.js";
 import type { Settings } from "./config.js";
 import { llmFor } from "./services-browser.js";
 import { sinkFor } from "./services-keys.js";
+import { mailboxFor } from "./services-mail.js";
 import { profilesForPlace } from "./services-money.js";
 import { channelsFor, gmailFor } from "./services-reach.js";
 import { auditFor, credentialsFor, stateDirFor, walksDirFor } from "./services-state.js";
@@ -222,108 +220,10 @@ export function devicesFor(settings: Settings): DeviceLink[] {
   ];
 }
 
-/** Where each address's mail is read: its own token, the Workspace, or `MAIL_FORWARDS` (designs/2026-12-04-email-codes.md). */
-export function inboxRouteFor(
-  settings: Settings,
-  env: (name: string) => string | undefined = (n) => process.env[n],
-): (address: string) => InboxRoute | null {
-  const o = {
-    env,
-    workspaceDomain: settings.googleWorkspaceDomain ?? null,
-    forwards: parseForwards(settings.mailForwards),
-    web: webInboxes(settings.accountsFile),
-  };
-  return (address) => inboxRoute(address, o);
-}
-
-/** accounts.json: address → the login of its signed-in mailbox, for each `inbox: "web"` account. */
-export function webInboxes(accountsFile: string | undefined): Map<string, string> {
-  const out = new Map<string, string>();
-  if (!accountsFile) return out;
-  const file = expandHome(accountsFile);
-  if (!existsSync(file)) return out;
-  const all = z.array(identitySchema).parse(JSON.parse(readFileSync(file, "utf8")));
-  for (const id of all)
-    if (id.inbox === "web" && id.profile) out.set(id.address.toLowerCase(), id.profile);
-  return out;
-}
-
-/** The web list a read last saw, shared by every process: a caller the profile turns away reads it. */
-export const WEB_LIST_FRESH_MS = 20_000;
-interface WebList {
-  at: number;
-  messages: Array<Omit<Message, "at"> & { at: string }>;
-}
-
-/**
- * Reads a `web:<login>` route in that login's signed-in mailbox (`outlookInbox`); every other
- * inbox through Gmail. One runner per process: the profile's browser stays parked between polls.
- * Each read writes the list to `web-inbox/<login>.json`; a process the profile turns away (another
- * holds it) reads that file while it is under 20 s old, else throws so the route's forward answers.
- */
-export function routedMailReader(
-  settings: Settings,
-  gmail: GmailUserClient,
-  http = httpClient(),
-): MessageReader {
-  let runner: Promise<FlowRunner> | null = null;
-  const dir = join(dirname(expandHome(settings.credentialsFile)), "web-inbox");
-  const fileOf = (login: string) => join(dir, `${login.replace(/[^\w@.-]/g, "_")}.json`);
-  const after = (rows: Message[], since: Date) => rows.filter((m) => m.at >= since);
-  const fromFile = (login: string): Message[] | null => {
-    try {
-      const got = JSON.parse(readFileSync(fileOf(login), "utf8")) as WebList;
-      if (Date.now() - got.at > WEB_LIST_FRESH_MS) return null;
-      return got.messages.map((m) => ({ ...m, at: new Date(m.at) }));
-    } catch {
-      return null;
-    }
-  };
-  const web = async (login: string): Promise<Message[]> => {
-    const [{ flowRunner }, { browserFor, captchaFor }, { outlookInbox }, { profileBusyOf }] =
-      await Promise.all([
-        import("../browser/flow.js"),
-        import("./services-browser.js"),
-        import("../browser/flows/outlook-inbox.js"),
-        import("../browser/browsers.js"),
-      ]);
-    runner ??= browserFor(settings, login).then((opts) =>
-      flowRunner(opts, { login: loginFor(settings, gmail, http), captcha: captchaFor(settings) }),
-    );
-    try {
-      const { messages } = await (await runner).run({ ...outlookInbox, site: login }, { login });
-      const rows = messages.map(({ from, subject, text, at }) => ({ from, subject, text, at }));
-      mkdirSync(dir, { recursive: true });
-      const tmp = `${fileOf(login)}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ at: Date.now(), messages: rows }), { mode: 0o600 });
-      renameSync(tmp, fileOf(login));
-      return rows;
-    } catch (err) {
-      const seen = profileBusyOf(err) ? fromFile(login) : null;
-      if (seen) return seen;
-      throw err;
-    }
-  };
-  let last: { login: string; at: number; read: Promise<Message[]> } | null = null;
-  return {
-    async recent(inbox, since, o) {
-      const login = webLogin(inbox);
-      if (!login) return gmail.recent(inbox, since, o);
-      // asks in the same 2 s share one read
-      if (!last || last.login !== login || Date.now() - last.at > 2_000) {
-        const read = web(login);
-        last = { login, at: Date.now(), read };
-        read.catch(() => undefined);
-      }
-      return after(await last.read, since);
-    },
-  };
-}
-
 /**
  * Every way a code reaches us: TOTP from the stored seed, email through
- * Gmail (each address by its route), SMS from the paired phone and/or Linq
- * and/or Twilio (all first class; the phone is asked first).
+ * the mail module (each address's sources raced, src/mail), SMS from the
+ * paired phone and/or Linq and/or Twilio (all first class; the phone is asked first).
  */
 export function codesFor(
   settings: Settings,
@@ -332,14 +232,10 @@ export function codesFor(
 ): CodeSource {
   const sources = [
     totpSource(),
-    messageSource({
-      kind: "email",
-      reader: routedMailReader(settings, gmail, http),
-      route: inboxRouteFor(settings),
-      // every process on this Mac: one session never types the code another already did
-      typed: typedInFile(join(dirname(expandHome(settings.credentialsFile)), "codes-typed.json")),
-      ...(settings.codesInbox ? { inbox: settings.codesInbox } : {}),
-    }),
+    mailCodeSource(
+      mailboxFor(settings, gmail, http),
+      settings.codesInbox ? { inbox: settings.codesInbox } : {},
+    ),
   ];
   const phone = phoneFor(settings);
   if (phone)

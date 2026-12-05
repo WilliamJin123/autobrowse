@@ -1,27 +1,19 @@
-// WA-1572: an address's codes read where its mail lands (designs/2026-12-04-email-codes.md).
+// WA-1572, WA-1588: an address's codes read from its mail sources (designs/2026-12-04-email-codes.md).
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Credential } from "credvault";
 import { describe, expect, it } from "vitest";
-import {
-  type Message,
-  messageSource,
-  pageWords,
-  typedInFile,
-  typedInMemory,
-} from "../src/auth/codes.js";
-import { inboxRoute, parseForwards } from "../src/auth/inbox-route.js";
+import { type Message, pageWords, typedInFile, typedInMemory } from "../src/auth/codes.js";
 import { codeAddress, codeSecrets, signupInbox } from "../src/auth/signup.js";
+import { MailMiss, mailbox, mailCodeSource } from "../src/mail/mailbox.js";
+import { mailSpecs } from "../src/mail/registry.js";
+import type { MailSpec } from "../src/mail/source.js";
 
 const TOKEN = "GMAIL_REFRESH_TOKEN__DUMP_EXAMPLE_COM";
 const env = (n: string) => (n === TOKEN ? "token" : undefined);
-const cred = (address: string): Credential => ({
-  username: address,
-  codesInbox: address,
-  recoveryCodes: [],
-  passkeys: [],
-});
+const records = [
+  { address: "me@uni.example", mail: [{ via: "forward", inbox: "dump@example.com" }] },
+];
 const clock = () => {
   let t = 10_000;
   return {
@@ -32,30 +24,20 @@ const clock = () => {
   };
 };
 
-describe("inboxRoute", () => {
-  const forwards = parseForwards("me@uni.example=dump@example.com; *=dump@example.com");
-  const o = { env, workspaceDomain: "work.example", forwards };
-  it("a named forward first, then the address's own inbox, then *", () => {
-    expect(inboxRoute("Me@Uni.example", o)).toEqual({
-      read: "dump@example.com",
-      to: "me@uni.example",
-    });
-    expect(inboxRoute("dump@example.com", o)).toEqual({ read: "dump@example.com", to: null });
-    expect(inboxRoute("a@work.example", o)).toEqual({ read: "a@work.example", to: null });
-    expect(inboxRoute("other@else.example", o)).toEqual({
-      read: "dump@example.com",
-      to: "other@else.example",
-    });
-    expect(inboxRoute("other@else.example", { ...o, forwards: new Map() })).toBeNull();
-  });
-  it("refuses a pair that is not address=inbox", () => {
-    expect(() => parseForwards("uni=dump@example.com")).toThrow(/MAIL_FORWARDS/);
-    expect(parseForwards("")).toEqual(new Map());
-  });
-  it("signupInbox counts a forwarded address", () => {
+describe("which addresses are read", () => {
+  it("signupInbox counts an address with a mail list or a token", () => {
     const base = { env, workspaceDomain: null };
     expect(signupInbox("me@uni.example", base)).toBe(false);
-    expect(signupInbox("me@uni.example", { ...base, forwards })).toBe(true);
+    expect(signupInbox("me@uni.example", { ...base, records })).toBe(true);
+    expect(signupInbox("dump@example.com", base)).toBe(true);
+    expect(signupInbox("a@work.example", { ...base, workspaceDomain: "work.example" })).toBe(true);
+    // `mail: []`: nothing reads it, token or not
+    expect(
+      signupInbox("dump@example.com", {
+        ...base,
+        records: [{ address: "dump@example.com", mail: [] }],
+      }),
+    ).toBe(false);
   });
   it("page words keep a 3-letter name and drop the hosting product's words", () => {
     expect(pageWords("BNY Careers - Candidate Experience", "egup.fa.us2.oraclecloud.com")).toEqual([
@@ -72,9 +54,7 @@ describe("inboxRoute", () => {
   });
 });
 
-describe("a code from a shared inbox", () => {
-  const forwards = parseForwards("me@uni.example=dump@example.com");
-  const route = (a: string) => inboxRoute(a, { env, workspaceDomain: null, forwards });
+describe("a code from a shared inbox (a forward)", () => {
   /** The dump inbox: two applies' codes landed after `since`; the reader honours `to`. */
   const dump = (asked: Array<{ inbox: string; to?: string }>, extra: Message[] = []) => ({
     recent: async (inbox: string, _since: Date, o?: { to?: string }) => {
@@ -106,81 +86,88 @@ describe("a code from a shared inbox", () => {
       return all.filter((m) => !o?.to || m.to === o.to);
     },
   });
+  const boxOf = (
+    reader: ReturnType<typeof dump>,
+    spent = typedInMemory(),
+    list: readonly { address: string; mail?: MailSpec[] }[] = records,
+  ) =>
+    mailbox({
+      specs: (a) => mailSpecs(a, list, { env, workspaceDomain: null }),
+      context: (address) => ({ address, gmail: reader }),
+      spent,
+      ...clock(),
+    });
+  const since = new Date(15_000);
+
   it("reads the forward's inbox, only mail to the address; the page's sender goes first", async () => {
     const asked: Array<{ inbox: string; to?: string }> = [];
-    const c = clock();
-    const src = messageSource({ kind: "email", reader: dump(asked), route, ...c });
-    const since = new Date(0);
+    const box = boxOf(dump(asked));
     // the Navy Federal page asks: its code, though Uber's is newer
-    const navy = await src.get(
-      { site: "x", kind: "email", since, prefer: pageWords("Navy Federal Credit Union Careers") },
-      cred("me@uni.example"),
-    );
-    expect(navy).toBe("111111");
+    expect(
+      await box.code("me@uni.example", {
+        since,
+        prefer: pageWords("Navy Federal Credit Union Careers"),
+      }),
+    ).toBe("111111");
     expect(asked[0]).toEqual({ inbox: "dump@example.com", to: "me@uni.example" });
     // no page words: the newest not yet typed
-    expect(await src.get({ site: "x", kind: "email", since }, cred("me@uni.example"))).toBe(
-      "222222",
-    );
+    expect(await box.code("me@uni.example", { since })).toBe("222222");
   });
   it("any one of the match words picks the mail, case and dots dropped", async () => {
-    const src = messageSource({
-      kind: "email",
-      reader: dump([]),
-      route,
-      typed: typedInMemory(),
-      ...clock(),
-    });
-    const ask = (hint: string | string[]) =>
-      src.get({ site: "x", kind: "email", since: new Date(0), hint }, cred("me@uni.example"));
+    const box = boxOf(dump([]));
     // a tenant id the mail never names, then the company: the company picks Navy Federal
-    expect(await ask(["fa-exvu-saasfaprod1", "Navy Federal"])).toBe("111111");
+    expect(
+      await box.code("me@uni.example", { since, match: ["fa-exvu-saasfaprod1", "Navy Federal"] }),
+    ).toBe("111111");
     // "U-ber" → "uber": found in no-reply@uber.example
-    expect(await ask("U-ber")).toBe("222222");
+    expect(await box.code("me@uni.example", { since, match: "U-ber" })).toBe("222222");
   });
   it("a requisition number in a newer mail does not beat the code", async () => {
-    const asked: Array<{ inbox: string; to?: string }> = [];
-    const src = messageSource({
-      kind: "email",
-      reader: dump(asked, [
-        {
-          from: "Careers <jobs@navyfederal.example>",
-          subject: "Thank you for applying to R27508",
-          text: "We got your application for req 20261234.",
-          at: new Date(50_000),
-        },
-      ]),
-      route,
-      typed: typedInMemory(),
-      ...clock(),
-    });
-    const got = await src.get(
-      { site: "x", kind: "email", since: new Date(0) },
-      cred("me@uni.example"),
+    const box = boxOf(
+      dump(
+        [],
+        [
+          {
+            from: "Careers <jobs@navyfederal.example>",
+            subject: "Thank you for applying to R27508",
+            text: "We got your application for req 20261234.",
+            at: new Date(50_000),
+          },
+        ],
+      ),
     );
-    expect(got).toBe("222222");
+    expect(await box.code("me@uni.example", { since })).toBe("222222");
   });
   it("one session never types the code another already typed (a file every process shares)", async () => {
     const file = join(mkdtempSync(join(tmpdir(), "codes-")), "codes-typed.json");
-    const make = () =>
-      messageSource({
-        kind: "email",
-        reader: dump([]),
-        route,
-        typed: typedInFile(file),
-        timeoutMs: 2_000,
-        ...clock(),
-      });
-    const req = { site: "x", kind: "email" as const, since: new Date(0) };
-    expect(await make().get(req, cred("me@uni.example"))).toBe("222222");
-    expect(await make().get(req, cred("me@uni.example"))).toBe("111111");
-    expect(await make().get(req, cred("me@uni.example"))).toBeNull();
+    const make = () => boxOf(dump([]), typedInFile(file));
+    const q = { since, timeoutMs: 2_000 };
+    expect(await make().code("me@uni.example", q)).toBe("222222");
+    expect(await make().code("me@uni.example", q)).toBe("111111");
+    await expect(make().code("me@uni.example", q)).rejects.toBeInstanceOf(MailMiss);
     expect(readFileSync(file, "utf8")).not.toMatch(/111111|222222/); // hashes only
   });
   it("an address nothing reads is not offered, and its code read names the fix", async () => {
-    const src = messageSource({ kind: "email", reader: dump([]), route, ...clock() });
-    expect(src.offers("email", cred("stranger@else.example"))).toBe(false);
+    const src = mailCodeSource(boxOf(dump([])));
+    const cred = { username: "stranger@else.example", recoveryCodes: [], passkeys: [] };
+    expect(src.offers("email", cred)).toBe(false);
+    expect(src.offers("sms", { ...cred, username: "me@uni.example" })).toBe(false);
+    expect(src.offers("email", { ...cred, username: "me@uni.example" })).toBe(true);
     const read = codeSecrets(src, "stranger@else.example", new Date(0));
-    await expect(read("code")).rejects.toThrow(/MAIL_FORWARDS/);
+    await expect(read("code")).rejects.toThrow(/no mail source reads it.*--mail forward/);
+  });
+  it("a sign-in's code source: a miss is null, with the report logged", async () => {
+    const src = mailCodeSource(boxOf(dump([])));
+    const cred = { username: "me@uni.example", recoveryCodes: [], passkeys: [] };
+    const req = { site: "x", kind: "email" as const, since, hint: "acme" };
+    const warn = console.warn;
+    const said: string[] = [];
+    console.warn = (m: string) => said.push(m);
+    try {
+      expect(await src.get(req, cred)).toBeNull();
+    } finally {
+      console.warn = warn;
+    }
+    expect(said[0]).toMatch(/no code for me@uni\.example.*match: acme/);
   });
 });

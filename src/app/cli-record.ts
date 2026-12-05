@@ -496,17 +496,17 @@ export function registerRecordCommands(
   ): Promise<{ secrets?: SecretValues; secretHosts?: (host: string) => boolean }> => {
     const { codeAddress, codeSecrets, mintCredential, mintPassword, signupHosts, signupSecrets } =
       await import("../auth/signup.js");
-    const { codesFor, credentialsFor, gmailFor, inboxRouteFor, ourPhone } = await import(
+    const { codesFor, credentialsFor, gmailFor, mailSpecsFor, ourPhone } = await import(
       "./services.js"
     );
-    const { noRoute } = await import("../auth/inbox-route.js");
+    const { noMail } = await import("../mail/registry.js");
     const opened = new Date();
     const codes = codesFor(settings, gmailFor(settings));
-    const route = inboxRouteFor(settings);
+    const sources = mailSpecsFor(settings);
     // one reader per address: a resend is a new code, not the one placed
     const readers = new Map<string, SecretValues>();
     const sentTo: SecretValues = async (address, ask) => {
-      if (!route(address)) throw new Error(`place: ${noRoute(address)}`);
+      if (!sources(address).length) throw new Error(`place: ${noMail(address)}`);
       const read = readers.get(address) ?? codeSecrets(codes, address, opened);
       readers.set(address, read);
       return read("code", ask);
@@ -597,10 +597,10 @@ export function registerRecordCommands(
 
   /** An inbox this system reads codes from, or why not. */
   const readableInbox = async (inbox: string): Promise<string> => {
-    const { inboxRouteFor } = await import("./services.js");
-    if (!inboxRouteFor(settings)(inbox)) {
-      const { noRoute } = await import("../auth/inbox-route.js");
-      throw new Error(noRoute(inbox));
+    const { mailSpecsFor } = await import("./services.js");
+    if (!mailSpecsFor(settings)(inbox).length) {
+      const { noMail } = await import("../mail/registry.js");
+      throw new Error(noMail(inbox));
     }
     return inbox;
   };
@@ -839,7 +839,7 @@ export function registerRecordCommands(
         const inbox = o.inbox ?? email;
         // A secondary domain of our Workspace reads through delegation too: one search proves it.
         const readable =
-          (await import("./services.js")).inboxRouteFor(settings)(inbox) !== null ||
+          (await import("./services.js")).mailSpecsFor(settings)(inbox).length > 0 ||
           (await gmailFor(settings)
             .search(inbox, "in:inbox", 1)
             .then(() => true)

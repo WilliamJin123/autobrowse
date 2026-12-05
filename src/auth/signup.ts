@@ -9,10 +9,11 @@
 import type { Credential, CredentialStore } from "credvault";
 import { DETAIL_NAME, newPassword } from "credvault";
 import type { HttpClient } from "../clients/http.js";
+import { mailSpecs, noMail } from "../mail/registry.js";
+import type { MailSpec } from "../mail/source.js";
 import { createRegistryUser, NPM_TOKEN } from "../sites/npm.js";
 import { type CodeSource, totpSource } from "./codes.js";
 import { hostNamed, hostUnder, registrable } from "./guard.js";
-import { inboxRoute, noRoute } from "./inbox-route.js";
 import { localPhone, phoneCountry } from "./phone.js";
 
 export { localPhone, phoneCountry };
@@ -105,9 +106,9 @@ export function codeSecrets(codes: CodeSource, inbox: string, since: Date): Secr
     if (name !== "code") return null;
     const code = await nextCode(codes, cred, from, ask?.prefer);
     if (code) from = new Date();
-    // no mail route: a text could still have come (Duo); none did, so say what would read the mail
+    // no mail source: a text could still have come (Duo); none did, so say what would read the mail
     else if (inbox.includes("@") && !codes.offers("email", cred))
-      throw new Error(`${noRoute(inbox)}; no text came to our phone either`);
+      throw new Error(`${noMail(inbox)}; no text came to our phone either`);
     return code;
   };
 }
@@ -328,19 +329,19 @@ export const SIGNUP_ALSO_HOSTS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Whether codes sent to `inbox` can be read: it consented (`GMAIL_REFRESH_TOKEN__<IT>`)
- * or it is in the Workspace the service account is delegated for.
+ * Whether codes sent to `inbox` can be read: a mail source reads it (src/mail): its account's
+ * `mail` list, else its own Gmail (`GMAIL_REFRESH_TOKEN__<IT>`, or the Workspace).
  */
 export function signupInbox(
   inbox: string,
   o: {
     env: (name: string) => string | undefined;
     workspaceDomain: string | null;
-    /** `MAIL_FORWARDS`: an address whose mail lands in a readable inbox counts too. */
-    forwards?: ReadonlyMap<string, string>;
+    /** The accounts, for their `mail` lists (a forward, a signed-in mailbox). */
+    records?: readonly { address: string; mail?: readonly MailSpec[] | undefined }[];
   },
 ): boolean {
-  return inboxRoute(inbox, { ...o, forwards: o.forwards ?? new Map() }) !== null;
+  return mailSpecs(inbox, o.records ?? [], o).length > 0;
 }
 
 export interface NewAccount {

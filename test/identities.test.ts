@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryCredentials } from "credvault";
 import { describe, expect, it } from "vitest";
-import { changedIdentity, formatReadiness, readiness } from "../src/app/cli-accounts.js";
+import {
+  changedIdentity,
+  formatReadiness,
+  parseMailList,
+  readiness,
+} from "../src/app/cli-accounts.js";
 import {
   accountSite,
   assignPurpose,
@@ -223,12 +228,16 @@ describe("accounts readiness", () => {
       YOUTUBE_REFRESH_TOKEN__JIN_GMAIL_COM: "rt",
       YOUTUBE_REFRESH_TOKEN: "rt",
     };
-    // a school address: no token can be made, its mail forwards to jin's inbox
+    // a school address: no token can be made; its mailbox and its forward to jin's inbox race
     const uw = identitySchema.parse({
       address: "w3@uwaterloo.ca",
       at: "microsoft",
       profile: "outlook@uw",
       tokenBlocked: "the school's tenant blocks Mail.Read consent",
+      mail: [
+        { via: "outlook-web", profile: "outlook@uw" },
+        { via: "forward", inbox: "jin@gmail.com" },
+      ],
     });
     const deps = {
       identities: { list: async () => [jin, wren, ms, uw], save: async () => {} },
@@ -236,7 +245,6 @@ describe("accounts readiness", () => {
       env: (n: string) => env[n],
       envNames: () => Object.keys(env),
       workspaceDomain: "wren.com",
-      forwards: "w3@uwaterloo.ca=jin@gmail.com",
       push: async () => {},
     };
     const rows = await Promise.all([jin, wren, ms, uw].map((i) => readiness(deps, i)));
@@ -248,7 +256,7 @@ describe("accounts readiness", () => {
         profile: "google",
         credential: "google",
         token: "kept",
-        codes: { read: "jin@gmail.com", to: null },
+        codes: ["gmail-api"],
         tokens: ["GMAIL_REFRESH_TOKEN", "YOUTUBE_REFRESH_TOKEN"],
       },
       {
@@ -258,7 +266,7 @@ describe("accounts readiness", () => {
         profile: "google@wren",
         credential: "google@wren",
         token: "workspace",
-        codes: { read: "w@wren.com", to: null },
+        codes: ["gmail-api"],
         tokens: [],
       },
       {
@@ -268,7 +276,7 @@ describe("accounts readiness", () => {
         profile: null,
         credential: null,
         token: "none",
-        codes: null,
+        codes: [],
         tokens: [],
       },
       {
@@ -279,20 +287,20 @@ describe("accounts readiness", () => {
         credential: "outlook@uw",
         token: "blocked",
         tokenBlocked: "the school's tenant blocks Mail.Read consent",
-        codes: { read: "jin@gmail.com", to: "w3@uwaterloo.ca" },
+        codes: ["outlook-web(outlook@uw)", "forward(jin@gmail.com)"],
         tokens: [],
       },
     ]);
     const text = formatReadiness(rows);
     expect(text).not.toContain("rt");
     expect(text.split("\n")[1]).toMatch(
-      /^jin@gmail\.com\s+google\s+google\s+pays\s+✓\s+✓ consent\s+✓ own inbox\s+gmail, youtube$/,
+      /^jin@gmail\.com\s+google\s+google\s+pays\s+✓\s+✓ consent\s+✓ gmail-api\s+gmail, youtube$/,
     );
     expect(text.split("\n")[2]).toMatch(
-      /^w@wren\.com\s+google\s+google@wren\s+default, signup\s+✓\s+✓ delegated\s+✓ own inbox\s+-$/,
+      /^w@wren\.com\s+google\s+google@wren\s+default, signup\s+✓\s+✓ delegated\s+✓ gmail-api\s+-$/,
     );
     expect(text.split("\n")[4]).toMatch(
-      /^w3@uwaterloo\.ca\s+microsoft\s+outlook@uw\s+\(nothing\)\s+✓\s+can't\s+✓ → jin@gmail\.com\s+-$/,
+      /^w3@uwaterloo\.ca\s+microsoft\s+outlook@uw\s+\(nothing\)\s+✓\s+can't\s+✓ outlook-web\(outlook@uw\), forward\(jin@gmail\.com\)\s+-$/,
     );
     expect(text).toContain("autobrowse creds paste <address>");
     expect(text).toContain("w3@uwaterloo.ca: the school's tenant blocks Mail.Read consent");
@@ -316,5 +324,27 @@ describe("accounts readiness", () => {
       tokenBlocked: "tenant blocks consent",
     });
     expect(changedIdentity(undefined, "a@b.com", [], {}).at).toBe("google");
+  });
+
+  it("accounts add --mail sets the source list and drops the pre-v2 inbox", () => {
+    const had = identitySchema.parse({
+      address: "w3@uwaterloo.ca",
+      at: "microsoft",
+      profile: "outlook@uw",
+      inbox: "web",
+    });
+    const next = changedIdentity(had, "w3@uwaterloo.ca", [], {
+      mail: "outlook-web:outlook@uw, forward:dump@gmail.com",
+    });
+    expect(next.mail).toEqual([
+      { via: "outlook-web", profile: "outlook@uw" },
+      { via: "forward", inbox: "dump@gmail.com" },
+    ]);
+    expect(next).not.toHaveProperty("inbox");
+    expect(changedIdentity(had, had.address, [], {}).inbox).toBe("web");
+    expect(changedIdentity(had, had.address, [], { mail: "none" }).mail).toEqual([]);
+    expect(parseMailList("gmail-api")).toEqual([{ via: "gmail-api" }]);
+    expect(() => parseMailList("pigeon:x")).toThrow(/gmail-api/);
+    expect(() => parseMailList("forward:not-an-address")).toThrow();
   });
 });

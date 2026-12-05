@@ -24,6 +24,7 @@ import {
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { expandHome } from "../google/auth.js";
+import { FORWARDS_SETTING } from "../mail/forwards.js";
 import { checkSetting, ENV_KEYS, type Settings } from "./config.js";
 
 type Field = keyof Settings;
@@ -47,6 +48,8 @@ const RETIRED = new Set([
   "restateCloudRegion",
   "restateIdentityKey",
   "restateBoxIdentityKey",
+  // v2 mail sources: read once by `accounts migrate-mail`
+  FORWARDS_SETTING,
 ]);
 const retired = (name: string) =>
   RETIRED.has(name) ||

@@ -345,15 +345,7 @@ function PolicyRow({
           r.token
         )}
       </td>
-      <td>
-        {!r.codes ? (
-          <span className="muted">not readable</span>
-        ) : r.codes.to ? (
-          `→ ${r.codes.read}`
-        ) : (
-          "own inbox"
-        )}
-      </td>
+      <td>{r.codes.length ? r.codes.join(", ") : <span className="muted">not readable</span>}</td>
       <td>{r.tokens.join(", ") || "—"}</td>
       <td>
         {missing.length ? (

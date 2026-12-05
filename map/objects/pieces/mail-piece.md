@@ -28,7 +28,7 @@ wren reads replies in its own Lambda, so the Mac and its browser stay out of the
 
 - **owns:** the IMAP session helpers
 - **joins:** [[google-piece]] and [[oauth-piece]] (same rules; mail sign-in lives in `./oauth`), `test/pieces.test.ts` (the purity check)
-- **looks-like-but-is-not:** the code readers of [[sign-in-context]] (`MessageReader`, `src/auth/codes.ts`), which read one-time codes
+- **looks-like-but-is-not:** the code readers of [[sign-in-context]] (`MessageReader`, `src/auth/codes.ts`), which read one-time codes; and `./email` (`src/mail/email.ts`: `emailCode`, `emailLink` over an account's raced sources), which loads app settings and so is not part of this pure piece
 
 ## If you change this
 

@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Credential } from "credvault";
 import { totp, totpRemainingMs } from "credvault";
-import type { InboxRoute } from "./inbox-route.js";
+import { extractCode, pickCode } from "../mail/match.js";
 
 export const CODE_KINDS = ["totp", "email", "sms"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
@@ -40,6 +40,8 @@ export interface Message {
   subject: string;
   text: string;
   at: Date;
+  /** The HTML part, when the mail has one: codes and links its text lacks. */
+  html?: string;
 }
 
 /** An inbox this system can read: Gmail through the API, SMS through the paired phone or Twilio. */
@@ -106,27 +108,8 @@ export function pageWords(...texts: string[]): string[] {
   return [...new Set(words)];
 }
 
-/**
- * The code in a message: a prefixed one first (`FB-12345`, `G-123456`), then
- * 4–8 digits next to the word "code" (Facebook's are 5), then any 6–8 digits.
- * A bare 4–5 digit number far from "code" is a year or a zip, not a code.
- * A letters-and-digits one comes only after "code:" or "pin:" (TikTok's), or spaced
- * one character a word after "code" (Threads').
- */
-export function extractCode(text: string): string | null {
-  const near =
-    text.match(/\b[A-Z]{1,4}-(\d{4,8})\b/) ??
-    text.match(/code[^0-9]{0,40}?\b(\d{4,8})\b/i) ??
-    text.match(/\b(\d{4,8})\b[^0-9]{0,40}?code/i);
-  if (near?.[1]) return near[1];
-  // one character a word after "code" ("…for Threads 4 B 6 e Y G k f"): joined, a digit in it
-  const spaced = text.match(/\bcode\b[^\n]{0,60}?\b((?:[A-Za-z0-9] ){3,7}[A-Za-z0-9])\b/i)?.[1];
-  if (spaced && /\d/.test(spaced)) return spaced.replace(/ /g, "");
-  const mixed = text.match(/\b(?:code|pin)\b[^:\n]{0,40}:\s*((?=[A-Za-z]*\d)[A-Za-z0-9]{4,8})\b/i);
-  if (mixed?.[1]) return mixed[1];
-  const any = text.match(/\b(\d{6,8})\b/);
-  return any?.[1] ?? null;
-}
+/** Moved to the mail matcher; kept here for its callers. */
+export { extractCode };
 
 export interface TotpSourceOptions {
   now?: () => number;
@@ -154,8 +137,6 @@ export function totpSource(opts: TotpSourceOptions = {}): CodeSource {
 export interface MessageSourceOptions {
   kind: Exclude<CodeKind, "totp">;
   reader: MessageReader;
-  /** Where an address's mail is read (a forward); null: nothing reads it. Default: the address itself. */
-  route?: (address: string) => InboxRoute | null;
   /** Codes typed already; default this process only. */
   typed?: TypedCodes;
   /** Which inbox, when the credential does not say. */
@@ -166,15 +147,8 @@ export interface MessageSourceOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** A mail that carries a one-time code says so somewhere. */
-const CODE_MAIL =
-  /\b(code|codes|otp|passcode|pass code|pin|one[- ]time|verification|verify|security|sign[- ]?in|log[- ]?in|confirm)\b|\b[A-Z]{1,4}-\d{4,8}\b/i;
-
 const isPhone = (inbox: string | undefined): boolean =>
   Boolean(inbox && !inbox.includes("@") && /^\+?[\d\s().-]{7,}$/.test(inbox));
-
-/** Lowercase letters and digits only: words and senders compare without case, spaces or dots. */
-const flat = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Polls the inbox until a message newer than `since` with a code (and the hint, if any) arrives. */
 export function messageSource(opts: MessageSourceOptions): CodeSource {
@@ -189,55 +163,30 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
       : (cred.codesInbox ?? opts.inbox ?? (cred.username.includes("@") ? cred.username : null));
   // A code typed once is spent: a second sign-in on the same phone never takes it again.
   const typed = opts.typed ?? typedInMemory();
-  const routeOf = (address: string): InboxRoute | null =>
-    opts.route ? opts.route(address) : { read: address, to: null };
-  const routed = (cred: Credential) => {
-    const address = inboxFor(cred);
-    return address ? routeOf(address) : null;
-  };
   return {
-    offers: (kind, cred) => kind === opts.kind && routed(cred) !== null,
+    offers: (kind, cred) => kind === opts.kind && inboxFor(cred) !== null,
     inbox: (kind, cred) => (kind === opts.kind ? inboxFor(cred) : null),
     async get(req, cred) {
       if (req.kind !== opts.kind) return null;
-      const r = routed(cred);
-      if (!r) return null;
-      // spent codes by the address they were sent to: one code, whichever inbox showed it
-      const inbox = inboxFor(cred) ?? r.read;
+      const inbox = inboxFor(cred);
+      if (!inbox) return null;
       const deadline = now() + timeoutMs;
-      // "GM Financial" → "gmfinancial": finds oracle.gmfinancial.com
-      const hints = [req.hint ?? []]
-        .flat()
-        .map(flat)
-        .filter((w) => w.length >= 3);
-      const prefer = req.prefer ?? [];
-      const liked = (m: Message) => {
-        const said = `${m.from} ${m.subject}`.toLowerCase();
-        return prefer.some((w) => said.includes(w)) ? 1 : 0;
-      };
       for (;;) {
         if (req.signal?.aborted) return null;
-        const read = (x: InboxRoute) =>
-          opts.reader.recent(x.read, req.since, x.to ? { to: x.to } : {});
-        // a signed-in mailbox that fails this poll (busy, signed out): its forward answers
-        const messages = await read(r).catch((err: unknown) => {
-          if (!r.or) throw err;
-          return read(r.or);
-        });
+        const messages = await opts.reader.recent(inbox, req.since);
         if (req.signal?.aborted) return null;
-        const match = messages
-          .filter((m) => m.at.getTime() >= req.since.getTime())
-          .filter(
-            (m) =>
-              !hints.length ||
-              hints.some((w) => flat(`${m.from} ${m.subject} ${m.text}`).includes(w)),
-          )
-          // an application receipt's req number is no code: the mail must speak of one
-          .filter((m) => opts.kind === "sms" || CODE_MAIL.test(`${m.subject}\n${m.text}`))
-          // the page's own sender first (two applies share one inbox), then the newest
-          .sort((a, b) => liked(b) - liked(a) || b.at.getTime() - a.at.getTime())
-          .map((m) => extractCode(`${m.subject}\n${m.text}`))
-          .find((c): c is string => c !== null && !typed.has(inbox, c));
+        // the mail matcher (src/mail/match.ts); one reader here, so no window skew
+        const match = pickCode(
+          messages,
+          {
+            since: req.since,
+            skewMs: 0,
+            ...(req.hint ? { match: req.hint } : {}),
+            ...(req.prefer ? { prefer: req.prefer } : {}),
+            ...(opts.kind === "sms" ? { anyText: true } : {}),
+          },
+          (c) => typed.has(inbox, c),
+        )?.code;
         if (match) {
           typed.add(inbox, match);
           return match;

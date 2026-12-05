@@ -58,6 +58,10 @@
       "types": "./dist/mail/index.d.ts",
       "import": "./dist/mail/index.js"
     },
+    "./email": {
+      "types": "./dist/mail/email.d.ts",
+      "import": "./dist/mail/email.js"
+    },
     "./google": {
       "types": "./dist/google/index.d.ts",
       "import": "./dist/google/index.js"

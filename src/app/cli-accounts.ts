@@ -6,7 +6,6 @@
  */
 import type { Command } from "commander";
 import type { CredentialStore } from "credvault";
-import type { Message } from "../auth/codes.js";
 import {
   assignPurpose,
   DEFAULT_PURPOSE,
@@ -20,7 +19,11 @@ import {
   withIdentity,
   withoutIdentity,
 } from "../auth/identities.js";
-import { type InboxRoute, inboxRoute, parseForwards } from "../auth/inbox-route.js";
+import type { MailRow } from "../mail/mailbox.js";
+import type { GmailState } from "../mail/migrate.js";
+import type { SourceResult } from "../mail/race.js";
+import { mailSpecs, parseSpec, specName } from "../mail/registry.js";
+import type { MailSpec } from "../mail/source.js";
 import { gmailOAuth } from "../sites/gmail.js";
 import { accountEnv } from "../sites/oauth.js";
 import { profileOf } from "../sites/wire.js";
@@ -35,23 +38,33 @@ export interface AccountsCliDeps {
   envNames: () => string[];
   /** The service account's Workspace domain, whose inboxes it reads; null without one. */
   workspaceDomain: string | null;
-  /** `MAIL_FORWARDS` as set: an address whose mail lands in another inbox. */
-  forwards?: string;
   /** Read one message's headers from the inbox; throws when it cannot (a dead token). */
   readInbox?: (inbox: string) => Promise<void>;
   push: (text: string) => Promise<void>;
-  /** The newest code mailed to the address after `since`, by its route; null after `timeoutMs`. */
-  code?: (address: string, o: CodeWait) => Promise<string | null>;
-  /** The address's mail after `since`, by its route (a forward by To, or its signed-in mailbox). */
-  mail?: (address: string, since: Date) => Promise<Message[]>;
+  /** The code mailed to the address after `since`, its sources raced (src/mail); throws `MailMiss` after `timeoutMs`. */
+  code?: (address: string, o: CodeWait) => Promise<string>;
+  /** The verify link mailed to the address after `since`; throws `MailMiss` after `timeoutMs`. */
+  link?: (address: string, o: LinkWait) => Promise<string>;
+  /** Every source read once: the mail after `since`, and each source's result. */
+  mail?: (address: string, since: Date) => Promise<{ mails: MailRow[]; sources: SourceResult[] }>;
+  /** The pre-v2 inputs `migrate-mail` reads: the raw accounts file and the old forwards. */
+  legacy?: { records: () => Promise<unknown[]>; forwards: () => string };
 }
 
 export interface CodeWait {
   since: Date;
   /** Words of the asking page (the company): a mail whose sender or subject has one goes first. */
   prefer: string[];
-  /** Only a mail whose sender, subject or text has this (the company): a shared inbox holds other runs' codes. */
+  /** Only a mail whose sender, subject or text has one of these (the company): a shared inbox holds other runs' codes. */
   match?: readonly string[];
+  timeoutMs: number;
+}
+
+export interface LinkWait {
+  since: Date;
+  match?: readonly string[];
+  /** Only a link on this host or its subdomains. */
+  host?: string;
   timeoutMs: number;
 }
 
@@ -67,8 +80,8 @@ export interface AccountReadiness {
   token: "kept" | "workspace" | "none" | "blocked";
   /** Why no token can be made; with `token: "blocked"`. */
   tokenBlocked?: string;
-  /** Where its emailed codes are read: its own inbox, or the inbox it forwards to (by To); null: nowhere. */
-  codes: InboxRoute | null;
+  /** Its mail sources, raced for every code (`gmail-api`, `forward(<inbox>)`, `outlook-web(<profile>)`); empty: nothing reads it. */
+  codes: string[];
   /** The live read failed: why (a revoked or deleted account). Absent: not tried, or it read. */
   inboxError?: string;
   /** Base names of tokens kept under this account (`YOUTUBE_REFRESH_TOKEN`). */
@@ -98,15 +111,11 @@ export async function readiness(deps: AccountsCliDeps, id: Identity): Promise<Ac
     credential,
     token,
     ...(token === "blocked" && id.tokenBlocked ? { tokenBlocked: id.tokenBlocked } : {}),
-    // the route every code read takes (WA-1572)
-    codes: inboxRoute(id.address, {
+    // the sources every code read races (WA-1588)
+    codes: mailSpecs(id.address, [id], {
       env: deps.env,
       workspaceDomain: deps.workspaceDomain,
-      forwards: parseForwards(deps.forwards),
-      ...(id.inbox === "web" && id.profile
-        ? { web: new Map([[id.address.toLowerCase(), id.profile]]) }
-        : {}),
-    }),
+    }).map(specName),
     tokens: deps
       .envNames()
       .filter((n) => n.endsWith(suffix))
@@ -142,13 +151,10 @@ export function formatReadiness(rows: AccountReadiness[]): string {
           : r.token === "blocked"
             ? dim("can't")
             : no,
-    !r.codes
+    // its own Gmail as the only source, and that token dead: nothing reads it
+    !r.codes.length || (r.inboxError && r.codes.every((c) => c === "gmail-api"))
       ? no
-      : r.codes.to
-        ? `${yes} → ${r.codes.read}`
-        : r.inboxError
-          ? no
-          : `${yes} own inbox`,
+      : `${yes} ${r.codes.join(", ")}`,
     r.tokens.map(site).join(", ") || "-",
   ]);
   const head = ["account", "at", "profile", "for", "login", "mail token", "codes", "tokens"];
@@ -161,9 +167,9 @@ export function formatReadiness(rows: AccountReadiness[]): string {
     fixes.push(
       `${no} mail token: ${dim("autobrowse site setup gmail consent --account <address> --profile <profile>")}`,
     );
-  if (rows.some((r) => !r.codes))
+  if (rows.some((r) => !r.codes.length))
     fixes.push(
-      `${no} codes: ${dim('a token, or forward its mail and autobrowse settings set mailForwards "<address>=<inbox>"')}`,
+      `${no} codes: ${dim("a mail token, or autobrowse accounts add <address> --mail forward:<inbox>,outlook-web:<profile>")}`,
     );
   const why = rows.filter((r) => r.tokenBlocked).map((r) => `${r.address}: ${r.tokenBlocked}`);
   if (why.length) fixes.push(dim(`no mail token can be made: ${why.join("; ")}`));
@@ -181,35 +187,25 @@ async function liveInbox(d: AccountsCliDeps, r: AccountReadiness): Promise<void>
   if (err) r.inboxError = err.slice(0, 200);
 }
 
-/** `MAIL_FORWARDS`, each pair with whether its inbox reads: where codes for those addresses come from. */
-async function forwardLines(d: AccountsCliDeps): Promise<string> {
-  const { parseForwards } = await import("../auth/inbox-route.js");
-  const pairs = [...parseForwards(d.forwards)];
-  if (!pairs.length) return "";
-  const read = async (inbox: string) =>
-    d.readInbox
-      ? await d.readInbox(inbox).then(
-          () => good("✓"),
-          (e: unknown) => `${bad("✗")} ${String(e instanceof Error ? e.message : e).slice(0, 80)}`,
-        )
-      : "";
-  const rows = await Promise.all(
-    pairs.map(async ([from, to]) => [
-      from === "*" ? "* (any other)" : from,
-      `→ ${to}`,
-      await read(to),
-    ]),
-  );
-  return [bold("mail forwards (codes read there, by To)"), ...columns(rows)].join("\n");
-}
-
 interface AddOptions {
   for: string;
   at?: string;
   note?: string;
   profile?: string;
   tokenBlocked?: string;
-  inbox?: string;
+  /** `outlook-web:outlook@uw,forward:x@gmail.com`; `none`: nothing reads it. */
+  mail?: string;
+}
+
+/** `--mail`: comma-separated sources, raced; `none` is the empty list. */
+export function parseMailList(text: string): MailSpec[] {
+  const t = text.trim();
+  if (t === "none" || t === "") return [];
+  return t
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(parseSpec);
 }
 
 /** `accounts add` on one address: purposes add up; a value given replaces; one left out stays. */
@@ -219,15 +215,17 @@ export function changedIdentity(
   purposes: string[],
   o: Omit<AddOptions, "for">,
 ): Identity {
+  // a `mail` list given replaces the pre-v2 `inbox`
+  const kept = o.mail !== undefined && had ? (({ inbox: _, ...r }: Identity) => r)(had) : had;
   return identitySchema.parse({
-    ...had,
+    ...kept,
     address,
     at: o.at ?? had?.at ?? "google",
     for: [...new Set([...(had?.for ?? []), ...purposes])],
     ...(o.note ? { note: o.note } : {}),
     ...(o.profile ? { profile: o.profile } : {}),
     ...(o.tokenBlocked ? { tokenBlocked: o.tokenBlocked } : {}),
-    ...(o.inbox ? { inbox: o.inbox } : {}),
+    ...(o.mail !== undefined ? { mail: parseMailList(o.mail) } : {}),
   });
 }
 
@@ -257,8 +255,6 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       );
       if (o.json) return console.log(JSON.stringify(rows, null, 2));
       console.log(formatReadiness(rows));
-      const fwd = o.for ? "" : await forwardLines(d);
-      if (fwd) console.log(`\n${fwd}`);
       if (o.for) console.log(`${rows.length} for ${o.for}`);
     });
   accounts
@@ -279,8 +275,8 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       "no mail token can be made (a school tenant): codes by a forward",
     )
     .option(
-      "--inbox <how>",
-      "web: read its codes in its signed-in mailbox (--profile; Outlook on the web), before any forward",
+      "--mail <sources>",
+      "where its codes are read, raced, comma-separated: gmail-api, forward:<inbox>, outlook-web:<profile>; none: nothing",
     )
     .action(async (addresses: string[], o: AddOptions) => {
       const d = deps();
@@ -342,7 +338,7 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
   accounts
     .command("code <address>")
     .description(
-      "Wait for a code mailed to the address and print it: its route picks the inbox (a forward, a token or its signed-in mailbox); a code another run typed is skipped",
+      "Wait for a code mailed to the address and print it: its mail sources race (its Gmail, a forward, its signed-in mailbox); a code another run typed is skipped",
     )
     .option(
       "--since <iso>",
@@ -356,12 +352,8 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       "--match <words>",
       "only mail that names one of these (the company, the tenant), comma-separated: never another run's code",
     )
-    .option(
-      "--timeout <s>",
-      "give up after this many seconds (the code read waits 90 s at most)",
-      "90",
-    )
-    .option("--json", "{address, code} or {address, code: null}")
+    .option("--timeout <s>", "give up after this many seconds", "90")
+    .option("--json", "{address, code}, or {address, code: null, miss}")
     .action(
       async (
         address: string,
@@ -369,40 +361,93 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       ) => {
         const d = deps();
         if (!d.code) throw new Error("no code reader here");
-        const code = await d.code(address, {
-          since: sinceOf(o.since),
-          prefer: (o.prefer ?? "")
-            .split(",")
-            .map((w) => w.trim().toLowerCase())
-            .filter(Boolean),
-          timeoutMs: Number(o.timeout) * 1000,
-          ...(o.match
-            ? {
-                match: o.match
-                  .split(",")
-                  .map((w) => w.trim())
-                  .filter(Boolean),
-              }
-            : {}),
-        });
-        if (o.json) console.log(JSON.stringify({ address, code }));
-        else console.log(code ?? `no code for ${address} in ${o.timeout} s`);
-        if (!code) process.exitCode = 1;
+        const code = await d
+          .code(address, {
+            since: sinceOf(o.since),
+            prefer: wordList(o.prefer).map((w) => w.toLowerCase()),
+            timeoutMs: Number(o.timeout) * 1000,
+            ...(o.match ? { match: wordList(o.match) } : {}),
+          })
+          .catch(missed);
+        printFound(address, "code", code, o.json);
+      },
+    );
+  accounts
+    .command("link <address>")
+    .description(
+      "Wait for a verify link mailed to the address and print it: its mail sources race; a link used before is skipped",
+    )
+    .option("--since <iso>", "only mail after this; default 5 minutes ago")
+    .option("--match <words>", "only mail that names one of these (the company), comma-separated")
+    .option("--host <host>", "only a link on this host or its subdomains (myworkdayjobs.com)")
+    .option("--timeout <s>", "give up after this many seconds", "180")
+    .option("--json", "{address, link}, or {address, link: null, miss}")
+    .action(
+      async (
+        address: string,
+        o: { since?: string; match?: string; host?: string; timeout: string; json?: boolean },
+      ) => {
+        const d = deps();
+        if (!d.link) throw new Error("no link reader here");
+        const link = await d
+          .link(address, {
+            since: sinceOf(o.since),
+            timeoutMs: Number(o.timeout) * 1000,
+            ...(o.match ? { match: wordList(o.match) } : {}),
+            ...(o.host ? { host: o.host } : {}),
+          })
+          .catch(missed);
+        printFound(address, "link", link, o.json);
       },
     );
   accounts
     .command("mail <address>")
     .description(
-      "The address's mail after --since, by its route, as JSON (from, subject, text, at): for a code extractCode does not know",
+      "The address's mail after --since from every source, as JSON (source, from, subject, text, at): for a code the matcher does not know",
     )
     .option("--since <iso>", "only mail after this; default 5 minutes ago")
     .action(async (address: string, o: { since?: string }) => {
       const d = deps();
       if (!d.mail) throw new Error("no mail reader here");
-      const rows = await d.mail(address, sinceOf(o.since));
+      const { mails, sources } = await d.mail(address, sinceOf(o.since));
+      for (const s of sources) if (s.error) console.error(`${s.id}: ${s.error}`);
       console.log(
-        JSON.stringify(rows.map(({ from, subject, text, at }) => ({ from, subject, text, at }))),
+        JSON.stringify(
+          mails.map(({ source, from, subject, text, at }) => ({ source, from, subject, text, at })),
+        ),
       );
+    });
+  accounts
+    .command("migrate-mail")
+    .description(
+      "Once: turn the old inbox: web field and the mailForwards setting into each account's mail list; prints the change, saves only with --write",
+    )
+    .option("--write", "save the accounts file (without it: a dry run)")
+    .action(async (o: { write?: boolean }) => {
+      const d = deps();
+      if (!d.legacy) throw new Error("no accounts file here");
+      const { migrateMail, mailDiff } = await import("../mail/migrate.js");
+      const records = await d.legacy.records();
+      const forwards = d.legacy.forwards();
+      // its own Gmail reads it: the Workspace, or a token that still reads (a deleted account's fails)
+      const gmail = new Map<string, GmailState>();
+      for (const raw of records) {
+        const id = identitySchema.parse(raw);
+        const a = id.address.toLowerCase();
+        const r = await readiness(d, id);
+        if (r.token === "workspace") gmail.set(a, "reads");
+        if (r.token !== "kept") continue;
+        await liveInbox(d, r);
+        const dead = Boolean(r.inboxError && /deleted|invalid_grant/i.test(r.inboxError));
+        if (dead) console.error(`${id.address}: its token does not read: ${r.inboxError}`);
+        gmail.set(a, dead ? "dead" : "reads");
+      }
+      const after = migrateMail(records, forwards, { gmail: (a) => gmail.get(a) ?? "none" });
+      const lines = mailDiff(records, after, forwards);
+      console.log(lines.length ? lines.join("\n") : "nothing to change");
+      if (!o.write) return console.log(dim("dry run: --write saves it"));
+      await d.identities.save(after);
+      console.log(`saved ${after.length} account(s); mailForwards is no longer read`);
     });
   accounts
     .command("push")
@@ -414,6 +459,34 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
       await d.push(formatIdentities(all));
       console.log(`pushed ${all.length} account(s); the box reads it on its next deploy`);
     });
+}
+
+const wordList = (raw: string | undefined): string[] =>
+  (raw ?? "")
+    .split(",")
+    .map((w) => w.trim())
+    .filter(Boolean);
+
+/** `MailMiss`: none came, an answer, its report kept; any other error throws. By name: no mail import at boot. */
+function missed(e: unknown): { miss: string } {
+  if (e instanceof Error && e.name === "MailMiss") return { miss: e.message };
+  throw e;
+}
+
+/** stdout: the value, or with --json `{address, <what>}` on the last line; a miss also to stderr. */
+function printFound(
+  address: string,
+  what: "code" | "link",
+  got: string | { miss: string },
+  json: boolean | undefined,
+): void {
+  if (typeof got === "string") {
+    console.log(json ? JSON.stringify({ address, [what]: got }) : got);
+    return;
+  }
+  console.error(got.miss);
+  if (json) console.log(JSON.stringify({ address, [what]: null, miss: got.miss }));
+  process.exitCode = 1;
 }
 
 /** `--since`: an ISO time; default 5 minutes ago. */
