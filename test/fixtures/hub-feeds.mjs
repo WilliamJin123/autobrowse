@@ -220,7 +220,8 @@ export const HOSTS = {
     usedMb: 4196,
     memMb: 4608,
     load: 12,
-    loadLimit: 20,
+    loadLimit: 30,
+    loadAuto: true,
   },
   idle: {
     state: "running",
@@ -230,17 +231,20 @@ export const HOSTS = {
     usedMb: 0,
     memMb: 5632,
     load: 4,
-    loadLimit: 20,
+    loadLimit: 30,
+    loadAuto: true,
   },
   busy: {
     state: "held",
-    why: "Mac busy: load 27 (limit 20)",
+    why: "Mac busy: load 27 (limit 25)",
     pause: null,
     runs: { CareersApply: 2 },
     usedMb: 3010,
     memMb: 4608,
     load: 27,
-    loadLimit: 20,
+    loadLimit: 25,
+    loadAuto: true,
+    loadWhy: "Load passed 30 twice. Limit 25 until 30 min under 30.",
   },
   paused: {
     state: "held",
@@ -250,7 +254,8 @@ export const HOSTS = {
     usedMb: 1200,
     memMb: 4608,
     load: 6,
-    loadLimit: 20,
+    loadLimit: 30,
+    loadAuto: true,
   },
   stopped: {
     state: "held",
@@ -260,7 +265,8 @@ export const HOSTS = {
     usedMb: 0,
     memMb: null,
     load: 3,
-    loadLimit: 20,
+    loadLimit: 28,
+    loadAuto: false,
   },
 };
 const host = (h) => {

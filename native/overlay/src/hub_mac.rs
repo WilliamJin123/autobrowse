@@ -1119,17 +1119,19 @@ impl Hub {
                 let _ = std::fs::remove_file(&self.sock);
                 std::process::exit(0)
             }
-            // the host's pause and memory cap (wren designs/2026-12-02-queue-feed.md §6); the agent watches the file
+            // the host's pause, memory cap and load limit (wren designs/2026-12-02-queue-feed.md §6); the agent watches the file
             "host-ctl" => {
                 let pause = o
                     .get("pause")
                     .and_then(Value::as_str)
                     .filter(|p| *p == "soft" || *p == "hard");
                 let mem = o.get("memMb").and_then(Value::as_f64).filter(|m| *m > 0.0);
+                // a fixed load limit; null = auto (wren admission.ts autoStep)
+                let load = o.get("load").and_then(Value::as_f64).filter(|m| *m > 0.0);
                 if let Some(home) = std::env::var_os("HOME") {
                     let dir = PathBuf::from(home).join(".local/state/host-agent");
                     let tmp = dir.join("controls.json.tmp");
-                    let body = json!({"pause": pause, "memMb": mem}).to_string();
+                    let body = json!({"pause": pause, "memMb": mem, "load": load}).to_string();
                     let _ = std::fs::create_dir_all(&dir)
                         .and_then(|_| std::fs::write(&tmp, body))
                         .and_then(|_| std::fs::rename(&tmp, dir.join("controls.json")));

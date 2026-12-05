@@ -43,7 +43,11 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 | running | dot accent, "Running" | host state running | paused, stopped, waiting | the segment thumb slides, the word crossfades |
 | runs wait (load over limit) | dot warn, "Runs wait", why line | load > limit | running | the why line grows or shrinks (180 ms) |
 | paused / stopped | dot mute, "Paused by you" | the segment pick | running | thumb slide |
-| Auto / Fixed | chip word, dashed limit | the chip click | the other | the dashed line moves (240 ms) |
+| Load, Auto | chip "Auto" pressed (the inbox chip: brand tint), "n / 30", the dashed limit | `loadAuto` true and no fixed `load` | Fixed, low | chip colour .15 s |
+| Load, Fixed | chip "Fixed"; the limit holds at the number it had | the chip click (sends `load` = the limit), or `loadAuto` false | Auto (chip click sends `load: null`) | chip colour .15 s |
+| Load, low | chip "Auto", "n / 25", the caption is `loadWhy` | the agent drops the line after 2 crossings | Auto at 30 | the dashed line moves (240 ms); the caption fades in (120 ms) |
+| Load, no auto | chip "Fixed", no fill, faint ink, no hover | an agent that sends no `loadAuto` | none | none |
+| Load chip hover / focus | fill `--btnh`, ink `--fg` / the focus ring | pointer / Tab | rest | colour .15 s |
 | memory drag | value follows thumb | pointer | release (snaps 0.5 GB) | glide snap (kept) |
 | no sessions | no Sessions group; the main view shows "No sessions" | none open | one opens | row height grows |
 | many sessions | list scrolls under the card | more than fit | fewer | none |
@@ -106,6 +110,7 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - 12-04, slice 5 review: the action row pins to the pane foot and only the options scroll, so Answer stays in one place (mockup Focus). The question is 26/34 and Up next is 320 px.
 - 12-04, slice 5 review: on the done line, Back (K) steps into the answers; Next (J) past the last returns to the done line.
 - 12-04, slice 5 review: no posting count in Up next. The answers feed puts the count only in `sub` text, and the hub does not parse text.
+- 12-04, slice 6: the Load chip is a button. A click fixes the limit at its number, or goes back to auto (controls `load`, wren 8bb4b4ad5). Low shows the agent's `loadWhy` as the caption. The warning colour stays amber until v3.
 
 ## v3 mockup asks (owner, 12-04; add after v2 slices 4-7, before the v3 build)
 

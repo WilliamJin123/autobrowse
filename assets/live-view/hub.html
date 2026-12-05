@@ -217,7 +217,14 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #mac .mk b{font-weight:500}
 #mac .mk .v{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
 #mac .ld.over .mk .v{color:var(--held)}
-#mac .chip{align-self:center;display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--well);color:var(--mut);font-size:11px;font-weight:500}
+/* pressed = the inbox chip's tint (#xp .qch); ::after widens the hit area past 18 px */
+#mac .chip{position:relative;align-self:center;display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--well);color:var(--mut);font-size:11px;font-weight:500;transition:color .15s,background-color .15s}
+#mac .chip::after{content:"";position:absolute;inset:-5px -3px}
+#mac .chip:not(:disabled):hover{background:var(--btnh);color:var(--fg)}
+#mac .chip[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}
+#mac .chip[aria-pressed=true]:not(:disabled):hover{background:color-mix(in srgb,var(--brand) 24%,transparent)}
+#mac .chip:disabled{background:none;color:var(--mute);cursor:default}
+#mac .chip:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 #mac .spark{display:block;width:100%;height:34px;overflow:visible}
 #mac .spark path{fill:none;vector-effect:non-scaling-stroke}
 #mac .spark .lim{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
@@ -3218,8 +3225,9 @@ const gb = (mb) => `${nf.format(Math.round(mb / 102.4) / 10)} GB`;
 /** the last pick, until the feed says the same: a second pick before the agent's next turn keeps the first */
 let ctlSent = null;
 function ctlNow() {
-  const f = hostFeedOf(), feed = { pause: f?.pause ?? null, memMb: f?.memMb ?? null };
-  if (ctlSent && ctlSent.pause === feed.pause && ctlSent.memMb === feed.memMb) ctlSent = null;
+  // load: null = auto; a number = William's fixed limit
+  const f = hostFeedOf(), feed = { pause: f?.pause ?? null, memMb: f?.memMb ?? null, load: f?.loadAuto === false && f.loadLimit > 0 ? f.loadLimit : null };
+  if (ctlSent && ctlSent.pause === feed.pause && ctlSent.memMb === feed.memMb && ctlSent.load === feed.load) ctlSent = null;
   return ctlSent ?? feed;
 }
 // This Mac (the host feed): Run, Pause or Stop; load against its limit; the memory cap. renderMac fills it on each feed write
@@ -3230,7 +3238,7 @@ const mac = $('mac');
 mac.innerHTML = `<div class="hh">This Mac<span class="st"><span class="dot"></span><span class="w"></span></span></div>
 <div class="seg3" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l, tip]) => `<button type="button" role="radio" data-a="${a}" title="${tip}">${l}</button>`).join('')}</div>
 <div class="whyw shut"><p class="why"></p></div>
-<div class="mt ld"><div class="mk"><b>Load</b><span class="chip"></span><span class="v"></span></div><svg class="spark" viewBox="0 0 232 34" preserveAspectRatio="none" aria-hidden="true"><path class="lim"/><path class="ln"/></svg><p class="cp"></p></div>
+<div class="mt ld"><div class="mk"><b>Load</b><button type="button" class="chip" data-a="q:load"></button><span class="v"></span></div><svg class="spark" viewBox="0 0 232 34" preserveAspectRatio="none" aria-hidden="true"><path class="lim"/><path class="ln"/></svg><p class="cp"></p></div>
 <div class="mt mc"><div class="mk"><b id="capl">Memory</b><output class="v"></output></div><span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><p class="cp"></p></div>`;
 // the load line: one sample per host write, kept across reloads (the feed holds no history)
 const HIST_N = 60;
@@ -3291,7 +3299,7 @@ function renderMac(now = Date.now()) {
   if (w.inert === on) w.inert = !on;
   if (!f) return;
   sample(f);
-  const { pause, memMb } = ctlNow(), i = pause === 'hard' ? 2 : pause ? 1 : 0, old = staleOf(f, now);
+  const { pause, memMb, load: fixed } = ctlNow(), i = pause === 'hard' ? 2 : pause ? 1 : 0, old = staleOf(f, now);
   mac.querySelector('.th').style.setProperty('--i', String(i));
   mac.querySelectorAll('.seg3 button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
   const st = f.status && typeof f.status === 'object' ? f.status : {}, state = typeof st.state === 'string' ? st.state : '';
@@ -3313,12 +3321,20 @@ function renderMac(now = Date.now()) {
   ld.hidden = load == null || lim == null;
   if (!ld.hidden) {
     ld.classList.toggle('over', over);
-    txt(ld.querySelector('.chip'), f.loadAuto === true ? 'Auto' : 'Fixed');
+    // an agent with no auto load sends no loadAuto: the chip reads Fixed and does nothing
+    const chip = ld.querySelector('.chip'), auto = typeof f.loadAuto === 'boolean' ? fixed == null : false;
+    txt(chip, auto ? 'Auto' : 'Fixed');
+    chip.disabled = typeof f.loadAuto !== 'boolean';
+    attr(chip, 'aria-pressed', String(auto));
+    attr(chip, 'title', chip.disabled ? 'This agent has a fixed limit' : auto ? `Auto lowers the limit while the Mac runs hot. Click to fix it at ${nf.format(lim)}.` : `Fixed at ${nf.format(lim)}. Click for auto.`);
     txt(ld.querySelector('.v'), `${nf.format(load)} / ${nf.format(lim)}`);
     const h = hist.length > 1 ? hist : [[load, lim], [load, lim]], top = Math.max(...h.flat()) * 1.15;
     tweenPath(ld.querySelector('.ln'), sparkD(h.map((x) => x[0]), top));
     tweenPath(ld.querySelector('.lim'), sparkD(h.map((x) => x[1]), top));
-    txt(ld.querySelector('.cp'), i ? `${PICKS[i][2]}.` : typeof f.loadWhy === 'string' && f.loadWhy.trim() ? f.loadWhy.trim() : over ? `Load ${nf.format(load)} is over ${nf.format(lim)}. New runs wait.` : `Runs wait while load is over ${nf.format(lim)}.`);
+    const cp = ld.querySelector('.cp'), was = cp.textContent;
+    txt(cp, i ? `${PICKS[i][2]}.` : typeof f.loadWhy === 'string' && f.loadWhy.trim() ? f.loadWhy.trim() : over ? `Load ${nf.format(load)} is over ${nf.format(lim)}. New runs wait.` : `Runs wait while load is over ${nf.format(lim)}.`);
+    // a new caption fades in (the inbox detail's 120 ms)
+    if (was && was !== cp.textContent && motionOn()) cp.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
   }
   const sl = mac.querySelector('.mc .sl'), inp = sl.querySelector('input'), used = Number(f.usedMb) || 0;
   inp.dataset.u = String(used);
@@ -3329,6 +3345,7 @@ function renderMac(now = Date.now()) {
 function setQueue(a) {
   const ctl = { ...ctlNow() };
   if (a.startsWith('q:mem:')) ctl.memMb = Number(a.slice(6)) || null;
+  else if (a === 'q:load') ctl.load = ctl.load == null ? hostFeedOf()?.loadLimit ?? null : null;
   else ctl.pause = a === 'q:run' ? null : a.slice(2);
   ctlSent = ctl;
   app({ t: 'host-ctl', ...ctl });

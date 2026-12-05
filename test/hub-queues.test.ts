@@ -235,10 +235,32 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await text(page, "#mac .ld .cp")).toEqual(["Load 23 is over 20. New runs wait."]);
     const ctl = (await sent(page)).filter((m) => m.t === "host-ctl");
     expect(ctl).toEqual([
-      { t: "host-ctl", pause: "hard", memMb: 2048 },
-      { t: "host-ctl", pause: "hard", memMb: 4608 },
-      { t: "host-ctl", pause: "hard", memMb: null },
-      { t: "host-ctl", pause: null, memMb: null },
+      { t: "host-ctl", pause: "hard", memMb: 2048, load: null },
+      { t: "host-ctl", pause: "hard", memMb: 4608, load: null },
+      { t: "host-ctl", pause: "hard", memMb: null, load: null },
+      { t: "host-ctl", pause: null, memMb: null, load: null },
+    ]);
+    // no loadAuto (an agent with no auto load): the chip reads Fixed and does nothing
+    expect(await text(page, "#mac .ld .chip")).toEqual(["Fixed"]);
+    expect(await page.$eval("#mac .ld .chip", (e) => (e as HTMLButtonElement).disabled)).toBe(true);
+    await page.close();
+  });
+
+  it("This Mac load: the chip fixes the auto limit and back; auto's reason is the caption", async () => {
+    const why = "Load passed 30 twice. Limit 25 until 30 min under 30.";
+    const page = await open({
+      host: host({ load: 22, loadLimit: 25, loadAuto: true, loadWhy: why }),
+    });
+    expect(await text(page, "#mac .ld .chip")).toEqual(["Auto"]);
+    expect(await page.getAttribute("#mac .ld .chip", "aria-pressed")).toBe("true");
+    expect(await text(page, "#mac .ld .cp")).toEqual([why]);
+    await page.click("#mac .ld .chip");
+    expect(await text(page, "#mac .ld .chip")).toEqual(["Fixed"]);
+    await page.click("#mac .ld .chip");
+    expect(await text(page, "#mac .ld .chip")).toEqual(["Auto"]);
+    expect((await sent(page)).filter((m) => m.t === "host-ctl")).toEqual([
+      { t: "host-ctl", pause: null, memMb: null, load: 25 },
+      { t: "host-ctl", pause: null, memMb: null, load: null },
     ]);
     await page.close();
   });
