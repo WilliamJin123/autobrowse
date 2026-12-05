@@ -275,7 +275,7 @@ export const HOSTS = {
     load: 27,
     loadLimit: 25,
     loadAuto: true,
-    loadWhy: "Load passed 30 twice. Limit 25 until 30 min under 30.",
+    loadWhy: "Load passed 30 twice. Limit 25 until it stays under 30 for 30 min.",
   },
   paused: {
     state: "held",

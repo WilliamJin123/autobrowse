@@ -150,19 +150,19 @@ describe("hub page: Queues tree (WA-1548)", () => {
     // the host is the This Mac card, not a line
     expect(await page.$eval("#macw", (e) => (e as HTMLElement).inert)).toBe(false);
     expect(await page.$$(".hl")).toHaveLength(0);
-    expect(await text(page, "#mac .st .w")).toEqual(["Paused"]);
+    expect(await text(page, "#mac .st")).toEqual(["Paused"]);
     expect(await text(page, "#mac .why")).toEqual(["Mac busy: load 38 (limit 20)"]);
-    expect(await page.getAttribute("#mac .st .dot", "class")).toBe("dot warn");
+    expect(await page.getAttribute("#mac .st", "class")).toBe("st");
     expect(await page.getAttribute("#mac .hh", "title")).toBe("Running: CareersApply 3");
     // a change: only the changed feed comes; the other stays
     await send(page, {
       t: "feeds",
       feeds: { host: host({ status: { state: "running", why: null } }) },
     });
-    expect(await page.getAttribute("#mac .st .dot", "class")).toBe("dot work");
+    expect(await page.getAttribute("#mac .st", "class")).toBe("st run");
     // the word crossfades
     await page.clock.runFor(400);
-    expect(await text(page, "#mac .st .w")).toEqual(["Running"]);
+    expect(await text(page, "#mac .st")).toEqual(["Running"]);
     expect(await feedKeys(page)).toEqual(["careers"]);
     // null: the file went
     await send(page, { t: "feeds", feeds: { careers: null } });
@@ -200,18 +200,20 @@ describe("hub page: Queues tree (WA-1548)", () => {
         els.map((e) => (e as HTMLElement).dataset.a),
       );
     expect(await checked()).toEqual(["q:soft"]);
-    expect(await text(page, "#mac .st .w")).toEqual(["Paused by you"]);
+    expect(await text(page, "#mac .st")).toEqual(["Paused"]);
+    expect(await page.getAttribute("#mac .st", "class")).toBe("st pause");
     expect(await text(page, "#mac .ld .v")).toEqual(["23 / 20"]);
     expect(await page.$eval("#mac .ld", (e) => e.classList.contains("over"))).toBe(true);
-    // paused: the caption names the pick, over the load
-    expect(await text(page, "#mac .ld .cp")).toEqual(["Runs finish. No new runs start."]);
+    // paused: the word and the thumb say it; no caption
+    expect(await text(page, "#mac .ld .cp")).toEqual([""]);
     expect(await page.inputValue("#mac .mc input")).toBe("2048");
     expect(await text(page, "#mac .mc output")).toEqual(["1.2 GB of 2 GB"]);
     // a pick moves the thumb at once; the word says it until the feed echoes it
     await page.click('#mac button[data-a="q:hard"]');
     expect(await checked()).toEqual(["q:hard"]);
     await page.clock.runFor(400);
-    expect(await text(page, "#mac .st .w")).toEqual(["Stopping runs"]);
+    expect(await text(page, "#mac .st")).toEqual(["Stopping"]);
+    expect(await page.getAttribute("#mac .st", "class")).toBe("st stop");
     // the label names the 0.5 GB step while dragging; the release sends it; past 12 GB = no cap
     const slide = async (v: string) => {
       await page.$eval(
@@ -247,7 +249,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
   });
 
   it("This Mac load: the chip fixes the auto limit and back; auto's reason is the caption", async () => {
-    const why = "Load passed 30 twice. Limit 25 until 30 min under 30.";
+    const why = "Load passed 30 twice. Limit 25 until it stays under 30 for 30 min.";
     const page = await open({
       host: host({ load: 22, loadLimit: 25, loadAuto: true, loadWhy: why }),
     });
@@ -293,10 +295,55 @@ describe("hub page: Queues tree (WA-1548)", () => {
 
   it("a paused host with no reason shows its state word and no reason line", async () => {
     const page = await open({ host: host({ status: { state: "paused", why: null } }) });
-    expect(await text(page, "#mac .st .w")).toEqual(["Paused"]);
+    expect(await text(page, "#mac .st")).toEqual(["Paused"]);
     expect(await page.$eval("#mac .whyw", (e) => e.classList.contains("shut"))).toBe(true);
     expect(await page.getAttribute("#mac .hh", "title")).toBe("Running: CareersApply 3");
     expect(await page.$("#list .q")).toBeNull();
+    await page.close();
+  });
+
+  it("the dock: no chart until two host writes, then load and memory by time; Topics label; ⌘K filters the queue", async () => {
+    const page = await open({
+      host: host({
+        status: { state: "running", why: null },
+        load: 12,
+        loadLimit: 30,
+        usedMb: 1200,
+        memMb: 4096,
+      }),
+      careers: careers(),
+    });
+    // one sample: the frame only
+    expect(await page.getAttribute("#mac .ld .ln", "d")).toBe("");
+    expect(await page.getAttribute("#mac .mc .ln", "d")).toBe("");
+    expect(await page.$eval("#mac .ax", (e) => (e as HTMLElement).hidden)).toBe(true);
+    await send(page, {
+      t: "feeds",
+      feeds: {
+        host: host({
+          status: { state: "running", why: null },
+          updatedAt: iso(T0 + 25_000),
+          load: 20,
+          loadLimit: 30,
+          usedMb: 2400,
+          memMb: 4096,
+        }),
+      },
+    });
+    // x by time: the first sample at 0, the last at 232; the cap is a line
+    expect(await page.getAttribute("#mac .ld .ln", "d")).toMatch(/^M0\.0 [\d.]+L232\.0 [\d.]+$/);
+    expect(await page.getAttribute("#mac .mc .ln", "d")).toMatch(/^M0\.0 [\d.]+L232\.0 [\d.]+$/);
+    expect(await page.getAttribute("#mac .mc .lim", "d")).toMatch(/^M0\.0 /);
+    expect(await text(page, "#mac .ax span")).toEqual(["under 1 min ago", "now"]);
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem("hub.memHist") ?? "[]").length),
+    ).toBe(2);
+    expect(await text(page, "#mac .st")).toEqual(["Running"]);
+    expect(await text(page, "#list .q .tph")).toEqual(["Topics"]);
+    await page.keyboard.press("Meta+k");
+    await page.clock.runFor(100);
+    expect(await page.$eval("#xp", (e) => e.classList.contains("on"))).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("qfilter");
     await page.close();
   });
 
@@ -320,8 +367,8 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.clock.runFor(120_000);
     expect(await page.$$(".qfr.old")).toHaveLength(0);
     await page.clock.runFor(400);
-    expect((await text(page, "#mac .st .w"))[0]).toMatch(/^Stale since \d\d:\d\d$/);
-    expect(await page.getAttribute("#mac .st .dot", "class")).toBe("dot idle");
+    expect((await text(page, "#mac .st"))[0]).toMatch(/^Stale since \d\d:\d\d$/);
+    expect(await page.getAttribute("#mac .st", "class")).toBe("st");
     await page.clock.runFor(60_000);
     expect(await page.$$(".qfr.old")).toHaveLength(1);
     expect(await page.getAttribute(feedRow("careers"), "title")).toMatch(
@@ -330,7 +377,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     // a fresh write clears it
     await send(page, { t: "feeds", feeds: { host: host({ updatedAt: iso(T0 + 180_000) }) } });
     await page.clock.runFor(400);
-    expect(await text(page, "#mac .st .w")).toEqual(["Paused"]);
+    expect(await text(page, "#mac .st")).toEqual(["Paused"]);
     expect(await text(page, "#mac .why")).toEqual(["Mac busy: load 38 (limit 20)"]);
     await page.close();
   });

@@ -39,10 +39,15 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 
 | State | Shows | Enters on | Next | Motion out |
 |---|---|---|---|---|
-| no host feed | no This Mac card | the agent is not installed | host feed arrives | the card grows in (height, 180 ms) |
-| running | dot accent, "Running" | host state running | paused, stopped, waiting | the segment thumb slides, the word crossfades |
-| runs wait (load over limit) | dot warn, "Runs wait", why line | load > limit | running | the why line grows or shrinks (180 ms) |
-| paused / stopped | dot mute, "Paused by you" | the segment pick | running | thumb slide |
+| no host feed | no This Mac dock; the list runs to the footer | the agent is not installed | host feed arrives | the dock grows in (height, 180 ms) |
+| running (v3 dock) | "Running" in `--ok`, no dot; the Run icon raised | host state running | paused, stopped, waiting | the icon thumb slides, the word crossfades |
+| runs wait (load over limit) | "Runs wait" in the accent, the value in the accent, why line or `loadWhy` caption | load > limit | running | the why line grows or shrinks (180 ms) |
+| paused / stopped (v3 dock) | "Paused" in the accent / "Stopped" in `--bad`; "Pausing" / "Stopping" until the feed echoes the pick | the icon pick | running | thumb slide, word crossfade |
+| stale host | "Stale since hh:mm" in gray | updatedAt older than 3 × everySec | a fresh write | word crossfade |
+| dock charts, no series | the limit or cap as a flat dashed line, a dot for the value now; no axis | under two host writes kept | two writes | the line draws at once (new point count) |
+| dock charts, series | Load: limit dashed, load in the accent, a dot on the last sample. Memory: cap line, used line in ink with an 8% fill. Axis "n min ago" to "now" (1 h once full) | two or more writes | more writes | the line eases (240 ms) when the point count holds |
+| search (⌘K or the brand-row button) | the open queue's filter takes focus; with none open, the first queue with items opens | ⌘K, a click | Esc | the queue view's own open motion |
+| runs, one line (v3) | tile, company, step in gray (ellipsis), age | a run | ended | row FLIP (kept) |
 | Load, Auto | chip "Auto" pressed (the inbox chip: brand tint), "n / 30", the dashed limit | `loadAuto` true and no fixed `load` | Fixed, low | chip colour .15 s |
 | Load, Fixed | chip "Fixed"; the limit holds at the number it had | the chip click (sends `load` = the limit), or `loadAuto` false | Auto (chip click sends `load: null`) | chip colour .15 s |
 | Load, low | chip "Auto", "n / 25", the caption is `loadWhy` | the agent drops the line after 2 crossings | Auto at 30 | the dashed line moves (240 ms); the caption fades in (120 ms) |
@@ -50,7 +55,7 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 | Load chip hover / focus | fill `--btnh`, ink `--fg` / the focus ring | pointer / Tab | rest | colour .15 s |
 | memory drag | value follows thumb | pointer | release (snaps 0.5 GB) | glide snap (kept) |
 | no sessions | no Sessions group; the main view shows "No sessions" | none open | one opens | row height grows |
-| many sessions | list scrolls under the card | more than fit | fewer | none |
+| many sessions | the list scrolls; it ends on the dock line | more than fit | fewer | none |
 | long names | ellipsis, title tooltip | data | none | none |
 | empty queue | hidden (shown dim with ⌘⇧.) | 0 items | items | row height |
 | stale or bad feed | the word in mute or over-tone | updatedAt old or error | fresh | color ease |
@@ -118,6 +123,15 @@ William approved the mockups on 12-04 ("green lighting the redesign, do it compl
 - 12-04, slice 7: logos come from the company's own site icon (careers jobs/logos.mjs: domain guess, then icon links, shrunk to 32 px, cached in ~/.local/state/careers/logos.json). Options: A, the company's own icon (picked: free, no third party, right brand); B, a hosted logo API (rejected: a third-party service and a rate limit); C, og:image (rejected: wide wordmarks and banners, not icons); D, the session favicons only (rejected: they show the ATS, not the company).
 - 12-04, slice 7: List rows keep the status icon, not the logo ("keep the live circles"; one marker column per list). Board cards, the detail meta and run tiles show the logo.
 - 12-04, slice 7: the hub shows only `data:image/` URIs, so a feed cannot make the hub fetch a URL.
+
+- 12-04, v3 slice 1: no amber. The held and waiting tokens point to the accent; held text is gray. `--ok` and `--bad` colour the dock's status word only.
+- 12-04, v3 slice 2: This Mac moves to the bottom dock. The move is one markup position plus `#macw{margin-bottom:36px}`; putting it back above the list undoes it.
+- 12-04, v3 slice 2: the series. Options: A, the hub keeps one sample per host write in localStorage (`hub.loadHist`, `hub.memHist`: time, value, limit; the last hour, 240 at most) (picked: no agent change, works now); B, the agent writes a series into the host feed (rejected for now: a wren change and a bigger feed file every 30 s; the better source once the full view needs history from before the hub opened); C, read the agent's log (rejected: the hub reads feeds only). With under two samples the hub draws the limit and a dot for the value now, no line.
+- 12-04, v3 slice 2: the memory chart's y range is the span's highest use or cap, plus 15%, as for load. The slider's 12 GB range (first try) put use and cap on one line (review). The cap is dashed, the use is a solid line with no fill. The cap slider stays in the dock until the full view (slice 5) has the cap tag drag.
+- 12-04, v3 slice 2 review: the run row's step column has a 56 px minimum and the full step is in the row tooltip. A feed where every item asks gets the question icon. A running feed's count is in the text colour; held stays purple (the owner's warning colour).
+- 12-04, v3 slice 2: search is the queue filter for now (⌘K opens the queue and focuses it). A palette over runs and every queue (PT-15) is a later slice.
+- 12-04, v3 slice 2: the brand icon stays the real app icon in both themes. The dark icon needs a drawn file (open call).
+- 12-04, v3 slice 2: the load caption shows only `loadWhy` or "over the limit". The default "Runs wait while load is over n" moved to the tooltip.
 
 ## v3 mockup asks (owner, 12-04; add after v2 slices 4-7, before the v3 build)
 

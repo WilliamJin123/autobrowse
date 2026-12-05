@@ -12,14 +12,14 @@
 </script>
 <style>
 /* black and white, Linear light and dark (designs/2026-12-04-hub-redesign.md; mockup tokens): purple only marks running and the picked answer */
-:root{color-scheme:light;--accent:#6e56cf;--ink:#0a0a0a;--mute:#8f8f8f;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:#f6efe1;--needsfg:#7a4d06;--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:#8a5a00;--heldt:rgba(214,150,20,.14);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
-:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ink:#ededed;--mute:#6b6b6b;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#a1a1a1;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:#2a2416;--needsfg:#e9cf8f;--held:#d6a756;--heldt:rgba(214,167,86,.14);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
+:root{color-scheme:light;--accent:#6e56cf;--ok:#1a7f37;--bad:#cf222e;--ink:#0a0a0a;--mute:#8f8f8f;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:var(--well);--needsfg:var(--accent);--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
+:root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ok:#3fb950;--bad:#f85149;--ink:#ededed;--mute:#6b6b6b;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#a1a1a1;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:var(--well);--needsfg:var(--accent);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
 /* tier inks (a feed's column tones), 4.5:1 on the card in each look */
-:root{--t-gold:#8a6400;--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:#b45309}
+:root{--t-gold:var(--fg);--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:var(--accent)}
 /* the explorer: a solid sheet (Linear), a band per section, status inks */
-:root{--sheet:#fff;--band:#fafafa;--onacc:#fafafa;--qhov:#f5f5f5;--qsel:#e9e9ea;--s-todo:#a3a3a3;--s-run:var(--accent);--s-held:#a16207}
-:root[data-theme=dark],:root[data-look=dark]{--sheet:#0b0b0c;--band:#0f0f10;--qhov:#151517;--qsel:#222226;--s-todo:#5c5c5c;--s-run:var(--accent);--s-held:#d6a756}
-:root[data-theme=dark],:root[data-look=dark]{--t-gold:#e8c260;--t-silver:#c1c6cf;--t-bronze:#e3a679;--t-purple:#b2a5ff;--over:#f0a070}
+:root{--sheet:#fff;--band:#fafafa;--onacc:#fafafa;--qhov:#f5f5f5;--qsel:#e9e9ea;--s-todo:#a3a3a3;--s-run:var(--accent);--s-held:var(--mut)}
+:root[data-theme=dark],:root[data-look=dark]{--sheet:#0b0b0c;--band:#0f0f10;--qhov:#151517;--qsel:#222226;--s-todo:#5c5c5c;--s-run:var(--accent);--s-held:var(--mut)}
+:root[data-theme=dark],:root[data-look=dark]{--t-gold:var(--fg);--t-silver:#c1c6cf;--t-bronze:#e3a679;--t-purple:#b2a5ff;--over:var(--accent)}
 /* a look change crossfades the whole window (MV-29) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 *{box-sizing:border-box}
@@ -94,7 +94,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .sh[aria-expanded=false] .ic{transform:rotate(-90deg)}
 .sh:not([aria-expanded]){pointer-events:none}
 .sh[aria-expanded]:hover{color:var(--fg)}
-.row{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:1px 10px;padding:6px 10px;border-radius:7px;transition:background-color .2s,opacity .15s,box-shadow .2s}
+.row{position:relative;display:grid;grid-template-columns:20px minmax(0,max-content) minmax(56px,1fr) auto;align-items:center;gap:1px 8px;padding:5px 10px;border-radius:7px;transition:background-color .2s,opacity .15s,box-shadow .2s}
 /* --rowfill tints the glass; --rowbg is the same colour opaque, for rings cut into the icon */
 /* the entry fade on first style: a covered window runs no frame callback, and a row made there stayed clear */
 @starting-style{.row{opacity:0}}
@@ -117,10 +117,10 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .ico .lt{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;font-weight:600;color:var(--mut);transition:opacity .15s}
 .row .ico img{position:absolute;inset:2px;width:16px;height:16px;object-fit:contain;opacity:0;transition:opacity .15s}
 .row .ico.has{background:transparent;box-shadow:none}
-.row .ico.has img{opacity:1}
+.row .ico.has img{opacity:1;border-radius:4px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
 .row .ico.has .lt{opacity:0}
 .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
-/* the accent marks running (hub-mono-palette); amber needs you; paused is gray */
+/* the accent marks running and what needs you (hub-mono-palette, v3: no amber); paused is gray */
 .dot.work{background:var(--accent);animation:breathe 1.8s ease-in-out infinite}
 .dot.held{background:var(--mute);border-radius:2px}
 .dot.idle{background:var(--mut);opacity:.6}
@@ -130,12 +130,12 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .ico .dot.idle{opacity:1;background:color-mix(in srgb,var(--mut) 60%,var(--sidebg))}
 /* the badge breathes by color: an opacity breath would thin its ring */
 .row .ico .dot.work{animation-name:breathe-badge}
-@keyframes breathe-badge{50%{background:color-mix(in srgb,var(--accent) 35%,var(--rowbg))}}
+@keyframes breathe-badge{50%{background:color-mix(in srgb,var(--accent) 65%,var(--rowbg))}}
 .sec.stuck{background:var(--frost);background-size:100vw 100vh;background-position:-6px -40px}
 .sec:first-child .sh{padding-top:6px}
 .row .site{grid-column:2;font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px}
-.row .t{grid-row:1;grid-column:3;color:var(--mute);font-size:11.5px;font-variant-numeric:tabular-nums;transition:opacity .15s}
-.row .step{grid-column:2/-1;min-width:0;color:var(--mut);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t{grid-row:1;grid-column:4;color:var(--mute);font-size:11.5px;font-variant-numeric:tabular-nums;transition:opacity .15s}
+.row .step{grid-row:1;grid-column:3;min-width:0;color:var(--mute);font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* a session's tabs: icons in the marker column, titles on the site's edge; a popup follows its opener */
 .row .tabs{grid-column:1/-1;display:flex;flex-direction:column;gap:1px;margin:6px -4px 0}
 .row .tabs:empty{display:none}
@@ -197,41 +197,60 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .railrows #lines{padding:4px 6px 0}
 .railrows .hl{justify-content:center;width:40px;padding:6px 0}
 .railrows .hl .w{display:none}
-/* the app's mark and name over the sidebar (mockup .brand) */
-#brand{flex:none;display:flex;align-items:center;gap:10px;padding:4px 16px 14px;font-size:14px;font-weight:600;white-space:nowrap}
+/* the app's mark and name over the sidebar; search on the right (v3 mockup .brand) */
+#brand{flex:none;display:flex;align-items:center;gap:10px;padding:4px 10px 10px 16px;font-size:14px;font-weight:600;white-space:nowrap}
 #brand img{flex:none;width:24px;height:24px}
-/* This Mac (the host feed, WA-1578): Run, Pause, Stop; load; memory. Grows in when the feed comes (180 ms) */
-#macw{flex:none;display:grid;grid-template-rows:1fr;transition:grid-template-rows .18s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
+#brand #find{margin-left:auto;width:28px;height:28px}
+/* This Mac (the host feed, WA-1578): the bottom dock (v3). Status word, Run / Pause / Stop, Load and Memory over the last hour. Grows in when the feed comes (180 ms) */
+#macw{flex:none;display:grid;grid-template-rows:1fr;margin-bottom:36px;transition:grid-template-rows .18s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.16,1,.3,1)}
 #macw.shut{grid-template-rows:0fr;opacity:0}
-#macw>div{min-height:0;overflow:hidden;padding:1px 10px}
-#mac{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:10px;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+#macw>div{min-height:0;overflow:hidden}
+#mac{display:flex;flex-direction:column;gap:8px;padding:10px 16px 2px;box-shadow:inset 0 1px var(--line)}
 #mac [hidden]{display:none}
-#mac .hh{display:flex;align-items:center;gap:8px;font-weight:600}
-#mac .st{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px;font-weight:400}
-#mac .st .dot{width:6px;height:6px}
+#mac .hh{display:flex;align-items:center;gap:7px;height:24px;font-weight:600}
+/* the status word in its colour, no dot (v3) */
+#mac .st{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-size:12px;font-weight:500;transition:color .2s}
+#mac .st.run{color:var(--ok)}
+#mac .st.pause{color:var(--accent)}
+#mac .st.stop{color:var(--bad)}
 #mac .whyw{display:grid;grid-template-rows:1fr;margin-top:-4px;transition:grid-template-rows .18s cubic-bezier(.4,0,.2,1),opacity .15s,margin-top .18s cubic-bezier(.4,0,.2,1)}
-#mac .whyw.shut{grid-template-rows:0fr;margin-top:-12px;opacity:0}
+#mac .whyw.shut{grid-template-rows:0fr;margin-top:-8px;opacity:0}
 #mac .why{min-height:0;overflow:hidden;margin:0;color:var(--mut);font-size:12px;line-height:16px}
-#mac .mt{display:flex;flex-direction:column;gap:6px}
-#mac .mk{display:flex;align-items:baseline;gap:8px;font-size:12.5px}
-#mac .mk b{font-weight:500}
-#mac .mk .v{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
-#mac .ld.over .mk .v{color:var(--held)}
-/* pressed = the inbox chip's tint (#xp .qch); ::after widens the hit area past 18 px */
-#mac .chip{position:relative;align-self:center;display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:9px;background:var(--well);color:var(--mut);font-size:11px;font-weight:500;transition:color .15s,background-color .15s}
+#mac .mt{display:flex;flex-direction:column;gap:3px}
+#mac .mk{display:flex;align-items:center;gap:6px;height:18px;font-size:12px;color:var(--mut)}
+#mac .mk b{font-weight:400}
+#mac .mk .v{margin-left:auto;font-variant-numeric:tabular-nums}
+#mac .ld.over .mk .v{color:var(--accent)}
+/* the load mode: Auto (the agent moves the limit) or Fixed; a click switches (WA-1578 slice 6) */
+#mac .chip{position:relative;display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:var(--well);color:var(--mut);font-size:10.5px;font-weight:500;transition:color .15s,background-color .15s}
 #mac .chip::after{content:"";position:absolute;inset:-5px -3px}
 #mac .chip:not(:disabled):hover{background:var(--btnh);color:var(--fg)}
 #mac .chip[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 16%,transparent);color:var(--brand)}
 #mac .chip[aria-pressed=true]:not(:disabled):hover{background:color-mix(in srgb,var(--brand) 24%,transparent)}
 #mac .chip:disabled{background:none;color:var(--mute);cursor:default}
 #mac .chip:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#mac .spark{display:block;width:100%;height:34px;overflow:visible}
-#mac .spark path{fill:none;vector-effect:non-scaling-stroke}
-#mac .spark .lim{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
-#mac .spark .ln{stroke:var(--mut);stroke-width:1.5;stroke-linejoin:round;transition:stroke .2s}
-#mac .ld.over .spark .ln{stroke:var(--held)}
-#mac .cp{margin:0;color:var(--mute);font-size:11.5px;line-height:15px}
+/* the charts: time on x (the kept samples, up to an hour), value on y, the limit or cap as a line */
+#mac .ch{display:block;width:100%;height:40px;overflow:visible}
+#mac .ch path{fill:none;vector-effect:non-scaling-stroke}
+#mac .ch .g{stroke:var(--line);stroke-width:1}
+#mac .ld .lim{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+#mac .ld .ln{stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round}
+/* the last sample: a zero-length round cap, so the stretched viewBox keeps it round */
+#mac .ld .pt{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+#mac .mc .lim{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+#mac .mc .pt{stroke:var(--fg);stroke-width:5;stroke-linecap:round}
+#mac .mc .ln{stroke:var(--fg);stroke-width:1.5;stroke-linejoin:round}
+#mac .ax:not([hidden]){display:flex;justify-content:space-between;color:var(--mute);font-size:10.5px;line-height:14px;font-variant-numeric:tabular-nums}
+#mac .cp{margin:0;text-wrap:pretty;color:var(--mute);font-size:11.5px;line-height:15px}
+#mac .cp:empty{display:none}
+/* the dock takes the sidebar foot: the list ends on its line, no fade under the bar */
+#sidein:has(#macw:not(.shut)) #list{padding-bottom:8px;mask-image:none}
 .railrows #macw{display:none}
+/* the Topics label over the queue tree (v3) */
+.q .tph{padding:14px 10px 6px;font-size:12px;font-weight:500;color:var(--mute)}
+.railrows .q .tph{display:none}
+.q:has(>.qb:empty) .tph{display:none}
+.railrows #brand #find{display:none}
 .railrows #brand{padding:4px 0 10px 14px}
 .railrows #brand span{display:none}
 /* the topic filter (WA-1530): Mail's "Filtered by" line over the list; opens and shuts in place */
@@ -246,7 +265,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 #tf button{flex:none;margin-left:auto;height:22px;padding:0 8px;border-radius:6px;color:var(--fg);font-weight:500;transition:background-color .15s}
 #tf button:hover{background:var(--btnh)}
 .railrows #tfw{display:none}
-#bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 14px;font-size:12px;color:var(--mut);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
+#bar{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:6px;padding:0 10px 0 9px;font-size:12px;color:var(--mut);transition:opacity .15s cubic-bezier(.16,1,.3,1)}
 /* rows fade out above the bar, never a hard cut */
 #list{mask-image:linear-gradient(to top,transparent 36px,#000 54px)}
 #bar .sp{flex:1}
@@ -366,8 +385,11 @@ html.resizing{user-select:none}
 :is(#menu,#mac) .seg3 .th.off{opacity:0}
 :is(#menu,#mac) .seg3.n5 button{font-variant-numeric:tabular-nums}
 /* This Mac: the mockup's thumb on a raised segment, a 4 px track */
-#mac .seg3 .th{background:var(--paper);box-shadow:var(--knob)}
-#mac .seg3 button{font-size:12.5px}
+/* Run / Pause / Stop as three icons on a well, the raised thumb on the pick (v3 .ctl) */
+#mac .seg3{margin-left:auto;flex:none;width:76px;padding:1px;border-radius:6px;background:var(--well)}
+#mac .seg3 .th{inset:1px auto 1px 1px;width:calc((100% - 2px)/3);border-radius:5px;background:var(--paper);box-shadow:var(--knob)}
+#mac .seg3 button{height:20px;border-radius:5px}
+#mac .seg3 .ic{width:12px;height:12px}
 #mac .sl .bar{inset:7px 0;height:4px;border-radius:2px;background:var(--well);box-shadow:none}
 #mac .sl .bar i{border-radius:2px;transform:scaleX(var(--u,0))}
 #mac .sl .used{display:none}
@@ -455,10 +477,10 @@ html.resizing{user-select:none}
 .qn{min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
 .qfr.old{opacity:.6}
 .qfr.bad .qn{color:var(--mut);font-weight:400}
-/* a state capsule: tint and word, one meaning per colour (blue runs, amber needs you, grey is old or plain data) */
+/* a state capsule: tint and word, one meaning per colour (the accent runs or needs you, grey is old or plain data) */
 .cap{display:inline-flex;align-items:center;justify-self:end;height:18px;color:var(--mute);font-size:12px;font-weight:400;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background-color .2s,color .2s}
 .cap:empty{display:none}
-.cap.run{color:var(--brand)}
+.cap.run{color:var(--fg)}
 .cap.held{color:var(--held)}
 /* open and shut: the body's row track eases between 0fr and 1fr (Finder's outline), the rows fade with it */
 .qbw{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s cubic-bezier(.4,0,.2,1),opacity .18s}
@@ -556,16 +578,16 @@ html.resizing{user-select:none}
 .qr .ql{grid-area:l;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--fg2)}
 .qr .ql:empty{display:none}
 .qr .ql .qh+.qd::before{content:" · ";color:var(--mut)}
-.qr .qh{color:var(--held)}
+.qr .qh{color:var(--mut)}
 .qr .qh .cap{color:var(--fg2)}
 .qr .qh .cap.run{color:var(--fg)}
 .qr .cd{font-variant-numeric:tabular-nums}
-/* status (Linear's status circle): to do grey ring, running accent half disc, held amber pause, any other state amber ring with a dot */
+/* status (Linear's status circle): to do grey ring, running accent half disc, held pause, any other state a ring with a dot */
 .qr .qst{grid-area:s;display:grid;place-items:center;width:16px;height:16px;color:var(--s-todo);transition:color .2s}
 .qr .qst[data-s=run]{color:var(--s-run)}
 .qr .qst:is([data-s=held],[data-s=other],[data-s=ask]){color:var(--s-held)}
 .qr .qst svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
-.qr .qst .f{fill:currentColor;stroke:none}
+.qr .qst .f,.qfi .f{fill:currentColor;stroke:none}
 .qr .qx{grid-area:m;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .qr .qn:empty{display:none}
 /* the tier: its ink in the detail's meta; never a letter (R15) */
@@ -574,7 +596,7 @@ html.resizing{user-select:none}
 .tn.bronze{color:var(--t-bronze)}
 .tn.purple{color:var(--t-purple)}
 .tn{font-weight:600;transition:color .2s}
-/* a due date: a neutral chip; a near or past date turns amber with its word */
+/* a due date: a neutral chip; a near or past date turns accent with its word */
 :is(.qr,.xd) .due{flex:none;display:inline-block;padding:2px 7px;border-radius:9px;background:var(--fill);color:var(--fg2);font-size:11px;font-weight:500;white-space:nowrap;transition:background-color .2s,color .2s}
 :is(.qr,.xd) .due.soon{background:var(--heldt);color:var(--held)}
 /* a question (R26, PT-47 Linear inbox): the question on line 1, its postings on line 2 */
@@ -721,7 +743,7 @@ html.resizing{user-select:none}
 .xd .prog .pb{flex:1;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
 .xd .prog .pb i{display:block;height:100%;border-radius:2px;background:var(--s-run);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s cubic-bezier(.23,1,.32,1)}
 .xd .prog .el{flex:none;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
-.xd .hw{margin:16px 0 0;color:var(--held);overflow-wrap:anywhere}
+.xd .hw{margin:16px 0 0;color:var(--mut);overflow-wrap:anywhere}
 .xd .hw .cd{font-variant-numeric:tabular-nums}
 .xd dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 24px;margin:20px 0 0;font-size:13px}
 .xd dt{color:var(--mut);font-size:12px;line-height:18px}
@@ -752,7 +774,7 @@ html.resizing{user-select:none}
   <button type="button" class="nb" id="keysbtn" title="Keys" aria-label="Keys" aria-expanded="false"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8.5" rx="1.8"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
 </div>
 <div id="main">
-  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><div id="brand"><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAeGVYSWZNTQAqAAAACAAEARoABQAAAAEAAAA+ARsABQAAAAEAAABGASgAAwAAAAEAAgAAh2kABAAAAAEAAABOAAAAAAAAAJAAAAABAAAAkAAAAAEAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAMKADAAQAAAABAAAAMAAAAAAJutStAAAACXBIWXMAABYlAAAWJQFJUiTwAAABzWlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iWE1QIENvcmUgNi4wLjAiPgogICA8cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPgogICAgICA8cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIgogICAgICAgICAgICB4bWxuczpleGlmPSJodHRwOi8vbnMuYWRvYmUuY29tL2V4aWYvMS4wLyI+CiAgICAgICAgIDxleGlmOkNvbG9yU3BhY2U+MTwvZXhpZjpDb2xvclNwYWNlPgogICAgICAgICA8ZXhpZjpQaXhlbFhEaW1lbnNpb24+MTAyNDwvZXhpZjpQaXhlbFhEaW1lbnNpb24+CiAgICAgICAgIDxleGlmOlBpeGVsWURpbWVuc2lvbj4xMDI0PC9leGlmOlBpeGVsWURpbWVuc2lvbj4KICAgICAgPC9yZGY6RGVzY3JpcHRpb24+CiAgIDwvcmRmOlJERj4KPC94OnhtcG1ldGE+CsHtO6kAAAtcSURBVGgF7Vl5cFXVGf+9PXkvC1nYRJaEFiiSALEuSNABZ0Cn0wmgUBwdSIAaK6baiiIKyABOR1mswzADOi1lcSokITBDnc5gCylLkADtFIWUpQpJwCRkX99L3nv9vnPfue/cm5tU6kz/kRPuPdu3n+/7zncfwN121wLfbwvY7lT9HTt2uLKzsz0Oh+OOcfvjFQwGwydOnPDn5+d39wdn3vtWQlRUVMSPHDlyttPp/Kndbh9HROJt1JhYOAxoI20sGahrciz3GIebaZ1XW0KhUEV3d/fh69evHxw3blyrAPwur/b29ifJOhfC/+fGPJn3d5Edra2t+WQRv5A9FA6HxBOiXj68xuO+9sz7Zjg5V3uNHvNk3izD/6REQ0PDk0QgoBEyM1AV0PaEkt/iFVVWpamOo7Q13qEAy3JHShw5ciQxEOi+ZBA+SITpCSqPKi8L5vcHwi3NreHamrpwVWV1+Mb1yvDNm7fCjQ2N4c6OTnFSKo55rNKXijIMy8IyWSlhGcS1tbdzBw5M2RkOUWDSn1Wz22345psa/Pb9D/DlxYsg4dHdzU8PBXYINvqL4trgdDoQGxsLj8cDSgQi+IPBHtApY+jQoSgoeAkTJ2bQ3MiP6djsQH19U25qatIusyyWCrS3dxzwemPnhIJEzAxBS3bKoC0trZg372cYM+aHmD07B4mJiYiPj6MnHl6vjwR1U5axoaenB52dXWhra0NjYyPHFSnrh8PhJEVsCAQCOHOmHAcOHERx8X6kp6VpSih8Ga6jo7PE5/PONSvgNC/MmzcvloiP1deNBtGF/+ij36GpqRnPPfesELK+vh6U+sRJsOBut0uQoJRICnSS8E2ora1DXV0dCdOBUaNGIjd3EcaOHYNZs2aiqqoahfuLsOKN1zTWJr5074xl2QoLCzt12WjQS4EpU6bEkvJxDMQ0FEMI4YuLS7B69dt0Ai2IiYnBggXPCpdgt+A5uwW5LfXkf0TBRufPysTFxSMlJRmpqSlISkrC8eMnsWvXHnzyycd49NFpQpEbNyqZrYFvVA9bHMv2XxVwu902QtLkpkE4ogFfvKdPl+OFF15EXt4i8tdM+Hxx5C6xwqIjRozAzZs3MX36dLhcTuEarIjL5RJ+H7n3hID84ljJy1uCVaveRmnpX0hJN61FL+Go4DqKjWXTZ5FBrxMQ6/Kq5IlCad++fcjImICVK1dQ0L0i/Jp9OC4ujoKsnqybKtzq6NGjwmUYnQOXlWA49n0+maSkAdi2bSsWL87FokV5aG5ujuA2MYqBp7bAa4og+qKFCyl7JDu5gOJElZWVGD/+R8IFMjMzhKtwVuHATE5ORnV1NaZOfQTp6WlCKbZ6e3sbB6CwsNfrFYHN1uaTY+X4sNny99wzFA0NjRCJQxHCWuwogOUJ6Eg0kC7EKB63B2fPnqMTeIssGURCQgK5kY98O4WyigODBw9GUVGxEIj3WQFWkP2e44ODnk+KMxjv375dJ9b5hPj0qHRAZ5ef1jy9DK7LFJVdjCwVEG4jMfSjs8FFluO8nZY2ivK6iyzWgJqaWiEMU2PLMvOEBB/N7MJdOANd/LIC/oBfpFlWlvM+K1dWViZOkVmwG3IC8Hd1IZaU5btEb2xFKY++qA2sFYgAMY4aNSxgeno6nn/+5yYyxmlLA5CQrK2dKwWuXwlg7lK3EYhmw4ffi88++yuNOFtp28xTt5m21O+b7rjeTSdCAyYmCbK7cPrsrwX8YWxZWYu9W5sF2NfXWlDxT21sxuPT5IcDm4OcU66TLjhukq/em5Ejc+sTYA0sWmxMrMgkFlv6kttjwzMvJmLb2gbyfxsGDnVgyL3WbCQSuxPf1lxucDxw+u3VLJYYpvcJKAY207E7uIbpg5LCcexED15+J4UsG8ZjP/Fh8etJym50yFZ3EE2+6Ph2djpcpISzDx7WfC1Nw+lTyil7Zsvpjhn01WqqerBvezOVFoDXZ0Peq8k4VXYcpz8/i1//6hURuCou1VwkvEfUT4cP/0nEl9vjQMCvBDAhsAxCfMW4ko61NLqyPIiGMfsrH3dfzRNjw7A0FyiZwOXRmPLtvXz5a7h18xbeffc3It1KfM5QbPm8vKW4cOEL7NmzW5yahmnio8sksbW+lwupSmrWZ8w+sI20MCDVgaeWJGB+fgLm5CYgxgt0UV5/+OFHRLZZtuyXhnKhi1ImV6vpaaNRVFiIcWPHoKc7FDl9ybd/3r0UkDJJ1xHHF6HBBRufwp00vpwyMyegpKQI9KsD1VLLKONoNU8oFMSQIUPw5psrMWLEcFoP6qQlX9nzhmpcCWipgBReAsk+NSVVlMR3ogSnSC7c0tJG4dChAygvP4v8/F8IQ/BlyDdyRwefRP+G6UsmSwWkwCoSGQszZswQFeemTVtE/SPh+us5y/DJcRs9erRQ4ty581i2rICq0FKy/Eiqibh0oGPmf5FHpxk5fX1uGlgHMQFJ4WXPxzt58kS8s2EDVq9Zg9/v/ANSqSzgEiCZ6vxBAwdiANX5MVT7cKCzQOzfx4+fEKW35JuWNgoHDxZh7tz5uHz5Mg4UH6DMxl9uEkLrJV+eqWMjVF/VqDxNxlSyDiuxdOkSCsop5M8nUVtXizaqRGvpK+vyv65q5bWo6bk0oNqJvgv4I2XSpEkGvlyOHD58CE8/NR/0sY7HH5+uK61Lq/AVyFImA6U+FBCnxkdJwPx1oza/P0gl9XgKzPHRDEvEe8jFeugl44PL8FifE8tffQONTfUqCfElxrHgi/Nhy/tb6MaOwbp1awlf+RlA5RuRxUAkMukzBiQ+99ojrjcx46Ds7KSnI0gP9V1BSn+kAQGyv/Njow9xbna7Q1x+VVVVyMmZS191n+Pq1avYu/djTJo4GQUvFVD1Gk/CkxUkU8FF5StIWb6sY0AS4t58BHKPyfFeBEYs80sMeE8be31enDj5N/oFYwG++uprbN/+ITZvfg/76QN+1sxZmPnEDPqIAdVY9GJkHV8OaJmbaaotWtVClG3pKokiMKL6SEzuJVG5b7HnoRK8rOwUsqdOw8GSQzh2rFRUtLm5C7Fpy2Z00UkK4TneJD1JW9KlXshkcRP0cqFLxy51hUPhdo6hfujpewoPsSbnLEOQfDojIxOr3lqD9es34KEH78eDDzyEjRs3Y9q0bLoTzqDs1Gm4XQ4DrpmvFs+hNpZNtRGPTQWH2LbV1TSXpKYm5HSQf+sQKlVJJeImcmroI3sOKpE5TQbIRVwk6Jnycsyek0Pp10fJ4D6sX7cBE+4bT5edKc1IyYiv1+ukz8+WQwMHJ84hHgZJrGIgXHu75tOUlIQcIZAB3CCiiZT1XpAyExd33AKBHmRNvh8b39uMYcOGYVp2NqVPu7ipNQjlrfBl76qtqfmUdpVVDdahoOjDQYNSKjMzfjzb54tJ0X6g0rcMFOQBKMbSAdU1OeZNvuCysiaC/sPEkHYlopRQ4ng8TvoxoO3Kzt0fvn7s2LF2CSd7CSfnen/yZPnTWZMn/RFwONmK0SZZ8Aqj81ySMe8xjLrPc24STuJpq9o7usfux5F0/u//eGbq1AeKVCg57hXEcoMQiq9c/vcKhIM9bAWtSeISyjyX69yre+pYhTHDRfcET+J95fLVFSxLdMc4sjKBCmE/UXpm3oSM8Wvj4338f2N07JTSIj+Bi0xFsslbn31VNnVNjuWehDOu091N0ogPPqLT2tZe8cWFC2uzH5tSSHimCJeUomcfXbEYLVy4cNjLBcvn0O85T9C1/wNCiyNf5mrB6CGKAgavMptJwinrdpud7BJsD/j9V2/duvXnD7ZuKtm9e3e1hTiGJYWEYb2viYdK4sSsrKyYYNB1p7h90RTrDkd3+Pz5813Xrl3j32D8/QLf3bxrgbsW0C3wH2cf0N1Ql6rmAAAAAElFTkSuQmCC"><span>Autobrowse</span></div><div id="macw" class="shut" inert><div><section id="mac" aria-label="This Mac"></section></div></div><div id="linesw" class="shut" inert><div><div id="lines"></div></div></div><div id="tfw" class="shut" inert><div><div id="tf" role="status"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filtered by <b id="tfn"></b><span id="tfh"></span></span><button type="button" id="tfx">Show all</button></div></div></div><ul id="list"></ul>
+  <nav id="side" aria-label="Sessions"><div id="sideclip"><div id="sidein"><div id="brand"><img alt="" src="data:image/png;base64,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"><span>Autobrowse</span><button type="button" class="nb" id="find" title="Search the queue (⌘K)" aria-label="Search the queue (⌘K)"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg></button></div><div id="linesw" class="shut" inert><div><div id="lines"></div></div></div><div id="tfw" class="shut" inert><div><div id="tf" role="status"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filtered by <b id="tfn"></b><span id="tfh"></span></span><button type="button" id="tfx">Show all</button></div></div></div><ul id="list"></ul><div id="macw" class="shut" inert><div><section id="mac" aria-label="This Mac"></section></div></div>
     <div id="bar"><button type="button" id="barkeys" title="Keys (⌘/)">Keys <span class="ks"><kbd>⌘</kbd><kbd>/</kbd></span></button><span class="sp"></span><button type="button" id="quit" title="Quit Autobrowse Live (⌘Q). Runs go on without a window">Hard quit</button><button type="button" id="more" title="Sidebar actions" aria-label="Sidebar actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" popovertarget="menu"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></svg></button></div></div></div>
     <!-- biome-ignore lint/a11y/useSemanticElements: a focusable splitter (WAI-ARIA window splitter); <hr> is a static rule -->
     <div id="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Sidebar width" aria-valuemin="0" aria-valuemax="420" aria-valuenow="248" title="Drag to resize; double-click to reset"></div>
@@ -783,6 +805,8 @@ const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch {
 const CAP = { focus: 9, grid: 9 };
 const ICON = {
   pause: '<rect x="4.25" y="3.25" width="2.6" height="9.5" rx=".9"/><rect x="9.15" y="3.25" width="2.6" height="9.5" rx=".9"/>',
+  stop: '<rect x="4" y="4" width="8" height="8" rx="1.5"/>',
+  search: '<circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/>',
   play: '<path d="M5 3.3v9.4a.7.7 0 0 0 1.07.6l7.3-4.7a.7.7 0 0 0 0-1.2L6.07 2.7A.7.7 0 0 0 5 3.3z"/>',
   win: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 6h12"/>',
   // a window with an arrow out of it: our own window, not Chrome's ↗
@@ -801,10 +825,10 @@ const ICON = {
   // input reaches the run
   pen: '<path d="M10.75 2.75a1.77 1.77 0 0 1 2.5 2.5L5.5 13H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/>',
 };
-const FILLED = new Set(['pause', 'play']);
+const FILLED = new Set(['pause', 'play', 'stop']);
 const icon = (n) => `<svg class="ic${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 /** the hub's keys: this sheet, and a group in each pane's ⌘/ sheet */
-const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Make a run main in Focus', ['click a strip tile or a row']], ['Pick panes', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']], ['Show empty queues', ['⌘', '⇧', '.']]];
+const HUB_KEYS = [['Sidebar: full or collapsed', ['⌘', '\\']], ['Focus, Grid', ['⌃', '⌘', '1–2']], ['Make a run main in Focus', ['click a strip tile or a row']], ['Pick panes', ['⇧', 'click a pane bar']], ['Next pane', ['⌘', '⌥', '←→↑↓']], ['Maximize a pane', ['⌘', '⇧', '↩']], ['Session by row', ['⌘', '⌥', '1–9']], ['Sessions list', ['⌘', '⌥', '0']], ['Own window, dock back', ['⌘', '⇧', 'T']], ['Pause or resume all', ['⌘', '⇧', 'P']], ['Show empty queues', ['⌘', '⇧', '.']], ['Search the queue', ['⌘', 'K']]];
 
 // --- state ------------------------------------------------------------------------
 /** id → row from the app; plus `ended` (ms) once the session left */
@@ -1863,7 +1887,7 @@ function fillRow(el, r, onIds) {
   const step = r.needs && !r.ended ? `Needs you: ${r.needs}` : r.torn ? 'Own window' : at || (job && next ? `${job.name} · next ${until(next)}` : '')
     || (word !== 'Running' && word !== 'Not watched' ? word : '') || r.state?.title || kindWord(r, f);
   swapText(el.querySelector('.step'), pace + step);
-  attr(el, 'title', [co ? `${co}${typeof it.sub === 'string' && it.sub ? ` · ${it.sub}` : ''}` : '', r.site, `${word} · ${kindWord(r, f)}`].filter(Boolean).join('\n'));
+  attr(el, 'title', [co ? `${co}${typeof it.sub === 'string' && it.sub ? ` · ${it.sub}` : ''}` : '', r.site, `${word} · ${kindWord(r, f)}`, step].filter(Boolean).join('\n'));
   const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
   fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
   const acts = el.querySelector('.acts');
@@ -2107,7 +2131,7 @@ function dueAt(v) {
 }
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-/** a due chip: neutral; amber within 3 days; past: amber "Overdue" */
+/** a due chip: neutral; accent within 3 days; past: accent "Overdue" */
 function dueHtml(v, now = Date.now()) {
   const at = dueAt(v);
   if (!Number.isFinite(at)) return '';
@@ -2263,7 +2287,7 @@ function countList(f, by) {
 const lineFeed = (f) => !!f && typeof f.error !== 'string' && !feedTopic(f) && !Array.isArray(f.items);
 const badOf = (f) => (typeof f.error === 'string' ? `Unreadable feed file (${f.error})` : f.v !== FEED_V ? `feed v${f.v ?? '?'}: update autobrowse` : '');
 const feedState = (f) => (f.status && typeof f.status === 'object' && typeof f.status.state === 'string' ? f.status.state : '');
-/** a fresh feed in any state but running: amber, it needs you */
+/** a fresh feed in any state but running: accent, it needs you */
 const needsOf = (f, now) => !badOf(f) && !staleOf(f, now) && !!feedState(f) && feedState(f) !== 'running';
 /** the Queues section: last in the list, under the sessions; none with no feed */
 const inQueues = (f) => !lineFeed(f) && (!feedTopic(f) || seenTopic(feedTopic(f)));
@@ -2282,6 +2306,7 @@ const FEED_ICON = {
   tray: '<path d="M2 9.5 3.6 3.9a1.2 1.2 0 0 1 1.15-.9h6.5a1.2 1.2 0 0 1 1.15.9L14 9.5V12a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>',
   pulse: '<path d="M1.5 8.5h3l1.75-4.5 3 8.5 1.75-4h3.5"/>',
   person: '<circle cx="8" cy="5.25" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
+  ask: '<circle cx="8" cy="8" r="5.75"/><path d="M6.4 6.6a1.65 1.65 0 1 1 2.35 1.5c-.5.25-.75.6-.75 1.1v.2"/><circle class="f" cx="8" cy="11.1" r=".75"/>',
 };
 const feedIcon = (kind) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${FEED_ICON[kind]}</svg>`;
 // a topic's icon (WA-1549): a fixed map, a folder for any other
@@ -2291,7 +2316,7 @@ const TOPIC_ICON = {
 };
 const topicIcon = (t) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${TOPIC_ICON[t] ?? TOPIC_ICON['']}</svg>`;
 // a feed may name its icon (`icon`: a FEED_ICON key, such as person)
-const kindOf = (f) => (badOf(f) || !Array.isArray(f.items) ? 'pulse' : Object.hasOwn(FEED_ICON, f.icon) ? f.icon : f.items.some(groupOf) ? 'tray' : 'list');
+const kindOf = (f) => (badOf(f) || !Array.isArray(f.items) ? 'pulse' : Object.hasOwn(FEED_ICON, f.icon) ? f.icon : f.items.some(groupOf) ? 'tray' : f.items.length && f.items.every((it) => itemOf(it).ask) ? 'ask' : 'list');
 /** topics under the sessions (WA-1548, first class since WA-1578): a topic per feed topic, Other last; a row per feed */
 function renderQueues(now = Date.now()) {
   renderLines(now);
@@ -2300,7 +2325,7 @@ function renderQueues(now = Date.now()) {
   if (!q) {
     q = document.createElement('li');
     q.className = 'q'; q.dataset.k = 'q';
-    q.innerHTML = '<div class="qb" role="region" aria-label="Topics"></div>';
+    q.innerHTML = '<div class="tph" aria-hidden="true">Topics</div><div class="qb" role="region" aria-label="Topics"></div>';
   }
   if (q.nextElementSibling && !q.nextElementSibling.classList.contains('gone')) list.append(q);
   else if (!q.isConnected) list.append(q);
@@ -2927,6 +2952,7 @@ function key(k) {
   if (shift && !alt && !ctrl && code === 'KeyT') { const id = cells[cur] && idOf(cells[cur]); if (id) app({ t: 'tear', id }); return true; }
   if (shift && !alt && !ctrl && code === 'KeyP') { app({ t: 'pause-all' }); return true; }
   if (shift && !alt && !ctrl && code === 'Period') { setEmpty(!showEmpty); return true; }
+  if (!shift && !alt && !ctrl && code === 'KeyK') { find(); return true; }
   // ⌘J from the hub's own chrome: the current pane's Claude terminal
   if (!shift && !alt && !ctrl && code === 'KeyJ') { const p = panes.get(cells[cur]); p?.frame.contentWindow?.postMessage({ hub: { t: 'term' } }, '*'); return !!p; }
   return false;
@@ -2966,6 +2992,15 @@ addEventListener('message', (e) => {
 
 // --- chrome ----------------------------------------------------------------------------
 $('sidebtn').addEventListener('click', () => key({ code: 'Backslash' }));
+/** ⌘K: the open queue's filter, else the first queue's */
+function find() {
+  const k = xpOf ?? [...feeds.keys()].find((x) => inQueues(feeds.get(x)) && Array.isArray(feeds.get(x).items) && feeds.get(x).items.length);
+  if (!k) return;
+  if (xpOf !== k) xpOpen(k);
+  window.focus();
+  requestAnimationFrame(() => { qfilterEl.focus(); qfilterEl.select(); });
+}
+$('find').addEventListener('click', find);
 for (const b of $('seg').children) b.addEventListener('click', () => setLayout(b.dataset.l));
 $('pauseall').addEventListener('click', () => app({ t: 'pause-all' }));
 $('unmax').addEventListener('click', () => { if (max) toggleMax(); });
@@ -3249,28 +3284,45 @@ const PICKS = [['q:run', 'Run', 'Runs start while load and memory allow'], ['q:s
 const capFr = (mb) => (Math.min(Math.max(mb, CAP_STEP), CAP_OFF) - CAP_STEP) / (CAP_OFF - CAP_STEP);
 const snapCap = (v) => Math.round(v / CAP_STEP) * CAP_STEP;
 const mac = $('mac');
-mac.innerHTML = `<div class="hh">This Mac<span class="st"><span class="dot"></span><span class="w"></span></span></div>
-<div class="seg3" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l, tip]) => `<button type="button" role="radio" data-a="${a}" title="${tip}">${l}</button>`).join('')}</div>
+const PICK_IC = ['play', 'pause', 'stop'];
+// the chart frame: a base line and a dashed middle line
+const CH = (k) => `<svg class="ch" viewBox="0 0 232 40" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 39.5H232"/>${k}</svg>`;
+mac.innerHTML = `<div class="hh">This Mac<span class="st"></span><div class="seg3" role="radiogroup" aria-label="Queue"><span class="th"></span>${PICKS.map(([a, l, tip], j) => `<button type="button" role="radio" data-a="${a}" aria-label="${l}" title="${l}: ${tip}">${icon(PICK_IC[j])}</button>`).join('')}</div></div>
 <div class="whyw shut"><p class="why"></p></div>
-<div class="mt ld"><div class="mk"><b>Load</b><button type="button" class="chip" data-a="q:load"></button><span class="v"></span></div><svg class="spark" viewBox="0 0 232 34" preserveAspectRatio="none" aria-hidden="true"><path class="lim"/><path class="ln"/></svg><p class="cp"></p></div>
-<div class="mt mc"><div class="mk"><b id="capl">Memory</b><output class="v"></output></div><span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><p class="cp"></p></div>`;
-// the load line: one sample per host write, kept across reloads (the feed holds no history)
-const HIST_N = 60;
-let hist = [], histAt = '';
-try { hist = JSON.parse(store.get('hub.loadHist', '[]')).filter((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)).slice(-HIST_N); } catch {}
-function sample(f) {
-  if (typeof f.load !== 'number' || !(f.loadLimit > 0) || f.updatedAt === histAt) return;
-  histAt = f.updatedAt;
-  hist.push([f.load, f.loadLimit]);
-  if (hist.length > HIST_N) hist.splice(0, hist.length - HIST_N);
-  store.set('hub.loadHist', JSON.stringify(hist));
+<div class="mt ld"><div class="mk"><b>Load</b><button type="button" class="chip" data-a="q:load"></button><span class="v"></span></div>${CH('<path class="lim"/><path class="ln"/><path class="pt"/>')}<p class="cp"></p></div>
+<div class="mt mc"><div class="mk"><b id="capl">Memory</b><output class="v"></output></div>${CH('<path class="lim"/><path class="ln"/><path class="pt"/>')}<span class="sl"><span class="bar"><i></i></span><span class="used"></span><input type="range" min="${CAP_STEP}" max="${CAP_OFF}" step="any" aria-labelledby="capl"></span><div class="ax"><span class="a0"></span><span>now</span></div></div>`;
+// the dock's series: one sample per host write, [time, value, limit or cap], the last hour, kept across reloads (the feed holds no history)
+const HIST_MS = 3600_000, HIST_N = 240;
+function histOf(k) {
+  try { return JSON.parse(store.get(k, '[]')).filter((x) => Array.isArray(x) && x.length === 3 && Number.isFinite(x[0]) && Number.isFinite(x[1])); } catch { return []; }
 }
-const sparkD = (vs, top) => vs.map((v, i) => `${i ? 'L' : 'M'}${((i * 232) / (vs.length - 1)).toFixed(1)} ${(33 - (v / top) * 31).toFixed(1)}`).join('');
+const hist = histOf('hub.loadHist'), memHist = histOf('hub.memHist');
+let histAt = '';
+function keepSample(h, k, x) {
+  h.push(x);
+  const cut = x[0] - HIST_MS, old = h.findIndex((y) => y[0] >= cut);
+  h.splice(0, Math.max(old < 0 ? 0 : old, h.length - HIST_N));
+  store.set(k, JSON.stringify(h));
+}
+function sample(f) {
+  const t = Date.parse(f.updatedAt);
+  if (!Number.isFinite(t) || f.updatedAt === histAt) return;
+  histAt = f.updatedAt;
+  if (typeof f.load === 'number' && f.loadLimit > 0) keepSample(hist, 'hub.loadHist', [t, f.load, f.loadLimit]);
+  if (Number.isFinite(f.usedMb)) keepSample(memHist, 'hub.memHist', [t, f.usedMb, f.memMb > 0 ? f.memMb : null]);
+}
+/** a series as a path: x by time over the kept span, y by value under `top` */
+function chartD(h, i, top) {
+  const t0 = h[0][0], span = Math.max(h.at(-1)[0] - t0, 1), pts = h.filter((x) => Number.isFinite(x[i]));
+  return pts.map((x, j) => `${j ? 'L' : 'M'}${(((x[0] - t0) / span) * 232).toFixed(1)} ${(39 - (x[i] / top) * 37).toFixed(1)}`).join('');
+}
+/** the span the charts show, for the axis: "1 h ago" once full */
+const spanWord = (h) => { const m = h.length > 1 ? Math.floor((h.at(-1)[0] - h[0][0]) / 60_000) : 0; return m >= 59 ? '1 h ago' : m < 1 ? 'under 1 min ago' : `${m} min ago`; };
 /** a path eases to its new shape (240 ms, MO-3); a new point count draws at once */
 function tweenPath(el, to, ms = 240) {
   const num = /-?\d+(?:\.\d+)?/g, a = (el.getAttribute('d') || '').match(num), b = to.match(num);
   cancelAnimationFrame(el._raf);
-  if (!a || a.length !== b.length || reduceQ.matches) { el.setAttribute('d', to); return; }
+  if (!a || !b || a.length !== b.length || reduceQ.matches) { el.setAttribute('d', to); return; }
   const parts = to.split(num), t0 = performance.now();
   const step = (t) => {
     const k = Math.min((t - t0) / ms, 1), e = 1 - (1 - k) ** 3;
@@ -3285,7 +3337,7 @@ function capShow(inp) {
   inp.parentElement.querySelector('.bar i').style.setProperty('--p', String(capFr(v)));
   inp.closest('.mt').querySelector('output').value = !u ? l : mb >= CAP_OFF ? `${gb(u)}, no cap` : `${gb(u)} of ${l}`;
   inp.setAttribute('aria-valuetext', l);
-  txt(inp.closest('.mt').querySelector('.cp'), mb >= CAP_OFF ? 'Runs start at any memory use.' : 'Runs wait above the cap.');
+  attr(inp, 'title', mb >= CAP_OFF ? 'Runs start at any memory use' : 'Runs wait above the cap');
 }
 /** a release or a key: the value glides to its step, then the pick is sent */
 let glide = 0, glideTo = 0;
@@ -3320,10 +3372,13 @@ function renderMac(now = Date.now()) {
   const load = typeof f.load === 'number' ? f.load : null, lim = f.loadLimit > 0 ? f.loadLimit : null, over = load != null && lim != null && load > lim;
   // a pick the feed has not echoed yet shows at once
   const sent = !old && ctlSent && ctlSent.pause !== (f.pause ?? null);
-  const [dot, wd] = old ? ['idle', staleWord(f)] : sent ? (pause === 'hard' ? ['idle', 'Stopping runs'] : pause ? ['idle', 'Pausing'] : ['work', 'Resuming'])
-    : f.pause === 'hard' ? ['idle', 'Stopped by you'] : f.pause ? ['idle', 'Paused by you'] : over ? ['warn', 'Runs wait'] : state === 'running' ? ['work', 'Running'] : ['warn', word(state) || 'No state'];
-  cls(mac.querySelector('.st .dot'), `dot ${dot}`);
-  swapText(mac.querySelector('.st .w'), wd);
+  // the word's colour: Running green, Paused purple, Stopped red; stale and waiting stay gray
+  const [tone, wd] = old ? ['', staleWord(f)] : sent ? (pause === 'hard' ? ['stop', 'Stopping'] : pause ? ['pause', 'Pausing'] : ['run', 'Resuming'])
+    : f.pause === 'hard' ? ['stop', 'Stopped'] : f.pause ? ['pause', 'Paused'] : over ? ['pause', 'Runs wait'] : state === 'running' ? ['run', 'Running'] : ['', word(state) || 'No state'];
+  const stEl = mac.querySelector('.st');
+  cls(stEl, `st${tone ? ` ${tone}` : ''}`);
+  swapText(stEl, wd);
+  attr(stEl, 'title', f.pause === 'hard' ? 'Stopped by you' : f.pause ? 'Paused by you' : '');
   // load over its limit: the word, the amber value and line say it; the caption names the limit
   const why = old || i || sent || over ? '' : state !== 'running' && typeof st.why === 'string' ? word(st.why) : '';
   const ww = mac.querySelector('.whyw');
@@ -3342,11 +3397,15 @@ function renderMac(now = Date.now()) {
     attr(chip, 'aria-pressed', String(auto));
     attr(chip, 'title', chip.disabled ? 'This agent has a fixed limit' : auto ? `Auto lowers the limit while the Mac runs hot. Click to fix it at ${nf.format(lim)}.` : `Fixed at ${nf.format(lim)}. Click for auto.`);
     txt(ld.querySelector('.v'), `${nf.format(load)} / ${nf.format(lim)}`);
-    const h = hist.length > 1 ? hist : [[load, lim], [load, lim]], top = Math.max(...h.flat()) * 1.15;
-    tweenPath(ld.querySelector('.ln'), sparkD(h.map((x) => x[0]), top));
-    tweenPath(ld.querySelector('.lim'), sparkD(h.map((x) => x[1]), top));
+    // no series yet (under two samples): the limit and the value now, no line
+    const ok = hist.length > 1, h = ok ? hist : [[0, load, lim], [1, load, lim]], top = Math.max(...h.flatMap((x) => [x[1], x[2]])) * 1.15;
+    tweenPath(ld.querySelector('.ln'), ok ? chartD(hist, 1, top) : '');
+    tweenPath(ld.querySelector('.lim'), chartD(h, 2, top));
+    tweenPath(ld.querySelector('.pt'), `M232 ${(39 - (load / top) * 37).toFixed(1)}h0`);
+    attr(ld, 'title', `Runs wait while load is over ${nf.format(lim)}`);
+    // the caption only when it says more than the line: the auto limit's reason, or load over the limit
     const cp = ld.querySelector('.cp'), was = cp.textContent;
-    txt(cp, i ? `${PICKS[i][2]}.` : typeof f.loadWhy === 'string' && f.loadWhy.trim() ? f.loadWhy.trim() : over ? `Load ${nf.format(load)} is over ${nf.format(lim)}. New runs wait.` : `Runs wait while load is over ${nf.format(lim)}.`);
+    txt(cp, i ? '' : typeof f.loadWhy === 'string' && f.loadWhy.trim() ? f.loadWhy.trim() : over ? `Load ${nf.format(load)} is over ${nf.format(lim)}. New runs wait.` : '');
     // a new caption fades in (the inbox detail's 120 ms)
     if (was && was !== cp.textContent && motionOn()) cp.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
   }
@@ -3355,6 +3414,16 @@ function renderMac(now = Date.now()) {
   if (!sl.classList.contains('drag')) { inp.value = String(memMb ?? CAP_OFF); capShow(inp); }
   sl.style.setProperty('--u', String(capFr(used)));
   sl.querySelector('.used').hidden = !used;
+  // y: use and cap over the span, like load; no series yet: the cap and the use now
+  const mc = mac.querySelector('.mc'), mok = memHist.length > 1, cap = f.memMb > 0 ? f.memMb : null;
+  const mh = mok ? memHist : [[0, used, cap], [1, used, cap]], mtop = Math.max(1, ...mh.flatMap((x) => [x[1], x[2] ?? 0])) * 1.15;
+  const md = mok ? chartD(memHist, 1, mtop) : '';
+  tweenPath(mc.querySelector('.ln'), md);
+  tweenPath(mc.querySelector('.lim'), mh.some((x) => x[2]) ? chartD(mh, 2, mtop) : '');
+  tweenPath(mc.querySelector('.pt'), used ? `M232 ${(39 - (used / mtop) * 37).toFixed(1)}h0` : '');
+  const ax = mac.querySelector('.ax');
+  ax.hidden = !mok && hist.length < 2;
+  txt(ax.firstChild, spanWord(mok ? memHist : hist));
 }
 function setQueue(a) {
   const ctl = { ...ctlNow() };
