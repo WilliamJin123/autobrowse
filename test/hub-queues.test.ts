@@ -1528,3 +1528,92 @@ describe("hub page: topic filter (WA-1530)", () => {
     await page.close();
   });
 });
+
+// done jobs (wren designs/2026-12-02-queue-feed.md §8): the feed's `done` list, a built-in Done view; All stays the live queue
+describe("hub Done view", () => {
+  const done = (i: number, over: Record<string, unknown> = {}) => ({
+    id: `d:${i}@${iso(T0 - (i + 1) * 3_600_000)}`,
+    title: `Sent ${i}`,
+    sub: "Intern",
+    at: iso(T0 - (i + 1) * 3_600_000),
+    via: i === 1 ? "headed" : "flow",
+    url: `https://example.com/d/${i}`,
+    run: `inv_${i}`,
+    resume: "data",
+    answers: [
+      ["Authorized to work?", "Yes"],
+      ["Start month", "May 2027"],
+    ],
+    ...over,
+  });
+
+  it("a Done tab counts sent jobs; All and the rail count only the queue; Done lists them with how they went out", async () => {
+    const page = await open({ careers: careers({ done: [done(0), done(1), done(2)] }) });
+    await explore(page, "careers");
+    expect(await text(page, '#xp .views [data-view=""]')).toEqual(["All 8"]);
+    expect(await text(page, '#xp .views [data-view="done"]')).toEqual(["Done 3"]);
+    expect(await text(page, `${feedRow("careers")} .cap`)).toEqual(["8"]);
+    expect(await page.$$('#xp .qr[data-k^="d:"]:not([hidden])')).toHaveLength(0);
+    // a Text filter never finds done rows outside Done
+    await filterText(page, "Sent 1");
+    expect(await keysIn(page, "#xp .qsec:not([hidden]) .qr")).toEqual([]);
+    await allView(page);
+    await page.click('#xp .views [data-view="done"]');
+    expect(await chips(page)).toEqual(["State"]);
+    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Done 3"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Done"]);
+    expect(
+      (await keysIn(page, "#xp .qsec:not([hidden]) .qr")).map((k) => k?.split("@")[0]),
+    ).toEqual(["d:0", "d:1", "d:2"]);
+    expect(
+      await page.$$eval('#xp .qr[data-k^="d:"] .qst', (els) =>
+        els.map((e) => (e as HTMLElement).dataset.s),
+      ),
+    ).toEqual(["done", "done", "done"]);
+    expect(await text(page, '#xp .qr[data-k^="d:1"] .ql')).toEqual(["Sent by hand"]);
+    expect(await page.$$('#xp .qr[data-k^="d:"][data-n]')).toHaveLength(0);
+    // open one: when, run, résumé, the answers it gave, the posting
+    await page.click('#xp .qr[data-k^="d:0"] .qt');
+    expect(await text(page, "#xp .xd .ln b")).toEqual([expect.stringMatching(/^Sent \d\d:\d\d$/)]);
+    expect(await text(page, "#xp .xd .ln span")).toEqual(["Run inv_0"]);
+    expect(await text(page, "#xp .xd dt")).toEqual(["Résumé"]);
+    expect(await text(page, "#xp .xd .da .q")).toEqual(["Authorized to work?", "Start month"]);
+    expect(await text(page, "#xp .xd .da .a")).toEqual(["Yes", "May 2027"]);
+    expect(await page.getAttribute("#xp .xd .qob", "data-url")).toBe("https://example.com/d/0");
+    // the State facet offers Done beside the live sections
+    await allView(page);
+    await page.keyboard.press("Meta+k");
+    await page.clock.runFor(50);
+    await page.click('#xpfm .fml .mi[data-k="state"]');
+    expect(await text(page, "#xpfm .fmv .mi")).toEqual(["In line8", "Done3"]);
+    await page.keyboard.press("Escape");
+    await page.close();
+  });
+
+  it("a queue with only done jobs stays listed and says it is clear; no done list, no Done tab", async () => {
+    const page = await open({
+      careers: careers({
+        items: [],
+        done: [done(0, { answers: undefined, run: undefined, resume: undefined, via: "?" })],
+      }),
+    });
+    expect(await feedKeys(page)).toContain("careers");
+    await explore(page, "careers");
+    expect(await text(page, "#xp .none b")).toEqual(["No jobs in line"]);
+    expect(await text(page, "#xp .none small")).toEqual(["Sent ones are in Done"]);
+    // the button reaches Done where the tab is hidden (390); the chip names the state, not its key
+    await page.click("#xp .none [data-done]");
+    await page.clock.runFor(50);
+    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Done 1"]);
+    expect(await text(page, "#xp .fbar .fc .fv")).toEqual(["Done"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Done"]);
+    await page.click('#xp .qr[data-k^="d:0"] .qt');
+    expect(await text(page, "#xp .xd .ln span")).toEqual([]);
+    expect(await page.$$("#xp .xd .da")).toHaveLength(0);
+    expect(await text(page, "#xp .xd .nr")).toEqual(["No run, résumé or answers recorded"]);
+    await send(page, { t: "feeds", feeds: { careers: careers() } });
+    await page.clock.runFor(50);
+    expect(await page.$$('#xp .views [data-view="done"]')).toHaveLength(0);
+    await page.close();
+  });
+});

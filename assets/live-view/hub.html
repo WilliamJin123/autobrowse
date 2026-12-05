@@ -744,6 +744,7 @@ html.resizing{user-select:none}
 .qr .qst[data-s=run]{color:var(--s-run)}
 .qr .qst:is([data-s=held],[data-s=other]){color:var(--mute)}
 .qr .qst[data-s=ask]{color:var(--accent)}
+.qr .qst[data-s=done]{color:var(--mute)}
 .qr .qst svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
 .qr .qst .f,.qfi .f{fill:currentColor;stroke:none}
 /* a run's pie: a wash disc, the done share as a fat stroke */
@@ -917,8 +918,17 @@ html.resizing{user-select:none}
 .xd dl>div:nth-child(even)>dt{padding-left:22px}
 .xd .ln{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0;color:var(--mut)}
 .xd .ln b{color:var(--fg);font-weight:500}
+.xd .nr{margin:0;color:var(--mut)}
 .xd dd{margin:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .xd .dt{margin:0;color:var(--fg2);white-space:pre-line;overflow-wrap:anywhere}
+/* a done job's answers (wren designs/2026-12-02-queue-feed.md §8): question over answer, one edge */
+.xd .da{width:100%;max-width:640px;margin:0}
+.xd .da h4{margin:0 0 6px;font:inherit;color:var(--mut)}
+.xd .da h4 span{margin-left:6px;font-variant-numeric:tabular-nums}
+.xd .da ol{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.xd .da li{display:grid;gap:1px;min-width:0}
+.xd .da .q{color:var(--mut);overflow-wrap:anywhere}
+.xd .da .a{color:var(--fg);overflow-wrap:anywhere}
 .xd .qa{width:100%;max-width:640px;margin:0;gap:12px;justify-items:stretch}
 .xd .qa .qaf{width:100%}
 .xd .qa .qac{flex-direction:column;flex-wrap:nowrap;gap:2px;max-width:none;counter-reset:o}
@@ -941,6 +951,7 @@ html.resizing{user-select:none}
 #xp .none{padding:42vh 8px 32px;color:var(--fg);font-weight:500;font-size:13.5px;text-align:center}
 #xp .none svg{display:block;width:22px;height:22px;margin:0 auto 10px;fill:none;stroke:var(--mut);stroke-width:1.5;stroke-linecap:round}
 #xp .none small{display:block;margin-top:6px;color:var(--mut);font-size:12.5px;font-weight:400}
+#xp .none .btn{margin-top:14px}
 @media (max-width:759px){#xp .in{padding:4px 10px 20px}}
 /* narrow head (mockup Q-narrow): the feed name, then icon buttons; saved views wait for a wider sheet */
 @container xp (max-width:759px){#xp .path :is(.pf,.sep),#xp .views,#xp .rt #xpsave{display:none}#xp .path{flex:1 1 0;max-width:none}#xp .hd{gap:4px;padding-right:8px}#xp .rt{gap:4px}#xp .rt .btn{justify-content:center;width:28px;padding:0}#xp .rt .btn .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
@@ -2377,7 +2388,16 @@ const STATUS_IC = {
   held: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.75 2.5h6.5M4.75 13.5h6.5M5.5 2.5v1.25c0 1.75 2.5 2.6 2.5 4.25S5.5 10.5 5.5 12.25v1.25M10.5 2.5v1.25c0 1.75-2.5 2.6-2.5 4.25s2.5 2.5 2.5 4.25v1.25"/><path class="f" d="M6.6 12.9 8 11.6l1.4 1.3z"/></svg>',
   other: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><circle class="f" cx="8" cy="8" r="2"/></svg>',
   ask: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M6.4 6.6a1.65 1.65 0 1 1 2.35 1.5c-.5.25-.75.6-.75 1.1v.2"/><circle class="f" cx="8" cy="11.1" r=".75"/></svg>',
+  done: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="m5.6 8.15 1.65 1.65 3.2-3.4"/></svg>',
 };
+/** a done job (feed `done`, §8): how it went out */
+const VIA_W = { flow: 'Sent', headed: 'Sent by hand', agent: 'Sent by an agent', mail: 'Sent, seen in mail', manual: 'Sent by you' };
+const viaWord = (it) => VIA_W[it.via] ?? 'Sent';
+/** the built-in Done view: done rows show only under a State filter that names Done (All stays the live queue) */
+const DONE_CONDS = [{ k: 'state', op: 'any', vs: ['done'] }];
+const doneOn = (conds) => conds.some((c) => c.k === 'state' && c.op !== 'not' && c.vs.includes('done'));
+const seenIn = (conds, r) => r.g !== 'done' || doneOn(conds);
+const doneOf = (f) => (Array.isArray(f?.done) ? f.done.filter((d) => d && typeof d === 'object').map((d) => ({ ...d, state: 'done' })) : []);
 /** a run's mark: a pie of its flow (v3 mockup), the half disc when it has no step count */
 const pieIc = (p) => (p == null ? STATUS_IC.run : `<svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pw" cx="8" cy="8" r="6.5"/><circle class="pp" cx="8" cy="8" r="3.25" pathLength="100" stroke-dasharray="${Math.round(p * 100)} 100" transform="rotate(-90 8 8)"/></svg>`);
 const flowOf = (r) => { const fl = r?.state?.flow; return Number(fl?.of) > 0 && Number(fl?.step) > 0 ? Math.min(fl.step / fl.of, 1) : null; };
@@ -2392,16 +2412,16 @@ function itemHtml(it, run, step = false, logo = null, pills = '') {
   const until = h && Date.parse(h.until);
   const cd = Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : '';
   const st = run ? 'running' : typeof it.state === 'string' && !['queued', 'held'].includes(it.state) ? it.state : '';
-  const since = sinceOf(run) || Date.parse(it.added) || 0;
+  const since = st === 'done' ? Date.parse(it.at) || 0 : sinceOf(run) || Date.parse(it.added) || 0;
   // a live run's step beats a stale hold
   const you = !!h?.you;
-  const cap = h && !run ? `<span class="qh${you ? ' you' : ''}">${you ? WARN_IC : ''}${esc(h.why || 'Held')}${cd}</span>` : st && !run ? `<span class="qh"><span class="cap${st === 'submitting' ? ' run' : ''}">${esc(word(st))}</span></span>` : '';
-  const sk = run || st === 'submitting' ? 'run' : ask ? 'ask' : h ? 'held' : st ? 'other' : 'todo';
+  const cap = st === 'done' ? `<span class="qd">${esc(viaWord(it))}</span>` : h && !run ? `<span class="qh${you ? ' you' : ''}">${you ? WARN_IC : ''}${esc(h.why || 'Held')}${cd}</span>` : st && !run ? `<span class="qh"><span class="cap${st === 'submitting' ? ' run' : ''}">${esc(word(st))}</span></span>` : '';
+  const sk = st === 'done' ? 'done' : run || st === 'submitting' ? 'run' : ask ? 'ask' : h ? 'held' : st ? 'other' : 'todo';
   const dw = typeof it.detail === 'string' ? it.detail.trim() : '', d = dw.replace(/\s*\n\s*/g, ' · '), at = run ? flowAt(run) || 'Running' : '';
   const t = it.title || it.id || (ask ? 'Question' : 'Job'), sub = typeof it.sub === 'string' ? it.sub : '';
   // a question: the question, then its postings under it
   const line = qitem ? esc(sub) : `${cap}${at || (step || !cap) && d ? `<span class="qd"${at ? '' : ` title="${esc(dw)}"`}>${esc(at || d)}</span>` : ''}`;
-  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : h ? 'Held' : word(st || 'queued'))}">${sk === 'run' && run ? pieIc(flowOf(run)) : STATUS_IC[sk]}</span><span class="qn"></span>`
+  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : sk === 'done' ? 'Done' : h ? 'Held' : word(st || 'queued'))}">${sk === 'run' && run ? pieIc(flowOf(run)) : STATUS_IC[sk]}</span><span class="qn"></span>`
     + (logo == null ? '' : `<span class="qlg">${logo ? `<img src="${esc(logo)}" alt="">` : ''}</span>`)
     + `<span class="qtt" dir="auto" title="${esc(sub && !qitem ? `${t} · ${sub}` : t)}"><span class="qt">${esc(t)}</span>${sub && !qitem ? `<span class="qs">${esc(sub)}</span>` : ''}</span>`
     + `<span class="ql" dir="auto">${line}</span>`
@@ -2415,6 +2435,7 @@ function openBtn(it, f) {
 }
 /** the open row's body (v3: the row above names it): progress, the hold, the question, every field, then its actions */
 function detHtml(it, run, cols, f, n) {
+  if (it.state === 'done') return doneDet(it, cols, f);
   const ask = askOf(it), h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   const ob = openBtn(it, f);
   const until = h && Date.parse(h.until);
@@ -2440,6 +2461,18 @@ function detHtml(it, run, cols, f, n) {
     + (h && !run && !ask ? holdHtml(h, until) : '')
     + (d ? `<p class="dt" dir="auto">${esc(d)}</p>` : '')
     + (acts ? `<div class="acts">${acts}</div>` : '');
+}
+/** a done job's body: when and how it went out, its site and résumé, the answers it gave, the posting */
+function doneDet(it, cols, f) {
+  const at = Date.parse(it.at), ob = openBtn(it, f);
+  const site = cols.find((c) => c.kind === 'site'), sv = site ? cellText(it[site.k]) : '', su = sv ? iconOf(f.icons, sv) : '';
+  const kv = [...(sv ? [[site.l, `${su ? `<img class="fav" src="${esc(su)}" alt="">` : ''}${esc(sv)}`]] : []), ...(typeof it.resume === 'string' && it.resume ? [['Résumé', esc(it.resume)]] : [])];
+  const qa = (Array.isArray(it.answers) ? it.answers : []).filter((x) => Array.isArray(x) && x.length === 2);
+  return `<p class="ln"><b>${esc(viaWord(it))}${Number.isFinite(at) ? ` ${esc(clock(at))}` : ''}</b>${typeof it.run === 'string' && it.run ? `<span>Run ${esc(it.run)}</span>` : ''}</p>`
+    + (kv.length ? `<dl>${kv.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd dir="auto">${v}</dd></div>`).join('')}</dl>` : '')
+    + (qa.length ? `<div class="da"><h4>Answers<span>${nf.format(qa.length)}</span></h4><ol>${qa.map(([q, a]) => `<li><span class="q" dir="auto">${esc(String(q))}</span><span class="a" dir="auto">${esc(String(a))}</span></li>`).join('')}</ol></div>` : '')
+    + (!kv.length && !qa.length && !(typeof it.run === 'string' && it.run) ? '<p class="nr">No run, résumé or answers recorded</p>' : '')
+    + (ob ? `<div class="acts">${ob}</div>` : '');
 }
 /** the hold line: purple with the mark when it waits on William */
 const holdHtml = (h, until) => `<p class="hw${h.you ? ' you' : ''}" dir="auto">${h.you ? WARN_IC : ''}<span>${esc(h.why || 'Held')}${Number.isFinite(until) ? `, <span class="cd" data-until="${until}">${esc(untilWord(until))}</span>` : ''}</span></p>`;
@@ -2605,7 +2638,8 @@ function folderEl(t) {
   return el;
 }
 /** a feed with a list and nothing in it: off the sidebar unless Show empty (⌘⇧.), or open */
-const emptyFeed = (f, k) => !showEmpty && xpOf !== k && !badOf(f) && Array.isArray(f.items) && f.items.length === 0;
+// a queue with only done rows (§8) still lists: its Done tab is the way in
+const emptyFeed = (f, k) => !showEmpty && xpOf !== k && !badOf(f) && Array.isArray(f.items) && f.items.length === 0 && !doneOf(f).length;
 function fillFolder(el, t, now) {
   const ks = folderOf(t).filter((k) => !emptyFeed(feeds.get(k), k)), ul = el.querySelector('.qfl');
   txt(el.querySelector('.qfh .qn'), topicName(t));
@@ -2905,11 +2939,12 @@ function dueWhen(v, now = Date.now()) {
 /** the facets: State (the sections), each column, Due when an item has one; values [key, words, count], most first */
 /** the site column first (mockup facets, Display) */
 const siteFirst = (cols) => [...cols.filter((c) => c.kind === 'site'), ...cols.filter((c) => c.kind !== 'site')];
-function facetsOf(f, cols, secs) {
-  const rows = secs.flatMap(([, , rs]) => rs), out = [];
+function facetsOf(f, cols, secs, conds = []) {
+  const rows = secs.flatMap(([, , rs]) => rs).filter((r) => seenIn(conds, r)), out = [];
   const tally = (get) => { const m = new Map(); for (const r of rows) for (const v of new Set(get(r))) m.set(v, (m.get(v) ?? 0) + 1); return m; };
   const named = secs.filter(([, l, rs]) => l && rs.length);
-  if (named.length > 1) out.push({ k: 'state', l: 'State', vals: named.map(([g, l, rs]) => [g, l, rs.length]), get: (r) => [r.g] });
+  // Done alone keeps the facet: its chip reads "Done", not the key
+  if (named.length > 1 || named.some(([g]) => g === 'done')) out.push({ k: 'state', l: 'State', vals: named.map(([g, l, rs]) => [g, l, rs.length]), get: (r) => [r.g] });
   for (const c of siteFirst(cols)) {
     const get = (r) => cellList(itemOf(r.raw)[c.k]), m = tally(get);
     if (m.size) out.push({ k: c.k, l: c.l, c, vals: [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([v, n]) => [v, v, n]), get });
@@ -2947,10 +2982,11 @@ const keepViews = (k, vs) => { try { localStorage.setItem(viewsKey(k), JSON.stri
 const sameConds = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function fillViews(k, f, rowsAll, fs, facets) {
   const vs = viewsOf(k, f), m = vs.find((v) => sameConds(v.conds, fs.conds));
-  const on = !fs.conds.length ? '' : m ? m.id : 'unsaved';
-  const n = (conds) => rowsAll.filter((r) => conds.every((c) => condHit(c, r, facets))).length;
-  const list = [['', 'All', rowsAll.length], ...vs.map((v) => [v.id, v.name, n(v.conds)]), ...(on === 'unsaved' ? [['unsaved', 'Unsaved view', n(fs.conds)]] : [])];
-  const h = list.map(([id, l, c]) => `<button type="button" role="radio" data-view="${esc(id)}" aria-checked="${id === on}" tabindex="${id === on ? 0 : -1}"${id && id !== 'unsaved' ? ` title="${esc(l)}. ⌥-click to delete"` : ''}>${esc(l)} <span class="n">${nf.format(c)}</span></button>`).join('');
+  const nd = rowsAll.filter((r) => r.g === 'done').length;
+  const on = !fs.conds.length ? '' : nd && sameConds(fs.conds, DONE_CONDS) ? 'done' : m ? m.id : 'unsaved';
+  const n = (conds) => rowsAll.filter((r) => seenIn(conds, r) && conds.every((c) => condHit(c, r, facets))).length;
+  const list = [['', 'All', n([])], ...vs.map((v) => [v.id, v.name, n(v.conds)]), ...(nd ? [['done', 'Done', nd]] : []), ...(on === 'unsaved' ? [['unsaved', 'Unsaved view', n(fs.conds)]] : [])];
+  const h = list.map(([id, l, c]) => `<button type="button" role="radio" data-view="${esc(id)}" aria-checked="${id === on}" tabindex="${id === on ? 0 : -1}"${id && id !== 'unsaved' ? ` title="${esc(id === 'done' ? 'Sent in the last 14 days' : `${l}. ⌥-click to delete`)}"` : ''}>${esc(l)} <span class="n">${nf.format(c)}</span></button>`).join('');
   const box = xpEl.querySelector('.views');
   if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
   show1($('xpsave'), on === 'unsaved');
@@ -3051,7 +3087,7 @@ function qsecEl(g) {
   const el = document.createElement('section');
   el.className = 'qsec'; el.dataset.g = g;
   // the head: a chip on a band (v3 mockup, Linear's group head): the section's mark, words, count
-  el.innerHTML = `<h3 class="qsh"><span class="qgc"><span class="qgm" data-g="${esc(g)}">${g === 'run' ? pieIc(0.66) : g === 'held' ? STATUS_IC.held : g === 'ask' ? STATUS_IC.ask : LIST_IC}</span><span class="qgn" dir="auto"></span><span class="qshn"></span></span></h3><ol class="qi"></ol><div class="qag"></div>`;
+  el.innerHTML = `<h3 class="qsh"><span class="qgc"><span class="qgm" data-g="${esc(g)}">${g === 'run' ? pieIc(0.66) : g === 'held' ? STATUS_IC.held : g === 'ask' ? STATUS_IC.ask : g === 'done' ? STATUS_IC.done : LIST_IC}</span><span class="qgn" dir="auto"></span><span class="qshn"></span></span></h3><ol class="qi"></ol><div class="qag"></div>`;
   return el;
 }
 /** the feed's word for its items (`unit`: [one, many]) */
@@ -3105,13 +3141,13 @@ function fillXp() {
     const rest = queue.filter((it) => !refs.has(jobId(it)));
     const held = (it) => !!itemOf(it).hold && typeof itemOf(it).hold === 'object';
     // v3: Held above In line (it may need you), as in Linear's In Review over Todo
-    secs = [['run', 'Running', rowsOf(run)], ['held', 'Held', rowsOf(rest.filter(held))], ['line', 'In line', rowsOf(rest.filter((it) => !held(it)), 1)]];
+    secs = [['run', 'Running', rowsOf(run)], ['held', 'Held', rowsOf(rest.filter(held))], ['line', 'In line', rowsOf(rest.filter((it) => !held(it)), 1)], ['done', 'Done', rowsOf(doneOf(f), null)]];
   }
   // each row knows its state section: the State facet; its words match a Text filter
   for (const [g, l, rs] of secs) for (const r of rs) { r.g = g; r.gl = l; }
-  const rowsAll = secs.flatMap(([, , rs]) => rs), facets = facetsOf(f, cols, secs);
+  const rowsAll = secs.flatMap(([, , rs]) => rs), facets = facetsOf(f, cols, secs, fs.conds);
   xpFacets = facets;
-  const keepSet = new Set(rowsAll.filter((r) => fs.conds.every((c) => condHit(c, r, facets))));
+  const keepSet = new Set(rowsAll.filter((r) => seenIn(fs.conds, r) && fs.conds.every((c) => condHit(c, r, facets))));
   fillViews(k, f, rowsAll, fs, facets);
   fillFbar(f, fs, facets);
   // Display: by state, or one section per value of a column (most rows first)
@@ -3164,7 +3200,11 @@ function fillXp() {
   const none = xpEl.querySelector('.none');
   // empty: the feed's own why says what fills it
   const fills = !fs.conds.length && typeof f.status?.why === 'string' ? f.status.why.trim() : '';
-  none.innerHTML = `${fs.conds.length ? '' : LIST_IC}<b>${esc(fs.conds.length ? `No ${unitOf(f, grouped)[0]} matches these filters` : `No ${unitOf(f, grouped)[1]} yet`)}</b>${fills ? `<small dir="auto">${esc(fills)}</small>` : ''}`;
+  // sent jobs but none left (§8): the queue is clear, not new
+  const nd = !fs.conds.length && rowsAll.some((r) => r.g === 'done');
+  const noneH = `${fs.conds.length ? '' : LIST_IC}<b>${esc(fs.conds.length ? `No ${unitOf(f, grouped)[0]} matches these filters` : nd ? `No ${unitOf(f, grouped)[1]} in line` : `No ${unitOf(f, grouped)[1]} yet`)}</b>${nd ? '<small>Sent ones are in Done</small><button type="button" class="btn" data-done>Show Done</button>' : fills ? `<small dir="auto">${esc(fills)}</small>` : ''}`;
+  // same text: keep the nodes (a rewrite between mousedown and mouseup eats the click)
+  if (none.dataset.h !== noneH) { none.dataset.h = noneH; none.innerHTML = noneH; }
   show1(none, !!all && !shown);
   // the open row: none until a click (Linear); a row gone or filtered out closes. Focus keeps its own pick
   let sk = xpSel.get(k);
@@ -3394,9 +3434,11 @@ dmEl.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDef
 $('xpdb').addEventListener('click', () => { if (dmEl.matches(':popover-open')) dmEl.hidePopover(); else dmEl.showPopover(); });
 $('xpfb').addEventListener('click', (e) => openFm(e.currentTarget));
 // views: a click picks it; ⌥-click deletes a saved one; Save view keeps the filters as a view named by them
+xpEl.querySelector('.none').addEventListener('click', (e) => { if (e.target.closest('[data-done]')) setConds(DONE_CONDS.map((c) => ({ ...c, vs: [...c.vs] }))); });
 xpEl.querySelector('.views').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-view]');
   if (!b || b.dataset.view === 'unsaved') return;
+  if (b.dataset.view === 'done') { setConds(DONE_CONDS.map((c) => ({ ...c, vs: [...c.vs] }))); return; }
   const f = feeds.get(xpOf), vs = viewsOf(xpOf, f), v = vs.find((x) => x.id === b.dataset.view);
   if (e.altKey && v) { keepViews(xpOf, vs.filter((x) => x !== v)); if (sameConds(v.conds, fltOf(xpOf).conds)) setConds([]); else fillXp(); return; }
   setConds(v ? v.conds.map((c) => ({ ...c, vs: [...c.vs] })) : []);

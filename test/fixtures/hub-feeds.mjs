@@ -199,6 +199,28 @@ const answers = (n, qs = QUESTIONS) => ({
     ask: options?.length ? { kind, options } : { kind },
   })),
 });
+// a done job (feed `done`, wren designs/2026-12-02-queue-feed.md §8): newest first, minutes apart
+const VIA = ["flow", "flow", "flow", "headed", "mail", "agent"];
+const ANS = [
+  ["Are you legally authorized to work in the United States?", "Yes"],
+  ["Will you now or in the future require sponsorship?", "Yes"],
+  ["How did you hear about us?", "Job board"],
+  ["Expected graduation date", "April 2028"],
+  ["Preferred programming languages", "Python, TypeScript, Java"],
+];
+const doneJob = (i, o = {}) => ({
+  id: `done:${i}@${iso(60 * (7 + i * 37))}`,
+  title: CO[(i + 5) % CO.length],
+  sub: ROLE[(i + 2) % ROLE.length],
+  at: iso(60 * (7 + i * 37)),
+  via: VIA[i % VIA.length],
+  site: SITES[i % SITES.length],
+  url: `https://example.com/jobs/done-${i}`,
+  run: `inv_${(1e6 + i * 7919).toString(36)}`,
+  resume: i % 2 ? "data" : "systems",
+  answers: ANS.slice(0, 2 + (i % 4)),
+  ...o,
+});
 const careers = (items, o = {}) => ({
   v: 1,
   source: "careers",
@@ -361,7 +383,10 @@ export function feeds(name = "typical", h = "running") {
     case "many":
       return {
         ...base,
-        careers: careers(Array.from({ length: 600 }, (_, i) => job(i))),
+        careers: careers(
+          Array.from({ length: 600 }, (_, i) => job(i)),
+          { done: Array.from({ length: 100 }, (_, i) => doneJob(i)) },
+        ),
         "careers-mail": mail(40),
         "careers-reviewer": reviewer(120),
         "careers-answers": answers(5),
@@ -386,6 +411,20 @@ export function feeds(name = "typical", h = "running") {
                 : {}),
             }),
           ),
+          {
+            done: [
+              doneJob(0, {
+                title: "Llanfairpwllgwyngyll International Holdings Incorporated Worldwide",
+                sub: LONG,
+                answers: [
+                  [LONG_HOLD, LONG],
+                  ["Q".repeat(140), "supercalifragilisticexpialidocious".repeat(6)],
+                  ...ANS,
+                ],
+              }),
+              doneJob(1),
+            ],
+          },
         ),
         "careers-mail": mail(3),
         "careers-reviewer": reviewer(2),
@@ -401,6 +440,14 @@ export function feeds(name = "typical", h = "running") {
       };
     case "none":
       return {};
+    case "doneonly":
+      return {
+        ...base,
+        careers: careers([], { done: Array.from({ length: 3 }, (_, i) => doneJob(i)) }),
+        "careers-mail": mail(0),
+        "careers-reviewer": reviewer(0),
+        "careers-answers": answers(0),
+      };
     case "partial":
       return {
         ...base,
@@ -408,6 +455,20 @@ export function feeds(name = "typical", h = "running") {
           Array.from({ length: 12 }, (_, i) =>
             job(i, i % 2 ? { sub: "", tier: undefined, site: undefined } : { url: undefined }),
           ),
+          {
+            done: [
+              doneJob(0, {
+                sub: "",
+                site: undefined,
+                run: undefined,
+                resume: undefined,
+                answers: undefined,
+                via: "manual",
+              }),
+              doneJob(1, { url: undefined, via: "?" }),
+              { id: "bare", at: "not a date" },
+            ],
+          },
         ),
         "careers-mail": mail(2),
         "careers-reviewer": reviewer(0),
@@ -434,7 +495,10 @@ export function feeds(name = "typical", h = "running") {
     default:
       return {
         ...base,
-        careers: careers(Array.from({ length: 48 }, (_, i) => job(i))),
+        careers: careers(
+          Array.from({ length: 48 }, (_, i) => job(i)),
+          { done: Array.from({ length: 8 }, (_, i) => doneJob(i)) },
+        ),
         "careers-mail": mail(4),
         "careers-reviewer": reviewer(25),
         "careers-answers": answers(5),
