@@ -308,6 +308,19 @@ async function readOptions(fp, f) {
     await fp.wait(250);
     opts = await optionsOf(fp, f);
   }
+  // the toggle opened nothing (GM Financial Degree): the box itself, then ArrowDown
+  if (!opts.length && !(await open())) {
+    await fp.page
+      .locator(at(f.key).css)
+      .first()
+      .click({ timeout: 3_000 })
+      .catch(() => {});
+    await fp.page.keyboard.press("ArrowDown").catch(() => {});
+    for (let t = 0; t < 2_500 && !opts.length; t += 250) {
+      await fp.wait(250);
+      opts = await optionsOf(fp, f);
+    }
+  }
   if (!opts.length && process.env.ORACLE_DEBUG)
     console.error(
       `oracle: no list for "${f.label}":`,
@@ -412,14 +425,19 @@ async function choose(fp, f, option) {
 
 /** A cx-select with no list until typed: type, then take the closest option; a box that keeps free text keeps the typed text. */
 async function search(fp, f, answer) {
-  await fp.act({ kind: "fill", value: answer }, at(f.key), { goal: `type "${f.label}"` });
   let opts = [],
-    last = "";
-  for (let t = 0; t < 4_000; t += 400) {
-    await fp.wait(400);
-    opts = await optionsOf(fp, f);
-    if (opts.length && opts.join("\n") === last) break;
-    last = opts.join("\n");
+    typed = answer;
+  // the full answer can filter to nothing ("Bachelor's Degree" vs "Bachelors"): then its first word
+  for (typed of [...new Set([answer, answer.split(/[\s']/)[0]])]) {
+    await fp.act({ kind: "fill", value: typed }, at(f.key), { goal: `type "${f.label}"` });
+    let last = "";
+    for (let t = 0; t < 4_000; t += 400) {
+      await fp.wait(400);
+      opts = await optionsOf(fp, f);
+      if (opts.length && opts.join("\n") === last) break;
+      last = opts.join("\n");
+    }
+    if (opts.length) break;
   }
   const want = opts.length
     ? (fitOption(answer, opts) ??
@@ -429,6 +447,9 @@ async function search(fp, f, answer) {
     await choose(fp, f, want);
     return want;
   }
+  // a free-text box keeps the whole answer
+  if (typed !== answer)
+    await fp.act({ kind: "fill", value: answer }, at(f.key), { goal: `type "${f.label}"` });
   await fp.page.keyboard.press("Escape").catch(() => {});
   await fp.page.keyboard.press("Tab").catch(() => {});
   await fp.wait(300);
