@@ -84,13 +84,43 @@ export const openOf = (message: string): string[] => {
 };
 
 /** `accounts code --match` words: the company, its first word, the tenant host's own parts (senders vary: dellrecruiting@, exvu.fa.sender@). */
-export function mailMatch(company?: string, tenant?: string): string {
+export function mailWords(company?: string, tenant?: string): string[] {
   const words = [company, company?.split(/[\s,.']/)[0]]
     .concat((tenant ?? "").split("-").filter((w) => w.length > 2 && !/saas|prod/i.test(w)))
     .map((w) => w?.trim())
     .filter((w): w is string => !!w && !w.includes('"'));
-  return [...new Set(words)].join(",");
+  return [...new Set(words)];
 }
+export const mailMatch = (company?: string, tenant?: string): string =>
+  mailWords(company, tenant).join(",");
+
+type CodeAsk = (
+  company?: string,
+  since?: number,
+  o?: { tenant?: string },
+) => Promise<string | null>;
+
+/** The code from the address's own mail sources (`@william_jin/autobrowse/email`); none read it, or none came: the file ask. */
+export const mailFirst =
+  (address: string, fallback: CodeAsk): CodeAsk =>
+  async (company, since, o) => {
+    if (address) {
+      try {
+        const mail = await import("../mail/email.js");
+        if ((await mail.mailSources(address)).length)
+          return await mail.emailCode(address, {
+            since: new Date(since ?? Date.now() - 60_000),
+            match: mailWords(company, o?.tenant),
+            timeoutMs: 120_000,
+          });
+      } catch (e) {
+        console.error(
+          `mail: ${e instanceof Error ? e.message.split("\n")[0] : e}; asking for the code instead`,
+        );
+      }
+    }
+    return fallback(company, since, o);
+  };
 
 /** Waits for the person's agent to write what the site emailed (a code, a link) into the file; each ask starts empty. */
 type Hint = (company?: string, since?: number, o?: { tenant?: string }) => string;
@@ -147,11 +177,14 @@ export function applicantFiles(
     },
     mail: {
       link: fromFile(join(work, "mail-link.txt"), "a link (verify or reset)"),
-      // a mailbox autobrowse can read: the command that fetches the code
-      code: fromFile(codeFile, "a code", (company, since, o) => {
-        const match = mailMatch(company, o?.tenant);
-        return `autobrowse accounts code ${String(profile.email ?? "")}${since ? ` --since ${new Date(since).toISOString()}` : ""}${match ? ` --match "${match}"` : ""} --json`;
-      }),
+      // the address's own mail sources first; else the file, with the command that reads it
+      code: mailFirst(
+        String(profile.email ?? ""),
+        fromFile(codeFile, "a code", (company, since, o) => {
+          const match = mailMatch(company, o?.tenant);
+          return `autobrowse accounts code ${String(profile.email ?? "")}${since ? ` --since ${new Date(since).toISOString()}` : ""}${match ? ` --match "${match}"` : ""} --json`;
+        }),
+      ),
     },
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mailMatch } from "../src/app/cli-apply.ts";
+import { mailFirst, mailMatch } from "../src/app/cli-apply.ts";
 
 describe("mailMatch", () => {
   it("company, first word and the tenant's own host parts; no saas/prod", () => {
@@ -10,5 +10,12 @@ describe("mailMatch", () => {
   });
   it("nothing known: empty", () => {
     expect(mailMatch()).toBe("");
+  });
+});
+
+describe("mailFirst", () => {
+  it("no address: straight to the file ask", async () => {
+    const ask = mailFirst("", async (c, s, o) => `file:${c}:${s}:${o?.tenant}`);
+    expect(await ask("Dell", 5, { tenant: "eofe" })).toBe("file:Dell:5:eofe");
   });
 });
