@@ -23,6 +23,7 @@ import { filePlans, withDefaults } from "../workflows/plans.js";
 import { localBackend, proofsOf, spentKeysFor, workflowsOf } from "./backend.js";
 import { registerAccessCommands } from "./cli-access.js";
 import { registerAccountsCommands } from "./cli-accounts.js";
+import { registerApplyCommand } from "./cli-apply.js";
 import { registerAuthCommands } from "./cli-auth.js";
 import { registerAuthbridgeCommands } from "./cli-authbridge.js";
 import { registerAutotrackCommands } from "./cli-autotrack.js";
@@ -860,6 +861,7 @@ registerReachCommands(
   keysDepFor(settings),
 );
 registerShotsCommands(program, settings);
+registerApplyCommand(program, settings);
 registerShareCommands(program);
 registerWatchedCommands(program, settings);
 registerModsCommands(program, settings);

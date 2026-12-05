@@ -69,6 +69,10 @@
     "./layout": {
       "types": "./dist/browser/layout.d.ts",
       "import": "./dist/browser/layout.js"
+    },
+    "./job-apply": {
+      "types": "./dist/job-apply/index.d.ts",
+      "import": "./dist/job-apply/index.js"
     }
   },
   "bin": {

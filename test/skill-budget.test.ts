@@ -12,7 +12,8 @@ const DIR = join(import.meta.dirname, "../.claude/skills/autobrowse");
 const CEILING: Record<string, number> = { "explore.md": 18_500, "SKILL.md": 6_500 };
 const DEFAULT_CEILING = 5_500;
 const FLOOR = 800;
-const TOTAL = 47_000;
+// +1 KB 12-05: job-apply.md, a new job (WA-1587), trimmed to 1.8 KB first
+const TOTAL = 48_000;
 
 const files = readdirSync(DIR).filter((f) => f.endsWith(".md"));
 const size = (f: string) => Buffer.byteLength(readFileSync(join(DIR, f), "utf8"));

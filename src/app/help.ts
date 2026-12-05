@@ -38,6 +38,7 @@ const GROUPS: [string, [string, string][]][] = [
     "Sites and the web",
     [
       ["site", "Services in their official API's shape"],
+      ["apply", "Apply to a job posting from your profile and answers"],
       ["login", "Sign in to a site with its stored login"],
       ["signup", "Make an account (password minted and sealed)"],
       ["known", "Does this address already have an account there?"],

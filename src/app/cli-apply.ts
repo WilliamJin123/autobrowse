@@ -1,0 +1,203 @@
+/**
+ * `autobrowse apply <url>`: apply to one job posting with the job-apply pack
+ * (designs/2026-12-05-job-apply-pack.md). The person's agent writes the profile
+ * and the answer bank; `open` in the answer is what the bank could not answer.
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve as resolveFrom } from "node:path";
+import type { Command } from "commander";
+import { flowRunner } from "../browser/flow.js";
+import type { BrowserFlow } from "../browser/flow-api.js";
+import { NeedsHuman } from "../browser/session.js";
+import { expandHome } from "../google/auth.js";
+import { bankFrom, siteOf } from "../job-apply/index.js";
+import { PROFILE, STARTER } from "../job-apply/starter.js";
+import type { Settings } from "./config.js";
+import { headed } from "./display.js";
+import { browserOptions } from "./services.js";
+
+const SENT = "~/.config/autobrowse/job-apply/sent.jsonl";
+const CODE_WAIT_MS = 10 * 60_000;
+
+type Opts = {
+  init?: string;
+  profile?: string;
+  answers?: string;
+  resume?: string;
+  file?: string[];
+  region?: string;
+  dryRun?: boolean;
+  headed?: boolean;
+  again?: boolean;
+  codeFile?: string;
+  screenshot?: string;
+  log?: string;
+};
+type Out = { status?: string; note?: string; filled?: { label: string; answer: string }[] };
+
+// the checkout's launcher runs from the repo root: a typed path is the caller's (bin/autobrowse)
+const resolve = (path: string): string =>
+  resolveFrom(process.env.AUTOBROWSE_CALLER_DIR ?? process.cwd(), path);
+const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(path), "utf8"));
+// one posting = one key: no query, no fragment, no trailing slash
+export const postingKey = (url: string): string =>
+  url
+    .replace(/[?#].*$/, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+
+/** The submit ledger: a posting that reached a submit click is never sent again without --again. */
+export function sentBefore(file: string, key: string): string | null {
+  if (!existsSync(file)) return null;
+  for (const line of readFileSync(file, "utf8").split("\n").reverse()) {
+    if (!line.trim()) continue;
+    try {
+      const r = JSON.parse(line) as { key?: string; state?: string; at?: string };
+      if (r.key === key && (r.state === "submitting" || r.state === "applied"))
+        return `${r.state} ${r.at ?? ""}`.trim();
+    } catch {}
+  }
+  return null;
+}
+const mark = (file: string, key: string, state: string): void => {
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify({ key, state, at: new Date().toISOString() })}\n`);
+};
+
+// "no answer for "A", "B [x / y]"" → the open questions
+export const openOf = (message: string): string[] => {
+  const at = message.indexOf("no answer for ");
+  return at < 0
+    ? []
+    : [...message.slice(at).matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "").filter(Boolean);
+};
+
+/** Waits for the person's agent to write the emailed code into the file. */
+const codeFrom = (file: string) => async (): Promise<string | null> => {
+  console.error(`the site emailed a security code: write it to ${file}`);
+  const end = Date.now() + CODE_WAIT_MS;
+  while (Date.now() < end) {
+    const code = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+    if (code) return code;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return null;
+};
+
+export function registerApplyCommand(program: Command, settings: Settings): void {
+  program
+    .command("apply [url]")
+    .description(
+      "Apply to one job posting (Greenhouse, Ashby, Lever): fills the form from your profile and answer bank, submits once. --init writes a starter profile and bank",
+    )
+    .option("--init <dir>", "write profile.json and answers.json to fill in; never overwrites")
+    .option("--profile <file>", "your profile.json", "profile.json")
+    .option("--answers <file>", "your answers.json: [{pattern, answer, approved}]", "answers.json")
+    .option("--resume <file>", "the resume PDF to upload")
+    .option("--file <name=path...>", "another file a form may ask for (FILE:<name> in an answer)")
+    .option("--region <us|canada|remote>", "where the job is; picks region answers (us:Yes)")
+    .option("--dry-run", "fill everything, stop before submit")
+    .option("--headed", "show the browser")
+    .option("--again", "send to a posting the ledger says was already sent")
+    .option("--code-file <path>", "where to write an emailed security code when asked")
+    .option("--screenshot <path>", "a picture of the filled form or the confirmation")
+    .option("--log <path>", "Ashby submit trace (JSONL), for spam-flag checks")
+    .action(async (url: string | undefined, o: Opts) => {
+      if (o.init) {
+        const dir = resolve(o.init);
+        mkdirSync(dir, { recursive: true });
+        for (const [name, body] of [
+          ["profile.json", PROFILE],
+          ["answers.json", STARTER],
+        ] as const) {
+          const path = join(dir, name);
+          if (existsSync(path)) console.log(`kept ${path}`);
+          else {
+            writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`);
+            console.log(`wrote ${path}`);
+          }
+        }
+        return;
+      }
+      if (!url) throw new Error("give a posting url, or --init <dir>");
+      const site = siteOf(url);
+      if (!site) {
+        console.log(
+          JSON.stringify({
+            status: "no-flow",
+            note: "no apply flow for this site yet: use `autobrowse explore` to fill it by hand",
+          }),
+        );
+        process.exitCode = 2;
+        return;
+      }
+      const key = postingKey(url);
+      const sentFile = expandHome(SENT);
+      const before = sentBefore(sentFile, key);
+      if (before && !o.dryRun && !o.again) {
+        console.log(JSON.stringify({ status: "already-sent", site: site.site, note: before }));
+        process.exitCode = 1;
+        return;
+      }
+      const profile = readJson(o.profile ?? "profile.json") as Record<string, unknown>;
+      const rows = readJson(o.answers ?? "answers.json") as {
+        pattern: string;
+        answer?: string;
+        approved?: string;
+      }[];
+      const files: Record<string, string> = {};
+      if (o.resume) files.resume = resolve(o.resume);
+      for (const pair of o.file ?? []) {
+        const at = pair.indexOf("=");
+        if (at > 0) files[pair.slice(0, at)] = resolve(pair.slice(at + 1));
+      }
+      const work = join(tmpdir(), `autobrowse-apply-${Date.now()}`);
+      const screenshot = o.screenshot ? resolve(o.screenshot) : join(work, "form.png");
+      mkdirSync(dirname(screenshot), { recursive: true });
+      const input = {
+        url,
+        link: url,
+        answers: bankFrom(rows, profile),
+        region: o.region ?? String(profile.region ?? "us"),
+        files,
+        dryRun: !!o.dryRun,
+        screenshot,
+        ...(o.log ? { log: resolve(o.log) } : {}),
+        beforeSubmit: async () => {
+          if (!o.dryRun) mark(sentFile, key, "submitting");
+        },
+        fetchCode: codeFrom(resolve(o.codeFile ?? join(work, "code.txt"))),
+      };
+      const runner = flowRunner(browserOptions(settings, o.headed ? headed : undefined));
+      try {
+        const out = (await runner.run(site.apply as BrowserFlow<typeof input, Out>, input, {
+          label: `apply · ${site.site}`,
+        })) as Out;
+        if (!o.dryRun && out.status === "submitted") mark(sentFile, key, "applied");
+        const status = o.dryRun ? "dry-run" : out.status === "submitted" ? "applied" : out.status;
+        console.log(
+          JSON.stringify({
+            status,
+            site: site.site,
+            note: out.note,
+            filled: out.filled ?? [],
+            screenshot,
+          }),
+        );
+        if (status !== "applied" && status !== "dry-run") process.exitCode = 1;
+      } catch (e) {
+        if (!(e instanceof NeedsHuman)) throw e;
+        console.log(
+          JSON.stringify({
+            status: "needs-you",
+            site: site.site,
+            note: e.message,
+            open: openOf(e.message),
+            screenshot: e.artifacts?.screenshot ?? null,
+          }),
+        );
+        process.exitCode = 3;
+      }
+    });
+}

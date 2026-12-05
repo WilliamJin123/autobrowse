@@ -9,6 +9,7 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
+    "allowJs": true,
     "isolatedModules": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,

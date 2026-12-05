@@ -20,5 +20,7 @@ if [ "${1:-}" = "load" ] && [ "${2:-}" = "--json" ] && [ $# -eq 2 ]; then
   exec node --disable-warning=ExperimentalWarning --import "$ROOT/bin/ts-loader.mjs" "$ROOT/src/browser/load.ts"
 fi
 # The repo root as cwd, as `pnpm -s autobrowse` gives: compile, env file and recordings resolve there.
+# The caller's folder stays known: paths a person types (apply's --profile) resolve there.
+export AUTOBROWSE_CALLER_DIR="${AUTOBROWSE_CALLER_DIR:-$PWD}"
 cd "$ROOT"
 exec node --disable-warning=ExperimentalWarning --import "$ROOT/bin/ts-loader.mjs" "$ROOT/src/app/cli.ts" "$@"

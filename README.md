@@ -33,6 +33,25 @@ The flow is in `~/.config/autobrowse/workflows/first-flow/`: TypeScript
 you can read and change. `npx autobrowse abilities` lists every flow this
 install can run.
 
+## Apply to jobs
+
+Flows for Greenhouse, Ashby and Lever fill an application from your profile
+and an answer bank, then submit once. Your coding agent writes both from your
+resume and a doc of your facts. Install the skill and ask it to apply:
+
+```sh
+npm i @william_jin/autobrowse && npx playwright install chromium
+npx autobrowse skills install          # the agent skill, job-apply.md included
+npx autobrowse apply --init me         # me/profile.json and me/answers.json to fill in
+cd me && npx autobrowse apply <posting url> --resume cv.pdf --dry-run --screenshot form.png
+```
+
+Each run prints one JSON line. `needs-you` with `open` lists the questions
+the bank could not answer: add a rule for each and run again. A question
+about citizenship or a green card never gets a Yes that your profile does not
+state. A posting that reached submit is never sent twice. The pack is also a
+library: `@william_jin/autobrowse/job-apply`.
+
 ## Tiers
 
 | Tier | Add | You get |

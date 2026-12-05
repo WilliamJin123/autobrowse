@@ -69,6 +69,7 @@
         "src/**",
         "!src/page/**",
         "!src/browser/page-world.ts",
+        "!src/job-apply/**",
         "!src/browser/doc-scripts.ts",
         "!src/**/*.test.ts"
       ],

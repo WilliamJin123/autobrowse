@@ -21,6 +21,7 @@ const ALLOWED: Record<string, number> = {
   "src/app/cli-auth.ts": 4, // rotate-password, passkey and TOTP enroll, recovery seal
   "src/chores/unsubscribe.ts": 1,
   "src/app/cli-runs.ts": 2, // walks
+  "src/app/cli-apply.ts": 1, // one application, its own submit ledger (designs/2026-12-05-job-apply-pack.md)
 };
 const RUN = /\b\w*(?:[Rr]unner|[Bb]rowser)\s*\.run\(/g;
 
