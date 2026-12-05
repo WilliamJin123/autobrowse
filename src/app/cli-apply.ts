@@ -84,17 +84,21 @@ export const openOf = (message: string): string[] => {
 };
 
 /** Waits for the person's agent to write what the site emailed (a code, a link) into the file; each ask starts empty. */
-const fromFile = (file: string, what: string) => async (): Promise<string | null> => {
-  rmSync(file, { force: true });
-  console.error(`the site emailed ${what}: write it to ${file}`);
-  const end = Date.now() + MAIL_WAIT_MS;
-  while (Date.now() < end) {
-    const got = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
-    if (got) return got;
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  return null;
-};
+const fromFile =
+  (file: string, what: string, hint?: (company?: string, since?: number) => string) =>
+  async (company?: string, since?: number): Promise<string | null> => {
+    rmSync(file, { force: true });
+    console.error(
+      `the site emailed ${what}: write it to ${file}${hint ? ` (${hint(company, since)})` : ""}`,
+    );
+    const end = Date.now() + MAIL_WAIT_MS;
+    while (Date.now() < end) {
+      const got = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+      if (got) return got;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    return null;
+  };
 
 // one password for every ATS account this install makes: 0600, never printed; upper, lower, digit, symbol for any policy
 function atsPassword(dir: string): string {
@@ -133,7 +137,13 @@ export function applicantFiles(
     },
     mail: {
       link: fromFile(join(work, "mail-link.txt"), "a link (verify or reset)"),
-      code: fromFile(codeFile, "a code"),
+      // a mailbox autobrowse can read: the command that fetches the code
+      code: fromFile(
+        codeFile,
+        "a code",
+        (company, since) =>
+          `autobrowse accounts code ${String(profile.email ?? "")}${since ? ` --since ${new Date(since).toISOString()}` : ""}${company ? ` --match "${company}"` : ""} --json`,
+      ),
     },
   };
 }

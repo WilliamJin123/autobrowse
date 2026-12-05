@@ -949,6 +949,9 @@ async function enter(fp, input, company, tenant) {
       (await fp.has({ css: ".apply-flow-block, .input-row" }, 3_000))
     )
       return;
+    // lockout page after too many PINs: no PIN box, only Continue (Vertiv 12-05)
+    if (/maximum number of attempts|too many attempts/i.test(await fp.text()))
+      fp.human("PIN locked: too many attempts, try again in 30 min");
     // easy-apply (DTCC): "Let's make this quick" offers a résumé parse; the "manually" link opens the plain form
     const manual = await page.evaluate(() => {
       const a = [...document.querySelectorAll("main a, main button")].find(
@@ -987,8 +990,6 @@ async function enter(fp, input, company, tenant) {
         if (err.length) fp.human(`the PIN was refused: ${err[0]}`);
         continue;
       }
-      if (/maximum number of attempts/i.test(await fp.text()))
-        fp.human("PIN locked: too many attempts, try again in 30 min");
       pinTried = true;
       let code = await pinCode(company, since, { tenant });
       if (!code) {

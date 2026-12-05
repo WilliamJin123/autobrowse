@@ -21,4 +21,4 @@
    - `already-sent`: sent before. `--again` only on the person's word.
 2. Send: the same command without `--dry-run`.
 
-Rules: a "why this company" rule per company, with the company name in its pattern. Never state authorization, citizenship or sponsorship beyond the facts. Workday, iCIMS and Oracle make an account with the profile email and the password in `~/.config/autobrowse/job-apply/ats-password`. An emailed code or link: the run prints `write it to <file>` and waits 10 minutes; run it in the background and write it there.
+Rules: a "why this company" rule per company, with the company name in its pattern. Never state authorization, citizenship or sponsorship beyond the facts. Workday, iCIMS and Oracle make an account with the profile email and the password in `~/.config/autobrowse/job-apply/ats-password`. An emailed code or link: the run prints `write it to <file>` and waits 10 minutes; run it in the background and write it there. For a code it also prints the `autobrowse accounts code` command that reads it from a mailbox autobrowse knows.
