@@ -506,9 +506,28 @@ fn read_feed(path: &Path, len: u64) -> Value {
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
     {
-        Some(v @ Value::Object(_)) => v,
+        Some(v @ Value::Object(_)) => match feed_problem(&v) {
+            Some(why) => json!({"error": why, "v": v.get("v"), "source": v.get("source"), "label": v.get("label")}),
+            None => v,
+        },
         _ => json!({"error": "not JSON"}),
     }
+}
+
+/// The contract (feed/queue-feed.mjs → queue-feed.schema.json), checked on v1 feeds only: another `v` says "update autobrowse".
+fn feed_problem(v: &Value) -> Option<String> {
+    static CHECK: std::sync::OnceLock<Option<jsonschema::Validator>> = std::sync::OnceLock::new();
+    if v.get("v").and_then(Value::as_u64) != Some(FEED_V) {
+        return None;
+    }
+    let check = CHECK.get_or_init(|| {
+        let s = serde_json::from_str(include_str!("../../../feed/queue-feed.schema.json")).ok()?;
+        jsonschema::validator_for(&s).ok()
+    });
+    let e = check.as_ref()?.iter_errors(v).next()?;
+    let at = e.instance_path().to_string();
+    let at = at.trim_start_matches('/').replace('/', ".");
+    Some(format!("{}: {e}", if at.is_empty() { "feed" } else { &at }).chars().take(200).collect())
 }
 
 /// Fresh (now − updatedAt ≤ 3 × everySec) and paused, in a version we know. William's own pause
@@ -1907,6 +1926,22 @@ mod tests {
         assert_eq!(f.poll(&p).unwrap()["host"], Value::Null);
         assert!(f.all().is_empty());
         assert!(f.poll(&p).is_none());
+    }
+
+    #[test]
+    fn a_feed_that_breaks_the_contract_reads_as_an_error() {
+        let d = Tmp::new("contract");
+        let ok = r#"{"v":1,"source":"careers","label":"Careers","updatedAt":"2026-12-06T10:00:00Z","everySec":60,"items":[{"id":"a","title":"Stripe","extra":1}],"newField":true}"#;
+        d.put("careers.json", ok);
+        d.put("mail.json", r#"{"v":1,"source":"mail","label":"Mail","updatedAt":"2026-12-06T10:00:00Z","everySec":60,"items":[{"title":"no id"}]}"#);
+        d.put("next.json", r#"{"v":2,"source":"next","anything":[1]}"#);
+        let mut f = Feeds::default();
+        let all = f.poll(&d.0).unwrap();
+        assert_eq!(all["careers"]["items"][0]["extra"], 1); // added fields pass
+        assert!(all["mail"]["error"].as_str().unwrap().starts_with("items.0:"), "{}", all["mail"]);
+        assert_eq!(all["mail"]["label"], "Mail");
+        assert_eq!(all["next"]["v"], 2); // another version: the page says "update autobrowse"
+        assert!(all["next"].get("error").is_none());
     }
 
     #[test]

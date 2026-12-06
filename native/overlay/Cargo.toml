@@ -8,6 +8,8 @@ description = "autobrowse's headed overlay window (designs/2026-11-04-overlay-ou
 [dependencies]
 wry = { version = "0.57.1", default-features = false, features = ["os-webview"] }
 serde_json = "1"
+# the queue feed read check (feed/queue-feed.schema.json); no http or file refs
+jsonschema = { version = "0.64", default-features = false }
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
