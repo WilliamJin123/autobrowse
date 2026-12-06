@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { handleOf, instagramCreatePost } from "../src/browser/flows/instagram-create-post.js";
-import type { Hints } from "../src/browser/locate.js";
+import { type Hints, namePattern } from "../src/browser/locate.js";
 import { BROWSER_FLOWS } from "../src/engine/browser-service.js";
 import { instagram } from "../src/sites/instagram.js";
 import { fakePage } from "./auth-fakes.js";
@@ -29,6 +29,17 @@ describe("instagram/create-post", () => {
       expect(route?.request.safeParse({ file }).success).toBe(false);
   });
 
+  it("the rail link's pattern matches its narrow, wide (label glued on) and spaced names", async () => {
+    const { fp, acts } = fakePage({ present: () => false, url: "https://www.instagram.com/" });
+    fp.html = async () => RAIL;
+    await instagramCreatePost
+      .run(fp, { file: "/tmp/a.png", account: "wrenautomation" })
+      .catch(() => null);
+    const rail = namePattern(String(acts[0]?.hints.name)) as RegExp;
+    for (const name of ["New post", "New postCreate", "New post Create"])
+      expect(rail.test(name)).toBe(true);
+  });
+
   it("the rail opens the composer: walks its dialogs and answers with the new post's link", async () => {
     let shared = false;
     const { fp, acts } = fakePage({
@@ -49,7 +60,7 @@ describe("instagram/create-post", () => {
       account: "wrenautomation",
     });
     expect(acts.map(line)).toEqual([
-      "click /^new post\\b/i",
+      "click /^new post/i",
       "upload div[role=dialog] input[type=file]",
       "click /^next$/i",
       "click /^next$/i",
@@ -81,7 +92,7 @@ describe("instagram/create-post", () => {
       account: "wrenautomation",
     });
     expect(acts.map(line)).toEqual([
-      "click /^new post\\b/i",
+      "click /^new post/i",
       'click a:has(svg[aria-label="Post"])',
       "upload div[role=dialog] input[type=file]",
       "click /^next$/i",
@@ -130,9 +141,6 @@ describe("instagram/create-post", () => {
     await expect(instagramCreatePost.run(fp, { file: "/tmp/a.png" })).rejects.toThrow(
       /composer did not open/,
     );
-    expect(acts.map(line)).toEqual([
-      "click /^new post\\b/i",
-      'click a:has(svg[aria-label="Post"])',
-    ]);
+    expect(acts.map(line)).toEqual(["click /^new post/i", 'click a:has(svg[aria-label="Post"])']);
   });
 });

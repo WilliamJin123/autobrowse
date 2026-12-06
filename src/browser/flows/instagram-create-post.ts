@@ -51,7 +51,7 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
     // (Post / Live video / Ad) whose Post entry carries the icon.
     await fp.act(
       { kind: "click" },
-      { role: "link", name: "/^new post\\b/i" },
+      { role: "link", name: "/^new post/i" },
       { goal: "open the create menu" },
     );
     if (!(await fp.has(dialog("Create new post"), MENU_MS)))
