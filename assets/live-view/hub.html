@@ -658,7 +658,7 @@ html.resizing{user-select:none}
 #xp .b{flex:1;min-height:0;box-shadow:inset 0 1px var(--line);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 /* This Mac full view (v3 mockup "This Mac"): the head stays as the drag strip */
 #xp .mx{display:none}
-#xp.mac :is(.path,.views,.rt,.fbar,.b,.xf){display:none}
+#xp.mac :is(.path,.views,.rt,.fbar,.b){display:none}
 #xp.mac .mx{flex:1;min-height:0;display:flex;flex-direction:column;gap:22px;width:100%;max-width:560px;padding:12px 40px 40px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #xp .mx h2{margin:0;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
 #xp .mx h2 .st{font-size:13px;font-weight:500;color:var(--mut);transition:color .2s}
@@ -749,15 +749,18 @@ html.resizing{user-select:none}
 .qr .ql .qh+.qd::before{content:" · ";color:var(--mut)}
 .qr .qh{color:var(--mute)}
 /* a hold that waits on you (hold.you): accent and the warn mark, same as its open detail; any other hold stays grey */
-.qr .qh.you{color:var(--accent)}
+.qr .qh.you{color:var(--fg2)}
+/* mono palette: the warn mark alone carries the accent */
+.qr .qh.you .ic{color:var(--accent)}
 /* open row: the detail holds the reason in full, the head drops it */
 #xp:not(.board) .qr[aria-expanded=true] .ql:has(.qh){opacity:0}
 .qr .qh .ic{width:12px;height:12px;margin-right:4px;vertical-align:-2px}
-.qr .ql .qd{color:var(--fg2)}
+.qr .ql .qd{color:var(--mute)}
+.qr .ql .qd.st{color:var(--fg2)}
 .qr .qh .cap{color:var(--fg2)}
 .qr .qh .cap.run{color:var(--fg)}
-/* status words read as status: italic (step, hold, warning) */
-.qr .ql :is(.qh,.qd.st){font-style:italic}
+/* line 2 of every row is the status: italic, muted (one look for every feed) */
+.qr .ql{font-style:italic}
 .qr .ql .spin{width:11px;height:11px;margin-right:5px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2}
 .qr:not(:has(>.qlg)) .ql .spin{display:none}
 .qr .cd{font-variant-numeric:tabular-nums}
@@ -835,52 +838,6 @@ html.resizing{user-select:none}
 #xp .seg3 .ic{flex:none;width:14px;height:14px}
 @container xp (max-width:759px){#xp .xpv{width:72px}#xp .xpv .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 :root.vt-xpv::view-transition-old(root),:root.vt-xpv::view-transition-new(root){animation-duration:.15s}
-#xp .xpv:not(.n2){width:240px}
-@container xp (max-width:759px){#xp .xpv:not(.n2){width:104px}}
-/* Focus (mockup Focus): one question at a time, the answer form as numbered rows; Up next on the right when wide */
-#xp .xf{display:none}
-#xp.focus .xb{grid-template-columns:minmax(0,1fr)}
-#xp.focus .xb>.b{display:none}
-#xp.focus .xf:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}
-#xp .fm{display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px 40px 24px}
-#xp .fh{display:flex;align-items:baseline;gap:12px;color:var(--mut);font-size:12px}
-#xp .fn{flex:none;color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
-#xp .ft{display:block;height:2px;margin-top:12px;border-radius:1px;background:var(--line);overflow:hidden}
-#xp .ft i{display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s cubic-bezier(.23,1,.32,1)}
-/* the question and filter stay, the options scroll, the action row pins to the foot */
-#xp .fs{flex:1;display:flex;flex-direction:column;min-height:0;max-width:600px}
-#xp .fq{margin:40px 0 0;font-size:26px;line-height:34px;font-weight:500;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}
-#xp .fsb{margin:8px 0 0;color:var(--mut);overflow-wrap:anywhere}
-#xp .fdone{margin:40px 0 0;font-size:17px;font-weight:500}
-#xp .fdb{display:flex;margin:auto 0 0 -10px;padding-top:8px}
-#xp .xf .qa{flex:1;display:flex;flex-direction:column;gap:16px;min-height:0;margin:24px 0 0}
-#xp .xf .qaf{width:100%}
-#xp .xf .qac{flex:0 1 auto;flex-direction:column;flex-wrap:nowrap;gap:2px;max-width:none;min-height:0;margin:0 -4px;padding:0 4px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;counter-reset:o}
-#xp .xf .qao{flex:none;display:flex;align-items:flex-start;gap:12px;min-height:40px;padding:9px 10px;line-height:22px;border-radius:8px;background:none;box-shadow:none;font-size:13px;font-weight:400;counter-increment:o}
-#xp .xf .qao[hidden]{display:none}
-#xp .xf .qao::before{content:counter(o);flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut);font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;transition:background-color .15s,color .15s,box-shadow .15s}
-#xp .xf .qao:nth-child(n+10)::before{content:"";box-shadow:none}
-#xp .xf .qao:hover:not(:disabled){background:var(--qhov)}
-#xp .xf .qao[aria-checked=true]{background:var(--qsel);color:var(--fg)}
-#xp .xf .qao[aria-checked=true]::before{background:var(--accent);box-shadow:none;color:var(--onacc)}
-#xp .xf .qao:disabled:not([aria-checked=true]){color:var(--mut)}
-#xp .xf .qat{width:100%;min-height:96px;background:none;resize:none}
-#xp .xf .qat::placeholder{color:var(--mut);opacity:1}
-#xp .xf .qab{flex:none;gap:8px;margin-top:auto;padding-top:8px}
-#xp .xf .qaw{order:9;margin-left:auto}
-#xp .xf .qab :is(.qan,.qob){height:32px}
-#xp .xf .qan{display:inline-flex;align-items:center;gap:8px;padding:0 14px}
-#xp .xf .qan kbd{background:none;box-shadow:none;color:inherit;opacity:.7}
-#xp .fk{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:7px;color:var(--mut);font-size:12.5px;transition:background-color .15s,color .15s}
-#xp .fk:hover:not(:disabled){background:var(--btnh);color:var(--fg)}
-#xp .fk kbd{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut)}
-#xp .fk:focus-visible,#xp .fu button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
-#xp .fu{display:none}
-@container xp (min-width:900px){#xp.focus .xf:not([hidden]){grid-template-columns:minmax(0,1fr) 320px}#xp .fu:not([hidden]){display:flex;flex-direction:column;gap:2px;padding:20px 16px 24px;box-shadow:inset 1px 0 var(--line)}}
-#xp .fu h3{margin:0 0 6px;padding:0 8px;color:var(--mut);font-size:12px;font-weight:500}
-#xp .fu button{width:100%;min-height:30px;padding:6px 8px;border-radius:6px;color:var(--fg2);font-size:12.5px;line-height:18px;text-align:start;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;transition:background-color .15s,color .15s}
-#xp .fu button:hover{background:var(--qhov);color:var(--fg)}
-@container xp (max-width:759px){#xp .fm{padding:16px 18px 20px}#xp .fq{margin-top:24px;font-size:20px;line-height:28px}#xp .xf :is(.fk,.qan) kbd{display:none}}
 /* Board (mockup Board): a column per section, each scrolls; no chips, no detail */
 #xp .qag{display:none}
 #xp.board .xb{grid-template-columns:minmax(0,1fr)}
@@ -899,14 +856,15 @@ html.resizing{user-select:none}
 #xp.board .qr :is(.qtt,.ql){white-space:normal;overflow-wrap:anywhere;text-wrap:pretty}
 /* Held: one block per reason (count, reason, companies); a click opens List filtered to it */
 #xp.board .qag{display:flex;flex-direction:column;gap:2px}
-#xp .qag button{display:grid;justify-items:start;gap:2px;margin:0 -4px;padding:10px 14px;border-radius:6px;text-align:left;transition:background-color .12s}
+#xp .qag button{max-width:640px;display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;column-gap:12px;row-gap:2px;margin:0 -4px;padding:10px 14px;border-radius:6px;text-align:left;transition:background-color .12s}
 #xp .qag button:hover{background:var(--qhov)}
 #xp .qag button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
-#xp .qag b{font-size:20px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
-#xp .qag .w{color:var(--fg2);overflow-wrap:anywhere}
-#xp .qag .w.you{color:var(--accent)}
+/* the cause first (ST-37); the count muted at the right */
+#xp .qag b{grid-column:2;grid-row:1;justify-self:end;font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums}
+#xp .qag .w{grid-column:1;grid-row:1;font-weight:500;color:var(--fg);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#xp .qag .w.you .ic{color:var(--accent)}
 #xp .qag .w .ic{width:12px;height:12px;margin-right:4px;vertical-align:-2px}
-#xp .qag .co{overflow-wrap:anywhere;color:var(--mut);font-size:12px}
+#xp .qag .co{grid-column:1/-1;overflow-wrap:anywhere;color:var(--mut);font-size:12px}
 /* the open row's detail, in place under it (mockup .exp): the live frame, then the body; the row's hover tint joins them */
 #xp .xd{margin-inline:-10px;list-style:none}
 .xd:not([hidden]){display:block}
@@ -1000,8 +958,8 @@ html.resizing{user-select:none}
 .xd .qa .qan kbd{background:none;box-shadow:none;color:inherit;font-size:10.5px;opacity:.6}
 .xd .qa .qan:disabled kbd{display:none}
 @container xp (max-width:759px){.xdi{grid-template-columns:minmax(0,1fr);padding:6px 12px 14px 46px}.xd .frame{width:100%;height:150px}.xd dl{grid-template-columns:72px minmax(0,1fr)}.xd dl>div:nth-child(even)>dt{padding-left:0}.xd .prog{flex-wrap:wrap;row-gap:6px}.xd .prog:has(.pb) b{flex:1 0 100%}.xd dd{white-space:normal;overflow-wrap:anywhere}}
-.xd .qob,#xp .xf .qob{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg2);font-size:12.5px;white-space:nowrap}
-.xd .qob:hover,#xp .xf .qob:hover{background:var(--qhov);color:var(--fg)}
+.xd .qob{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg2);font-size:12.5px;white-space:nowrap}
+.xd .qob:hover{background:var(--qhov);color:var(--fg)}
 #xp .none{padding:42vh 8px 32px;color:var(--fg);font-weight:500;font-size:13.5px;text-align:center}
 #xp .none b{display:block}
 #xp .none svg{display:block;width:22px;height:22px;margin:0 auto 10px;fill:none;stroke:var(--mut);stroke-width:1.5;stroke-linecap:round}
@@ -1010,7 +968,7 @@ html.resizing{user-select:none}
 @media (max-width:759px){#xp .in{padding:4px 10px 20px}}
 /* narrow head (mockup Q-narrow): the feed name, then icon buttons; saved views wait for a wider sheet */
 /* narrow: the layout switch is one button to the other view; the crumb keeps its name */
-@container xp (max-width:759px){#xp .xpv.xpv{display:flex;width:auto;padding:0;background:none;box-shadow:none}#xp .xpv :is(.th,button[aria-checked=true],button[data-v=board]){display:none}#xp .xpv:has([data-v=board][aria-checked=true]) [data-v=focus]{display:none}#xp .xpv button{width:28px;height:28px}#xp .path{min-width:64px}#xp .rt:has(.xps:focus-within,.xps input:not(:placeholder-shown)){margin-left:auto}#xp .hd:has(.xps:focus-within,.xps input:not(:placeholder-shown)) .path{display:none}#xp:not(.board) .qr:not([aria-expanded=true]) .ql.ql:not(:empty){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:normal}}
+@container xp (max-width:759px){#xp .xpv.xpv{display:flex;width:auto;padding:0;background:none;box-shadow:none}#xp .xpv :is(.th,button[aria-checked=true],button[data-v=board]){display:none}#xp .xpv button{width:28px;height:28px}#xp .path{min-width:64px}#xp .rt:has(.xps:focus-within,.xps input:not(:placeholder-shown)){margin-left:auto}#xp .hd:has(.xps:focus-within,.xps input:not(:placeholder-shown)) .path{display:none}#xp:not(.board) .qr:not([aria-expanded=true]) .ql.ql:not(:empty){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:normal}}
 @container xp (max-width:759px){#xp .path :is(.pf,.sep),#xp .views,#xp .rt #xpsave{display:none}#xp .path{flex:1 1 0;max-width:none}#xp .hd{gap:4px;padding-right:8px}#xp .rt{gap:4px}#xp .xps{width:28px;padding:0 7px;transition:width .2s cubic-bezier(.16,1,.3,1),box-shadow .15s}#xp .xps:focus-within,#xp .xps:has(input:not(:placeholder-shown)){width:132px}#xp .rt:has(.xps:focus-within,.xps input:not(:placeholder-shown)) .xpv{display:none}#xp .rt .btn{justify-content:center;width:28px;padding:0}#xp .rt .btn .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
 /* answer kinds (careers askKind): a note under the question; multi ticks a box per option, not a number */
@@ -1045,7 +1003,7 @@ html.resizing{user-select:none}
   </nav>
   <div id="stage" class="single">
     <div id="sizers" aria-hidden="true"></div>
-    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><span class="sep" aria-hidden="true">/</span><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><div class="views" role="radiogroup" aria-label="Views"></div><span class="rt"><div class="seg3 n2 xpv" hidden></div><button type="button" class="btn" id="xpsave" hidden>Save view</button><label class="xps"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg><input id="xpq" type="search" placeholder="Search" aria-label="Search this queue (/)" title="Search this queue (/)" spellcheck="false" autocomplete="off"></label><button type="button" class="btn" id="xpfb" aria-haspopup="menu" aria-expanded="false" aria-controls="xpfm"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filter</span></button><button type="button" class="btn" id="xpdb" aria-haspopup="dialog" aria-expanded="false" aria-controls="xpdm"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h3M9 4.5h4.5M2.5 11.5h6.5M12.5 11.5h1"/><circle cx="7.25" cy="4.5" r="1.5"/><circle cx="10.75" cy="11.5" r="1.5"/></svg><span class="w">Display</span></button></span></div><div class="fbar" hidden></div><div class="xb"><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><div class="qsecs"></div><div class="none" hidden></div></div></div><li class="xd" hidden><div class="xdi"><div class="frame" hidden><iframe title="Live run"></iframe><span class="lv"><i></i>Live</span></div><div class="xdb"></div></div></li><section class="xf" aria-label="One question" hidden><div class="fm"><div class="fh"><span class="fn"></span><span class="fw" dir="auto"></span></div><span class="ft"><i></i></span><div class="fs"></div></div><aside class="fu" aria-label="Up next" hidden></aside></section></div></section>
+    <section id="xp" aria-labelledby="xpn" tabindex="-1" inert><div class="hd"><div class="path"><span class="pf" dir="auto"></span><span class="sep" aria-hidden="true">/</span><button type="button" class="crumb" id="xpc" aria-haspopup="menu" aria-expanded="false" aria-controls="xpmenu"><span id="xpn" dir="auto"></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></svg></button></div><div class="views" role="radiogroup" aria-label="Views"></div><span class="rt"><div class="seg3 n2 xpv" hidden></div><button type="button" class="btn" id="xpsave" hidden>Save view</button><label class="xps"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg><input id="xpq" type="search" placeholder="Search" aria-label="Search this queue (/)" title="Search this queue (/)" spellcheck="false" autocomplete="off"></label><button type="button" class="btn" id="xpfb" aria-haspopup="menu" aria-expanded="false" aria-controls="xpfm"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg><span class="w">Filter</span></button><button type="button" class="btn" id="xpdb" aria-haspopup="dialog" aria-expanded="false" aria-controls="xpdm"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h3M9 4.5h4.5M2.5 11.5h6.5M12.5 11.5h1"/><circle cx="7.25" cy="4.5" r="1.5"/><circle cx="10.75" cy="11.5" r="1.5"/></svg><span class="w">Display</span></button></span></div><div class="fbar" hidden></div><div class="xb"><div class="b"><div class="in"><div class="qy" hidden><span class="qyw" dir="auto"></span></div><div class="qsecs"></div><div class="none" hidden></div></div></div><li class="xd" hidden><div class="xdi"><div class="frame" hidden><iframe title="Live run"></iframe><span class="lv"><i></i>Live</span></div><div class="xdb"></div></div></li></div></section>
     <div id="empty"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><div class="h">No sessions</div><div class="s"></div></div>
   </div>
 </div>
@@ -1251,7 +1209,7 @@ window.hub = {
       case 'feed-act': if (m.ok === false) { dropped.delete(`${m.source}\n${m.id}`); app({ t: 'ready' }); } break;
       case 'feed-reply': {
         const p = picks.get(`${m.source}\n${m.id}`);
-        if (p && m.ok === false) { p.sent = null; p.bad = true; askSync(xpEl.querySelector('.xd')); askSync(xpEl.querySelector('.xf')); }
+        if (p && m.ok === false) { p.sent = null; p.bad = true; askSync(xpEl.querySelector('.xd')); }
         break;
       }
       case 'pace': {
@@ -2466,9 +2424,9 @@ const STATUS_IC = {
   done: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="m5.6 8.15 1.65 1.65 3.2-3.4"/></svg>',
 };
 /** a done job (feed `done`, §8): how it went out */
-const VIA_W = { flow: 'Sent', headed: 'Sent by hand', agent: 'Sent by an agent', mail: 'Sent, seen in mail', manual: 'Sent by you' };
+const VIA_W = { dropped: 'Dropped', retried: 'Sent back to the queue', flow: 'Sent', headed: 'Sent by hand', agent: 'Sent by an agent', mail: 'Sent, seen in mail', manual: 'Sent by you' };
 const viaWord = (it) => VIA_W[it.via] ?? 'Sent';
-/** the built-in Done view: done rows show only under a State filter that names Done (All stays the live queue) */
+/** the built-in Finished view (William 12-06, was Done): finished rows show only under a State filter that names them (All stays the live queue) */
 const DONE_CONDS = [{ k: 'state', op: 'any', vs: ['done'] }];
 const doneOn = (conds) => conds.some((c) => c.k === 'state' && c.op !== 'not' && c.vs.includes('done'));
 const seenIn = (conds, r) => r.g !== 'done' || doneOn(conds);
@@ -2501,7 +2459,7 @@ function itemHtml(it, run, step = false, logo = null, pills = '') {
   const t = it.title || it.id || (ask ? 'Question' : 'Job'), sub = typeof it.sub === 'string' ? it.sub : '';
   // a question: the question, then its postings under it
   const line = qitem ? esc(sub) : `${cap}${at || (step || !cap) && d ? `<span class="qd${at ? ' st' : ''}"${at ? '' : ` title="${esc(dw)}"`}>${at ? SPIN_IC : ''}${esc(at || d)}</span>` : ''}`;
-  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : sk === 'done' ? 'Done' : h ? 'Held' : word(st || 'queued'))}">${sk === 'run' && run ? SPIN_IC : STATUS_IC[sk]}</span><span class="qn"></span>`
+  return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : sk === 'done' ? 'Finished' : h ? 'Held' : word(st || 'queued'))}">${sk === 'run' && run ? SPIN_IC : STATUS_IC[sk]}</span><span class="qn"></span>`
     + (logo == null ? '' : `<span class="qlg">${logo ? `<img src="${esc(logo)}" alt="">` : `<b aria-hidden="true">${esc([...String(t).trim()][0] || '').toLocaleUpperCase()}</b>`}</span>`)
     + `<span class="qtt" dir="auto" title="${esc(sub && !qitem ? `${t} · ${sub}` : t)}"><span class="qt">${esc(t)}</span>${sub && !qitem ? `<span class="qs">${esc(sub)}</span>` : ''}</span>`
     + `<span class="ql" dir="auto">${line}</span>`
@@ -2582,7 +2540,7 @@ function askHtml(it, a, src, link = '', key = '', label = true) {
     ? (n > 12 ? `<input class="qaf" type="search" placeholder="Filter ${nf.format(n)} options" aria-label="Filter options" autocomplete="off" spellcheck="false">` : '')
       + `<div class="qac" role="${multi ? 'group' : 'radiogroup'}" aria-label="${esc(t)}">${a.options.map((o) => `<button type="button" class="qao" role="${multi ? 'checkbox' : 'radio'}" aria-checked="false" data-v="${esc(o)}" dir="auto">${esc(o)}</button>`).join('')}</div>`
     : `<textarea class="qat" rows="2" placeholder="${esc(a.hint || 'Your answer')}" aria-label="${esc(t)}" dir="auto"></textarea>`;
-  // a queue row's question in full above its form (the row's purple reason truncates); Focus heads with it instead
+  // a queue row's question in full above its form (the row's purple reason truncates)
   return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}"${multi ? ` data-multi="${a.max ?? 0}"` : ''}>${a.q && label ? `<p class="qq" dir="auto">${esc(a.q)}</p>` : ''}${note}${pick}<div class="qab"><button type="button" class="qan" disabled>${a.n ? `Answer for ${nf.format(a.n)} postings` : 'Answer'}${key}</button><span class="qaw" role="status"></span>${link}${a.follow ? go : ''}</div></div>`;
 }
 const untilWord = (ms) => until(ms);
@@ -2619,9 +2577,8 @@ function keyed(ol, list) {
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
 function itemRows(items, refs, from = 1, cols = [], step = false, f = {}, props = null) {
   const seen = new Map();
-  // a marker column for logos when some item of the feed has one: Done rows keep the List's shape
-  const hasIc = (x) => iconOf(f.icons, itemOf(x).icon);
-  const logos = items.some(hasIc) || (Array.isArray(f.items) && f.items.some(hasIc));
+  // one row shape for every feed (William 12-06): a logo, else the title's initial
+  const logos = true;
   // row pills (v3 mockup, Linear's labels), all gray: the Display's row properties, the site first with its mark
   const on = props ?? new Set(defaultProps(cols));
   const rank = (c) => c.tones ? 0 : c.kind === 'place' ? 1 : c.kind === 'pay' ? 2 : c.kind === 'site' ? 3 : 4;
@@ -2683,6 +2640,7 @@ const FEED_ICON = {
   list: '<path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.01M2.5 8h.01M2.5 11.5h.01"/>',
   tray: '<path d="M2 9.5 3.6 3.9a1.2 1.2 0 0 1 1.15-.9h6.5a1.2 1.2 0 0 1 1.15.9L14 9.5V12a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>',
   pulse: '<path d="M1.5 8.5h3l1.75-4.5 3 8.5 1.75-4h3.5"/>',
+  warn: '<path d="M7.13 2.6a1 1 0 0 1 1.74 0l5.2 9.4a1 1 0 0 1-.87 1.5H2.8a1 1 0 0 1-.87-1.5z"/><path d="M8 6.5v2.75M8 11.1h.01"/>',
   person: '<circle cx="8" cy="5.25" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
   ask: '<circle cx="8" cy="8" r="5.75"/><path d="M6.4 6.6a1.65 1.65 0 1 1 2.35 1.5c-.5.25-.75.6-.75 1.1v.2"/><circle class="f" cx="8" cy="11.1" r=".75"/>',
 };
@@ -2810,8 +2768,6 @@ function renderLines(now = Date.now()) {
 }
 /** List: the open row per feed (key); a feed rewrite keeps it while it shows */
 const xpSel = new Map();
-/** Focus: its own question per feed (List opens a row only on a click) */
-const fSel = new Map();
 /** answers, `source\nid` → {v, q: filter, sent: feed writes since the send (null: not sent), bad: the send failed} */
 const picks = new Map();
 /** a multi answer: "a; b" in option order (careers splits on ;) */
@@ -2955,7 +2911,7 @@ xdEl.addEventListener('keydown', (e) => {
   const b = xdEl.querySelector('.qan');
   if (b && !b.disabled) { e.preventDefault(); b.click(); }
 });
-const askLi = (e) => e.target.closest('.xd,.xf');
+const askLi = (e) => e.target.closest('.xd');
 xpEl.addEventListener('click', (e) => {
   const o = e.target.closest('.qao'), go = e.target.closest('.qan');
   if (!o && !go) return;
@@ -2967,23 +2923,6 @@ xpEl.addEventListener('click', (e) => {
   } else if (o) p.v = p.v === o.dataset.v ? '' : o.dataset.v;
   else { p.sent = 0; p.bad = false; app({ t: 'feed-reply', source: qa.dataset.src, id: qa.dataset.id, value: p.v.trim() }); }
   askSync(askLi(e));
-  if (go && e.target.closest('.xf')) focusStep(1);
-});
-// Focus: Skip, Back, an Up next pick
-xpEl.querySelector('.xf').addEventListener('click', (e) => {
-  const s = e.target.closest('.fk'), u = e.target.closest('.fu button');
-  if (s) focusStep(s.dataset.a === 'back' ? -1 : 1);
-  else if (u) { fDir = 1; fSel.set(xpOf, u.dataset.k); fillXp(); }
-});
-// Focus keys: 1-9 pick, ↩ answers, J skips, K goes back; ⌘↩ answers from the text box
-xpEl.addEventListener('keydown', (e) => {
-  if (!xpEl.classList.contains('focus')) return;
-  const xf = xpEl.querySelector('.xf'), hit = (sel) => { const b = xf.querySelector(sel); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
-  if (e.key === 'Enter' && e.metaKey && e.target.closest('.xf .qat')) return hit('.qan');
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input,textarea,.seg3')) return;
-  if (/^[1-9]$/.test(e.key)) { const o = [...xf.querySelectorAll('.qao:not([hidden])')][+e.key - 1]; if (o && !o.disabled) { e.preventDefault(); o.click(); } }
-  else if (e.key === 'j' || e.key === 'k') hit(`.fk[data-a=${e.key === 'j' ? 'skip' : 'back'}]`);
-  else if (e.key === 'Enter' && !e.target.closest('button:not(.qao)')) hit('.qan');
 });
 xpEl.addEventListener('input', (e) => {
   const ta = e.target.closest('.qat'), qf = e.target.closest('.qaf');
@@ -2993,7 +2932,7 @@ xpEl.addEventListener('input', (e) => {
   askSync(askLi(e));
 });
 /** the chip picked: a count's key; '' = every kind */
-/** the layout (PT-8): 'list', 'board' or 'focus', kept per feed; a feed of questions opens in Focus */
+/** the layout (PT-8): 'list' or 'board', kept per feed */
 let xpv = 'list';
 const xpvKey = (k) => `hub.xpv.${k}`;
 function setXpv(v) {
@@ -3023,7 +2962,7 @@ function heldAgg(rows) {
     const c = new Map();
     for (const t of ts) if (t) c.set(t, (c.get(t) ?? 0) + 1);
     const co = [...c].slice(0, 3).map(([t, n]) => (n > 1 ? `${t} ×${n}` : t)).join(', ');
-    return `<button type="button" data-why="${esc(w)}"><b>${nf.format(ts.length)}</b><span class="w${you.has(w) ? ' you' : ''}" dir="auto">${you.has(w) ? WARN_IC : ''}${esc(w)}</span>${co ? `<span class="co" dir="auto">${esc(co)}</span>` : ''}</button>`;
+    return `<button type="button" data-why="${esc(w)}" title="${esc(w)}"><b>${nf.format(ts.length)}</b><span class="w${you.has(w) ? ' you' : ''}" dir="auto">${you.has(w) ? WARN_IC : ''}${esc(w)}</span>${co ? `<span class="co" dir="auto">${esc(co)}</span>` : ''}</button>`;
   }).join('');
 }
 // --- v3 filters (WA-1578; Linear's views, filter bar, facet menu and Display, PT-17): one model per feed ---
@@ -3046,7 +2985,7 @@ function facetsOf(f, cols, secs, conds = []) {
   const rows = secs.flatMap(([, , rs]) => rs).filter((r) => seenIn(conds, r)), out = [];
   const tally = (get) => { const m = new Map(); for (const r of rows) for (const v of new Set(get(r))) m.set(v, (m.get(v) ?? 0) + 1); return m; };
   const named = secs.filter(([, l, rs]) => l && rs.length);
-  // Done alone keeps the facet: its chip reads "Done", not the key
+  // Finished alone keeps the facet: its chip reads "Finished", not the key
   if (named.length > 1 || named.some(([g]) => g === 'done')) out.push({ k: 'state', l: 'State', vals: named.map(([g, l, rs]) => [g, l, rs.length]), get: (r) => [r.g] });
   for (const c of siteFirst(cols)) {
     const get = (r) => cellList(itemOf(r.raw)[c.k]), m = tally(get);
@@ -3062,13 +3001,14 @@ function textHit(r, q) {
 }
 function condHit(c, r, facets) {
   if (c.k === 'text') return textHit(r, c.vs[0] ?? '');
+  if (c.k === 'state') return c.vs.includes(r.g) !== (c.op === 'not');
   const fc = facets.find((x) => x.k === c.k);
   // a facet the feed no longer has filters nothing
   if (!fc) return true;
   const has = fc.get(r).some((v) => c.vs.includes(v));
   return c.op === 'not' ? !has : has;
 }
-const condWord = (c, fc) => c.k === 'text' ? `“${c.vs[0]}”` : c.vs.map((v) => fc?.vals.find((x) => x[0] === v)?.[1] ?? v).join(', ');
+const condWord = (c, fc) => c.k === 'text' ? `“${c.vs[0]}”` : c.vs.map((v) => fc?.vals.find((x) => x[0] === v)?.[1] ?? (c.k === 'state' && v === 'done' ? 'Finished' : v)).join(', ');
 const opWord = (c) => c.k === 'text' ? 'contains' : c.op === 'not' ? (c.vs.length > 1 ? 'is none of' : 'is not') : c.vs.length > 1 ? 'is any of' : 'is';
 // views: saved per feed; seeded with each column's gold value (Tier A) and Due this week
 const viewsKey = (k) => `hub.views.${k}`;
@@ -3086,10 +3026,10 @@ const sameConds = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function fillViews(k, f, rowsAll, fs, facets) {
   const vs = viewsOf(k, f), m = vs.find((v) => sameConds(v.conds, fs.conds));
   const nd = rowsAll.filter((r) => r.g === 'done').length;
-  const on = !fs.conds.length ? '' : nd && sameConds(fs.conds, DONE_CONDS) ? 'done' : m ? m.id : 'unsaved';
+  const on = !fs.conds.length ? '' : sameConds(fs.conds, DONE_CONDS) ? 'done' : m ? m.id : 'unsaved';
   const n = (conds) => rowsAll.filter((r) => seenIn(conds, r) && conds.every((c) => condHit(c, r, facets))).length;
-  const list = [['', 'All', n([])], ...vs.map((v) => [v.id, v.name, n(v.conds)]), ...(nd ? [['done', 'Done', nd]] : []), ...(on === 'unsaved' ? [['unsaved', 'Unsaved view', n(fs.conds)]] : [])];
-  const h = list.map(([id, l, c]) => `<button type="button" role="radio" data-view="${esc(id)}" aria-checked="${id === on}" tabindex="${id === on ? 0 : -1}"${id && id !== 'unsaved' ? ` title="${esc(id === 'done' ? 'Sent in the last 14 days' : `${l}. ⌥-click to delete`)}"` : ''}>${esc(l)} <span class="n">${nf.format(c)}</span></button>`).join('');
+  const list = [['', 'All', n([])], ...vs.map((v) => [v.id, v.name, n(v.conds)]), ['done', 'Finished', nd], ...(on === 'unsaved' ? [['unsaved', 'Unsaved view', n(fs.conds)]] : [])];
+  const h = list.map(([id, l, c]) => `<button type="button" role="radio" data-view="${esc(id)}" aria-checked="${id === on}" tabindex="${id === on ? 0 : -1}"${id && id !== 'unsaved' ? ` title="${esc(id === 'done' ? 'Sent or dropped in the last 14 days' : `${l}. ⌥-click to delete`)}"` : ''}>${esc(l)} <span class="n">${nf.format(c)}</span></button>`).join('');
   const box = xpEl.querySelector('.views');
   if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
   show1($('xpsave'), on === 'unsaved');
@@ -3167,9 +3107,9 @@ function xpOpen(k, back = false) {
   xpEl.classList.toggle('mac', xpOf === MAC);
   attr(mac.querySelector('.mo'), 'aria-expanded', String(xpOf === MAC));
   if (xpOf && xpOf !== MAC) {
-    xpBody.scrollTop = 0; fLast = '';
-    const kept = (() => { try { return localStorage.getItem(xpvKey(xpOf)); } catch { return null; } })(), its = feeds.get(xpOf).items;
-    xpv = ['list', 'board', 'focus'].includes(kept) ? kept : Array.isArray(its) && its.length && its.every((it) => itemOf(it).ask) ? 'focus' : 'list';
+    xpBody.scrollTop = 0;
+    const kept = (() => { try { return localStorage.getItem(xpvKey(xpOf)); } catch { return null; } })();
+    xpv = kept === 'board' ? 'board' : 'list';
   }
   const on = !!xpOf;
   if (on !== xpEl.classList.contains('on')) {
@@ -3232,19 +3172,19 @@ function fillXp() {
   // sections: [key, words, rows]. A queue: Running, Held, In line (numbered); a grouped feed: its queue, then one per count
   let secs = [];
   if (grouped) {
-    secs = [...(queue.length ? [['\n', 'Queue', rowsOf(queue, 1)]] : []), ...countList(f, by).filter(([w]) => by.has(w)).map(([w]) => [w, labelOf(f, w), rowsOf(by.get(w))])];
+    secs = [...(queue.length ? [['\n', 'Queue', rowsOf(queue, 1)]] : []), ...countList(f, by).filter(([w]) => by.has(w)).map(([w]) => [w, labelOf(f, w), rowsOf(by.get(w))]), ['done', 'Finished', rowsOf(doneOf(f), null)]];
   } else if (all && f.ordered === false) {
     // no rank (PT-35, Linear inbox): one list, no numbers, no section head; the count is in the All view
     // a feed of questions (mockup Q-ask): one band, Needs your answer
     const asking = queue.length > 0 && queue.every((it) => itemOf(it).ask);
-    secs = [[asking ? 'ask' : 'all', asking ? 'Needs your answer' : '', rowsOf(queue)]];
+    secs = [[asking ? 'ask' : 'all', asking ? 'Needs your answer' : '', rowsOf(queue)], ['done', 'Finished', rowsOf(doneOf(f), null)]];
   } else if (all) {
     const jobId = (it) => String(itemOf(it).id ?? '');
     const run = queue.filter((it) => refs.has(jobId(it)));
     const rest = queue.filter((it) => !refs.has(jobId(it)));
     const held = (it) => !!itemOf(it).hold && typeof itemOf(it).hold === 'object';
     // v3: Held above In line (it may need you), as in Linear's In Review over Todo
-    secs = [['run', 'Running', rowsOf(run)], ['held', 'Held', rowsOf(rest.filter(held))], ['line', 'In line', rowsOf(rest.filter((it) => !held(it)), 1)], ['done', 'Done', rowsOf(doneOf(f), null)]];
+    secs = [['run', 'Running', rowsOf(run)], ['held', 'Held', rowsOf(rest.filter(held))], ['line', 'In line', rowsOf(rest.filter((it) => !held(it)), 1)], ['done', 'Finished', rowsOf(doneOf(f), null)]];
   }
   // each row knows its state section: the State facet; its words match a Text filter
   for (const [g, l, rs] of secs) for (const r of rs) { r.g = g; r.gl = l; }
@@ -3267,21 +3207,12 @@ function fillXp() {
   }
   if (ds.order !== 'queue') { const by2 = orderOf(ds.order, cols); for (const sx of shownSecs) sx[2] = [...sx[2]].sort(by2); }
   const full = shownSecs.filter(([, , rs]) => rs.length);
-  // Board needs 2+ sections, Focus a question; else List
-  // one Focus step per question: queue rows that share ask.q answer as one
-  const asked = new Set(), asks = full.flatMap(([, , rs]) => rs).filter((r) => { const a = askOf(itemOf(r.raw)); if (!a) return false; const q = a.q ?? r.k; return !asked.has(q) && asked.add(q); });
-  const hasB = full.length > 1, hasF = asks.length > 0;
-  const v = xpv === 'board' && hasB ? 'board' : xpv === 'focus' && hasF ? 'focus' : 'list', board = v === 'board';
+  // List or Board on every feed (PT-8, William 12-06): Board's columns are the sections
+  const v = xpv === 'board' ? 'board' : 'list', board = v === 'board';
   const sw = xpEl.querySelector('.xpv'), bs = [...sw.querySelectorAll('button')];
-  // a search with no match keeps the switch as it was: no header shift
-  const keep = qWords(k).length > 0 && !full.length;
-  if (!keep) { show1(sw, hasB || hasF); show1(bs[1], hasB); show1(bs[2], hasF); }
-  const vis3 = bs.filter((b) => !b.hidden);
-  sw.classList.toggle('n2', vis3.length < 3);
-  sw.style.setProperty('--i', Math.max(0, vis3.findIndex((b) => b.dataset.v === v)));
+  show1(sw, true); sw.style.setProperty('--i', bs.findIndex((b) => b.dataset.v === v));
   for (const b of bs) { attr(b, 'aria-checked', String(b.dataset.v === v)); b.tabIndex = b.dataset.v === v ? 0 : -1; }
   xpEl.classList.toggle('board', board);
-  xpEl.classList.toggle('focus', v === 'focus');
   const box = xpEl.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
   let shown = 0;
   /** row key → [item, its section's words, place], in list order */
@@ -3308,84 +3239,22 @@ function fillXp() {
   const fills = !fs.conds.length && typeof f.status?.why === 'string' ? f.status.why.trim() : '';
   // sent jobs but none left (§8): the queue is clear, not new
   const nd = !fs.conds.length && !q && rowsAll.some((r) => r.g === 'done');
-  const noneH = `${fs.conds.length || q ? '' : LIST_IC}<b>${esc(q ? `No ${unitOf(f, grouped)[0]} matches “${xpQ.get(k).trim()}”` : fs.conds.length ? `No ${unitOf(f, grouped)[0]} matches these filters` : nd ? `No ${unitOf(f, grouped)[1]} in line` : `No ${unitOf(f, grouped)[1]} yet`)}</b>${q ? '<button type="button" class="btn" data-clrq>Clear search</button>' : nd ? '<small>Sent ones are in Done</small><button type="button" class="btn" data-done>Show Done</button>' : fills ? `<small dir="auto">${esc(fills)}</small>` : ''}`;
+  const fin = !q && sameConds(fs.conds, DONE_CONDS);
+  const noneH = `${(fs.conds.length && !fin) || q ? '' : LIST_IC}<b>${esc(q ? `No ${unitOf(f, grouped)[0]} matches “${xpQ.get(k).trim()}”` : fin ? 'Nothing finished yet' : fs.conds.length ? `No ${unitOf(f, grouped)[0]} matches these filters` : nd ? `No ${unitOf(f, grouped)[1]} in line` : `No ${unitOf(f, grouped)[1]} yet`)}</b>${q ? '<button type="button" class="btn" data-clrq>Clear search</button>' : fin ? `<small>Sent and dropped ${unitOf(f, grouped)[1]} show here</small>` : nd ? '<small>Sent and dropped ones are in Finished</small><button type="button" class="btn" data-done>Show Finished</button>' : fills ? `<small dir="auto">${esc(fills)}</small>` : ''}`;
   // same text: keep the nodes (a rewrite between mousedown and mouseup eats the click)
   if (none.dataset.h !== noneH) { none.dataset.h = noneH; none.innerHTML = noneH; }
   show1(none, !!all && !shown);
-  // the open row: none until a click (Linear); a row gone or filtered out closes. Focus keeps its own pick
+  // the open row: none until a click (Linear); a row gone or filtered out closes
   let sk = xpSel.get(k);
   if (v === 'list' && !vis.has(sk)) { sk = null; xpSel.delete(k); }
   for (const el of box.querySelectorAll('.qr')) { if (board) el.removeAttribute('aria-expanded'); else attr(el, 'aria-expanded', String(el.dataset.k === sk)); }
   const [it, , place] = vis.get(sk) ?? [];
-  // Board and Focus: no detail, so no live frame either
+  // Board: no detail, so no live frame either
   const row = it && v === 'list' ? box.querySelector(`.qr[data-k="${CSS.escape(sk)}"]`) : null;
   const grow = xdPlace(row, sk, v === 'list');
   if (row) { fillDet(itemOf(it), cols, f, refs, place); if (grow) xdGrow(grow); }
-  fillFocus(v === 'focus' ? asks : null, f, k);
   if (fmEl.matches(':popover-open')) fillFm();
   if (dmEl.matches(':popover-open')) fillDm();
-}
-/** Focus: the question it showed last (a move slides), the way it moved, its rows */
-let fLast = '', fDir = 1, fRows = [], fReview = false;
-const sentOf = (f, r) => picks.get(`${f.source}\n${itemOf(r.raw).id}`)?.sent != null;
-/** one question: the pick (shared with List), else the first with no answer; all answered: a done line */
-function fillFocus(rs, f, k) {
-  const xf = xpEl.querySelector('.xf');
-  show1(xf, !!rs);
-  fRows = rs ?? [];
-  if (!rs) { fLast = ''; fReview = false; return; }
-  let i = rs.findIndex((r) => r.k === fSel.get(k));
-  if (i < 0) { i = Math.max(0, rs.findIndex((r) => !sentOf(f, r))); fSel.set(k, rs[i].k); }
-  const left = rs.filter((r) => !sentOf(f, r));
-  if (left.length) fReview = false;
-  // all answered: the done line, unless Back stepped into the answers
-  const done = !left.length && !fReview;
-  txt(xf.querySelector('.fn'), done ? `${nf.format(rs.length)} answered` : `${nf.format(i + 1)} / ${nf.format(rs.length)}`);
-  txt(xf.querySelector('.fw'), typeof f.status?.why === 'string' ? f.status.why.trim() : '');
-  xf.querySelector('.ft i').style.setProperty('--p', done ? 1 : (i + 1) / rs.length);
-  const o = itemOf(rs[i].raw), more = fReview || left.some((r) => r !== rs[i]);
-  const back = (on) => `<button type="button" class="fk" data-a="back"${on ? '' : ' disabled'}>Back <kbd>K</kbd></button>`;
-  const nav = `<button type="button" class="fk" data-a="skip"${more ? '' : ' disabled'}>${fReview ? 'Next' : 'Skip'} <kbd>J</kbd></button>${back(i)}`;
-  const h = done
-    ? `<p class="fdone">Every question has an answer.</p><p class="fsb">Each one leaves this list once the feed takes it.</p><div class="fdb">${back(true)}</div>`
-    : fHead(o) + askHtml(o, askOf(o), f.source, nav + openBtn(o, f), '', false);
-  const fs = xf.querySelector('.fs'), had = xf.contains(document.activeElement);
-  if (fs.dataset.h !== h) { fs.dataset.h = h; fs.innerHTML = h; fs.querySelector('.qan')?.insertAdjacentHTML('beforeend', '<kbd>↩</kbd>'); }
-  askSync(xf);
-  // a move: slide 12 px the way it went and fade (180 ms); reduced motion: the fade
-  const key = done ? '\n' : rs[i].k;
-  if (fLast && fLast !== key) fs.animate(reduceQ.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: `translateX(${12 * fDir}px)` }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' });
-  fLast = key;
-  const nx = [];
-  for (let j = 1; j < rs.length && nx.length < 5; j++) { const r = rs[(i + j) % rs.length]; if (!sentOf(f, r)) nx.push(r); }
-  const fu = xf.querySelector('.fu'), uh = done || !nx.length ? '' : `<h3>Up next</h3>${nx.map((r) => `<button type="button" data-k="${esc(r.k)}" dir="auto">${esc(askOf(itemOf(r.raw))?.q || itemOf(r.raw).title || itemOf(r.raw).id || 'Question')}</button>`).join('')}`;
-  if (fu.dataset.h !== uh) { fu.dataset.h = uh; fu.innerHTML = uh; }
-  show1(fu, !!uh);
-  // a rebuild took the focused button: the pane keeps the keys
-  if (had && !xf.contains(document.activeElement)) xpEl.focus({ preventScroll: true });
-}
-/** Focus heading: the question; a queue row's ask names it, its company and role go under */
-function fHead(o) {
-  const q = askOf(o)?.q, sub = q ? [o.title, o.sub].filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()).join(' · ') : typeof o.sub === 'string' ? o.sub.trim() : '';
-  return `<h2 class="fq" dir="auto">${esc(q || o.title || o.id || 'Question')}</h2>${sub ? `<p class="fsb" dir="auto">${esc(sub)}</p>` : ''}`;
-}
-/** Skip: the next question with no answer (around the end); Back: the one before */
-function focusStep(dir) {
-  const k = xpOf, f = feeds.get(k);
-  if (!f || !fRows.length) return;
-  const at = fRows.findIndex((r) => r.k === fSel.get(k));
-  // all answered: Back walks into the answers, Next past the last returns to the done line
-  if (fRows.every((r) => sentOf(f, r))) {
-    const n = fReview ? at + dir : dir < 0 ? fRows.length - 1 : -1;
-    fDir = dir;
-    if (n >= 0 && n < fRows.length) { fReview = true; fSel.set(k, fRows[n].k); }
-    else if (n >= fRows.length) fReview = false;
-    return fillXp();
-  }
-  let to = dir < 0 ? at - 1 : -1;
-  if (dir > 0) for (let j = 1; j < fRows.length; j++) { const n = (at + j) % fRows.length; if (!sentOf(f, fRows[n])) { to = n; break; } }
-  if (to >= 0) { fDir = dir; fSel.set(k, fRows[to].k); }
-  fillXp();
 }
 /** the open row's detail: rebuilt only when its html moved (an answer in progress keeps its box); the live frame stays across */
 function fillDet(it, cols, f, refs, n) {
@@ -3588,7 +3457,7 @@ xpEl.querySelector('.fbar').addEventListener('click', (e) => {
 const xpvEl = xpEl.querySelector('.xpv');
 // built here, as every seg3 (a radiogroup of buttons)
 xpvEl.setAttribute('role', 'radiogroup'); xpvEl.setAttribute('aria-label', 'Layout');
-xpvEl.innerHTML = `<span class="th"></span><button type="button" role="radio" data-v="list" aria-checked="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.01M2.5 8h.01M2.5 11.5h.01"/></svg><span class="w">List</span></button><button type="button" role="radio" data-v="board" aria-checked="false" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10M8 3v6M12.5 3v8"/></svg><span class="w">Board</span></button><button type="button" role="radio" data-v="focus" aria-checked="false" tabindex="-1" hidden><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25"/><circle class="f" cx="8" cy="8" r="1.5"/></svg><span class="w">Focus</span></button>`;
+xpvEl.innerHTML = `<span class="th"></span><button type="button" role="radio" data-v="list" aria-checked="true"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.01M2.5 8h.01M2.5 11.5h.01"/></svg><span class="w">List</span></button><button type="button" role="radio" data-v="board" aria-checked="false" tabindex="-1"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10M8 3v6M12.5 3v8"/></svg><span class="w">Board</span></button>`;
 xpvEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== xpv) setXpv(b.dataset.v); });
 xpvEl.addEventListener('keydown', (e) => ctlKeys(e));
 // a reason block: List, filtered to the reason, Held on

@@ -829,12 +829,12 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("Board needs 2+ sections: one section has no switch and shows List", async () => {
+  it("Board on one section too: the switch shows and Board holds (William 12-06)", async () => {
     const page = await open({ careers: careers({ items: items(3) }) });
     await page.evaluate(() => localStorage.setItem("hub.xpv.careers", "board"));
     await explore(page, "careers");
-    expect(await page.$eval("#xp .xpv", (e) => (e as HTMLElement).hidden)).toBe(true);
-    expect(await page.$eval("#xp", (e) => e.classList.contains("board"))).toBe(false);
+    expect(await page.$eval("#xp .xpv", (e) => (e as HTMLElement).hidden)).toBe(false);
+    expect(await page.$eval("#xp", (e) => e.classList.contains("board"))).toBe(true);
     await page.close();
   });
 
@@ -1195,7 +1195,7 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("Focus: one question at a time; keys pick, answer, skip and go back; done; List kept", async () => {
+  it("every feed: List and Board, no Focus; Finished even with none; Board kept per feed", async () => {
     const feed = {
       v: 1,
       source: "answers",
@@ -1203,75 +1203,28 @@ describe("hub page: explorer (WA-1548)", () => {
       updatedAt: iso(T0 - 5_000),
       everySec: 60,
       ordered: false,
-      unit: ["question", "questions"],
-      status: { state: "attention", why: "Each answer applies to every posting that asks it." },
       items: [
-        {
-          id: "q/1",
-          title: "Graduation year",
-          sub: "2 postings",
-          ask: { kind: "select", options: ["2027", "2028"] },
-        },
-        { id: "q/2", title: "Context", sub: "1 posting", ask: { kind: "text" } },
-        {
-          id: "q/3",
-          title: "Relocate?",
-          sub: "4 postings",
-          ask: { kind: "select", options: ["Yes", "No"] },
-        },
+        { id: "q/1", title: "Graduation year", ask: { kind: "select", options: ["2027", "2028"] } },
+        { id: "q/2", title: "Context", ask: { kind: "text" } },
       ],
     };
     const page = await open({ answers: feed });
     await explore(page, "answers");
-    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("focus"));
-    expect(await page.getAttribute("#xp .xpv [aria-checked=true]", "data-v")).toBe("focus");
-    expect(await page.textContent("#xp .fn")).toBe("1 / 3");
-    expect(await page.textContent("#xp .fq")).toBe("Graduation year");
-    expect(await text(page, "#xp .fu button")).toEqual(["Context", "Relocate?"]);
-    await page.keyboard.press("2");
-    expect(await page.getAttribute("#xp .xf .qao[data-v='2028']", "aria-checked")).toBe("true");
-    await page.keyboard.press("Enter");
-    expect((await sent(page)).filter((m) => m.t === "feed-reply")).toEqual([
-      { t: "feed-reply", source: "answers", id: "q/1", value: "2028" },
-    ]);
-    expect(await page.textContent("#xp .fn")).toBe("2 / 3");
-    expect(await page.textContent("#xp .fq")).toBe("Context");
-    await page.keyboard.press("j");
-    expect(await page.textContent("#xp .fq")).toBe("Relocate?");
-    await page.keyboard.press("k");
-    expect(await page.textContent("#xp .fq")).toBe("Context");
-    await page.fill("#xp .xf .qat", "From May 2027");
-    await page.keyboard.press("Meta+Enter");
-    expect((await sent(page)).filter((m) => m.t === "feed-reply").at(-1)).toMatchObject({
-      id: "q/2",
-      value: "From May 2027",
-    });
-    expect(await page.textContent("#xp .fq")).toBe("Relocate?");
-    // Skip with one left: nowhere to go
-    expect(await page.$eval("#xp .fk[data-a=skip]", (e) => (e as HTMLButtonElement).disabled)).toBe(
-      true,
-    );
-    await page.click("#xp .xf .qao[data-v='Yes']");
-    await page.click("#xp .xf .qan");
-    expect(await page.textContent("#xp .fn")).toBe("3 answered");
-    expect(await page.textContent("#xp .fdone")).toBe("Every question has an answer.");
-    expect(await page.$eval("#xp .fu", (e) => (e as HTMLElement).hidden)).toBe(true);
-    // done: Back walks into the answers, Next past the last returns to the done line
-    await page.keyboard.press("k");
-    expect(await page.textContent("#xp .fq")).toBe("Relocate?");
-    expect(await page.textContent("#xp .xf .qaw")).toBe("Sent");
-    await page.keyboard.press("k");
-    expect(await page.textContent("#xp .fq")).toBe("Context");
-    await page.keyboard.press("j");
-    await page.keyboard.press("j");
-    expect(await page.textContent("#xp .fdone")).toBe("Every question has an answer.");
-    // List: kept for the feed over a reopen
-    await page.click("#xp .xpv [data-v=list]");
-    await page.waitForFunction(() => !document.getElementById("xp")?.classList.contains("focus"));
-    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.answers"))).toBe("list");
+    expect(await text(page, "#xp .xpv button")).toEqual(["List", "Board"]);
+    expect(await page.getAttribute("#xp .xpv [aria-checked=true]", "data-v")).toBe("list");
+    expect(await page.$$("#xp .xf")).toHaveLength(0);
+    expect(await text(page, "#xp .views button")).toEqual(["All 2", "Finished 0"]);
+    // Finished with none: its own empty line, never the live rows
+    await page.click('#xp .views [data-view="done"]');
+    expect(await page.$$("#xp .qr:not([hidden])")).toHaveLength(0);
+    expect(await text(page, "#xp .none b")).toEqual(["Nothing finished yet"]);
+    await page.click('#xp .views [data-view=""]');
+    await page.click("#xp .xpv [data-v=board]");
+    await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
+    expect(await page.evaluate(() => localStorage.getItem("hub.xpv.answers"))).toBe("board");
     await page.keyboard.press("Escape");
     await explore(page, "answers");
-    expect(await page.getAttribute("#xp .xpv [aria-checked=true]", "data-v")).toBe("list");
+    expect(await page.getAttribute("#xp .xpv [aria-checked=true]", "data-v")).toBe("board");
     await page.close();
   });
 
@@ -1296,7 +1249,7 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.getAttribute(`${sh} .path`, "title")).toMatch(/^3 items, updated /);
     expect(await page.$$(`${sh} .qy .cap`)).toHaveLength(0);
     expect(await text(page, `${sh} .qy .qyw`)).toEqual(["2 need you"]);
-    expect(await text(page, `${sh} .views button`)).toEqual(["All 3"]);
+    expect(await text(page, `${sh} .views button`)).toEqual(["All 3", "Finished 0"]);
     expect(await text(page, `${sh} .views [aria-checked=true]`)).toEqual(["All 3"]);
     // a count with no items stays a total
     const heads = () => text(page, `${sh} .qsec:not([hidden]) .qgn`);
@@ -1353,7 +1306,7 @@ describe("hub page: explorer (WA-1548)", () => {
     });
     await explore(page, "careers");
     expect(await text(page, "#xp .qsec .qgn")).toEqual(["Queue", "Held"]);
-    expect(await text(page, "#xp .views button")).toEqual(["All 3"]);
+    expect(await text(page, "#xp .views button")).toEqual(["All 3", "Finished 0"]);
     await page.keyboard.press("Meta+k");
     await page.clock.runFor(50);
     await page.click('#xpfm .fml .mi[data-k="state"]');
@@ -1653,7 +1606,7 @@ describe("hub Done view", () => {
     const page = await open({ careers: careers({ done: [done(0), done(1), done(2)] }) });
     await explore(page, "careers");
     expect(await text(page, '#xp .views [data-view=""]')).toEqual(["All 8"]);
-    expect(await text(page, '#xp .views [data-view="done"]')).toEqual(["Done 3"]);
+    expect(await text(page, '#xp .views [data-view="done"]')).toEqual(["Finished 3"]);
     expect(await text(page, `${feedRow("careers")} .cap`)).toEqual(["8"]);
     expect(await page.$$('#xp .qr[data-k^="d:"]:not([hidden])')).toHaveLength(0);
     // a Text filter never finds done rows outside Done
@@ -1662,8 +1615,8 @@ describe("hub Done view", () => {
     await allView(page);
     await page.click('#xp .views [data-view="done"]');
     expect(await chips(page)).toEqual(["State"]);
-    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Done 3"]);
-    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Done"]);
+    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Finished 3"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Finished"]);
     expect(
       (await keysIn(page, "#xp .qsec:not([hidden]) .qr")).map((k) => k?.split("@")[0]),
     ).toEqual(["d:0", "d:1", "d:2"]);
@@ -1687,12 +1640,12 @@ describe("hub Done view", () => {
     await page.keyboard.press("Meta+k");
     await page.clock.runFor(50);
     await page.click('#xpfm .fml .mi[data-k="state"]');
-    expect(await text(page, "#xpfm .fmv .mi")).toEqual(["In line8", "Done3"]);
+    expect(await text(page, "#xpfm .fmv .mi")).toEqual(["In line8", "Finished3"]);
     await page.keyboard.press("Escape");
     await page.close();
   });
 
-  it("a queue with only done jobs stays listed and says it is clear; no done list, no Done tab", async () => {
+  it("a queue with only finished jobs stays listed and says it is clear; Finished stays with none", async () => {
     const page = await open({
       careers: careers({
         items: [],
@@ -1702,20 +1655,26 @@ describe("hub Done view", () => {
     expect(await feedKeys(page)).toContain("careers");
     await explore(page, "careers");
     expect(await text(page, "#xp .none b")).toEqual(["No jobs in line"]);
-    expect(await text(page, "#xp .none small")).toEqual(["Sent ones are in Done"]);
+    expect(await text(page, "#xp .none small")).toEqual(["Sent and dropped ones are in Finished"]);
     // the button reaches Done where the tab is hidden (390); the chip names the state, not its key
     await page.click("#xp .none [data-done]");
     await page.clock.runFor(50);
-    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Done 1"]);
-    expect(await text(page, "#xp .fbar .fc .fv")).toEqual(["Done"]);
-    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Done"]);
+    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Finished 1"]);
+    expect(await text(page, "#xp .fbar .fc .fv")).toEqual(["Finished"]);
+    expect(await text(page, "#xp .qsec:not([hidden]) .qgn")).toEqual(["Finished"]);
     await page.click('#xp .qr[data-k^="d:0"] .qt');
     expect(await text(page, "#xp .xd .ln span")).toEqual([]);
     expect(await page.$$("#xp .xd .da")).toHaveLength(0);
     expect(await text(page, "#xp .xd .nr")).toEqual(["No run, résumé or answers recorded"]);
     await send(page, { t: "feeds", feeds: { careers: careers() } });
     await page.clock.runFor(50);
-    expect(await page.$$('#xp .views [data-view="done"]')).toHaveLength(0);
+    expect(await text(page, '#xp .views [data-view="done"]')).toEqual(["Finished 0"]);
+    // Finished picked with none: its own tab stays on, the chip says Finished, no "Unsaved view"
+    await page.click('#xp .views [data-view="done"]');
+    await page.clock.runFor(50);
+    expect(await text(page, '#xp .views [aria-checked="true"]')).toEqual(["Finished 0"]);
+    expect(await text(page, "#xp .views button")).not.toContain("Unsaved view 0");
+    expect(await text(page, "#xp .fbar .fc .fv")).toEqual(["Finished"]);
     await page.close();
   });
 });
