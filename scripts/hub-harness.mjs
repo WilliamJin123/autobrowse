@@ -3,7 +3,7 @@
 // feeds synthetic data (test/fixtures/hub-feeds.mjs). Each state is a URL:
 //   /?f=<real|typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|none>
 //     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&do=<css>|<css>
-// `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub.
+// `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub (`view=real`: the real viewer.html, its session state `vk`, default typical).
 // `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
 // (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app;
 // window.__row(id, patch) sends the app's `row` message (a stale echo: patch `{state: {...}}` with the old value).
@@ -52,7 +52,7 @@ const STUB = `<script>
     // the recorder (WA-1566): none = an app without it
     const base = { on: false, every: 5, width: 1280, fps: 30, dir: '~/Movies/Autobrowse Live', last: null, frames: 0, error: null, roll: null };
     const recs = { off: base, on: { ...base, on: true, last: Date.now() - 2000, frames: 412 }, err: { ...base, on: true, last: Date.now() - 4000, frames: 37, roll: 'ffmpeg is not installed (brew install ffmpeg). The frames are kept.' }, none: undefined };
-    const at = Date.now() - 4 * 60_000, live = (n) => location.origin + '/stub?n=' + n;
+    const at = Date.now() - 4 * 60_000, live = (n) => location.origin + (q.get('view') === 'real' ? '/viewer.html?k=' + (q.get('vk') ?? 'typical') + '&n=' : '/stub?n=') + n;
     const rows = q.get('rows') === 'mix' ? [
       { id: 'run:1', kind: 'explore', site: 'jobs.example.com', url: live(1), pausable: true, since: at, job: { ref: 'job:1' }, state: { agent: true } },
       { id: 'run:2', kind: 'flow', site: 'careers.example.org', url: live(2), pausable: true, since: at, job: { ref: 'job:2' }, state: { agent: true, pace: 2, flow: { name: 'apply-workday', label: 'Apply on Workday', type: 'flow', step: 3, of: 7, at: 'Contact details' } } },

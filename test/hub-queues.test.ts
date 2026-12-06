@@ -1683,3 +1683,33 @@ describe("hub Done view", () => {
     await page.close();
   });
 });
+
+describe("hub queue search", () => {
+  it("keeps rows whose text has every word; Esc clears; / focuses the box", async () => {
+    const list = items(4).map((x, i) => ({
+      ...x,
+      title: ["Stripe", "Ramp", "Stripe Treasury", "Figma"][i],
+      sub: i === 2 ? "Backend Intern" : "Intern",
+    }));
+    const page = await open({ careers: careers({ items: list }) });
+    await explore(page, "careers");
+    const shown = () =>
+      page.$$eval("#xp .qsec:not([hidden]) .qr .qt", (els) => els.map((e) => e.textContent));
+    await page.fill("#xpq", "stripe");
+    await expect.poll(shown).toEqual(["Stripe", "Stripe Treasury"]);
+    await page.fill("#xpq", "stripe backend");
+    await expect.poll(shown).toEqual(["Stripe Treasury"]);
+    await page.fill("#xpq", "zzz");
+    await expect.poll(() => text(page, "#xp .none b")).toEqual(["No job matches “zzz”"]);
+    await page.press("#xpq", "Escape");
+    await expect.poll(async () => (await shown()).length).toBe(4);
+    await page.fill("#xpq", "zzz");
+    await page.click("#xp .none [data-clrq]");
+    await expect.poll(async () => (await shown()).length).toBe(4);
+    expect(await page.inputValue("#xpq")).toBe("");
+    await page.click("#xp .qt");
+    await page.keyboard.press("/");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("xpq");
+    await page.close();
+  });
+});

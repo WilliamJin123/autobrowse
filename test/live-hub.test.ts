@@ -520,7 +520,9 @@ describe("hub page: pane ring and picks (WA-1513)", () => {
       const bar = (id: string) =>
         page
           .locator(".pane:not(.off)", { has: page.locator(".nm", { hasText: `${id}.test` }) })
-          .locator(".tt");
+          .locator(".ph .phs");
+      // grid: the viewer draws the tab strip; the hub's bar is its buttons' strip, clicked off its buttons
+      const hit = { position: { x: 3, y: 4 } };
       await expect.poll(ringed).toHaveLength(1);
       // the desk: a gap at the stage's left edge
       const desk = async () => {
@@ -530,16 +532,16 @@ describe("hub page: pane ring and picks (WA-1513)", () => {
       };
       await desk();
       await expect.poll(ringed).toEqual([]);
-      await bar("a").click();
+      await bar("a").click(hit);
       await expect.poll(ringed).toEqual(["a.test"]);
-      await bar("c").click({ modifiers: ["Shift"] });
+      await bar("c").click({ ...hit, modifiers: ["Shift"] });
       await expect.poll(ringed).toEqual(["a.test", "c.test"]);
-      await bar("a").click({ modifiers: ["Shift"] });
+      await bar("a").click({ ...hit, modifiers: ["Shift"] });
       await expect.poll(ringed).toEqual(["c.test"]);
-      await bar("b").click({ modifiers: ["Shift"] });
+      await bar("b").click({ ...hit, modifiers: ["Shift"] });
       await expect.poll(ringed).toEqual(["b.test", "c.test"]);
       // Focus: the pane in front is main; every run stays, the rest in the strip
-      await bar("a").click();
+      await bar("a").click(hit);
       await page.click("#seg [data-l=focus]");
       await expect
         .poll(() =>
@@ -1277,7 +1279,7 @@ describe("hub page: windows", () => {
           return {
             radius: s.borderTopLeftRadius,
             framed: s.boxShadow !== "none",
-            bar: getComputedStyle(pane.querySelector(".ph .phs") as HTMLElement).backgroundColor,
+            bar: getComputedStyle(pane.querySelector(".ph .ptab") as HTMLElement).display,
             desk: getComputedStyle(document.getElementById("stage") as HTMLElement).backgroundColor,
           };
         });
@@ -1290,7 +1292,7 @@ describe("hub page: windows", () => {
       });
       const grid = await look();
       expect(grid).toMatchObject({ radius: "10px", framed: true });
-      expect(grid.bar).not.toBe(grid.desk);
+      expect(grid.bar).toBe("none"); // grid: the viewer's own tab strip and toolbar
       await send({ t: "prefs", prefs: { hubLayout: "focus", hubMotion: false } });
       expect(await look()).toMatchObject({ radius: "10px", framed: true });
     } finally {

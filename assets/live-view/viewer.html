@@ -21,7 +21,8 @@ html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--fg
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default}
 #top{background:var(--bar)}
 #strip{height:40px;display:flex;align-items:flex-end;padding:0 8px 0 78px;gap:2px}
-#tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:34px;align-items:flex-end}
+/* basis = n full tabs: auto sizes to the tabs' min widths; the + sits right after the last tab */
+#tabs{display:flex;gap:2px;flex:0 1 calc(var(--n,1)*202px);min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:34px;align-items:flex-end}
 #tabs::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:0 1 200px;min-width:120px;height:32px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-radius:9px 9px 0 0;color:var(--mut);transition:background-color .15s,color .15s}
 .tab:hover{background:var(--tabh)}
@@ -33,13 +34,13 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 .tab.ic:not(.ld) .fv img{opacity:1}
 .tab .sp{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;opacity:0;transition:opacity .15s;animation:spin .7s linear infinite}
 .tab.ld .sp{opacity:.75}
-.tab .t{flex:1;min-width:0;font-size:12px;line-height:14px;max-height:28px;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical}
+.tab .t{flex:1;min-width:0;font-size:12px;line-height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tab .x{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
 .tab:hover .x,.tab.on .x{opacity:.7}
 .tab .x:hover{background:var(--tabh);opacity:1}
 .tab.main .x{visibility:hidden}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#newtab{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);margin-bottom:3px}
+#newtab{flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);margin-bottom:3px}
 #newtab:hover{background:var(--tabh);color:var(--fg)}
 #nav{display:flex;align-items:center;gap:2px;padding:6px 8px;background:var(--on);border-bottom:1px solid var(--line)}
 .nb{width:30px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);transition:background-color .12s,color .12s}
@@ -60,17 +61,17 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #prog{position:absolute;left:0;bottom:0;width:28%;height:2px;border-radius:2px;background:var(--ring);opacity:0;transform:translateX(-110%);transition:opacity .2s}
 #field.loading #prog{opacity:1;animation:sweep 1.1s cubic-bezier(.45,0,.2,1) infinite}
 @keyframes sweep{to{transform:translateX(370%)}}
-#agent{flex:none;height:26px;max-width:0;opacity:0;overflow:hidden;display:flex;align-items:center;gap:6px;padding:0;margin:0;border-radius:999px;background:var(--brandt);color:var(--brand);font-size:12px;font-weight:600;white-space:nowrap;transition:max-width .2s cubic-bezier(.16,1,.3,1),opacity .15s,padding .2s,margin .2s,background-color .2s,color .2s}
-#agent.on{max-width:180px;opacity:1;padding:0 8px 0 10px;margin-right:4px}
-#agent:hover{background:color-mix(in srgb,currentColor 20%,transparent)}
-#agent .dot{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;animation:breathe 1.8s ease-in-out infinite}
-#agent.held{background:var(--heldt);color:var(--held)}
-#agent.held .dot{animation:none;border-radius:2px}
-#agent .ic{width:14px;height:14px}
 #ro:not([hidden]),#rw:not([hidden]){flex:none;height:26px;display:flex;align-items:center;gap:6px;padding:0 10px 0 8px;margin-right:4px;border-radius:999px;background:var(--tabh);color:var(--mut);font-size:12px;font-weight:600;white-space:nowrap}
 #ro .ic,#rw .ic{width:14px;height:14px}
 /* a hub tile: the page scales to fit; the bar shrinks to the address */
 .embed #strip{padding-left:8px}
+/* a grid pane: the hub's max, window and close buttons float at the strip's right end */
+.ctl #strip{padding-right:86px}
+.ctl .tab{min-width:56px}
+.ctl .tab.on{flex-shrink:.2}
+/* a narrow pane: the active tab takes the width, the others shrink to their icon; under 320 the address takes the split and window spots */
+@media (max-width:480px){.ctl .tab:not(.on){flex:0 0 32px;min-width:0;padding:0 0 0 8px}.ctl .tab:not(.on) .x{display:none}.ctl .tab:not(.on) .t{text-overflow:clip}.ctl .tab.ic:not(.on) .t{display:none}.ctl .tab.on{flex:1 1 auto;min-width:96px}}
+@media (max-width:320px){.ctl .tab.on .x{display:none}.ctl :is(#tbtn,#win){display:none}.ctl :is(#ro,#rw):not([hidden]){gap:0;padding:0 6px;font-size:0}}
 /* a pane among others: the hub's pane header is its one bar; a second tab (a sign-in popup) brings a compact strip */
 .bare #strip,.bare #nav{display:none}
 .bare.many #strip{display:flex;height:31px;padding:0 6px;align-items:flex-end}
@@ -231,7 +232,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 .nb[aria-pressed=true]{background:var(--tabh);color:var(--fg)}
 @media (prefers-reduced-motion:reduce){.term.tdrawer #term,.term.tdrawer.topen #term{transform:none;opacity:0;transition:opacity .15s,visibility 0s .15s}.term.tdrawer.topen #term{opacity:1;transition:opacity .15s}#tcov.wait #tct{animation:none}}
 @media (prefers-reduced-motion:reduce){#acct,#acct.on,#acctl,#acct.open #acctl{transform:none}#acctb .asp{animation:none}#sug{transform:none}#sheet .s{transform:none;transition:none}#field.loading #prog{animation:none;width:100%;transform:none;opacity:.5}.tab .sp,#agent .dot,.cover.wait .mk{animation:none}}
-@media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}#agent .lbl{display:none}#agent.on{padding:0 6px 0 8px}}
+@media (max-width:520px){#field{min-width:40px}.tab{min-width:90px}}
 </style>
 </head>
 <body>
@@ -247,7 +248,6 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
       <div id="field"><span id="lock" aria-hidden="true"></span><input id="url" spellcheck="false" autocomplete="off" aria-label="Address" placeholder="Search or enter an address" role="combobox" aria-autocomplete="both" aria-controls="sug" aria-expanded="false"><span id="disp" aria-hidden="true"></span><span id="prog"></span></div>
       <span id="ro" hidden title="A run you watch: it keeps its own size and input"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>View only</span>
       <span id="rw" hidden title="Your keys and clicks reach the run"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M10.75 2.75a1.77 1.77 0 0 1 2.5 2.5L5.5 13H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg>Can edit</span>
-      <button type="button" id="agent" aria-label="Pause the agent (⌃⌥P)" title="Pause the agent (⌃⌥P)"><span class="dot"></span><span class="lbl">Agent working</span><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M6 4v8M10 4v8"/></svg></button>
       <button type="button" class="nb" id="tbtn" hidden aria-pressed="false" title="Claude terminal (⌘J)" aria-label="Claude terminal (⌘J)" aria-controls="term"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button>
       <button type="button" class="nb" id="win" title="Open in a window (⌘⇧O)" aria-label="Open in a window (⌘⇧O)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></button>
       <button type="button" class="nb" id="keys" title="Keyboard shortcuts (⌘/)" aria-label="Keyboard shortcuts (⌘/)"><svg class="ic" aria-hidden="true" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5 10h6"/></svg></button>
@@ -433,6 +433,7 @@ window.addEventListener('message', (e) => {
     if (m.theme) { document.documentElement.dataset.theme = m.theme; delete document.documentElement.dataset.look; }
     document.documentElement.classList.toggle('tile', tile);
     document.documentElement.classList.toggle('bare', inPane);
+    document.documentElement.classList.toggle('ctl', !!m.ctl);
     termLayout();
     if (!inPane && wantUrl) { wantUrl = false; requestAnimationFrame(() => urlEl.focus()); }
     // a tile change mid-animation: wait for the pane to settle, so the run reflows once
@@ -444,7 +445,7 @@ window.addEventListener('message', (e) => {
   else if (m.t === 'term') toggleTerm();
 });
 // the hub marks the pane the person works in
-addEventListener('pointerdown', () => hub({ t: 'focus' }), true);
+addEventListener('pointerdown', (e) => hub({ t: 'focus', pick: (e.shiftKey || e.metaKey) && !!e.target.closest?.('#top') }), true);
 
 // --- messages -------------------------------------------------------------------
 function msg(m) {
@@ -524,6 +525,7 @@ function drawTabs(list, overlay, icons) {
   // instant, no slide: a moving strip would resize the page each frame
   document.documentElement.classList.toggle('many', list.length > 1);
   const box = $('tabs');
+  box.style.setProperty('--n', list.length);
   const had = new Map([...box.children].map((n) => [Number(n.dataset.id), n]));
   const keep = new Set();
   list.forEach((t, i) => {
@@ -604,25 +606,14 @@ function showUrl(u) {
   if (rest) { const b = document.createElement('span'); b.className = 'p'; b.textContent = rest; d.append(b); }
 }
 
-// --- the agent: a pill while one drives; a click pauses or resumes -------------------
+// --- the agent: no pill (William 12-05); ⌃⌥P pauses or resumes ---------------------------
 let agent = null;
-function agentState(m) {
-  agent = m.off ? null : { held: !!m.held };
-  const el = $('agent');
-  el.classList.toggle('on', !!agent);
-  if (!agent) return;
-  el.classList.toggle('held', agent.held);
-  el.querySelector('.lbl').textContent = agent.held ? 'Paused' : 'Agent working';
-  el.querySelector('svg').innerHTML = agent.held ? ICON.play : ICON.pause;
-  const tip = agent.held ? 'Resume the agent (⌃⌥P)' : 'Pause the agent (⌃⌥P)';
-  el.title = tip; el.setAttribute('aria-label', tip);
-}
+function agentState(m) { agent = m.off ? null : { held: !!m.held }; }
 function pauseAgent() {
   tx({ t: 'pause' });
   // the panel's echo (`agent`) settles it
   if (agent) agentState({ held: !agent.held });
 }
-$('agent').onclick = () => { pauseAgent(); focusPage(); };
 
 // --- the shortcuts sheet (⌘/) --------------------------------------------------------
 const KEYS = [
