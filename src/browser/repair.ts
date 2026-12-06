@@ -48,6 +48,8 @@ export interface RepairReport extends RepairProposal {
   flow: string;
   goal: string;
   failed: Hints;
+  /** Why `failed` failed: the source act's own error, cut (a failed repair's error replaces it). */
+  cause?: string;
   url: string;
   ok: boolean;
 }

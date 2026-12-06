@@ -756,6 +756,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                     flow: `${flow.site}/${flow.name}`,
                     goal: a.goal,
                     failed: hints,
+                    cause: String(err instanceof Error ? err.message : err).slice(0, 400),
                     url: page.url(),
                     ok: false,
                   };
