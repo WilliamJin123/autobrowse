@@ -453,7 +453,19 @@ const WORST_ROWS = [
 const worst = () => ({
   host: host("worst"),
   careers: careers(
-    Array.from({ length: 1000 }, (_, i) => job(i, WORST_ROWS[i] ?? {})),
+    // acts: a long label (cut at 24), an RTL one, a third (only 2 show)
+    Array.from({ length: 1000 }, (_, i) =>
+      job(i, {
+        ...WORST_ROWS[i],
+        acts: i
+          ? [{ a: "drop", l: "Drop job" }]
+          : [
+              { a: "drop", l: "Drop this job and every posting from the company" },
+              { a: "snooze", l: "إيقاف مؤقت" },
+              { a: "third", l: "Third" },
+            ],
+      }),
+    ),
     {
       icons: { ...ICONS, "broken.example": "https://broken.example/logo-404.png" },
       done: [

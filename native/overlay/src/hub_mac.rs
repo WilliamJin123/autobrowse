@@ -5,7 +5,7 @@
 //! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
 //! any link: open
 //! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, pace {k}, back
-//! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom, feed-reply {source, id, value}
+//! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom, feed-reply {source, id, value}, feed-act {source, id, act}
 //! hub → page: all {rows, prefs, pace, feeds}, row, gone, show, visible, prefs, pace, clip, feeds {feeds}
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write
 //! torn window ipc: clip-read, clip-write, title, drag, zoom, hide, key
@@ -384,20 +384,35 @@ fn feeds_dir() -> Option<PathBuf> {
 }
 
 /// `~/.local/state/feed-replies/<source>/<ms>-<h>.json`, temp then rename; `<h>` = FNV-1a 64 of the id (an id may hold "/")
-fn feed_reply(source: &str, id: &str, value: &str) -> std::io::Result<()> {
+/// body: {value} for a reply, {act} for an item action
+fn feed_reply(source: &str, id: &str, body: (&str, &str)) -> std::io::Result<()> {
     let home = std::env::var_os("HOME").ok_or(std::io::ErrorKind::NotFound)?;
-    let dir = PathBuf::from(home).join(".local/state/feed-replies").join(source);
-    let h = id
-        .bytes()
-        .fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+    let dir = PathBuf::from(home)
+        .join(".local/state/feed-replies")
+        .join(source);
+    let h = id.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x100000001b3)
+    });
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
     let name = format!("{ms}-{h:016x}.json");
     let tmp = dir.join(format!(".{name}.tmp"));
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(&tmp, json!({"id": id, "value": value, "at": ms as u64}).to_string())?;
+    std::fs::write(
+        &tmp,
+        json!({"id": id, (body.0): body.1, "at": ms as u64}).to_string(),
+    )?;
     std::fs::rename(&tmp, dir.join(name))
+}
+
+/// a feed source as a folder name: no path parts, no dot file
+fn feed_source_ok(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        && !s.starts_with('.')
 }
 
 /// A feed past this is no producer's: it shows as unreadable.
@@ -1142,17 +1157,31 @@ impl Hub {
                 let source = o.get("source").and_then(Value::as_str).unwrap_or("");
                 let item = o.get("id").and_then(Value::as_str).unwrap_or("");
                 let value = o.get("value").and_then(Value::as_str).unwrap_or("");
-                let ok = !source.is_empty()
-                    && source.len() <= 64
-                    && source.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-                    && !source.starts_with('.')
+                let ok = feed_source_ok(source)
                     && !item.is_empty()
                     && item.len() <= 512
                     && !value.trim().is_empty()
                     && value.len() <= 4000
-                    && feed_reply(source, item, value).is_ok();
+                    && feed_reply(source, item, ("value", value)).is_ok();
                 if !ok {
-                    self.page(json!({"t": "feed-reply", "source": source, "id": item, "ok": false}));
+                    self.page(
+                        json!({"t": "feed-reply", "source": source, "id": item, "ok": false}),
+                    );
+                }
+            }
+            // an item action the feed offered (`acts`), e.g. careers "drop": same folder, the producer does it
+            "feed-act" => {
+                let source = o.get("source").and_then(Value::as_str).unwrap_or("");
+                let item = o.get("id").and_then(Value::as_str).unwrap_or("");
+                let act = o.get("act").and_then(Value::as_str).unwrap_or("");
+                let ok = feed_source_ok(source)
+                    && !item.is_empty()
+                    && item.len() <= 512
+                    && (1..=32).contains(&act.len())
+                    && act.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+                    && feed_reply(source, item, ("act", act)).is_ok();
+                if !ok {
+                    self.page(json!({"t": "feed-act", "source": source, "id": item, "ok": false}));
                 }
             }
             // a queue job's posting: the default browser; web links only (no file:, no app schemes)

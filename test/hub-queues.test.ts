@@ -1064,6 +1064,36 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
+  it("an item action (acts): its button sends feed-act, the row hides at once and stays hidden until a write leaves it out; a failed send brings it back", async () => {
+    const list = items(3).map((i) => ({
+      ...i,
+      acts: [
+        { a: "drop", l: "Drop job" },
+        { a: "Bad!", l: "x" },
+      ],
+    }));
+    const feed = (its = list, at = T0 - 5_000) => careers({ items: its, updatedAt: iso(at) });
+    const page = await open({ careers: feed() });
+    await explore(page, "careers");
+    await page.click("#xp .qr[data-k='gh:0'] .qt");
+    expect(await text(page, "#xp .xd [data-act]")).toEqual(["Drop job"]);
+    await page.click("#xp .xd [data-act=drop]");
+    expect((await sent(page)).filter((m) => m.t === "feed-act")).toEqual([
+      { t: "feed-act", source: "careers", id: "gh:0", act: "drop" },
+    ]);
+    expect(await page.$("#xp .qr[data-k='gh:0']")).toBeNull();
+    expect(await page.getAttribute("#xp .qr[data-k='gh:1']", "aria-expanded")).toBe("true");
+    // the producer has not run yet: still hidden
+    await send(page, { t: "feeds", feeds: { careers: feed(list, T0) } });
+    expect(await page.$("#xp .qr[data-k='gh:0']")).toBeNull();
+    await page.click("#xp .xd [data-act=drop]");
+    await send(page, { t: "feed-act", source: "careers", id: "gh:1", ok: false });
+    expect((await sent(page)).at(-1)).toEqual({ t: "ready" });
+    await send(page, { t: "feeds", feeds: { careers: feed(list, T0 + 1) } });
+    expect(await page.$("#xp .qr[data-k='gh:1']")).not.toBeNull();
+    expect(await page.$("#xp .qr[data-k='gh:0']")).toBeNull();
+  });
+
   it("a queue row held on a question: answered in place, its reason once (purple) when open, the button names the postings", async () => {
     const why = "Waiting for answers: Minimum base pay expectation";
     const page = await open({

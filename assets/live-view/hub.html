@@ -910,6 +910,7 @@ html.resizing{user-select:none}
 .xdb{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
 .xdb>*{max-width:100%}
 .xd .acts{display:flex;flex-wrap:wrap;gap:6px}
+.xd .xa.xact{display:inline-block;line-height:28px;max-width:24ch;overflow:hidden;text-overflow:ellipsis}
 .xd .xa{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg2);font-size:12.5px;white-space:nowrap;transition:background-color .15s,color .15s}
 .xd .xa:hover{background:var(--qsel);color:var(--fg)}
 .xd .xa.pri{background:var(--fg);box-shadow:none;color:var(--sheet);font-weight:500}
@@ -1244,6 +1245,7 @@ window.hub = {
       case 'visible': hubOn = !!m.on; fill(); render(); break;
       case 'prefs': takePrefs(m.prefs, false); fill(); render(); break;
       case 'feeds': takeFeeds(m.feeds, false); break;
+      case 'feed-act': if (m.ok === false) { dropped.delete(`${m.source}\n${m.id}`); app({ t: 'ready' }); } break;
       case 'feed-reply': {
         const p = picks.get(`${m.source}\n${m.id}`);
         if (p && m.ok === false) { p.sent = null; p.bad = true; askSync(xpEl.querySelector('.xd')); askSync(xpEl.querySelector('.xf')); }
@@ -2374,10 +2376,19 @@ let qtree = {};
 try { qtree = JSON.parse(store.get('hub.qtree', '{}')) || {}; } catch {}
 const nf = new Intl.NumberFormat();
 /** the app sends every feed on `all`, and only the changed ones after (null = the file went) */
-function takeFeeds(m, whole) {
+/** feed actions sent (`source\nid`): the item hides until a producer write leaves it out */
+const dropped = new Set();
+function hideDropped(f, fresh) {
+  if (!Array.isArray(f.items) || !dropped.size) return;
+  const has = new Set(f.items.map((i) => i?.id));
+  if (fresh) for (const k of dropped) { const [s, i] = k.split('\n'); if (s === f.source && !has.has(i)) dropped.delete(k); }
+  f.items = f.items.filter((i) => !dropped.has(`${f.source}\n${i?.id}`));
+}
+/** fresh = a producer write (not a re-take of a feed held here) */
+function takeFeeds(m, whole, fresh = true) {
   if (whole) feeds.clear();
   for (const [k, v] of Object.entries(m && typeof m === 'object' ? m : {})) {
-    if (v && typeof v === 'object') { feeds.set(k, v); pickWrites(v); } else feeds.delete(k);
+    if (v && typeof v === 'object') { hideDropped(v, fresh); feeds.set(k, v); pickWrites(v); } else feeds.delete(k);
   }
   const vis = () => [...rows.keys()].filter(seen).join('\n'), before = vis();
   byRef.clear(); refTopic.clear(); refIcon.clear();
@@ -2499,6 +2510,9 @@ function openBtn(it, f) {
   const ln = typeof lab.url === 'string' && lab.url.trim() ? `Open ${lab.url.trim().toLocaleLowerCase()}` : `Open ${hostOf(url)}`;
   return url ? `<button type="button" class="qo qob" data-url="${esc(url)}">${OPEN_IC}${esc(ln)}</button>` : '';
 }
+/** the producer's own item actions (`acts: [{a, l}]`): sent as feed-act, the producer does the rest */
+const feedActs = (it, f) => (Array.isArray(it.acts) ? it.acts : []).filter((x) => /^[a-z-]{1,32}$/.test(x?.a) && typeof x.l === 'string').slice(0, 2)
+  .map((x) => `<button type="button" class="xa xact" data-act="${x.a}" data-src="${esc(f.source)}" data-id="${esc(it.id)}" title="${esc(x.l)}" dir="auto">${esc(x.l)}</button>`).join('');
 /** the open row's body (v3: the row above names it): progress, the hold, the question, every field, then its actions */
 function detHtml(it, run, cols, f, n) {
   if (it.state === 'done') return doneDet(it, cols, f);
@@ -2518,10 +2532,10 @@ function detHtml(it, run, cols, f, n) {
   const tags = (Array.isArray(it.tags) ? it.tags : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 3).map((x) => `<span class="tg">${esc(x.trim())}</span>`).join('');
   const kv = [...cols.map((c) => [c.l, field(c)]), ...(it.due ? [['Due', dueHtml(it.due)]] : []), ...(tags ? [['Tags', tags]] : [])].filter(([, v]) => v);
   const pri = run ? `<button type="button" class="xa pri" data-a="show">${enterOf(run) === 'Bring back' ? 'Bring back' : 'Open live view'}</button>` : '';
-  const acts = pri + (run && canPause(run) ? `<button type="button" class="xa" data-a="pause">${run.state?.held ? 'Resume' : 'Pause'}</button>` : '') + (ask ? '' : ob);
+  const acts = pri + (run && canPause(run) ? `<button type="button" class="xa" data-a="pause">${run.state?.held ? 'Resume' : 'Pause'}</button>` : '') + (ask ? '' : ob + feedActs(it, f));
   return (run ? `<div class="prog"><b dir="auto">${esc(flowAt(run) || 'Running')}</b>${of == null ? '' : `<span class="pb"><i style="--p:${of.toFixed(3)}"></i></span><span class="pc">${Math.round(of * 100)}%</span>`}${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : ''}</div>` : '')
     + (ask && h && !run ? holdHtml(h, until) : '')
-    + (ask ? askHtml(it, ask, f.source, '<button type="button" class="xa qsk">Skip</button>', '<kbd>⌘↩</kbd>', !h) : '')
+    + (ask ? askHtml(it, ask, f.source, `<button type="button" class="xa qsk">Skip</button>${feedActs(it, f)}`, '<kbd>⌘↩</kbd>', !h) : '')
     + (n != null && !run && !h && !ask ? `<p class="ln"><b>In line, place ${nf.format(n)}</b><span>Starts when a slot opens</span></p>` : '')
     + (kv.length ? `<dl>${kv.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd dir="auto">${v}</dd></div>`).join('')}</dl>` : '')
     + (h && !run && !ask ? holdHtml(h, until) : '')
@@ -3389,6 +3403,15 @@ function fillDet(it, cols, f, refs, n) {
 const xfLook = () => ({ t: 'embed', tile: true, zoom: 0, bare: true, main: false, on: hubOn && !!xpOf, theme: document.documentElement.dataset.theme });
 xdEl.querySelector('iframe').addEventListener('load', (e) => { if (e.target.dataset.src) e.target.contentWindow?.postMessage({ hub: xfLook() }, '*'); });
 xdEl.addEventListener('click', (e) => {
+  const fa = e.target.closest('[data-act]');
+  if (fa) {
+    const { src, id: item, act: a } = fa.dataset, el = xpEl.querySelector('.qr[aria-expanded=true]'), nk = el && nextRow(el)?.dataset.k;
+    app({ t: 'feed-act', source: src, id: item, act: a });
+    dropped.add(`${src}\n${item}`);
+    for (const [k, f] of feeds) if (f.source === src) takeFeeds({ [k]: f }, false, false);
+    if (nk) { pickRow(nk); xpEl.querySelector(`.qr[data-k="${CSS.escape(nk)}"]`)?.focus({ preventScroll: true }); }
+    return;
+  }
   const a = e.target.closest('.xa')?.dataset.a, id = xdEl.dataset.run;
   if (a === 'pause' && id) act(id, 'pause');
   else if (a === 'show' && id) { xpOpen(null); enter(id); }
