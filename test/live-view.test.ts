@@ -963,6 +963,51 @@ describe("live view session", () => {
     v.ws.close();
   });
 
+  it("gives the page the pointer back when the panel's note box lets go", async () => {
+    const lv = await start();
+    await page.setContent("<body style=margin:0><div style='height:6000px'></div>");
+    const ov = await lv.overlayHost(() => undefined);
+    if (!ov) throw new Error("no overlay host");
+    ov.send({ t: "html", html: "<div id=panel></div>" });
+    const shell = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    try {
+      const v = await shell.newPage();
+      await v.goto(`http://127.0.0.1:${lv.port}/?k=${lv.token}`);
+      app.emit({ t: "visible", on: true });
+      await v.waitForFunction(() => document.getElementById("cover")?.classList.contains("hide"));
+      const panel = async () => {
+        const f = await (await v.waitForSelector("#ov", { state: "attached" })).contentFrame();
+        if (!f) throw new Error("no panel frame");
+        return f;
+      };
+      // the viewer checks the sender: post from inside the panel's frame
+      const say = async (key: boolean) =>
+        (await panel()).evaluate(
+          (key) => parent.postMessage({ autobrowseOverlay: { key } }, "*"),
+          key,
+        );
+      const pe = () =>
+        v.evaluate(() => (document.getElementById("ov") as HTMLElement).style.pointerEvents);
+      await v.waitForFunction(() =>
+        (document.getElementById("ov") as HTMLIFrameElement).contentDocument?.getElementById(
+          "panel",
+        ),
+      );
+      await say(true);
+      await expect.poll(pe).toBe("auto");
+      await say(false);
+      await expect.poll(pe).toBe("none");
+      // the wheel reaches the page again
+      const b = await v.locator("#c").boundingBox();
+      if (!b) throw new Error("no stage");
+      await v.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await v.mouse.wheel(0, 400);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    } finally {
+      await shell.close();
+    }
+  });
+
   it("tells the viewer the agent's state: working, paused, gone", async () => {
     const lv = await start();
     const v = await viewer(lv);

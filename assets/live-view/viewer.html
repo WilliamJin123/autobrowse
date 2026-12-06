@@ -1145,6 +1145,8 @@ window.addEventListener('message', (e) => {
   const m = e.data.autobrowseOverlay;
   if (Array.isArray(m.rect)) ovRect = m.rect;
   if (m.key === true) { ovKey = true; ov.style.pointerEvents = 'auto'; ov.focus(); }
+  // the note box let go: the page takes the pointer again outside the panel's box
+  else if (m.key === false) { ovKey = false; ov.style.pointerEvents = 'none'; }
   tx({ t: 'overlay', m });
 });
 ov.addEventListener('blur', () => { ovKey = false; });
