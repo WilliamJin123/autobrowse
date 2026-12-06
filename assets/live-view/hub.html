@@ -136,7 +136,7 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .ico.has .lt{opacity:0}
 .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand)}
 /* the accent marks running and what needs you (hub-mono-palette, v3: no amber); paused is gray */
-.dot.work{background:var(--accent);animation:breathe 1.8s ease-in-out infinite}
+.dot.work{background:var(--accent);animation:breathe 1.8s ease-in-out 3} /* 3 breaths, then still: an endless one repaints every frame (idle CPU) */
 .dot.held{background:var(--mute);border-radius:2px}
 .dot.idle{background:var(--mut);opacity:.6}
 .dot:is(.needs,.warn){background:var(--held)}

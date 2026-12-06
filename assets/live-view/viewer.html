@@ -32,8 +32,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 .tab.ld .fv,.tab.ic .fv{width:16px;margin-right:0;opacity:1}
 .tab .fv img{position:absolute;inset:0;width:16px;height:16px;object-fit:contain;opacity:0;transition:opacity .15s}
 .tab.ic:not(.ld) .fv img{opacity:1}
-.tab .sp{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;opacity:0;transition:opacity .15s;animation:spin .7s linear infinite}
-.tab.ld .sp{opacity:.75}
+.tab .sp{position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;opacity:0;transition:opacity .15s}
+.tab.ld .sp{opacity:.75;animation:spin .7s linear infinite} /* loading only: a hidden spin still ticks */
 .tab .t{flex:1;min-width:0;font-size:12px;line-height:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tab .x{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
 .tab:hover .x,.tab.on .x{opacity:.7}
