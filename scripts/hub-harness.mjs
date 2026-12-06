@@ -7,13 +7,19 @@
 // `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
 // (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app;
 // window.__row(id, patch) sends the app's `row` message (a stale echo: patch `{state: {...}}` with the old value).
+// /viewer.html?k=<typical|one|needs|watch|ended|loading|worst>: the run's live view, its session faked over the socket
+//   (test/fixtures/viewer-states.mjs; no k: no session, the view ends). /toast?s=<typical|none|worst>: the toast at the
+//   app's 380 px window, height capped at 360. `f=worst&host=worst` and k=worst and s=worst: the break-ui catalog.
 // usage: node scripts/hub-harness.mjs [port]   (default 4710)
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
 import { feeds } from "../test/fixtures/hub-feeds.mjs";
+import { TOASTS, VIEWS } from "../test/fixtures/viewer-states.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "assets/live-view");
@@ -87,8 +93,31 @@ const realFeeds = () => {
       .map((n) => [n.slice(0, -5), JSON.parse(readFileSync(join(dir, n), "utf8"))]),
   );
 };
-createServer((req, res) => {
+const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
+  // the terminal's files, as src/browser/live-term.ts serves them
+  const X = {
+    "/x/xterm.js": "@xterm/xterm/lib/xterm.js",
+    "/x/xterm.css": "@xterm/xterm/css/xterm.css",
+    "/x/fit.js": "@xterm/addon-fit/lib/addon-fit.js",
+  };
+  if (X[u.pathname]) {
+    res.writeHead(200, { "content-type": TYPES[extname(u.pathname)] });
+    res.end(readFileSync(createRequire(import.meta.url).resolve(X[u.pathname])));
+    return;
+  }
+  // the toast as the app loads it: data in, at the window's size
+  if (u.pathname === "/toast") {
+    const data = JSON.stringify(
+      TOASTS[u.searchParams.get("s") ?? "typical"] ?? TOASTS.typical,
+    ).replace(/</g, "\\u003c");
+    const page = readFileSync(join(dir, "toast.html"), "utf8")
+      .replace('"__TOAST__"', data)
+      .replace("</style>", "html{width:380px;max-height:360px;overflow:hidden}</style>");
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(page);
+    return;
+  }
   if (u.pathname === "/feeds") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
@@ -119,3 +148,17 @@ createServer((req, res) => {
     res.end();
   }
 }).listen(port, "127.0.0.1", () => console.log(`hub harness: http://127.0.0.1:${port}/?f=typical`));
+
+// viewer.html's session: the state's messages, then one page frame; k="" or unknown: closed, as a run that ended
+const FRAME = readFileSync(join(root, "test/fixtures/viewer-frame.jpg"));
+new WebSocketServer({ server }).on("connection", (ws, req) => {
+  // /term: the Claude terminal's own socket, held open and silent (the strip shows the hello's termLines)
+  const u = new URL(req.url, "http://x");
+  if (u.pathname === "/term") return;
+  const v = VIEWS[u.searchParams.get("k") ?? ""];
+  if (!v) return ws.close();
+  for (const m of v.send) ws.send(JSON.stringify(m));
+  if (v.frame !== false) ws.send(FRAME);
+  if (v.close) setTimeout(() => ws.close(), 300);
+  ws.on("message", () => {});
+});

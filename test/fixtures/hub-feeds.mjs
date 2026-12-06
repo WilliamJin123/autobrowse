@@ -371,6 +371,30 @@ export const HOSTS = {
     loadAuto: false,
   },
 };
+// break-ui catalog (canon topics/break-ui/refs/worst-case-catalog.md): load and memory far past their limits, many run kinds
+HOSTS.worst = {
+  state: "held",
+  why: "Mac busy: load 187 (limit 30) and memory 15,872 MB of 4,608 MB",
+  pause: null,
+  runs: Object.fromEntries(
+    [
+      "CareersApply",
+      "CareersScan",
+      "CareersMailRead",
+      "InstagramCreatePost",
+      "LinkedInInboxSweepAndReplyDrafts",
+      "X",
+    ].map((k, i) => [k, [12, 1, 999, 3, 47, 2][i]]),
+  ),
+  usedMb: 15872,
+  memMb: 4608,
+  load: 187,
+  loadLimit: 30,
+  loadAuto: true,
+  loadBand: [25, 30],
+  loadWhy:
+    "Load passed 30 forty-one times in an hour. Limit 25 until it stays under 30 for 30 min; the memory cap is also passed.",
+};
 const host = (h) => {
   const { state, why, ...rest } = HOSTS[h] ?? HOSTS.running;
   return {
@@ -383,6 +407,105 @@ const host = (h) => {
     ...rest,
   };
 };
+
+// break-ui catalog values the other states lack: non-Latin and RTL text, emoji, a one-letter name, twin names,
+// an unbreakable token, a huge pay, a 404 logo, an unknown tier, now and future times, every hold kind; first rows first (BU-4)
+const WORST_ROWS = [
+  {
+    title: "株式会社ノースウィンド・ラボ",
+    sub: "ソフトウェアエンジニア インターン（2027年夏）",
+    loc: ["東京都千代田区"],
+    pay: "¥3,000/時",
+  },
+  {
+    title: "شركة نورثويند للتقنية",
+    sub: "متدرب هندسة البرمجيات، صيف 2027",
+    loc: ["دبي"],
+    hold: { why: "Waiting for answers: هل أنت مخوّل قانونياً بالعمل؟", you: true },
+    state: "held",
+  },
+  {
+    title: "Wingtip Games 🎮🚀✨",
+    sub: "Gameplay Engineer Intern 👾 (Summer 2027)",
+    tier: "C",
+    icon: "broken.example",
+  },
+  { title: "X", sub: "I", pay: "$1,250,000–2,400,000/yr" },
+  {
+    title: "Contoso Capital",
+    sub: "Quant Research Internship",
+    added: new Date(Date.now() + 3 * 864e5).toISOString(),
+  },
+  { title: "Contoso Capital", sub: "Quant Research Internship", added: new Date().toISOString() },
+  {
+    title: "Fabrikam Robotics",
+    sub: "Software_Engineering_Intern_2027_Infrastructure_Reliability_Developer_Productivity_Platform",
+    url: `https://example.com/jobs/${"a1b2c3d4e5".repeat(20)}`,
+  },
+  {
+    title: "Tailspin Systems",
+    sub: "Platform Engineer Intern",
+    site: "Oracle",
+    hold: { why: "Waiting: no live apply flow for this site" },
+    state: "held",
+  },
+];
+const worst = () => ({
+  host: host("worst"),
+  careers: careers(
+    Array.from({ length: 1000 }, (_, i) => job(i, WORST_ROWS[i] ?? {})),
+    {
+      icons: { ...ICONS, "broken.example": "https://broken.example/logo-404.png" },
+      done: [
+        doneJob(0, {
+          title: "株式会社コントソ",
+          sub: "データサイエンス コープ",
+          answers: [["出身地は？", "大阪 🏯"], ["هل تحتاج إلى كفالة؟", "نعم"], ...ANS],
+        }),
+        doneJob(1, { title: "Ⓐ", at: new Date().toISOString() }),
+        ...Array.from({ length: 998 }, (_, i) => doneJob(i + 2)),
+      ],
+    },
+  ),
+  "careers-mail": {
+    ...mail(3),
+    items: [
+      {
+        id: "mail:w0",
+        group: "needAssessment",
+        title: "شركة كونتوسو",
+        sub: "اختبار عبر الإنترنت",
+        detail: "Start the online assessment 📝",
+        due: iso(60 * 24 * 2).slice(0, 10),
+        url: "https://example.com/mail/w0",
+      },
+      {
+        id: "mail:w1",
+        group: "needAssessment",
+        title: "Lucerne Bank",
+        sub: ROLE[0],
+        detail: "Due today",
+        due: iso(0).slice(0, 10),
+        url: "https://example.com/mail/w1",
+      },
+      {
+        id: "mail:w2",
+        group: "needAssessment",
+        title: "Q",
+        sub: "",
+        detail: "",
+        url: "https://example.com/mail/w2",
+      },
+    ],
+  },
+  "careers-reviewer": reviewer(9999),
+  "careers-answers": answers(4, [
+    ["日本で働く資格はありますか？", "select", ["はい", "いいえ"], 1],
+    ["هل أنت مستعد للانتقال؟", "select", ["نعم", "لا", "قابل للنقاش"], 2],
+    ["Favourite emoji for code review? 🧐", "select", ["👍", "🚢", "🔥🔥🔥", "🤷‍♀️"], 1200],
+    ["Q", "text", null, 1],
+  ]),
+});
 
 /** feeds for one state row; `h` picks the host state; `bad`: an unreadable file and a newer version; `none`: no feed files */
 export function feeds(name = "typical", h = "running") {
@@ -462,6 +585,8 @@ export function feeds(name = "typical", h = "running") {
         "careers-reviewer": reviewer(3),
         "careers-answers": answers(3),
       };
+    case "worst":
+      return worst();
     case "none":
       return {};
     case "doneonly":
