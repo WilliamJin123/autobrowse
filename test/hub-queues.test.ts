@@ -814,6 +814,12 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(
       await page.$eval('#xp .qr[data-k="gh:4"] .qst', (e) => getComputedStyle(e).display),
     ).toBe("none");
+    // a run keeps its logo; a spinner rides its italic step line
+    expect(await shown("gh:0")).toBe(true);
+    expect(await page.$('#xp .qr[data-k="gh:0"] .ql .qd.st .spin')).not.toBeNull();
+    expect(
+      await page.$eval('#xp .qr[data-k="gh:0"] .ql .qd.st', (e) => getComputedStyle(e).fontStyle),
+    ).toBe("italic");
     expect(await lg("gh:5")).toBeNull();
     expect(await lg("gh:6")).toBeNull();
     expect(await page.$eval('#xp .qr[data-k="gh:6"] .qlg b', (e) => e.textContent?.length)).toBe(1);
