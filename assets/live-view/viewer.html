@@ -181,7 +181,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 #acctl .own{color:var(--ring);font-size:11px;font-weight:600}
 /* the Claude terminal (designs/2026-12-01-agent-task.md §The terminal in the hub): dark in both looks, as Claude Code's own theme */
 #web{flex:1;min-width:0;display:flex;flex-direction:column}
-#term{--tbg:#121215;--tfg:#f2f2f2;--tmut:#9a9aa2;--th:rgba(255,255,255,.07);--th2:rgba(255,255,255,.12);--tring:#7f9dff;--tdot:#8aa8ff;--tshadow:rgba(0,0,0,.28);color-scheme:dark;position:relative;display:none;flex-direction:column;min-width:0;background:var(--tbg);color:var(--tfg)}
+#term{--tbg:#121215;--tfg:#f2f2f2;--tmut:#9a9aa2;--th:rgba(255,255,255,.07);--th2:rgba(255,255,255,.12);--tring:#7f9dff;--tdot:#8aa8ff;--tshadow:rgba(0,0,0,.28);color-scheme:dark;container-type:inline-size;position:relative;display:none;flex-direction:column;min-width:0;background:var(--tbg);color:var(--tfg)}
 .term.tdock #term{display:flex;flex:none;width:var(--tw,40%);min-width:420px;max-width:calc(100% - 360px)}
 #tdiv{display:none;flex:none;position:relative;width:1px;height:auto;margin:0;border:0;background:var(--line);cursor:col-resize;touch-action:none;outline:none}
 #tdiv::before{content:"";position:absolute;inset:0 -4px;z-index:2}
@@ -197,6 +197,11 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 .tb:focus-visible,#tstrip:focus-visible{outline:2px solid var(--tring);outline-offset:-2px}
 .tic{width:14px;height:14px}
 #tgho .gl{transition:opacity .12s}
+/* the terminal (dock or drawer) holds the right edge: its header clears the hub's buttons too */
+.ctl #thd{padding-right:86px;padding-top:6px}
+@container (max-width:420px){#tgho .gl{display:none}#tgho{padding:0}}
+@container (max-width:300px){#thd :is(.tl,#tname){display:none}#thd{gap:4px;padding-left:8px}}
+@container (max-width:200px){#tgho{display:none}}
 #tbody{position:relative;flex:1;min-height:0;padding:2px 0 6px 12px}
 #xt{position:absolute;inset:2px 4px 6px 12px}
 #xt .xterm{height:100%}
