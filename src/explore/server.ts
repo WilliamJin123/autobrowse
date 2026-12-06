@@ -32,7 +32,7 @@ import type { z } from "zod";
 import { writeRecords } from "../agent/records.js";
 import { pageWords } from "../auth/codes.js";
 import { seedInCalls, seedOnPage } from "../auth/enroll.js";
-import { registrable, SecretLeak, urlWithoutQuery } from "../auth/guard.js";
+import { SecretLeak, urlWithoutQuery } from "../auth/guard.js";
 import { credentialFor } from "../auth/login.js";
 import { codeAddress, type SecretValues } from "../auth/signup.js";
 import { SITE_LOGINS } from "../auth/sites.js";
@@ -1371,21 +1371,12 @@ async function serve(
     await decide(`${act} ${JSON.stringify(t.hints)}`, what, page.url(), wait, amount);
     return { what, amount, charges: chargesNow(hints) };
   };
-  /** The address this session last typed or placed into a page, and the sites it went to: a bare `code` is that address's (WA-1572). */
+  /** The address this session last typed or placed into a page: a bare `code` is that address's (WA-1572). */
   let typedAddress: string | null = null;
-  const addressSites = new Map<string, Set<string>>();
   const noteAddress = (value: string) => {
     const a = value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(a)) return;
     typedAddress = a;
-    const sites = addressSites.get(a) ?? new Set<string>();
-    sites.add(registrable(new URL(page.url()).host));
-    addressSites.set(a, sites);
-  };
-  /** A code may land where the session typed the address it was sent to. */
-  const codeHere = (name: string, host: string) => {
-    const a = codeAddress(name) ?? (name === "code" ? typedAddress : null);
-    return a !== null && (addressSites.get(a)?.has(registrable(host)) ?? false);
   };
   /** A secret this session holds by name (a code, a minted password, a stored login). */
   const sessionSecret = async (name: string): Promise<string> => {
@@ -2730,11 +2721,10 @@ async function serve(
         const own = profileSecret(c.secret);
         const value = own ? await profileValue(c.secret, own) : await sessionSecret(c.secret);
         const host = new URL(page.url()).host;
-        // A profile field is the person's own, not a site's login: any host may have it.
-        const allowed =
-          !own && opts.secretHosts
-            ? opts.secretHosts(host, c.secret) || codeHere(c.secret, host)
-            : true;
+        // profile field: the person's own. mailed code: minutes-long, good only where it was sent
+        // (William 12-05). Logins, passwords and authenticator codes keep the host guard.
+        const mailed = c.secret === "code" || codeAddress(c.secret) !== null;
+        const allowed = !!own || mailed || !opts.secretHosts || opts.secretHosts(host, c.secret);
         await opts.audit?.record({
           at: new Date().toISOString(),
           credential: opts.site,

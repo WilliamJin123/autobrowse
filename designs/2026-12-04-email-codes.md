@@ -41,7 +41,7 @@ Priorities, in order: works for the addresses William has now, then exact under 
 4. **Place**:
    - `place{secret:"code@<address>"}`: the code sent to that address, in any session, no flag.
    - `place{secret:"code"}` with no `--codes`: the last address this session typed or placed into a page.
-   - Hosts: the session's site and start URL as before, plus any host where the session typed that address.
+   - Hosts: any. A mailed code (`code`, `code@<address>`) lands on any host (William 12-05: a Honeywell code was refused on its Oracle tenant, the address was typed on another host). Passwords and authenticator codes keep the host guard.
 5. **Teach**: an answer whose page shows an empty one-time-code field adds `code: {seen, next}`, as `captcha` does. `next` names the exact `place`.
 6. **Live readiness**: `accounts list` reads each inbox once and shows a dead token as dead.
 
@@ -54,7 +54,6 @@ Priorities, in order: works for the addresses William has now, then exact under 
 | waiting | — (poll every 3 s, up to 90 s) | route found | typed; timed out |
 | typed | `{ok, secret}`; the code joins the typed file | a code newer than `since`, not typed before | — |
 | timed out | error: "not arrived in <inbox> (to <address>)" | 90 s | — |
-| host refused | SecretLeak | the page's host is not the site's, the start URL's, or where the address was typed | — |
 
 ## The account record (12-04)
 
@@ -204,3 +203,4 @@ No match-anything fallback: two runs share one inbox, and the lone code in the w
 - 2026-12-04: WA-1583: A (read the mailbox in its browser) over an inbox rule and a reader per caller (priorities above). Measured: forward on ("Email is being forwarded to bootlegman101oof@gmail.com"), no bounce notices, Greenhouse mail in the Waterloo inbox only. Live: `accounts mail` 9 rows in 16 s; the HRT, StackAV and Akuna Greenhouse codes sit in the previews (8 digits; 40 of 40 past Greenhouse codes extract right). Two `accounts code` at once: the one turned away read the forward (`--match dell`, 6 s), the other the mailbox (`--match hudson`, 12 s, 76427217, a code bootleg never got). Open: B needs his yes.
 - 2026-12-05: WA-1588: v2, a mail module with a source list per account (A over a provider per domain and the route strings; priorities in v2). Sources race, not chain: the forward dropped Greenhouse (12-03) and Oracle (12-05) mail silently. William asked forward first; the race keeps its speed and loses no code. `--match` takes a word list (efaf18d).
 - 2026-12-05: WA-1588 build: the calls ship on `./email`, not `./mail`. `./mail` is a pure piece: wren imports it, and `test/pieces.test.ts` walks lazy imports too. The no-argument `emailCode` loads app settings. Options: relax the piece check (wren's bundle would follow the app import), a hook set at boot (careers imports only the mail entry, so nothing sets it), or a second entry (picked). `migrateMail` leaves `mail` off an account that nothing reads yet, so a later consent reads it by default; `[]` only for a dead token. Card: `decisions/2026-12-05-mail-sources.md`.
+- 2026-12-05: mailed codes drop the host guard; the per-address host list (`codeHere`) is gone. A code lives minutes and works only for its sender. Logins keep the guard.

@@ -902,7 +902,7 @@ describe("explore mode", () => {
     ]);
   }, 30_000);
 
-  it("WA-1572: a code field is named once with its place; a bare code is the typed address's, placed where it was typed", async () => {
+  it("WA-1572: a code field is named once with its place; a bare code is the typed address's; a mailed code lands on any host", async () => {
     const opened = (
       await send({
         cmd: "open",
@@ -920,14 +920,21 @@ describe("explore mode", () => {
     // said once per page and field
     const again = (await send({ cmd: "click", hints: { css: "#e" } })).body;
     expect(again).not.toHaveProperty("oneTimeCode");
-    allowHost = () => false; // the session's hosts refuse; the address was typed here, so the code may land
+    allowHost = () => false; // the session's hosts refuse; a mailed code lands anyway (William 12-05)
     try {
       expect((await send({ cmd: "place", hints: { css: "#c" }, secret: "code" })).status).toBe(200);
       const v = (await send({ cmd: "eval", js: "document.getElementById('c').value" })).body;
       expect(v.result).toBe("424242");
+      // a code for an address never typed here: still placed (Oracle tenant, address typed on the company site)
+      expect(
+        (await send({ cmd: "place", hints: { css: "#p" }, secret: "code@me@uni.example" })).status,
+      ).toBe(200);
       const other = await send({ cmd: "place", hints: { css: "#p" }, secret: "code@x@y.example" });
       expect(other.status).not.toBe(200);
       expect(JSON.stringify(other.body)).toMatch(/no new code arrived/);
+      // a stored login's password keeps the guard
+      const pw = await send({ cmd: "place", hints: { css: "#p" }, secret: "minted" });
+      expect(JSON.stringify(pw.body)).toMatch(/not one of its origins/);
     } finally {
       allowHost = () => true;
     }
