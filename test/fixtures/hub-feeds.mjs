@@ -257,6 +257,16 @@ const careers = (items, o = {}) => ({
     noflow: items.filter((x) => x.site === "Oracle").length,
   },
   labels: { sent: "in line", noflow: "no live flow" },
+  vias: {
+    dropped: "Dropped",
+    retried: "Sent back to the queue",
+    flow: "Sent",
+    headed: "Sent by hand",
+    agent: "Sent by an agent",
+    mail: "Sent, seen in mail",
+    manual: "Sent by you",
+  },
+  unit: ["job", "jobs"],
   columns: [
     { k: "tier", l: "Tier", tones: { A: "gold", B: "purple" } },
     { k: "loc", l: "Location", kind: "place" },

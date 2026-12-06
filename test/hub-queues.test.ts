@@ -32,6 +32,8 @@ const careers = (over: Record<string, unknown> = {}) => ({
   updatedAt: iso(T0 - 5_000),
   everySec: 60,
   status: { gated: 12, held: 4, sent: 0 },
+  unit: ["job", "jobs"],
+  vias: { headed: "Sent by hand" },
   items: items(8),
   ...over,
 });

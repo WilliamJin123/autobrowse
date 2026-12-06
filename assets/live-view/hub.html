@@ -2424,8 +2424,8 @@ const STATUS_IC = {
   done: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="m5.6 8.15 1.65 1.65 3.2-3.4"/></svg>',
 };
 /** a done job (feed `done`, §8): how it went out */
-const VIA_W = { dropped: 'Dropped', retried: 'Sent back to the queue', flow: 'Sent', headed: 'Sent by hand', agent: 'Sent by an agent', mail: 'Sent, seen in mail', manual: 'Sent by you' };
-const viaWord = (it) => VIA_W[it.via] ?? 'Sent';
+// the feed's `vias` names how a done item left
+const viaWord = (it, f) => { const w = f?.vias?.[it.via]; return typeof w === 'string' && w.trim() ? w : 'Sent'; };
 /** the built-in Finished view (William 12-06, was Done): finished rows show only under a State filter that names them (All stays the live queue) */
 const DONE_CONDS = [{ k: 'state', op: 'any', vs: ['done'] }];
 const doneOn = (conds) => conds.some((c) => c.k === 'state' && c.op !== 'not' && c.vs.includes('done'));
@@ -2443,7 +2443,7 @@ const LIST_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M
 const WARN_IC = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.13 2.6a1 1 0 0 1 1.74 0l5.2 9.4a1 1 0 0 1-.87 1.5H2.8a1 1 0 0 1-.87-1.5z"/><path d="M8 6.5v2.75M8 11.1h.01"/></svg>';
 const OPEN_IC = '<svg class="ic" viewBox="0 0 16 16" style="width:14px;height:14px" aria-hidden="true"><path d="M6.5 3.5h-3v9h9v-3M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></svg>';
 /** a job's row (two lines): status; name and role; its place, age or due; then its step, hold or state. `run`: the live run that holds it */
-function itemHtml(it, run, step = false, logo = null, pills = '') {
+function itemHtml(it, run, step = false, logo = null, pills = '', f = null) {
   const a = askOf(it), ask = !!a, h = it.hold && typeof it.hold === 'object' ? it.hold : null;
   // a queue row that asks (ask.q): a job row with the ask mark; else the row is the question
   const qitem = ask && !a.q;
@@ -2453,7 +2453,7 @@ function itemHtml(it, run, step = false, logo = null, pills = '') {
   const since = st === 'done' ? Date.parse(it.at) || 0 : sinceOf(run) || Date.parse(it.added) || 0;
   // a live run's step beats a stale hold
   const you = !!h?.you;
-  const cap = st === 'done' ? `<span class="qd">${esc(viaWord(it))}</span>` : h && !run ? `<span class="qh${you ? ' you' : ''}">${you ? WARN_IC : ''}${esc(h.why || 'Held')}${cd}</span>` : st && !run ? `<span class="qh"><span class="cap${st === 'submitting' ? ' run' : ''}">${esc(word(st))}</span></span>` : '';
+  const cap = st === 'done' ? `<span class="qd">${esc(viaWord(it, f))}</span>` : h && !run ? `<span class="qh${you ? ' you' : ''}">${you ? WARN_IC : ''}${esc(h.why || 'Held')}${cd}</span>` : st && !run ? `<span class="qh"><span class="cap${st === 'submitting' ? ' run' : ''}">${esc(word(st))}</span></span>` : '';
   const sk = st === 'done' ? 'done' : run || st === 'submitting' ? 'run' : ask ? 'ask' : h ? 'held' : st ? 'other' : 'todo';
   const dw = typeof it.detail === 'string' ? it.detail.trim() : '', d = dw.replace(/\s*\n\s*/g, ' · '), at = run ? flowAt(run) || 'Running' : '';
   const t = it.title || it.id || (ask ? 'Question' : 'Job'), sub = typeof it.sub === 'string' ? it.sub : '';
@@ -2509,7 +2509,7 @@ function doneDet(it, cols, f) {
   const site = cols.find((c) => c.kind === 'site'), sv = site ? cellText(it[site.k]) : '', su = sv ? iconOf(f.icons, sv) : '';
   const kv = [...(sv ? [[site.l, `${su ? `<img class="fav" src="${esc(su)}" alt="">` : ''}${esc(sv)}`]] : []), ...(typeof it.resume === 'string' && it.resume ? [['Résumé', esc(it.resume)]] : [])];
   const qa = (Array.isArray(it.answers) ? it.answers : []).filter((x) => Array.isArray(x) && x.length === 2);
-  return `<p class="ln"><b>${esc(viaWord(it))}${Number.isFinite(at) ? ` ${esc(clock(at))}` : ''}</b>${typeof it.run === 'string' && it.run ? `<span>Run ${esc(it.run)}</span>` : ''}</p>`
+  return `<p class="ln"><b>${esc(viaWord(it, f))}${Number.isFinite(at) ? ` ${esc(clock(at))}` : ''}</b>${typeof it.run === 'string' && it.run ? `<span>Run ${esc(it.run)}</span>` : ''}</p>`
     + (kv.length ? `<dl>${kv.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd dir="auto">${v}</dd></div>`).join('')}</dl>` : '')
     + (qa.length ? `<div class="da"><h4>Answers<span>${nf.format(qa.length)}</span></h4><ol>${qa.map(([q, a]) => `<li><span class="q" dir="auto">${esc(String(q))}</span><span class="a" dir="auto">${esc(String(a))}</span></li>`).join('')}</ol></div>` : '')
     + (!kv.length && !qa.length && !(typeof it.run === 'string' && it.run) ? '<p class="nr">No run, résumé or answers recorded</p>' : '')
@@ -2596,7 +2596,7 @@ function itemRows(items, refs, from = 1, cols = [], step = false, f = {}, props 
     seen.set(id, n + 1);
     // the tier's ink on the place number: the first toned column
     const t = cols.map((c) => toneOf(c, cellText(o[c.k]))).find(Boolean) ?? '';
-    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null, pills(o)), raw };
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null, pills(o), f), raw };
   });
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
@@ -3134,7 +3134,7 @@ function qsecEl(g) {
   return el;
 }
 /** the feed's word for its items (`unit`: [one, many]) */
-const unitOf = (f, grouped) => (Array.isArray(f.unit) && f.unit.length === 2 && f.unit.every((w) => typeof w === 'string' && w.trim()) ? f.unit : grouped ? ['item', 'items'] : ['job', 'jobs']);
+const unitOf = (f) => (Array.isArray(f.unit) && f.unit.length === 2 && f.unit.every((w) => typeof w === 'string' && w.trim()) ? f.unit : ['item', 'items']);
 /** the explorer follows the runs and the topic filter; refilled only when either moved */
 let xpSig = '';
 function xpRefresh() {
@@ -3157,7 +3157,7 @@ function fillXp() {
   if (xpMenu.matches(':popover-open')) { if (many) fillXpMenu(); else xpMenu.hidePopover(); }
   const all = !bad && Array.isArray(f.items) ? f.items : null, n = all?.length ?? 0;
   const by = byGroup(f), grouped = by.size > 0, at = atOf(f), old = !bad && staleOf(f);
-  attr(xpEl.querySelector('.path'), 'title', bad || !all ? (old ? staleWord(f) : '') : `${nf.format(n)} ${unitOf(f, grouped)[n === 1 ? 0 : 1]}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
+  attr(xpEl.querySelector('.path'), 'title', bad || !all ? (old ? staleWord(f) : '') : `${nf.format(n)} ${unitOf(f)[n === 1 ? 0 : 1]}, ${old ? 'stale since' : 'updated'} ${Number.isFinite(at) ? clock(at) : 'never'}`);
   // the why, or the one line a bad feed gets
   const st = bad ? '' : feedState(f), given = st && typeof f.status.why === 'string' ? f.status.why.trim() : '';
   const why = bad || given || (st && st !== 'running' ? 'No reason given' : '');
@@ -3240,7 +3240,7 @@ function fillXp() {
   // sent jobs but none left (§8): the queue is clear, not new
   const nd = !fs.conds.length && !q && rowsAll.some((r) => r.g === 'done');
   const fin = !q && sameConds(fs.conds, DONE_CONDS);
-  const noneH = `${(fs.conds.length && !fin) || q ? '' : LIST_IC}<b>${esc(q ? `No ${unitOf(f, grouped)[0]} matches “${xpQ.get(k).trim()}”` : fin ? 'Nothing finished yet' : fs.conds.length ? `No ${unitOf(f, grouped)[0]} matches these filters` : nd ? `No ${unitOf(f, grouped)[1]} in line` : `No ${unitOf(f, grouped)[1]} yet`)}</b>${q ? '<button type="button" class="btn" data-clrq>Clear search</button>' : fin ? `<small>Sent and dropped ${unitOf(f, grouped)[1]} show here</small>` : nd ? '<small>Sent and dropped ones are in Finished</small><button type="button" class="btn" data-done>Show Finished</button>' : fills ? `<small dir="auto">${esc(fills)}</small>` : ''}`;
+  const noneH = `${(fs.conds.length && !fin) || q ? '' : LIST_IC}<b>${esc(q ? `No ${unitOf(f)[0]} matches “${xpQ.get(k).trim()}”` : fin ? 'Nothing finished yet' : fs.conds.length ? `No ${unitOf(f)[0]} matches these filters` : nd ? `No ${unitOf(f)[1]} in line` : `No ${unitOf(f)[1]} yet`)}</b>${q ? '<button type="button" class="btn" data-clrq>Clear search</button>' : fin ? `<small>Sent and dropped ${unitOf(f)[1]} show here</small>` : nd ? '<small>Sent and dropped ones are in Finished</small><button type="button" class="btn" data-done>Show Finished</button>' : fills ? `<small dir="auto">${esc(fills)}</small>` : ''}`;
   // same text: keep the nodes (a rewrite between mousedown and mouseup eats the click)
   if (none.dataset.h !== noneH) { none.dataset.h = noneH; none.innerHTML = noneH; }
   show1(none, !!all && !shown);
