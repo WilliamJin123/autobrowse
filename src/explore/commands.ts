@@ -87,6 +87,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   }),
   /** The files this session has (`--files <set>`), or with `all` every stored one: name, kind, type, size, note. */
   z.object({ cmd: z.literal("files"), all: z.boolean().optional() }),
+  /** Stored login names (never a secret), the page host's matches first; `q` filters. Sign in: flow page-login plan.site. */
+  z.object({ cmd: z.literal("logins"), q: z.string().optional() }),
   /** A doc's text (a resume, a transcript), to fill form fields by hand; a paper has none. Audited. */
   z.object({
     cmd: z.literal("read_file"),

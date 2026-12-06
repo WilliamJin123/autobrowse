@@ -3,18 +3,19 @@
 One browser stays open on a site. Send one JSON command at a time over loopback. Each act
 that works is journaled; `save` writes a recording; `compile` makes it a workflow.
 
-Sign-in: `open` never signs in. A wall answers `wall` with `signIn: "<site>-login"` (on a
-provider's product, the provider's: `google-login` on youtube.com) and `accounts`. Pick one:
-`{"cmd":"flow","name":"<site>-login","plan":{"account":"<account>"}}`. A stored account
-on a site with no login of its own: `signIn: "page-login"`: `flow` `page-login` types it into the
-page. Google signs in only in a profile that owns the account (`gmail`, `youtube@<label>`): for an
+Sign-in: `open` never signs in. A wall gives `wall` with `signIn: "<site>-login"` (the
+provider's on its products: `google-login` on youtube.com) and `accounts`. Pick one:
+`{"cmd":"flow","name":"<site>-login","plan":{"account":"<account>"}}`. No site login:
+`signIn: "page-login"`: `flow` `page-login` types it in. `logins` (opt `q`) lists
+stored logins, host matches first; use any via `page-login` `plan.site`.
+Google signs in only in a profile that owns the account (`gmail`, `youtube@<label>`): for an
 emailed code use `place{"secret":"code"}`, never Gmail.
 
-From a chat, drive it yourself. Spawn the `browser` subagent (headed) only for a side chore
+From a chat, drive it. Spawn the `browser` subagent (headed) only for a side chore
 with a one-line result; never two. Never `autobrowse agent` from a chat (desk and bench only).
 
-A browser holds 1–2 GB. Memory tight: `start.sh` warns, then opens; only the OS critical
-level stops it (`--force` is a person's call). Stop your sessions when done, never another's.
+A browser holds 1–2 GB. Memory tight: `start.sh` warns and opens; only OS critical
+level stops it (`--force`: a person's call). Stop your sessions when done, never another's.
 
 ## First: does something already do it?
 
@@ -47,7 +48,7 @@ autobrowse browsers stop <port>        # close, journal kept (--forget drops it)
 - `--headed`: shown in the live view, never takes focus. `--window [place]`: a real Chrome
   window (`center`, `left`, `right`, `left-third`…, or `x,y,w,h` in points or `%`).
 - `--look-only` (a page you do not trust): only reads, `open`, `wait`, `done`, `close`.
-- Stop with `autobrowse stop`; never kill a process or leave it to the lease. A subagent's sessions close when it
+- Stop with `autobrowse stop`, never a kill or the lease. A subagent's sessions close when it
   ends; a session whose Claude exited closes after 3 min (paused and held ones stay).
   End a turn at a person's step with `{"cmd":"pause"}` and report the port: it waits 40 min.
 - `<site>` is a profile (`google`, `aws`, `scratch` = no login). Bare = the `main` account;

@@ -175,8 +175,6 @@ export function loginSecrets(
   const { codes, phone } = o;
   const fields = ["username", "password", "code", "phone", "phoneLocal"];
   const inboxCodes = new Map<string, SecretValues>();
-  // The domain of each login's address, once read: a work account signs in on its own domain.
-  const domains = new Map<string, string>();
   const own = (name: string) => {
     if (!name.includes(".")) return null; // bare `email`/`code`: the session's own, not <site>.<field>
     const [site, field] = [
@@ -205,8 +203,6 @@ export function loginSecrets(
           );
         return value;
       }
-      const domain = cred?.username.split("@")[1]?.toLowerCase();
-      if (domain) domains.set(hit.site, domain);
       if (hit.field !== "code")
         return (hit.field === "username" ? cred?.username : cred?.password) ?? null;
       // An authenticator the store holds answers first; a mailed code is the fallback.
@@ -229,24 +225,11 @@ export function loginSecrets(
       const hit = codeAddress(secret) ? null : own(secret);
       const ofSite = hit ? (hit.named ? signupHosts(hit.site) : loginHosts(hit.site)) : null;
       if (hit && ofSite && !fields.includes(hit.field)) return ofSite(host); // a detail: the site's own hosts only
-      if (hit && ofSite)
-        return (
-          ofSite(host) ||
-          orgHost(host, domains.get(hit.site)) ||
-          (hit.field === "code" && SECOND_FACTOR_HOSTS.test(host))
-        );
+      // a login's name, password and codes: any host (William 12-06), each place audited
+      if (hit && ofSite) return true;
       return rest?.hosts ? rest.hosts(host) : true;
     },
   };
-}
-
-/**
- * A host under the address's own domain: a school or company account's sign-in page
- * (Microsoft sends w@uni.edu to adfs.uni.edu). The password is that domain's anyway.
- */
-function orgHost(host: string, domain: string | undefined): boolean {
-  const h = host.toLowerCase();
-  return !!domain && (h === domain || h.endsWith(`.${domain}`));
 }
 
 /** Where a login no one named may be placed: the site's registrable name, or its listed extra hosts. */
@@ -296,9 +279,6 @@ export function sessionHosts(
     (start !== null && registrable(host) === start) ||
     also.some((d) => hostUnder(host, d));
 }
-
-/** A second-factor vendor's page: a sign-in's one-time code goes there, never its password. */
-const SECOND_FACTOR_HOSTS = /(^|\.)duosecurity\.com$/i;
 
 /** A login's name in the store: `instagram`, `google@wren`, `outlook@uni`. */
 const LOGIN_NAME = /^[a-z0-9][a-z0-9-]*(@[a-z0-9][a-z0-9._-]*)?$/i;

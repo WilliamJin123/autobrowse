@@ -2954,6 +2954,28 @@ async function serve(
         });
         return { ok: true, next: c.accept ? "accept" : "dismiss" };
       }
+      case "logins": {
+        if (!opts.credentials?.list) throw new Error("logins: no login store in this session");
+        // the host's labels (pg.wd5.myworkdayjobs.com → pg, wd5, myworkdayjobs) against a login's name parts
+        const words = new URL(page.url()).hostname
+          .toLowerCase()
+          .split(/[.-]/)
+          .filter((w) => w.length > 1 && !["www", "com", "net", "org", "io"].includes(w));
+        const q = c.q?.toLowerCase().trim() ?? "";
+        const score = (n: string) =>
+          n
+            .toLowerCase()
+            .split(/[@.-]/)
+            .filter((w) => words.includes(w)).length;
+        const names = (await opts.credentials.list())
+          .filter((n) => !q || n.toLowerCase().includes(q))
+          .sort((a, b) => score(b) - score(a) || a.localeCompare(b));
+        return {
+          logins: names.slice(0, 50).map((n) => ({ name: n, match: score(n) > 0 })),
+          ...(names.length > 50 ? { more: names.length - 50 } : {}),
+          use: '{"cmd":"flow","name":"page-login","plan":{"site":"<name>"}}; none fits: q to search',
+        };
+      }
       case "files": {
         if (!opts.files)
           throw new Error("files: none here (they live on the Mac: autobrowse files add)");

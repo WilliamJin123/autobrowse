@@ -151,11 +151,9 @@ export function guardedPage(fp: FlowPage, g: GuardOptions): FlowPage {
       const field = secrets.find(([, v]) => v && v === value)?.[0];
       return field ? { credential: g.name, field } : null;
     },
-    allow: (host) =>
-      g.cred.canary !== true &&
-      (g.domains.length
-        ? g.domains.some((d) => hostUnder(host, d))
-        : Boolean(g.fallback && hostNamed(host, g.fallback))),
+    // any host (William 12-06: the host-name match refused Workday tenants); the ledger records each fill's url;
+    // a canary is never typed
+    allow: () => g.cred.canary !== true,
     site: g.site,
     by: g.by,
     audit: g.audit,

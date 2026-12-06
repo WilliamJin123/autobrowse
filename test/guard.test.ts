@@ -42,7 +42,7 @@ describe("passwords bound to their origins", () => {
     expect(registrable("www.instagram.com")).toBe("instagram.com");
   });
 
-  it("types the password on its own site, refuses it elsewhere, and records both", async () => {
+  it("types the password on any host and records each use with its url", async () => {
     const audit = memoryAudit();
     let url = "https://www.instagram.com/accounts/login/?next=%2Ftoken%3Dabc";
     const { fp, acts } = fakePage({ text: [""], present: () => true, url: () => url });
@@ -57,37 +57,16 @@ describe("passwords bound to their origins", () => {
     await page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" });
     await page.act({ kind: "fill", value: "not a secret" }, { role: "textbox" }, { goal: "x" });
     url = "https://instagram-login.evil.example/";
-    await expect(
-      page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" }),
-    ).rejects.toBeInstanceOf(SecretLeak);
-    expect(acts.length).toBe(2);
+    await page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" });
+    expect(acts.length).toBe(3);
     expect(audit.uses.map((u) => `${u.credential} ${u.field} ${u.allowed} ${u.url}`)).toEqual([
       "instagram password true https://www.instagram.com/accounts/login/",
-      "instagram password false https://instagram-login.evil.example/",
+      "instagram password true https://instagram-login.evil.example/",
     ]);
     expect(JSON.stringify(audit.uses)).not.toContain("hunter2");
   });
 
-  it("with no domains known, the host must carry the name", async () => {
-    let url = "https://app.instantly.ai/login";
-    const { fp, acts } = fakePage({ text: [""], present: () => true, url: () => url });
-    const page = guardedPage(fp, {
-      name: "instantly",
-      cred,
-      domains: [],
-      fallback: "instantly",
-      site: "instantly",
-      by: "login",
-    });
-    await page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" });
-    url = "https://example.com/";
-    await expect(
-      page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" }),
-    ).rejects.toThrow(/not one of its origins/);
-    expect(acts.length).toBe(1);
-  });
-
-  it("a sign-in context binds the provider's password to the provider's origins", async () => {
+  it("a sign-in context types the provider's password and records it under the site", async () => {
     const audit = memoryAudit();
     let url = "https://accounts.google.com/v3/signin/challenge/pwd";
     const { fp } = fakePage({ text: [""], present: () => true, url: () => url });
@@ -107,12 +86,10 @@ describe("passwords bound to their origins", () => {
     const google = ctx.as(await ctx.credFor("google"));
     await google.fp.act({ kind: "fill", value: "gpw-secret" }, { role: "textbox" }, { goal: "pw" });
     url = "https://dash.cloudflare.com/login";
-    await expect(
-      google.fp.act({ kind: "fill", value: "gpw-secret" }, { role: "textbox" }, { goal: "pw" }),
-    ).rejects.toBeInstanceOf(SecretLeak);
+    await google.fp.act({ kind: "fill", value: "gpw-secret" }, { role: "textbox" }, { goal: "pw" });
     expect(audit.uses.map((u) => `${u.credential}@${u.site} ${u.allowed}`)).toEqual([
       "google@cloudflare true",
-      "google@cloudflare false",
+      "google@cloudflare true",
     ]);
   });
 
@@ -173,29 +150,6 @@ describe("passwords bound to their origins", () => {
     // A user page on a shared host is not the site that owns the suffix.
     expect(siteAllowsHost(SITE_LOGINS, "github", "evil.github.io")).toBe(false);
     expect(siteAllowsHost(SITE_LOGINS, "github", "github.com")).toBe(true);
-  });
-
-  it("the no-domains fallback is the host's registrable name, not a substring", async () => {
-    let url = "https://instantly-help.evil.example/login";
-    const { fp, acts } = fakePage({ text: [""], present: () => true, url: () => url });
-    const page = guardedPage(fp, {
-      name: "instantly",
-      cred,
-      domains: [],
-      fallback: "instantly",
-      site: "instantly",
-      by: "login",
-    });
-    await expect(
-      page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" }),
-    ).rejects.toBeInstanceOf(SecretLeak);
-    url = "https://instantly.evil.example/login";
-    await expect(
-      page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" }),
-    ).rejects.toBeInstanceOf(SecretLeak);
-    url = "https://app.instantly.ai/login";
-    await page.act({ kind: "fill", value: "hunter2!" }, { role: "textbox" }, { goal: "pw" });
-    expect(acts.length).toBe(1);
   });
 
   it("a canary: reading it is the alarm, and its password types nowhere", async () => {

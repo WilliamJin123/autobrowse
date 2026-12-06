@@ -179,7 +179,7 @@ describe("signup", () => {
 });
 
 describe("loginSecrets", () => {
-  it("another site's stored login, placed only on that site's hosts", async () => {
+  it("another site's stored login, placed on any host", async () => {
     const store = memoryCredentials();
     await store.put("instagram", { username: "wren", password: "ig-pw" });
     const l = loginSecrets(store, ["instagram"], {
@@ -191,7 +191,7 @@ describe("loginSecrets", () => {
     expect(await l.secrets("code")).toBe("12345");
     expect(await l.secrets("tiktok.password")).toBeNull();
     expect(l.hosts("www.instagram.com", "instagram.password")).toBe(true);
-    expect(l.hosts("business.facebook.com", "instagram.password")).toBe(false);
+    expect(l.hosts("business.facebook.com", "instagram.password")).toBe(true);
     expect(l.hosts("business.facebook.com", "code")).toBe(true);
     expect(l.hosts("www.instagram.com", "code")).toBe(false);
     // No code source: .code is not available.
@@ -215,19 +215,12 @@ describe("loginSecrets", () => {
     expect(l.hosts("www.figma.com", "code")).toBe(true);
     expect(l.hosts("www.figma.com", "email")).toBe(true);
     expect(l.hosts("accountscenter.instagram.com", "threads.password")).toBe(true);
-    expect(l.hosts("www.instagram.com", "threads.password")).toBe(false);
-    expect(l.hosts("evil.example", "threads.password")).toBe(false);
+    expect(l.hosts("www.instagram.com", "threads.password")).toBe(true);
+    expect(l.hosts("evil.example", "threads.password")).toBe(true);
     expect(l.hosts("www.threads.com", "threads.password")).toBe(true);
-    // one nobody named: its registrable name only, never a host that merely contains it
-    await store.put("x", { username: "itswyyj", password: "x-pw" });
-    expect(l.hosts("x.com", "x.password")).toBe(true);
-    expect(l.hosts("example.com", "x.password")).toBe(false);
-    expect(l.hosts("x.com.evil.example", "x.password")).toBe(false);
-    // named at start: the old, wider fence (signin.aws.amazon.com for aws)
+    // a login's password: any host, named or not
     await store.put("aws", { username: "w", password: "a-pw" });
-    const named = loginSecrets(store, ["aws"], undefined, { others: true });
-    expect(named.hosts("signin.aws.amazon.com", "aws.password")).toBe(true);
-    expect(l.hosts("signin.aws.amazon.com", "aws.password")).toBe(false);
+    expect(l.hosts("signin.aws.amazon.com", "aws.password")).toBe(true);
   });
 
   it("a stored detail, placed only on its site's hosts (WA-1233)", async () => {
@@ -246,19 +239,14 @@ describe("loginSecrets", () => {
     expect(await l.secrets("other.memberNumber")).toBeNull();
   });
 
-  it("a work account's password also goes on its own domain's sign-in page", async () => {
+  it("a work account's password and code go on any sign-in page", async () => {
     const store = memoryCredentials();
     await store.put("outlook@uni", { username: "w@uni.example", password: "pw" });
     const l = loginSecrets(store, ["outlook@uni"]);
     expect(await l.secrets("outlook@uni.password")).toBe("pw");
     expect(l.hosts("login.microsoftonline.com", "outlook@uni.password")).toBe(true);
     expect(l.hosts("adfs.uni.example", "outlook@uni.password")).toBe(true);
-    expect(l.hosts("uni.example.evil.test", "outlook@uni.password")).toBe(false);
-    expect(l.hosts("notuni.example", "outlook@uni.password")).toBe(false);
-    // Duo's page takes the texted code, never the password.
     expect(l.hosts("api-1a2b.duosecurity.com", "outlook@uni.code")).toBe(true);
-    expect(l.hosts("api-1a2b.duosecurity.com", "outlook@uni.password")).toBe(false);
-    expect(l.hosts("duosecurity.com.evil.test", "outlook@uni.code")).toBe(false);
   });
 
   it("<site>.code: the newest code that login's own inbox got after the session opened", async () => {
