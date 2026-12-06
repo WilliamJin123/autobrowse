@@ -12,13 +12,13 @@
 </script>
 <style>
 /* black and white, Linear light and dark (designs/2026-12-04-hub-redesign.md; mockup tokens): purple only marks running and the picked answer */
-:root{color-scheme:light;--accent:#6e56cf;--ok:#1a7f37;--bad:#cf222e;--ink:#0a0a0a;--mute:#6b6b6b;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--fg2:#5c5c5c;--mid:#c4c4c4;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:var(--well);--needsfg:var(--accent);--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
+:root{color-scheme:light;--accent:#6e56cf;--ok:#1a7f37;--bad:#cf222e;--ink:#0a0a0a;--mute:#6b6b6b;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--fg2:#5c5c5c;--mid:#c4c4c4;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:var(--well);--needsfg:var(--accent);--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--tstrip:#eceef1;--ttab:#fff;--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
 :root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ok:#3fb950;--bad:#f85149;--ink:#ededed;--mute:#9a9a9a;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#b4b4b4;--fg2:#c4c4c4;--mid:#4d4d52;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:var(--well);--needsfg:var(--accent);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
 /* tier inks (a feed's column tones), 4.5:1 on the card in each look */
 :root{--t-gold:var(--fg);--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:var(--accent)}
 /* the explorer: a solid sheet (Linear), a band per section, status inks */
 :root{--sheet:#fff;--band:#fafafa;--onacc:#fafafa;--qhov:#f5f5f5;--qsel:#e9e9ea;--s-todo:#a3a3a3;--s-run:var(--accent);--s-held:var(--mut)}
-:root[data-theme=dark],:root[data-look=dark]{--sheet:#0b0b0c;--band:#0f0f10;--qhov:#151517;--qsel:#222226;--s-todo:#5c5c5c;--s-run:var(--accent);--s-held:var(--mut)}
+:root[data-theme=dark],:root[data-look=dark]{--tstrip:#121214;--ttab:#1c1c1f;--sheet:#0b0b0c;--band:#0f0f10;--qhov:#151517;--qsel:#222226;--s-todo:#5c5c5c;--s-run:var(--accent);--s-held:var(--mut)}
 :root[data-theme=dark],:root[data-look=dark]{--t-gold:var(--fg);--t-silver:#c1c6cf;--t-bronze:#e3a679;--t-purple:#b2a5ff;--over:var(--accent)}
 /* a look change crossfades the whole window (MV-29) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
@@ -305,7 +305,9 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 #stage{position:relative;flex:1;min-width:0}
 /* §Hub motion: the box sweeps by transform (sweep()); .pin counter-scales, so bar and page stay 1:1 */
 .pane{position:absolute;overflow:hidden;background:var(--bg);opacity:0;transform-origin:0 0;transition:opacity .15s cubic-bezier(.16,1,.3,1)}
-.pin{display:flex;flex-direction:column;width:100%;height:100%;transform-origin:0 0}
+.pin{display:flex;flex-direction:column;width:100%;height:100%;transform-origin:0 0;container:pin/inline-size}
+/* a narrow tile: close only, the name keeps its room */
+@container pin (max-width:280px){.ph .rb:is([data-a=max],[data-a=tear]){display:none}}
 .pane.in{opacity:1}
 /* the entry fade on first style, not on a frame callback: a covered window runs none, and a pane made there stayed clear */
 @starting-style{.pane.in{opacity:0}}
@@ -316,7 +318,14 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px
 .pane.cur::after{opacity:1}
 .single .pane.cur::after{display:none}
 .pane.drop::before{content:"";position:absolute;inset:0;background:var(--drop);z-index:2;pointer-events:none}
-.ph{flex:none;height:28px;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--tbar);font-size:12px}
+/* the viewer's header (viewer.html #strip, #nav): a tab strip, then a toolbar with the address; PH = 32 + 28 */
+.ph{flex:none;height:60px;display:flex;flex-direction:column;font-size:12px}
+.ph .phs{height:32px;display:flex;align-items:flex-end;gap:2px;padding:0 4px 0 6px;background:var(--tstrip)}
+.ph .ptab{flex:0 1 220px;min-width:0;height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:8px 8px 0 0;background:var(--ttab)}
+.ph .psp{flex:1}
+.ph .phs .rb{margin-bottom:3px}
+.ph .phn{height:28px;display:flex;align-items:center;gap:6px;padding:0 6px 0 8px;background:var(--ttab)}
+.ph .pf{flex:1 1 auto;max-width:70%;min-width:0;height:20px;display:flex;align-items:center;padding:0 8px;border-radius:6px;background:color-mix(in srgb,var(--fg) 7%,transparent)}
 .single .ph{display:none}
 .grid .ph{box-shadow:inset 0 -1px 0 var(--line)}
 .ph .nm{font-weight:600;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
@@ -891,11 +900,33 @@ html.resizing{user-select:none}
 .xd .xa:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
 /* a hairline ring: a dark logo stays a tile on the dark sheet */
 .xd .fav{display:inline-block;width:14px;height:14px;margin-right:6px;border-radius:3px;vertical-align:-2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
-/* a card's marker column: its company logo (a list row keeps its status icon); a card with none keeps the column, so names share one edge */
+/* the marker column: its company logo; a logo-less row gets its initial, so names share one edge */
 .qr .qlg{display:none}
 #xp.board .qr:has(>.qlg){grid-template-columns:14px minmax(0,1fr) auto;grid-template-areas:"g t m" ". l l";column-gap:10px}
 #xp.board .qr .qlg{grid-area:g;align-self:start;display:block;width:14px;height:14px;margin-top:2px}
-.qlg img{display:block;width:14px;height:14px;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
+.qlg img{display:block;width:100%;height:100%;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent)}
+.qlg b{display:grid;place-items:center;width:100%;height:100%;border-radius:4px;background:var(--fill);color:var(--fg2);font-size:10px;font-weight:600;line-height:1}
+#xp.board .qlg b{font-size:9px}
+/* List (cpui B look): 20 px logo, bold name over its role, the reason on line 2; a run keeps its pie */
+#xp:not(.board) .qr.qr.qr:has(>.qlg){grid-template-columns:20px minmax(0,1fr) auto;grid-template-areas:"g t m" ". l l";align-items:start;row-gap:2px;min-height:52px;padding-block:7px}
+#xp:not(.board) .qr .qlg{grid-area:g;display:block;width:20px;height:20px;margin-top:2px}
+#xp:not(.board) .qr:has(>.qlg)>.qn,#xp:not(.board) .qr:has(>.qlg)>.qst:not([data-s=run]){display:none}
+#xp:not(.board) .qr:has(>.qst[data-s=run])>.qlg{display:none}
+#xp:not(.board) .qr:has(>.qlg)>.qst{grid-area:g;width:20px;height:20px;margin-top:2px}
+#xp:not(.board) .qr:has(>.qlg) .qtt{flex-direction:column;align-items:stretch;gap:1px}
+#xp:not(.board) .qr:has(>.qlg) :is(.qt,.qs){flex:none;max-width:none}
+#xp:not(.board) .qr:has(>.qlg) .qt{font-weight:600}
+#xp:not(.board) .qr:has(>.qlg) .qx{align-self:center}
+#xp:not(.board) .qr:has(>.qlg) .ql{max-width:none;display:block}
+#xp:not(.board) .qr:has(>.qlg) .ql:empty{display:none}
+#xp:not(.board) .qr[aria-expanded=true]:has(>.qlg) .ql:has(.qh){display:none}
+/* no role, no line 2: one line, centered */
+#xp:not(.board) .qr.qr.qr:has(>.qlg):not(:has(.qs)):has(>.ql:empty){align-items:center;min-height:40px}
+#xp:not(.board) .qr:has(>.qlg):not(:has(.qs)):has(>.ql:empty) :is(.qlg,.qst){margin-top:0}
+/* Board: a run keeps its pie too, names as bold as List */
+#xp.board .qr:has(>.qst[data-s=run])>.qlg{display:none}
+#xp.board .qr:has(>.qlg)>.qst[data-s=run]{grid-area:g;display:grid;align-self:start;width:14px;height:14px;margin-top:2px}
+#xp.board .qr .qt{font-weight:600}
 .xd .frame{position:relative;width:272px;height:170px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:var(--band)}
 .xd .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--band)}
 .xd .lv{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:5px;background:var(--sheet);font-size:11.5px;font-weight:500;pointer-events:none}
@@ -956,6 +987,11 @@ html.resizing{user-select:none}
 /* narrow head (mockup Q-narrow): the feed name, then icon buttons; saved views wait for a wider sheet */
 @container xp (max-width:759px){#xp .path :is(.pf,.sep),#xp .views,#xp .rt #xpsave{display:none}#xp .path{flex:1 1 0;max-width:none}#xp .hd{gap:4px;padding-right:8px}#xp .rt{gap:4px}#xp .rt .btn{justify-content:center;width:28px;padding:0}#xp .rt .btn .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @media (prefers-reduced-motion:reduce){.sheet>.sht{transform:none}}
+/* answer kinds (careers askKind): a note under the question; multi ticks a box per option, not a number */
+.qa .qnote{margin:0;color:var(--fg2);font-size:12.5px;line-height:18px}
+#xp .qa[data-multi] .qao::before{content:"";flex:none;display:grid;place-items:center;width:14px;height:14px;margin-top:2px;border-radius:4px;background:none;box-shadow:inset 0 0 0 1.5px var(--mut);color:var(--bg);font:700 10px/14px system-ui;transition:background-color .15s,box-shadow .15s}
+#xp .qa[data-multi] .qao[aria-checked=true]::before{content:"\2713";background:var(--accent);box-shadow:none}
+@media (prefers-reduced-motion:reduce){#xp .qa[data-multi] .qao::before{transition:none}}
 </style>
 </head>
 <body>
@@ -1326,7 +1362,7 @@ function evenGrid(n, cols) {
 }
 // --- §Hub fit: a fixed run's pane is its page, scaled whole, plus its bar ------------------
 /** the pane bar's height (.ph); a hugged pane is never narrower than its buttons need */
-const PH = 28, HUG_MIN = 220;
+const PH = 60, HUG_MIN = 220;
 /** a tall page's pane is at least 3:4 (width:page height): side gutters, room for the viewer's bars */
 const TALL_MIN = .75;
 /** the shape a pane takes for its page: a page taller than TALL_MIN keeps that floor */
@@ -1709,7 +1745,7 @@ function pane(key) {
   if (p) return p;
   const el = document.createElement('div');
   el.className = 'pane';
-  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><span class="pi" aria-hidden="true"><span class="lt"></span><img alt=""></span><span class="md"></span><span class="nm"></span><span class="sw"></span><span class="tt"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div></div>`;
+  el.innerHTML = `<div class="pin"><div class="ph" draggable="true"><div class="phs"><span class="ptab"><span class="pi" aria-hidden="true"><span class="lt"></span><img alt=""></span><span class="nm"></span></span><span class="psp"></span><button type="button" class="rb ico" data-a="max" title="Maximize (⌘⇧↩)" aria-label="Maximize (⌘⇧↩)">${icon('max')}</button><button type="button" class="rb ico" data-a="tear" title="Own window (⌘⇧T)" aria-label="Own window (⌘⇧T)">${icon('tear')}</button><button type="button" class="rb ico" data-a="x" title="Close pane" aria-label="Close pane">${icon('x')}</button></div><div class="phn"><span class="md"></span><span class="pf"><span class="sw"></span></span><span class="tt"></span></div></div></div>`;
   const pi = el.querySelector('.ph .pi'), pimg = pi.querySelector('img');
   pimg.addEventListener('load', () => pi.classList.add('has'));
   pimg.addEventListener('error', () => pi.classList.remove('has'));
@@ -2422,7 +2458,7 @@ function itemHtml(it, run, step = false, logo = null, pills = '') {
   // a question: the question, then its postings under it
   const line = qitem ? esc(sub) : `${cap}${at || (step || !cap) && d ? `<span class="qd"${at ? '' : ` title="${esc(dw)}"`}>${esc(at || d)}</span>` : ''}`;
   return `<span class="qst" data-s="${sk}" title="${esc(sk === 'ask' ? 'Needs your answer' : sk === 'done' ? 'Done' : h ? 'Held' : word(st || 'queued'))}">${sk === 'run' && run ? pieIc(flowOf(run)) : STATUS_IC[sk]}</span><span class="qn"></span>`
-    + (logo == null ? '' : `<span class="qlg">${logo ? `<img src="${esc(logo)}" alt="">` : ''}</span>`)
+    + (logo == null ? '' : `<span class="qlg">${logo ? `<img src="${esc(logo)}" alt="">` : `<b aria-hidden="true">${esc([...String(t).trim()][0] || '').toLocaleUpperCase()}</b>`}</span>`)
     + `<span class="qtt" dir="auto" title="${esc(sub && !qitem ? `${t} · ${sub}` : t)}"><span class="qt">${esc(t)}</span>${sub && !qitem ? `<span class="qs">${esc(sub)}</span>` : ''}</span>`
     + `<span class="ql" dir="auto">${line}</span>`
     + `<span class="qx">${pills}${since ? `<span class="el" data-since="${since}">${esc(ago(since))}</span>` : ''}</span>`;
@@ -2482,17 +2518,25 @@ function askOf(it) {
   if (!a) return null;
   const options = [...new Set((Array.isArray(a.options) ? a.options : []).filter((o) => typeof o === 'string' && o.trim()).map((o) => o.trim()))];
   const q = typeof a.q === 'string' && a.q.trim() ? a.q.trim() : null;
-  return { options, q, n: Number.isInteger(a.n) && a.n > 1 ? a.n : null };
+  // kind (careers askKind): select, multi (joined "a; b"), text (hint: the field's own help), file (no typed answer fits)
+  const kind = a.kind === 'file' ? 'file' : a.kind === 'multi' && options.length > 1 ? 'multi' : options.length ? 'select' : 'text';
+  const max = kind === 'multi' && Number.isInteger(a.max) && a.max > 0 && a.max < options.length ? a.max : null;
+  const hint = typeof a.hint === 'string' && a.hint.trim() ? a.hint.trim() : '';
+  return { options: kind === 'file' ? [] : options, q, kind, max, hint, follow: a.follow === true, n: Number.isInteger(a.n) && a.n > 1 ? a.n : null };
 }
 /** the answer form: chips as a radio group (a filter over 12), or a text box; state lives in `picks`, never in this html */
 function askHtml(it, a, src, link = '', key = '', label = true) {
-  const t = a.q || it.title || it.id || 'Question', n = a.options.length;
+  const t = a.q || it.title || it.id || 'Question', n = a.options.length, multi = a.kind === 'multi';
+  const url = linkOf(it), go = url ? `<button type="button" class="qo qob" data-url="${esc(url)}">${OPEN_IC}Open posting</button>` : '';
+  // a file or video: no box to type in; the posting takes it
+  if (a.kind === 'file') return `<div class="qa qfile" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}">${a.q && label ? `<p class="qq" dir="auto">${esc(a.q)}</p>` : ''}<p class="qnote">Needs a file. Upload it on the posting, then skip this here.</p><div class="qab">${go}${link}</div></div>`;
+  const note = multi ? `<p class="qnote">${a.max ? `Pick up to ${nf.format(a.max)}` : 'Pick all that apply'}</p>` : a.follow ? `<p class="qnote">Follows an earlier question on the form.${go ? ' Open the posting to see it.' : ''}</p>` : '';
   const pick = n
     ? (n > 12 ? `<input class="qaf" type="search" placeholder="Filter ${nf.format(n)} options" aria-label="Filter options" autocomplete="off" spellcheck="false">` : '')
-      + `<div class="qac" role="radiogroup" aria-label="${esc(t)}">${a.options.map((o) => `<button type="button" class="qao" role="radio" aria-checked="false" data-v="${esc(o)}" dir="auto">${esc(o)}</button>`).join('')}</div>`
-    : `<textarea class="qat" rows="2" placeholder="Your answer" aria-label="${esc(t)}" dir="auto"></textarea>`;
+      + `<div class="qac" role="${multi ? 'group' : 'radiogroup'}" aria-label="${esc(t)}">${a.options.map((o) => `<button type="button" class="qao" role="${multi ? 'checkbox' : 'radio'}" aria-checked="false" data-v="${esc(o)}" dir="auto">${esc(o)}</button>`).join('')}</div>`
+    : `<textarea class="qat" rows="2" placeholder="${esc(a.hint || 'Your answer')}" aria-label="${esc(t)}" dir="auto"></textarea>`;
   // a queue row's question in full above its form (the row's purple reason truncates); Focus heads with it instead
-  return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}">${a.q && label ? `<p class="qq" dir="auto">${esc(a.q)}</p>` : ''}${pick}<div class="qab"><button type="button" class="qan" disabled>${a.n ? `Answer for ${nf.format(a.n)} postings` : 'Answer'}${key}</button><span class="qaw" role="status"></span>${link}</div></div>`;
+  return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}"${multi ? ` data-multi="${a.max ?? 0}"` : ''}>${a.q && label ? `<p class="qq" dir="auto">${esc(a.q)}</p>` : ''}${note}${pick}<div class="qab"><button type="button" class="qan" disabled>${a.n ? `Answer for ${nf.format(a.n)} postings` : 'Answer'}${key}</button><span class="qaw" role="status"></span>${link}${a.follow ? go : ''}</div></div>`;
 }
 const untilWord = (ms) => until(ms);
 /** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
@@ -2528,8 +2572,9 @@ function keyed(ol, list) {
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
 function itemRows(items, refs, from = 1, cols = [], step = false, f = {}, props = null) {
   const seen = new Map();
-  // a marker column for logos only when some item has one
-  const logos = items.some((x) => iconOf(f.icons, itemOf(x).icon));
+  // a marker column for logos when some item of the feed has one: Done rows keep the List's shape
+  const hasIc = (x) => iconOf(f.icons, itemOf(x).icon);
+  const logos = items.some(hasIc) || (Array.isArray(f.items) && f.items.some(hasIc));
   // row pills (v3 mockup, Linear's labels), all gray: the Display's row properties, the site first with its mark
   const on = props ?? new Set(defaultProps(cols));
   const pc = [...cols.filter((c) => c.kind === 'site'), ...cols.filter((c) => c.kind !== 'site')].filter((c) => on.has(c.k));
@@ -2720,6 +2765,8 @@ const xpSel = new Map();
 const fSel = new Map();
 /** answers, `source\nid` → {v, q: filter, sent: feed writes since the send (null: not sent), bad: the send failed} */
 const picks = new Map();
+/** a multi answer: "a; b" in option order (careers splits on ;) */
+const splitPicks = (v) => (v ? v.split('; ').filter(Boolean) : []);
 const pickOf = (qa) => { const k = `${qa.dataset.src}\n${qa.dataset.id}`; if (!picks.has(k)) picks.set(k, { v: '', q: '', sent: null, bad: false }); return picks.get(k); };
 /** a row's form from its pick */
 function askSync(li) {
@@ -2727,10 +2774,13 @@ function askSync(li) {
   if (!qa) return;
   const p = pickOf(qa), sent = p.sent != null, late = sent && p.sent >= 3;
   const q = p.q.trim().toLocaleLowerCase();
+  const multi = qa.dataset.multi != null, max = +qa.dataset.multi || 0, set = new Set(multi ? splitPicks(p.v) : [p.v]);
   for (const b of qa.querySelectorAll('.qao')) {
-    attr(b, 'aria-checked', String(b.dataset.v === p.v));
-    b.hidden = !!q && b.dataset.v !== p.v && !b.dataset.v.toLocaleLowerCase().includes(q);
-    b.disabled = sent;
+    const on = set.has(b.dataset.v);
+    attr(b, 'aria-checked', String(on));
+    b.hidden = !!q && !on && !b.dataset.v.toLocaleLowerCase().includes(q);
+    // full: the rest wait until one is taken off
+    b.disabled = sent || (multi && max > 0 && !on && set.size >= max);
   }
   const ta = qa.querySelector('.qat'), qf = qa.querySelector('.qaf');
   if (ta) { if (ta.value !== p.v && document.activeElement !== ta) ta.value = p.v; ta.readOnly = sent; }
@@ -2861,7 +2911,11 @@ xpEl.addEventListener('click', (e) => {
   const o = e.target.closest('.qao'), go = e.target.closest('.qan');
   if (!o && !go) return;
   const qa = e.target.closest('.qa'), p = pickOf(qa);
-  if (o) p.v = p.v === o.dataset.v ? '' : o.dataset.v;
+  if (o && qa.dataset.multi != null) {
+    const set = new Set(splitPicks(p.v));
+    if (set.has(o.dataset.v)) set.delete(o.dataset.v); else set.add(o.dataset.v);
+    p.v = [...qa.querySelectorAll('.qao')].map((b) => b.dataset.v).filter((v) => set.has(v)).join('; ');
+  } else if (o) p.v = p.v === o.dataset.v ? '' : o.dataset.v;
   else { p.sent = 0; p.bad = false; app({ t: 'feed-reply', source: qa.dataset.src, id: qa.dataset.id, value: p.v.trim() }); }
   askSync(askLi(e));
   if (go && e.target.closest('.xf')) focusStep(1);

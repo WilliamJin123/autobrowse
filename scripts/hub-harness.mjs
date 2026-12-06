@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // The hub page outside the app, for shots and checks (ui-design step 5): serves assets/live-view, stubs the app's ipc,
 // feeds synthetic data (test/fixtures/hub-feeds.mjs). Each state is a URL:
-//   /?f=<typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|none>
+//   /?f=<real|typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|none>
 //     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&do=<css>|<css>
 // `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub.
 // `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
 // (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app;
 // window.__row(id, patch) sends the app's `row` message (a stale echo: patch `{state: {...}}` with the old value).
 // usage: node scripts/hub-harness.mjs [port]   (default 4710)
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { homedir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { feeds } from "../test/fixtures/hub-feeds.mjs";
@@ -77,13 +78,24 @@ const STUB = `<script>
 }
 </script>`;
 
+// f=real: this Mac's live feeds, read-only
+const realFeeds = () => {
+  const dir = join(homedir(), ".local/state/feeds");
+  return Object.fromEntries(
+    readdirSync(dir)
+      .filter((n) => n.endsWith(".json"))
+      .map((n) => [n.slice(0, -5), JSON.parse(readFileSync(join(dir, n), "utf8"))]),
+  );
+};
 createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/feeds") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify(
-        feeds(u.searchParams.get("f") ?? "typical", u.searchParams.get("host") ?? "running"),
+        u.searchParams.get("f") === "real"
+          ? realFeeds()
+          : feeds(u.searchParams.get("f") ?? "typical", u.searchParams.get("host") ?? "running"),
       ),
     );
     return;

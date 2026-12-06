@@ -1277,7 +1277,7 @@ describe("hub page: windows", () => {
           return {
             radius: s.borderTopLeftRadius,
             framed: s.boxShadow !== "none",
-            bar: getComputedStyle(pane.querySelector(".ph") as HTMLElement).backgroundColor,
+            bar: getComputedStyle(pane.querySelector(".ph .phs") as HTMLElement).backgroundColor,
             desk: getComputedStyle(document.getElementById("stage") as HTMLElement).backgroundColor,
           };
         });

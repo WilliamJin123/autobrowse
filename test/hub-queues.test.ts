@@ -789,7 +789,7 @@ describe("hub page: explorer (WA-1548)", () => {
     }
   });
 
-  it("a company logo: on Board cards and a run's tile; List rows keep the status icon", async () => {
+  it("a company logo: on List rows, Board cards and a run's tile; a logo-less row shows its initial", async () => {
     const LOGO = "data:image/png;base64,iVBORw0KGgo=";
     const list = items(9).map((x, i) =>
       i === 0 || i === 4 ? { ...x, icon: "co.example" } : i === 5 ? { ...x, icon: "bad" } : x,
@@ -809,10 +809,14 @@ describe("hub page: explorer (WA-1548)", () => {
     const lg = (k: string) => page.$(`#xp .qr[data-k="${k}"] .qlg img`);
     const shown = (k: string) =>
       page.$eval(`#xp .qr[data-k="${k}"] .qlg`, (e) => getComputedStyle(e).display !== "none");
-    // List: in the DOM, not shown; a URL that is not a data: image never renders
-    expect(await shown("gh:4")).toBe(false);
+    // List: the logo takes the status icon's place; a URL that is not a data: image never renders, the initial does
+    expect(await shown("gh:4")).toBe(true);
+    expect(
+      await page.$eval('#xp .qr[data-k="gh:4"] .qst', (e) => getComputedStyle(e).display),
+    ).toBe("none");
     expect(await lg("gh:5")).toBeNull();
     expect(await lg("gh:6")).toBeNull();
+    expect(await page.$eval('#xp .qr[data-k="gh:6"] .qlg b', (e) => e.textContent?.length)).toBe(1);
     await page.click("#xp .xpv [data-v=board]");
     await page.waitForFunction(() => document.getElementById("xp")?.classList.contains("board"));
     expect(await shown("gh:4")).toBe(true);
@@ -1090,6 +1094,68 @@ describe("hub page: explorer (WA-1548)", () => {
     expect(await page.$$(`${d} .qq`)).toHaveLength(0);
     expect(await page.getAttribute(`${d} .qat`, "aria-label")).toBe("Minimum base pay expectation");
     expect(await text(page, `${d} .qan`)).toEqual(["Answer for 4 postings⌘↩"]);
+    await page.close();
+  });
+
+  it("answer kinds (careers askKind): multi ticks up to its max and sends a; b; a file has no box; a hint is the placeholder; a follow-up says so", async () => {
+    const held = (id: string, ask: object) => ({
+      id,
+      title: id,
+      sub: "Intern",
+      state: "held",
+      url: `https://example.com/${id}`,
+      hold: { why: "Waiting for answers", until: null, you: true },
+      ask,
+    });
+    const page = await open({
+      careers: careers({
+        items: [
+          held("m", {
+            kind: "multi",
+            q: "Focus? (check your top 2)",
+            n: 2,
+            max: 2,
+            options: ["A", "B", "C"],
+          }),
+          held("f", { kind: "file", q: "Upload your cover letter", n: 3 }),
+          held("h", {
+            kind: "text",
+            q: "Minimum base pay",
+            n: 4,
+            hint: "Please note if annual salary or hourly",
+          }),
+          held("o", { kind: "text", q: "If other, please specify", n: 1, follow: true }),
+        ],
+      }),
+    });
+    await explore(page, "careers");
+    await page.click("#xp .xpv [data-v=list]");
+    const d = "#xp .xd";
+    await page.click("#xp .qr[data-k='m'] .qt");
+    expect(await text(page, `${d} .qnote`)).toEqual(["Pick up to 2"]);
+    expect(await page.getAttribute(`${d} .qao[data-v=A]`, "role")).toBe("checkbox");
+    await page.click(`${d} .qao[data-v=C]`);
+    await page.click(`${d} .qao[data-v=A]`);
+    // full at 2: the third waits
+    expect(await page.$eval(`${d} .qao[data-v=B]`, (e) => (e as HTMLButtonElement).disabled)).toBe(
+      true,
+    );
+    await page.click(`${d} .qan`);
+    expect((await sent(page)).filter((m) => m.t === "feed-reply").at(-1)?.value).toBe("A; C"); // option order, as careers splits it
+    await page.click("#xp .qr[data-k='f'] .qt");
+    expect(await page.$$(`${d} .qat, ${d} .qan`)).toHaveLength(0);
+    expect(await text(page, `${d} .qnote`)).toEqual([
+      "Needs a file. Upload it on the posting, then skip this here.",
+    ]);
+    expect(await page.$$(`${d} .qa .qob`)).toHaveLength(1);
+    await page.click("#xp .qr[data-k='h'] .qt");
+    expect(await page.getAttribute(`${d} .qat`, "placeholder")).toBe(
+      "Please note if annual salary or hourly",
+    );
+    await page.click("#xp .qr[data-k='o'] .qt");
+    expect(await text(page, `${d} .qnote`)).toEqual([
+      "Follows an earlier question on the form. Open the posting to see it.",
+    ]);
     await page.close();
   });
 

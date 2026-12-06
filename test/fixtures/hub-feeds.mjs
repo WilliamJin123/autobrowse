@@ -95,9 +95,33 @@ function job(i, o = {}) {
           }
         : null;
   // answers in place (careers 12-05): each held row carries its question
+  // the answer kinds (careers askKind 12-05), one per held row in turn: text with the field's hint, multi, file, a follow-up
+  const KINDS = [
+    {
+      q: "Minimum base pay expectation",
+      n: 4,
+      kind: "text",
+      hint: "Please note if annual salary or hourly",
+    },
+    {
+      q: "What are you most interested in focusing on? (check your top 3)",
+      n: 2,
+      kind: "multi",
+      max: 3,
+      options: [
+        "Backend Engineering",
+        "Data Science",
+        "Machine Learning Engineering",
+        "Mobile Engineering",
+        "Security Engineering",
+      ],
+    },
+    { q: "Upload your cover letter for the hiring manager to read", n: 3, kind: "file" },
+    { q: "If other, please specify", n: 3, kind: "text", follow: true },
+  ];
   const ask =
     i !== 14
-      ? { ask: { q: "Minimum base pay expectation", n: 4, kind: "text" } }
+      ? { ask: KINDS[[0, 0, 1, 2, 3][Math.floor(i / 11) % 5]] }
       : i === 14
         ? {
             ask: {
