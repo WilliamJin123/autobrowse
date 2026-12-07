@@ -168,14 +168,14 @@ describe("the clocks", () => {
 });
 
 describe("Claude's session", () => {
-  it("drives the browser only: Sonnet high, permissions bypassed, Bash and Read, the cmd prefix, no MCP", () => {
+  it("drives the browser only: Sonnet medium, permissions bypassed, Bash and Read, the cmd prefix, no MCP", () => {
     const a = claudeArgv("/bin/claude", "/x/prompt.md", "t1");
     expect(a[1]).toMatch(/^Read \/x\/prompt\.md/);
     expect(a.slice(2)).toEqual([
       "--model",
       "claude-sonnet-5-5",
       "--effort",
-      "high",
+      "medium",
       "--name",
       "task-t1",
       "--permission-mode",
