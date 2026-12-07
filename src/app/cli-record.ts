@@ -425,7 +425,7 @@ export function registerRecordCommands(
   program
     .command("cmd <json> [rest...]")
     .description(
-      'One command to an explore session (`{"cmd":"aria"}`, click, read, save, close…); prints its JSON answer, masked. In a task: `cmd finish \'{"status":"done","output":…}\'` ends it, `cmd human "<reason>"` asks William',
+      'One command to an explore session (`{"cmd":"aria"}`, click, read, save, close…); prints its JSON answer, masked. In a task: `cmd finish \'{"status":"done","output":…}\'` ends it, `cmd human "<reason>"` asks William, `cmd wait [minutes]` (in the background) waits for his note',
     )
     .option(
       "--port <port>",
@@ -444,8 +444,17 @@ export function registerRecordCommands(
       const tokenFile = tokenFileFor(port);
       if (!existsSync(tokenFile))
         throw new Error(`no explore session on ${port}: autobrowse explore <site> --background`);
-      const body = json === "human" ? { cmd: "human", why: rest.join(" ") } : JSON.parse(json);
-      const res = await postCmd(port, tokenFile, body);
+      const res =
+        json === "wait"
+          ? await (await import("../explore/wait-note.js")).waitNote(
+              (b) => postCmd(port, tokenFile, b),
+              rest[0] ? Number(rest[0]) : undefined,
+            )
+          : await postCmd(
+              port,
+              tokenFile,
+              json === "human" ? { cmd: "human", why: rest.join(" ") } : JSON.parse(json),
+            );
       console.log(res.body);
       if (!res.ok) process.exitCode = 1;
     });

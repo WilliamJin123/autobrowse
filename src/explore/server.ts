@@ -3279,7 +3279,7 @@ async function serve(
         return {
           ok: true,
           asked: c.why,
-          next: 'the person answers in your terminal, or as a note: autobrowse cmd \'{"cmd":"waitNote","timeoutS":100}\'',
+          next: "run `autobrowse cmd wait` in the background (run_in_background) and end your turn: a panel note wakes you; a terminal answer starts your next turn. Never poll waitNote in the foreground",
         };
       case "goal":
         logged((h) => h.goal(c.text));

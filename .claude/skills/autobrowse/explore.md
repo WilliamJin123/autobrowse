@@ -190,8 +190,7 @@ Session:
   holds your next command; if they acted it answers `{ran:false, steer}`: go on from their
   page, never redo their step. Your `resume` cannot end their Pause.
 - A panel note rides your next answer as `notes`: do it unless it breaks a rule.
-  `{"cmd":"waitNote","timeoutS":600}` waits for one (`notes:[]` at the timeout), never a `wait` on
-  text; run it in the background to keep working.
+  Wait for the person: `autobrowse cmd wait` in the background, then end the turn. Never poll.
 - Headed, no pause: their acts ride your next answer as `helped`; never redo them. A run
   William acts in becomes a draft walk (`autobrowse walks drafts`). A sign-in he types is
   stored sealed on his yes on the panel; you never see it.

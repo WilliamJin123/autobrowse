@@ -242,7 +242,7 @@ ${t.tools.commands.map((c) => `- \`${c.run} …\`: ${c.use}`).join("\n")}
 
 When only William can go on (a code on his phone, a choice that is his, a page that blocks you):
   autobrowse cmd human "<what you need from him, one line>"
-Then wait. His answer comes in this terminal, or as a note from the viewer: autobrowse cmd '{"cmd":"waitNote","timeoutS":100}' (again until one comes). With no answer in ${t.humanWaitMin} min the task ends as needs-human.
+Then run \`autobrowse cmd wait\` in the background (Bash run_in_background) and end your turn. His answer comes in this terminal, or as a note from the viewer, which wakes you. Never poll waitNote. With no answer in ${t.humanWaitMin} min the task ends as needs-human.
 
 ## The end
 
