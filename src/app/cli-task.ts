@@ -86,7 +86,7 @@ export interface TaskWiring {
   /** `place` secrets as `explore` gives them: the site's stored login, codes from an inbox. */
   secrets(
     site: string,
-    o: { url?: string; codes?: string },
+    o: { url?: string; codes?: string; signup?: string },
   ): Promise<{ secrets?: SecretValues; secretHosts?: (host: string, secret: string) => boolean }>;
 }
 
@@ -95,6 +95,21 @@ export const hostsOf =
   (domains: string[]) =>
   (host: string): boolean =>
     domains.some((d) => host === d || host.endsWith(`.${d}`));
+
+/** `tools.signup`: a site with another address's login already stored signs in with that one. */
+export async function taskSecrets(w: TaskWiring, site: string, t: Task) {
+  const base = {
+    ...(t.url ? { url: t.url } : {}),
+    ...(t.tools.codes ? { codes: t.tools.codes } : {}),
+  };
+  if (!t.tools.signup) return w.secrets(site, base);
+  try {
+    return await w.secrets(site, { ...base, signup: t.tools.signup });
+  } catch (err) {
+    if (!/already has a stored credential/.test(String(err))) throw err;
+    return w.secrets(site, base);
+  }
+}
 
 async function openBrowser(
   w: TaskWiring,
@@ -114,10 +129,7 @@ async function openBrowser(
     owner: {},
     signIn: t.tools.signIn,
     ...(t.tools.allowDomains.length ? { allowHosts: hostsOf(t.tools.allowDomains) } : {}),
-    ...(await w.secrets(site, {
-      ...(t.url ? { url: t.url } : {}),
-      ...(t.tools.codes ? { codes: t.tools.codes } : {}),
-    })),
+    ...(await taskSecrets(w, site, t)),
   });
   let closed = false;
   void ex.done.then(() => {

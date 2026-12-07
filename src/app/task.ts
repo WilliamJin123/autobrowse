@@ -42,6 +42,8 @@ export const taskSchema = (timeoutMin: number) =>
         .object({
           signIn: z.boolean().default(true),
           codes: z.email().nullable().default(null),
+          // may make an account: password minted and stored (credvault) before the form, placed unseen
+          signup: z.email().nullable().default(null),
           allowDomains: z.array(z.string().min(1)).default([]),
           // the caller's own tools: Bash prefixes Claude may run, named in the prompt
           commands: z

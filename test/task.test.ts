@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type TaskWiring, taskSecrets } from "../src/app/cli-task.js";
 import {
   acceptTrust,
   claudeArgv,
@@ -36,7 +37,7 @@ describe("the task (zod)", () => {
       goal: "g",
       inputs: {},
       budget: { min: 30 },
-      tools: { signIn: true, codes: null, allowDomains: [], commands: [] },
+      tools: { signIn: true, codes: null, signup: null, allowDomains: [], commands: [] },
       retry: "once",
       humanWaitMin: 15,
       claude: {},
@@ -534,5 +535,37 @@ describe("tmuxAt", () => {
       t.kill(n);
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("tools.signup", () => {
+  const task = (signup: string | null) =>
+    taskSchema(60).parse({ id: "a", goal: "g", tools: { signup } });
+  const wiring = (stored: boolean) => {
+    const asked: unknown[] = [];
+    const w = {
+      secrets: async (_site: string, o: { signup?: string }) => {
+        asked.push(o);
+        if (o.signup && stored)
+          throw new Error("amazon already has a stored credential; sign in with it");
+        return {};
+      },
+    } as unknown as TaskWiring;
+    return { w, asked };
+  };
+  it("passes the address to the mint", async () => {
+    const { w, asked } = wiring(false);
+    await taskSecrets(w, "amazon", task("me@x.com"));
+    expect(asked).toEqual([{ signup: "me@x.com" }]);
+  });
+  it("another address's login stored: signs in with it", async () => {
+    const { w, asked } = wiring(true);
+    await taskSecrets(w, "amazon", task("me@x.com"));
+    expect(asked).toEqual([{ signup: "me@x.com" }, {}]);
+  });
+  it("no signup: no mint", async () => {
+    const { w, asked } = wiring(false);
+    await taskSecrets(w, "amazon", task(null));
+    expect(asked).toEqual([{}]);
   });
 });
