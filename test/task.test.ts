@@ -168,7 +168,7 @@ describe("the clocks", () => {
 });
 
 describe("Claude's session", () => {
-  it("drives the browser only: Sonnet medium, permissions bypassed, Bash and Read, the cmd prefix, no MCP", () => {
+  it("drives the browser only: Sonnet medium, permissions bypassed, Bash and Read, the cmd prefix, no MCP, safe mode", () => {
     const a = claudeArgv("/bin/claude", "/x/prompt.md", "t1");
     expect(a[1]).toMatch(/^Read \/x\/prompt\.md/);
     expect(a.slice(2)).toEqual([
@@ -185,6 +185,7 @@ describe("Claude's session", () => {
       "--allowedTools",
       "Bash(autobrowse cmd:*),Read",
       "--strict-mcp-config",
+      "--safe-mode",
     ]);
     const own = claudeArgv("/bin/claude", "/x/prompt.md", "t1", [
       { run: "node /c/tools/answer.mjs --bank", use: "the answer bank" },

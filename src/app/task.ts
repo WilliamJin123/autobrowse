@@ -273,11 +273,15 @@ export const claudeEnvNames = (env: Record<string, string | undefined>): string[
   );
 
 /** Claude Code's argv: the allow-list, `dontAsk` (the user default may be bypassPermissions), no MCP. */
-/** An agent run's Claude: Sonnet at medium effort (owner 12-07; was high), permissions bypassed; the task's `claude` overrides. */
+/**
+ * An agent run's Claude: Sonnet at medium effort, permissions bypassed; the task's `claude` overrides.
+ * Safe mode (owner 12-07): no CLAUDE.md, memory, skills, plugins, hooks or advisor; the prompt names the explore guide by path.
+ */
 export const TASK_CLAUDE: ClaudeLaunch = {
   model: "claude-sonnet-5-5",
   effort: "medium",
   permissionMode: "bypassPermissions",
+  safeMode: true,
 };
 
 export function claudeArgv(

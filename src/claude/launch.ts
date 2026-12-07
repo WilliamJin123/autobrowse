@@ -33,6 +33,8 @@ export const claudeLaunch = z
     appendSystemPrompt: z.string(),
     mcpConfig: list,
     strictMcpConfig: z.boolean(),
+    /** no CLAUDE.md, skills, plugins, hooks, MCP or user settings (advisor too); auth and built-in tools stay */
+    safeMode: z.boolean(),
     /** a file or a JSON string */
     settings: z.string().min(1),
     agent: z.string().min(1),
@@ -61,6 +63,7 @@ const FLAGS: Record<Exclude<keyof ClaudeLaunch, "extra">, string> = {
   appendSystemPrompt: "--append-system-prompt",
   mcpConfig: "--mcp-config",
   strictMcpConfig: "--strict-mcp-config",
+  safeMode: "--safe-mode",
   settings: "--settings",
   agent: "--agent",
 };
