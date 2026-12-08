@@ -459,7 +459,14 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
       throw launchFailed(err, profile);
     });
-    if (opts.scratch) await context.setStorageState(opts.scratch);
+    if (opts.scratch) {
+      const launched = context;
+      await launched.setStorageState(opts.scratch).catch(async (err: unknown) => {
+        await launched.close().catch(() => undefined);
+        rmSync(profileDir, { recursive: true, force: true });
+        throw err;
+      });
+    }
     guard = guardMemory(context, profileDir);
     if (engine !== "chrome") {
       const off = missingOf(engine);

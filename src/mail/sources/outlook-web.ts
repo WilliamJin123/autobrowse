@@ -3,11 +3,20 @@
  * (the `outlookInbox` flow, WA-1583): every mail lands there, whatever a forward drops. About 15 s
  * cold, so the race reads it every 10 s; the browser stays between polls.
  */
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import type { BrowserState } from "../../authbridge/snapshot.js";
 import type { Message } from "../../auth/codes.js";
+import type { BrowserState } from "../../authbridge/snapshot.js";
 import type { SourceKind } from "../source.js";
 
 const options = z.object({ profile: z.string().trim().min(1) });
