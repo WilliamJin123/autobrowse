@@ -7,6 +7,8 @@ export interface PageField {
   id: string | null;
   inputType: string;
   autocomplete: string;
+  /** The box's maxlength; -1 when unset (1: one digit of a split code). */
+  maxLength: number;
   /** Index of its form on the page; -1 outside one. */
   form: number;
 }
@@ -34,6 +36,7 @@ export function fields(mark: string): PageField[] {
       id: e.id || null,
       inputType: e.type,
       autocomplete: (e.getAttribute("autocomplete") || "").toLowerCase(),
+      maxLength: e.maxLength,
       form: e.form ? forms.indexOf(e.form) : -1,
     });
   }

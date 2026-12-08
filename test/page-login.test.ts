@@ -18,6 +18,7 @@ const field = (i: number, f: Partial<PageField>): PageField => ({
   id: null,
   inputType: "text",
   autocomplete: "",
+  maxLength: -1,
   form: 0,
   ...f,
 });
@@ -53,6 +54,15 @@ describe("sign-in boxes on a page", () => {
   it("a code box is not a password", () => {
     const got = signInFields([field(0, { name: "otp", autocomplete: "one-time-code" })]);
     expect(got).toMatchObject({ password: null, code: { i: 0 } });
+  });
+  it("a split code: each one-digit box in order", () => {
+    const one = { inputType: "text", maxLength: 1 };
+    const got = signInFields([
+      field(0, { ...one, autocomplete: "one-time-code" }),
+      ...[1, 2, 3, 4, 5].map((i) => field(i, one)),
+      field(6, { name: "remember" }),
+    ]);
+    expect("not" in got ? [] : got.codes.map((f) => f.i)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });
 
@@ -90,6 +100,19 @@ describe("page-login on a real page", () => {
       if (req.url === "/next")
         return html(`<form method=post action=/session><input type=hidden name=email value="${form.get("username")}">
           <input name=pw type=password><button type=submit>Log in</button></form>`);
+      if (req.url === "/mfa-login")
+        return html(`<form method=post action=/mfa-session><input name=email type=email>
+          <input name=password type=password><button>Sign in</button></form>`);
+      if (req.url === "/mfa-session") return res.writeHead(302, { location: "/verify" }).end();
+      if (req.url === "/verify" && req.method === "GET")
+        return html(`<form method=post action=/verify><p>Verify your email</p>
+          ${[0, 1, 2, 3, 4, 5].map((n) => `<input name=c${n} maxlength=1${n ? "" : " autocomplete=one-time-code"}>`).join("")}
+          <button>Verify</button></form>`);
+      if (req.url === "/verify") {
+        const got = [0, 1, 2, 3, 4, 5].map((n) => form.get(`c${n}`)).join("");
+        if (got === "482913") signedIn = true;
+        return res.writeHead(302, { location: signedIn ? "/home" : "/verify" }).end();
+      }
       if (req.url === "/session") {
         if (
           form.get("email") === "me@acme.test" &&
@@ -110,7 +133,7 @@ describe("page-login on a real page", () => {
   });
   afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
-  const runnerWith = (password: string) => {
+  const runnerWith = (password: string, codes = totpSource(), path = "/login") => {
     const dir = mkdtempSync(join(tmpdir(), "autobrowse-page-login-"));
     return flowRunner(
       {
@@ -124,9 +147,9 @@ describe("page-login on a real page", () => {
         pace: HUMAN_PACE,
         login: loginProvider([], {
           credentials: memoryCredentials({
-            acme: { username: "me@acme.test", password, url: `${base}/login` },
+            acme: { username: "me@acme.test", password, url: `${base}${path}` },
           }),
-          codes: totpSource(),
+          codes,
         }),
       },
     );
@@ -162,5 +185,22 @@ describe("page-login on a real page", () => {
     // the runner wraps it: FlowFailed "acme/sign-in: acme: the form came back …"
     expect(String(err)).toContain("acme: the form came back after the password");
     expect(signedIn).toBe(false);
+  }, 60_000);
+
+  it("an emailed split code: read from the inbox, one digit per box", async () => {
+    signedIn = false;
+    const asked: unknown[] = [];
+    const mail = {
+      async get(req: unknown) {
+        asked.push(req);
+        return "482913";
+      },
+      offers: (kind: string) => kind === "email",
+      inbox: () => "me@acme.test",
+    };
+    const runner = runnerWith("s3cret", mail, "/mfa-login");
+    expect(await runner.run(signsIn("/mfa-login"), undefined)).toBe("/home");
+    expect(signedIn).toBe(true);
+    expect(asked).toMatchObject([{ kind: "email", hint: "acme" }]);
   }, 60_000);
 });
