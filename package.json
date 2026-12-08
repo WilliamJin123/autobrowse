@@ -88,7 +88,7 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
-    "lint": "biome check --error-on-warnings . && sh map/_meta/rebuild.sh --check && tsx scripts/gen-page-world.ts --check",
+    "lint": "biome check --error-on-warnings . && sh map/_meta/rebuild.sh --check && tsx scripts/gen-page-world.ts --check && tsx scripts/gen-live-machines.ts --check",
     "lint:fix": "biome check --write .",
     "typecheck": "tsc --noEmit && tsc -p ui --noEmit && tsc -p src/page --noEmit",
     "build": "tsc && node scripts/prune-private.mjs && node scripts/pack-skills.mjs",
@@ -100,6 +100,7 @@
     "record": "tsx src/app/cli-record.ts",
     "catalog": "tsx scripts/catalog.ts",
     "gen:page": "tsx scripts/gen-page-world.ts",
+    "gen:live": "tsx scripts/gen-live-machines.ts",
     "gen:flow-inputs": "tsx scripts/gen-flow-inputs.ts && biome check --write src/browser/flows/inputs.gen.ts",
     "gates": "node scripts/node-version-check.mjs && lockf -s /tmp/wren_automation-checks.lock sh -c 'export TMPDIR=$HOME/Library/Caches/wren_automation/tmp/autobrowse && rm -rf $TMPDIR && mkdir -p $TMPDIR && pnpm lint && pnpm typecheck && pnpm test'",
     "ui:dev": "vite --config ui/vite.config.ts ui",
@@ -121,7 +122,8 @@
     "happy-dom": "21.0.4",
     "typescript": "5.9.3",
     "vite": "8.3.0",
-    "vitest": "5.0.1"
+    "vitest": "5.0.1",
+    "xstate": "5.33.5"
   },
   "dependencies": {
     "@aws-sdk/client-acm": "3.1136.0",

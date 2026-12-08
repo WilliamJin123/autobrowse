@@ -20,6 +20,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { livePage } from "../browser/live-pages.js";
 
 const run = promisify(execFile);
 
@@ -152,7 +153,7 @@ function liveStamp(bin: string): string {
     .update(readFileSync(bin))
     .update(LIVE_PLIST)
     .update(readFileSync(LIVE_ICON));
-  for (const p of LIVE_PAGES) h.update(p).update(readFileSync(join(LIVE_DIR, p)));
+  for (const p of LIVE_PAGES) h.update(p).update(livePage(p));
   return `${h.digest("hex").slice(0, 12)} ${buildTag(bin)}`;
 }
 
@@ -175,7 +176,12 @@ function buildTag(bin: string): string {
       .version;
     return `v${v ?? "0.0.0"}`;
   }
-  const files = [...crateFiles(), LIVE_ICON, ...LIVE_PAGES.map((p) => join(LIVE_DIR, p))];
+  const files = [
+    ...crateFiles(),
+    LIVE_ICON,
+    join(LIVE_DIR, "machines.js"),
+    ...LIVE_PAGES.map((p) => join(LIVE_DIR, p)),
+  ];
   return `dev.${Math.max(...files.map((f) => Math.floor(statSync(f).mtimeMs)))}`;
 }
 
@@ -236,7 +242,7 @@ export async function liveBinary(): Promise<string> {
   mkdirSync(res, { recursive: true });
   writeFileSync(join(tmp, "Contents", "Info.plist"), LIVE_PLIST);
   copyFileSync(LIVE_ICON, join(res, "AppIcon.icns"));
-  for (const p of LIVE_PAGES) copyFileSync(join(LIVE_DIR, p), join(res, p));
+  for (const p of LIVE_PAGES) writeFileSync(join(res, p), livePage(p));
   copyFileSync(bin, join(tmp, "Contents", "MacOS", EXE));
   // last: a bundle with a stamp is whole
   writeFileSync(join(res, "stamp"), `${stamp}\n`);

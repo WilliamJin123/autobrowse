@@ -14,7 +14,8 @@
       "!walkthrough/mods",
       "!.claude/worktrees",
       "!vendor",
-      "!src/browser/page-world.gen.ts"
+      "!src/browser/page-world.gen.ts",
+      "!assets/live-view/machines.js"
     ]
   },
   "formatter": {

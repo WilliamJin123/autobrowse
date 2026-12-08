@@ -79,6 +79,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **RQ-8 Viewer failure** The run continues: the session owns Chrome; the hub never drives a page [hub](decisions/2026-11-28-live-view-hub.md).
 - **RQ-9 Attention** Non-activating window [native window](decisions/2026-11-04-overlay-native-window.md); hub toast [hub](decisions/2026-11-28-live-view-hub.md); Dock bounce [person step](decisions/2026-11-10-person-step-reruns-headed.md).
 - **RQ-10 Terminal** `tmux attach` in a pty per open panel, xterm DOM renderer; the strip captures over one read-only tmux control client ([terminal bridge](how-it-works/terminal-bridge.md)) [terminal](decisions/2026-12-04-terminal-bridge.md).
+- **RQ-11 Page states** Multi-state parts (lifecycle, overlays) run on XState machines in `src/`, bundled and inlined into the page by its host [page machines](decisions/2026-12-08-live-page-state-machines.md).
 
 ## Run and change
 

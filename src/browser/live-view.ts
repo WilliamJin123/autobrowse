@@ -6,11 +6,9 @@
  * select menu, cursor or copy out (a binding outside an isolated world is visible to the page).
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { basename } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
 import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
@@ -27,6 +25,7 @@ import {
   hubTopicOf,
   joinHub,
 } from "./live-hub.js";
+import { livePage } from "./live-pages.js";
 import { type LiveTerm, liveTerms, termAsset } from "./live-term.js";
 import { pageCdp } from "./page-cdp.js";
 import { pageScript } from "./page-world.js";
@@ -104,7 +103,6 @@ export function inSize(
 const ICON_MAX = 24 * 1024;
 const ICON_LINKS = pageScript("live.iconLinks");
 const PAINTED = pageScript("live.painted");
-const VIEWER = fileURLToPath(new URL("../../assets/live-view/viewer.html", import.meta.url));
 
 export type LiveViewTheme = "dark" | "light" | "system";
 
@@ -1516,7 +1514,7 @@ export async function startLiveView(
     const k = new URL(req.url ?? "/", `http://127.0.0.1:${port}`).searchParams.get("k") ?? "";
     return sameSecret(k, token);
   };
-  const viewerHtml = readFileSync(VIEWER, "utf8").replace(
+  const viewerHtml = livePage("viewer.html").replace(
     '<html lang="en" data-theme="dark">',
     `<html lang="en" data-theme="${opts.theme ?? "dark"}">`,
   );
