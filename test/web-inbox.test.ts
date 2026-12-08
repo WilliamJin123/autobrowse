@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type Message, typedInMemory } from "../src/auth/codes.js";
-import { inboxRows } from "../src/browser/flows/outlook-inbox.js";
+import { inboxRows, OUTLOOK_MAIL, outlookInbox } from "../src/browser/flows/outlook-inbox.js";
 import { mailbox } from "../src/mail/mailbox.js";
 import { mailSpecs, sourceOf } from "../src/mail/registry.js";
 import { keepState, outlookReader, WEB_LIST_FRESH_MS } from "../src/mail/sources/outlook-web.js";
@@ -31,6 +31,41 @@ const DELL = conv(
   "dellrecruiting@recruiting.dell.com",
   "You must confirm your identity using the one-time pass code : 235177",
 );
+
+describe("outlookInbox", () => {
+  it("opens the mailbox with no wall check: code mail in the list is no wall (WA-1626)", async () => {
+    let handler: ((res: unknown) => void) | undefined;
+    const opened: unknown[] = [];
+    let url = "about:blank";
+    const body = JSON.stringify({ Body: { Conversations: [GH] } });
+    const fp = {
+      page: {
+        on: (_: string, h: (res: unknown) => void) => {
+          handler = h;
+        },
+        off: () => {},
+      },
+      url: () => url,
+      wait: async () => {},
+      human: (why: string) => {
+        throw new Error(why);
+      },
+      async open(to: string, o?: unknown) {
+        opened.push([to, o]);
+        url = to;
+        handler?.({
+          url: () => "https://outlook.cloud.microsoft/owa/service.svc?action=FindConversation",
+          status: () => 200,
+          text: async () => body,
+        });
+      },
+    };
+    // biome-ignore lint/suspicious/noExplicitAny: a fake page with only what the flow reads
+    const out = await outlookInbox.run(fp as any, {});
+    expect(opened).toEqual([[OUTLOOK_MAIL, { allowWall: true }]]);
+    expect(out.messages.map((m) => m.subject)).toEqual([GH.ConversationTopic]);
+  });
+});
 
 describe("inboxRows", () => {
   it("reads sender, subject, preview and time; one row per conversation across list loads", () => {

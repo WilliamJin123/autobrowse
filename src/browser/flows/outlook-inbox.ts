@@ -77,7 +77,8 @@ export const outlookInbox = defineFlow<OutlookInboxInput, { messages: InboxMessa
   offscreen: true,
   async run(fp, input) {
     const { bodies } = await captureJson(fp, { match: LIST_CALL }, async (seen) => {
-      await fp.open(OUTLOOK_MAIL);
+      // no wall check: code mail in the list reads as one ("enter the code"); a sign-out is judged by URL below
+      await fp.open(OUTLOOK_MAIL, { allowWall: true });
       // the pinned mail comes in a call of its own first; the list follows: take calls until quiet
       let quietSince = 0;
       for (let waited = 0, had = 0; waited < LIST_MS; waited += 250) {
