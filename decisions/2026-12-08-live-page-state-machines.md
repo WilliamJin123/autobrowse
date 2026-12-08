@@ -5,13 +5,13 @@ date: 2026-12-08
 area: Live view
 replaces: []
 replaced_by: []
-covers: [src/browser/viewer-machine.ts, src/browser/live-machines.ts, src/browser/live-pages.ts, scripts/gen-live-machines.ts, assets/live-view/machines.js, assets/live-view/viewer.html]
+covers: [src/browser/viewer-machine.ts, src/browser/hub-machine.ts, assets/live-view/hub.html, src/browser/live-machines.ts, src/browser/live-pages.ts, scripts/gen-live-machines.ts, assets/live-view/machines.js, assets/live-view/viewer.html]
 verified: HEAD
 sources: [designs/2026-12-08-live-state-machines.md, canon rules/ui-design/ui-design-states.md SV-24 SV-25]
 ---
 ## Problem
 
-The viewer and the hub hold each overlay and phase in loose flags (viewer: 11 that pick the cover, the needs bar and the overlay). Nothing stops two overlays at once, an ask left with no answer, or a flag set after the session ended. William picked scope B on 12-08 (WA-1630): a part with more than on and off runs on a machine.
+The viewer and the hub hold each overlay and phase in loose flags (viewer: 11 that pick the cover, the needs bar and the overlay; hub: 8 for the flyout, popovers, sheet, drags and explorer). Nothing stops two overlays at once, an ask left with no answer, or a flag set after the session ended. William picked scope B on 12-08 (WA-1630): a part with more than on and off runs on a machine.
 
 ## Options
 

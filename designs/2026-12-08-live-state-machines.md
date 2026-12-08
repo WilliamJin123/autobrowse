@@ -50,9 +50,27 @@ Not done: the terminal connect flow.
 
 ## Hub
 
-Next. Competing overlays: menu, peek/pin, sizing, drag, keys sheet, xpOf, fm, spFor.
+15 leaf states in 4 regions (src/browser/hub-machine.ts):
 
-- The menu nests under the peek state; it holds the flyout open.
-- Browser closes are events: popover toggle, lostpointercapture, window blur.
-- Drag geometry stays in plain variables; the machine holds the phase only.
-- Each overlay pair the machine newly forbids is listed here and needs William's yes before it ships.
+| Region | States |
+|---|---|
+| flyout | closed, peek, pinned |
+| overlay | none; popover: menu, xpmenu, filter, display; keys: waiting, shown |
+| drag | idle, grip, corner |
+| explorer | shut, open |
+
+Before: the flags peek, pin, sizing, drag, keysWait, the sheet's `on` class, xpOf, and `menuOpen()` reads.
+
+- The sidebar menu holds the flyout open: a guard on the flyout's close (`popover.menu`), not a nested state, because the menu also opens from the recorder and speed buttons with the flyout shut.
+- Browser closes come in as events: each popover's `toggle`, the grip's `lostpointercapture`, window `blur`.
+- Drag geometry stays in plain variables (`sizing`, `drag`); the machine holds the phase.
+- Actions run before XState moves its snapshot, so the drawn flyout reads `flyShown`, which only `flyoutMoved` writes.
+- One Esc does one thing: a drag, then the sheet, the explorer, the flyout. Before, an Esc that cancelled a corner drag also closed the next thing in that list.
+
+Pairs the machine newly forbids (William's yes, 12-08):
+
+- ⌘/ over an open popover: the popover closes, then the sheet shows. Before, the menu floated over the sheet.
+- No overlay during a drag: ⌘/ and popovers do nothing until the drop. Before, ⌘/ opened the sheet mid-drag.
+- One resize at a time: the grip and a pane corner never drag together.
+
+Not changed: Esc during a corner drag still reaches the pane under focus, not the hub (as before).
