@@ -9,7 +9,7 @@ import type { GmailUserClient } from "../google/gmail.js";
 import { type Mailbox, mailbox } from "../mail/mailbox.js";
 import { mailSpecs } from "../mail/registry.js";
 import type { MailSpec } from "../mail/source.js";
-import { outlookReader } from "../mail/sources/outlook-web.js";
+import { keepState, outlookReader } from "../mail/sources/outlook-web.js";
 import type { Settings } from "./config.js";
 import { gmailFor } from "./services-reach.js";
 
@@ -27,10 +27,11 @@ export function mailSpecsFor(
 let outlook: ((profile: string, since: Date) => Promise<Message[]>) | null = null;
 const runners = new Map<string, Promise<FlowRunner>>();
 function outlookFor(settings: Settings, gmail: GmailUserClient, http = httpClient()) {
+  const dir = join(dirname(expandHome(settings.credentialsFile)), "web-inbox");
   outlook ??= outlookReader({
-    dir: join(dirname(expandHome(settings.credentialsFile)), "web-inbox"),
+    dir,
     busy: async (err) => (await import("../browser/browsers.js")).profileBusyOf(err) !== null,
-    async run(profile) {
+    async run(profile, state) {
       const [{ flowRunner }, { browserFor, captchaFor }, { outlookInbox }, { loginFor }] =
         await Promise.all([
           import("../browser/flow.js"),
@@ -38,14 +39,28 @@ function outlookFor(settings: Settings, gmail: GmailUserClient, http = httpClien
           import("../browser/flows/outlook-inbox.js"),
           import("./services-signin.js"),
         ]);
-      let runner = runners.get(profile);
-      if (!runner) {
-        runner = browserFor(settings, profile).then((opts) =>
-          flowRunner(opts, {
-            login: loginFor(settings, gmail, http),
-            captcha: captchaFor(settings),
-          }),
+      const make = () =>
+        browserFor(settings, profile).then(({ signIns, ...opts }) =>
+          flowRunner(
+            {
+              ...opts,
+              // an ok read keeps the sign-in for a read while the profile is busy; the throwaway
+              // run skips authbridge (its state is the profile's, already saved)
+              signIns: {
+                afterRun: async (key, context, signedIn) => {
+                  if (!state) await signIns?.afterRun(key, context, signedIn);
+                  keepState(dir, profile, await context.storageState());
+                },
+              },
+              ...(state ? { scratch: state } : {}),
+            },
+            { login: loginFor(settings, gmail, http), captcha: captchaFor(settings) },
+          ),
         );
+      // the throwaway run is one-off: its own runner, its own pool
+      let runner = state ? make() : runners.get(profile);
+      if (!runner) {
+        runner = make();
         runners.set(profile, runner);
       }
       const { messages } = await (await runner).run(

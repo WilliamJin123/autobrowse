@@ -3,9 +3,10 @@
  * (the `outlookInbox` flow, WA-1583): every mail lands there, whatever a forward drops. About 15 s
  * cold, so the race reads it every 10 s; the browser stays between polls.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { z } from "zod";
+import type { BrowserState } from "../../authbridge/snapshot.js";
 import type { Message } from "../../auth/codes.js";
 import type { SourceKind } from "../source.js";
 
@@ -30,16 +31,36 @@ export const outlookWeb: SourceKind<z.infer<typeof options>> = {
 export const WEB_LIST_FRESH_MS = 20_000;
 /** Asks in this window share one read. */
 const SHARE_MS = 2_000;
+/** One throwaway read at a time across processes; a claim older than this is a dead one's. */
+const CLAIM_STALE_MS = 90_000;
 
 interface WebList {
   at: number;
   messages: Array<Omit<Message, "at"> & { at: string }>;
 }
 
+const nameOf = (profile: string) => profile.replace(/[^\w@.-]/g, "_");
+
+/** Writes `body` to `file` (mode 0600) through a rename: a reader never sees half of it. */
+function keep(file: string, body: string): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, body, { mode: 0o600 });
+  renameSync(tmp, file);
+}
+
+/** The profile's cookies and storage after an ok read: what a busy-profile read signs in with. */
+export function keepState(dir: string, profile: string, state: BrowserState): void {
+  keep(join(dir, `${nameOf(profile)}.state.json`), JSON.stringify(state));
+}
+
 export interface OutlookReaderOptions {
-  /** One `outlookInbox` run in the profile: its rows, newest first. */
-  run(profile: string): Promise<Message[]>;
-  /** Where each profile's last list is kept (`web-inbox/<profile>.json`). */
+  /**
+   * One `outlookInbox` run: its rows, newest first. With `state`: in a throwaway browser signed in
+   * from it, which takes no lock on the profile.
+   */
+  run(profile: string, state?: BrowserState): Promise<Message[]>;
+  /** Where each profile's last list and sign-in state are kept (`web-inbox/<profile>.json`, `.state.json`). */
   dir: string;
   /** The profile is open in another process. */
   busy(err: unknown): boolean | Promise<boolean>;
@@ -48,38 +69,77 @@ export interface OutlookReaderOptions {
 
 /**
  * Reads a profile's mailbox; asks in the same 2 s share one read. Each read writes the list to
- * `<dir>/<profile>.json`; a process the profile turns away reads that file while it is under 20 s
- * old, else throws (the race keeps the error and reads the other sources).
+ * `<dir>/<profile>.json`. A process the profile turns away reads that file while it is under 20 s
+ * old; else it reads once in a throwaway browser signed in from the state an earlier read left
+ * (`keepState`), one process at a time; else it throws (the race keeps the error and reads the
+ * other sources).
  */
 export function outlookReader(
   o: OutlookReaderOptions,
 ): (profile: string, since: Date) => Promise<Message[]> {
   const now = o.now ?? Date.now;
-  const fileOf = (profile: string) => join(o.dir, `${profile.replace(/[^\w@.-]/g, "_")}.json`);
+  const fileOf = (profile: string, ext: string) => join(o.dir, `${nameOf(profile)}${ext}`);
   const fromFile = (profile: string): Message[] | null => {
     try {
-      const got = JSON.parse(readFileSync(fileOf(profile), "utf8")) as WebList;
+      const got = JSON.parse(readFileSync(fileOf(profile, ".json"), "utf8")) as WebList;
       if (now() - got.at > WEB_LIST_FRESH_MS) return null;
       return got.messages.map((m) => ({ ...m, at: new Date(m.at) }));
     } catch {
       return null;
     }
   };
+  const read = async (profile: string, state?: BrowserState): Promise<Message[]> => {
+    const rows = (await o.run(profile, state)).map(({ from, subject, text, at }) => ({
+      from,
+      subject,
+      text,
+      at,
+    }));
+    keep(fileOf(profile, ".json"), JSON.stringify({ at: now(), messages: rows }));
+    return rows;
+  };
+  /** The claim file: made whole or not at all, so two processes never both hold it. */
+  const claim = (profile: string): (() => void) | null => {
+    const file = fileOf(profile, ".claim");
+    mkdirSync(o.dir, { recursive: true });
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        closeSync(openSync(file, "wx", 0o600));
+        return () => rmSync(file, { force: true });
+      } catch {
+        // held: by a live read, or by a dead one past the bound
+        try {
+          if (Date.now() - statSync(file).mtimeMs < CLAIM_STALE_MS) return null;
+          rmSync(file, { force: true });
+        } catch {
+          // gone already
+        }
+      }
+    }
+    return null;
+  };
+  const throwaway = async (profile: string): Promise<Message[] | null> => {
+    let state: BrowserState;
+    try {
+      state = JSON.parse(readFileSync(fileOf(profile, ".state.json"), "utf8")) as BrowserState;
+    } catch {
+      return null;
+    }
+    const release = claim(profile);
+    if (!release) return null;
+    try {
+      return await read(profile, state);
+    } catch {
+      return null; // signed out, or no browser: the busy error stands
+    } finally {
+      release();
+    }
+  };
   const web = async (profile: string): Promise<Message[]> => {
     try {
-      const rows = (await o.run(profile)).map(({ from, subject, text, at }) => ({
-        from,
-        subject,
-        text,
-        at,
-      }));
-      mkdirSync(o.dir, { recursive: true });
-      const tmp = `${fileOf(profile)}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ at: now(), messages: rows }), { mode: 0o600 });
-      renameSync(tmp, fileOf(profile));
-      return rows;
+      return await read(profile);
     } catch (err) {
-      const seen = (await o.busy(err)) ? fromFile(profile) : null;
+      const seen = (await o.busy(err)) ? (fromFile(profile) ?? (await throwaway(profile))) : null;
       if (seen) return seen;
       throw err;
     }

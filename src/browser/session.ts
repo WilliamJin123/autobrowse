@@ -7,9 +7,11 @@
  */
 
 import { execFile, spawn } from "node:child_process";
+import { readdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Browser, BrowserContext, BrowserType, Page } from "playwright";
-import type { SignInSaver } from "../authbridge/snapshot.js";
+import type { BrowserState, SignInSaver } from "../authbridge/snapshot.js";
 import { type HttpClient, safeUrls } from "../clients/http.js";
 import { expandHome } from "../google/auth.js";
 import { REAL_BROWSER_ENV, relayShim } from "./background-launch.js";
@@ -244,6 +246,11 @@ export interface BrowserOptions {
   /** authbridge: saves a profile's sign-in when a run on it ends ok; none = never saved. */
   signIns?: SignInSaver;
   /**
+   * Throwaway local session: a fresh folder loaded with this sign-in, never the profile's own.
+   * Opens while another process holds the profile; takes no lock; the folder goes at close.
+   */
+  scratch?: BrowserState;
+  /**
    * The time zone a local browser says (`America/New_York`): the one where its
    * IP is, or a site sees a Virginia IP on UTC. A profile behind an exit says
    * the exit's (`EGRESS_<NAME>_TZ`); the rest this; the machine's own when unset.
@@ -359,6 +366,25 @@ export function windowArgs(profileDir: string, urls: string[], testing: boolean)
   ];
 }
 
+/** A throwaway session older than this was left by a killed process. */
+const SCRATCH_STALE_MS = 60 * 60_000;
+
+/**
+ * A fresh folder for a `scratch` session, under `.engines/` (the profile lists skip it; the
+ * orphan reaper does not). Folders a killed process left go first.
+ */
+function scratchDirOf(profilesDir: string, profile: string): string {
+  const root = join(profilesDir, ".engines", "scratch");
+  try {
+    for (const f of readdirSync(root))
+      if (Date.now() - statSync(join(root, f)).mtimeMs > SCRATCH_STALE_MS)
+        rmSync(join(root, f), { recursive: true, force: true });
+  } catch {
+    // none yet
+  }
+  return join(root, `${profile}-${process.pid}-${Date.now()}`);
+}
+
 export async function openSession(site: string, given: BrowserOptions): Promise<Session> {
   if (runsInOwn(given.own, site)) return openOwn(given.own);
   const live = isLive(given);
@@ -408,21 +434,32 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
     browser = await (await chromium()).connectOverCDP(opts.cdpUrl);
     context = browser.contexts()[0] ?? (await browser.newContext());
   } else {
-    profileDir = profileDirOf(expandHome(opts.profilesDir), profile, engine);
-    if (isDesk()) assertNotReserved(profile, profileDir);
-    // A browser left by a dead owner would hold this profile; stop those first.
-    const reaped = await reapOrphans(expandHome(opts.profilesDir));
-    await assertProfileFree(
-      profileDir,
-      profile,
-      reaped.map((o) => o.pid),
-    );
-    if (cleanUncleanExit(profileDir))
-      recordCrash({ profile, reason: "unclean-exit", detail: "found at launch; restore cleared" });
+    const profiles = expandHome(opts.profilesDir);
+    profileDir = opts.scratch
+      ? scratchDirOf(profiles, profile)
+      : profileDirOf(profiles, profile, engine);
+    if (!opts.scratch) {
+      if (isDesk()) assertNotReserved(profile, profileDir);
+      // A browser left by a dead owner would hold this profile; stop those first.
+      const reaped = await reapOrphans(profiles);
+      await assertProfileFree(
+        profileDir,
+        profile,
+        reaped.map((o) => o.pid),
+      );
+      if (cleanUncleanExit(profileDir))
+        recordCrash({
+          profile,
+          reason: "unclean-exit",
+          detail: "found at launch; restore cleared",
+        });
+    }
     void reapTempDirs(); // files a crashed upload left, in the background
     context = await launchLocal(profileDir, opts, exit, engine).catch((err: unknown) => {
+      if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
       throw launchFailed(err, profile);
     });
+    if (opts.scratch) await context.setStorageState(opts.scratch);
     guard = guardMemory(context, profileDir);
     if (engine !== "chrome") {
       const off = missingOf(engine);
@@ -578,9 +615,10 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
         return;
       }
       // By site: the profile can be another's (William's LinkedIn signs in through the `google` profile).
-      const keep = local ? keptDomains(site) : null;
+      const keep = local && !opts.scratch ? keptDomains(site) : null;
       if (keep) await keepSessionCookies(context, keep).catch(() => 0);
       await context.close().catch(() => undefined);
+      if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
       if (recording) scrubOrDrop(recording);
       await browser?.close().catch(() => undefined);
     },

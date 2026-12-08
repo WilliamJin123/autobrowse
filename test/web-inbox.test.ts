@@ -1,5 +1,5 @@
 /** WA-1583, WA-1588: an address read in its signed-in mailbox (Outlook on the web), raced with its forward. */
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { type Message, typedInMemory } from "../src/auth/codes.js";
 import { inboxRows } from "../src/browser/flows/outlook-inbox.js";
 import { mailbox } from "../src/mail/mailbox.js";
 import { mailSpecs, sourceOf } from "../src/mail/registry.js";
-import { outlookReader, WEB_LIST_FRESH_MS } from "../src/mail/sources/outlook-web.js";
+import { keepState, outlookReader, WEB_LIST_FRESH_MS } from "../src/mail/sources/outlook-web.js";
 
 // the list call's shape, cut from a live FindConversation answer (12-04)
 const conv = (topic: string, at: string, name: string, address: string, preview: string) => ({
@@ -160,5 +160,95 @@ describe("the outlook-web source", () => {
     ]);
     t += WEB_LIST_FRESH_MS + 3_000;
     await expect(other("outlook@uw", since)).rejects.toThrow(/pid 1/);
+  });
+
+  describe("a busy profile with a stale list", () => {
+    const BUSY = new Error("profile microsoft@uw is open in pid 1 (explore:9233)");
+    const STATE = { cookies: [], origins: [] };
+    const rows = inboxRows([{ Body: { Conversations: [DELL] } }]);
+    const since = new Date(0);
+    const setup = (run: (profile: string, state?: unknown) => Promise<Message[]>) => {
+      const dir = mkdtempSync(join(tmpdir(), "web-inbox-"));
+      const t = 1_000_000;
+      const read = outlookReader({
+        dir,
+        now: () => t,
+        busy: (e) => e === BUSY,
+        run: (profile, state) => run(profile, state),
+      });
+      return { dir, read };
+    };
+
+    it("reads once in a throwaway browser from the saved state; the list is then shared", async () => {
+      const asked: unknown[] = [];
+      const { dir, read } = setup(async (_p, state) => {
+        asked.push(state);
+        if (!state) throw BUSY;
+        return rows;
+      });
+      keepState(dir, "outlook@uw", STATE);
+      expect((await read("outlook@uw", since)).map((m) => m.subject)).toEqual([
+        "Confirm your identity",
+      ]);
+      expect(asked).toEqual([undefined, STATE]);
+      // the throwaway read left a fresh list: another process reads the file, runs no browser
+      const other = outlookReader({
+        dir,
+        now: () => 1_000_000,
+        busy: (e) => e === BUSY,
+        run: async () => {
+          throw BUSY;
+        },
+      });
+      expect((await other("outlook@uw", since)).length).toBe(1);
+      // the claim is released
+      expect(existsSync(join(dir, "outlook@uw.claim"))).toBe(false);
+    });
+
+    it("keeps the busy error with no saved state", async () => {
+      const { read } = setup(async () => {
+        throw BUSY;
+      });
+      await expect(read("outlook@uw", since)).rejects.toThrow(/pid 1/);
+    });
+
+    it("keeps the busy error when the throwaway read fails (signed out)", async () => {
+      const { dir, read } = setup(async (_p, state) => {
+        throw state ? new Error("Outlook is signed out here") : BUSY;
+      });
+      keepState(dir, "outlook@uw", STATE);
+      await expect(read("outlook@uw", since)).rejects.toThrow(/pid 1/);
+      expect(existsSync(join(dir, "outlook@uw.claim"))).toBe(false);
+    });
+
+    it("runs no throwaway browser for an error that is not a busy profile", async () => {
+      let runs = 0;
+      const { dir, read } = setup(async () => {
+        runs++;
+        throw new Error("net::ERR_INTERNET_DISCONNECTED");
+      });
+      keepState(dir, "outlook@uw", STATE);
+      await expect(read("outlook@uw", since)).rejects.toThrow(/ERR_INTERNET/);
+      expect(runs).toBe(1);
+    });
+
+    it("one throwaway read at a time: a held claim keeps the busy error", async () => {
+      let runs = 0;
+      const { dir, read } = setup(async (_p, state) => {
+        runs++;
+        if (!state) throw BUSY;
+        return rows;
+      });
+      keepState(dir, "outlook@uw", STATE);
+      writeFileSync(join(dir, "outlook@uw.claim"), "");
+      await expect(read("outlook@uw", since)).rejects.toThrow(/pid 1/);
+      expect(runs).toBe(1);
+    });
+
+    it("keeps the sign-in state private (0600)", () => {
+      const dir = mkdtempSync(join(tmpdir(), "web-inbox-"));
+      keepState(dir, "outlook@uw", STATE);
+      expect(statSync(join(dir, "outlook@uw.state.json")).mode & 0o777).toBe(0o600);
+    });
   });
 });
