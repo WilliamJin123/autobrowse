@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Command } from "commander";
 import type { SecretValues } from "../auth/signup.js";
+import { exitAfterBrowsers } from "../browser/close-on-signal.js";
 import type { ExploreOptions, Explorer } from "../explore/server.js";
 import { expandHome } from "../google/auth.js";
 import type { Settings } from "./config.js";
@@ -225,7 +226,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
           for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
             process.once(sig, () => {
               fn();
-              process.exit(128 + (sig === "SIGTERM" ? 15 : sig === "SIGINT" ? 2 : 1));
+              void exitAfterBrowsers(128 + (sig === "SIGTERM" ? 15 : sig === "SIGINT" ? 2 : 1));
             });
         },
         log: (l) => console.error(l),

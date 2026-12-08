@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import type { CredentialStore } from "credvault";
 import type { Logger } from "pino";
 import { fileCodeStores, fileDoneActs } from "../browser/attempt.js";
+import { exitAfterBrowsers } from "../browser/close-on-signal.js";
 import type { FlowRunner } from "../browser/flow.js";
 import { browserPool, flowRunner } from "../browser/flow.js";
 import { handsFor } from "../browser/human/index.js";
@@ -271,7 +272,7 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
       ["SIGTERM", 143],
       ["SIGINT", 130],
     ] as const)
-      process.once(signal, () => void park.closeAll().finally(() => process.exit(code)));
+      process.once(signal, () => void park.closeAll().finally(() => exitAfterBrowsers(code)));
   // the worker's runs show in the hub as desk rows
   const browserOpts = { ...browserOptions(settings, display), hubKind: "desk" as const };
   // One browser per profile for flows and renders alike: reads share it, writes wait (U15).

@@ -4,6 +4,7 @@ import { type Look, lookForAccount, RESET_FORMS } from "../auth/exists.js";
 import { credentialFor, SITE_LOGINS } from "../auth/index.js";
 import type { Eyes } from "../browser/captcha/index.js";
 import { eyesOf } from "../browser/captcha/llm-eyes.js";
+import { exitAfterBrowsers } from "../browser/close-on-signal.js";
 import { egressOf } from "../browser/egress.js";
 import { filmSizeOf } from "../browser/film.js";
 import { flowRunner } from "../browser/flow.js";
@@ -208,8 +209,8 @@ export function traceSinkFor(settings: Settings, http = httpClient()): TraceSink
 function flushAtExit(s: TraceSink): void {
   const flush = () => s.flush();
   process.once("beforeExit", flush);
-  process.once("SIGINT", () => void flush().then(() => process.exit(130)));
-  process.once("SIGTERM", () => void flush().then(() => process.exit(143)));
+  process.once("SIGINT", () => void flush().then(() => exitAfterBrowsers(130)));
+  process.once("SIGTERM", () => void flush().then(() => exitAfterBrowsers(143)));
 }
 
 /** The model behind everything: traced when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, under the daily cap when one is (`LLM_DAILY_TOKENS`). */

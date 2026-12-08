@@ -9,6 +9,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { chromium, type Page } from "playwright";
+import { closeOnSignal, PLAYWRIGHT_SIGNALS_OFF } from "../browser/close-on-signal.js";
 import {
   assertNeeds,
   filmGeometry,
@@ -187,9 +188,13 @@ async function open(page: Page, port: number, theme: Tape["theme"]): Promise<voi
 async function launch(size: { width: number; height: number }) {
   const { args } = filmGeometry(size);
   try {
-    return await chromium.launch({ headless: true, args, channel: "chrome" });
+    return closeOnSignal(
+      await chromium.launch({ headless: true, ...PLAYWRIGHT_SIGNALS_OFF, args, channel: "chrome" }),
+    );
   } catch {
-    return chromium.launch({ headless: true, args });
+    return closeOnSignal(
+      await chromium.launch({ headless: true, ...PLAYWRIGHT_SIGNALS_OFF, args }),
+    );
   }
 }
 

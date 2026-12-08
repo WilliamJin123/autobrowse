@@ -17,6 +17,7 @@ import { expandHome } from "../google/auth.js";
 import { REAL_BROWSER_ENV, relayShim } from "./background-launch.js";
 import { assertProfileFree } from "./browsers.js";
 import { type ChromeLaunch, chromeFlags } from "./chrome-launch.js";
+import { closeOnSignal, PLAYWRIGHT_SIGNALS_OFF } from "./close-on-signal.js";
 import { type Dialogs, watchDialogs } from "./dialogs.js";
 import { boundRequests } from "./driver-memory.js";
 import type { Egress, Exit } from "./egress.js";
@@ -825,6 +826,7 @@ async function launchLocal(
   const tz = exit?.timezone ?? opts.timezone;
   const base = (ua: string | null) => ({
     headless,
+    ...PLAYWRIGHT_SIGNALS_OFF,
     ...size,
     args: [
       ...LOCAL_ARGS,
@@ -857,11 +859,13 @@ async function launchLocal(
     if (o.headless || process.platform !== "darwin") return plainLaunch(o);
     const real = await binaryOf(engine, opts.chromeBuild);
     try {
-      return await (await chromium()).launchPersistentContext(profileDir, {
-        ...o,
-        executablePath: relayShim(),
-        env: { ...(o.env ?? process.env), [REAL_BROWSER_ENV]: real },
-      });
+      return closeOnSignal(
+        await (await chromium()).launchPersistentContext(profileDir, {
+          ...o,
+          executablePath: relayShim(),
+          env: { ...(o.env ?? process.env), [REAL_BROWSER_ENV]: real },
+        }),
+      );
     } catch (err) {
       console.error(
         `autobrowse: background launch failed, launching in front: ${err instanceof Error ? err.message.split("\n")[0] : err}`,
@@ -875,7 +879,7 @@ async function launchLocal(
   const target = launchTarget(engine, lookup);
   const plainLaunch = async (o: ReturnType<typeof base>) => {
     try {
-      return await type.launchPersistentContext(profileDir, { ...o, ...target });
+      return closeOnSignal(await type.launchPersistentContext(profileDir, { ...o, ...target }));
     } catch (err) {
       // no Google Chrome (a container): Playwright's Chromium
       const missing = /executable doesn't exist|chrome/i.test(
@@ -885,7 +889,7 @@ async function launchLocal(
       if (engine !== "chrome" || target.executablePath || !missing) throw err;
     }
     console.error("autobrowse: Google Chrome is not installed here; using Playwright's Chromium");
-    return type.launchPersistentContext(profileDir, o);
+    return closeOnSignal(await type.launchPersistentContext(profileDir, o));
   };
   const key = await binaryOf(engine, opts.chromeBuild).catch(() => engine);
   // this process's, else a past process's (fingerprints.json): a saved one skips the learn launch
@@ -946,8 +950,9 @@ async function launchPlaywrightBuild(
     ? { args: [] as string[] }
     : geometry(headless, process.platform, opts.window);
   const tz = exit?.timezone ?? opts.timezone;
-  return (await browserTypeOf(engine)).launchPersistentContext(profileDir, {
+  const context = await (await browserTypeOf(engine)).launchPersistentContext(profileDir, {
     headless,
+    ...PLAYWRIGHT_SIGNALS_OFF,
     ...size,
     ...(device
       ? {
@@ -970,6 +975,7 @@ async function launchPlaywrightBuild(
       : {}),
     ...(tz ? { env: { ...process.env, TZ: tz }, timezoneId: tz } : {}),
   });
+  return closeOnSignal(context);
 }
 
 // --- Browserbase: persistent contexts keyed by site name -------------------

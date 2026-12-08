@@ -7,6 +7,7 @@
  */
 import type { Page } from "playwright";
 import type { OutlineOp } from "../compiler/outline.js";
+import { closeOnSignal, PLAYWRIGHT_SIGNALS_OFF } from "./close-on-signal.js";
 import type { FlowPage } from "./flow.js";
 import { pageRunData } from "./page-world.js";
 import { type Scrollable, scrollCollect } from "./scroll-collect.js";
@@ -37,15 +38,18 @@ export async function inSandbox<T>(html: string, read: (page: Page) => Promise<T
   const { chromium } = await import("playwright");
   // page.route misses WebSockets and WebRTC (both leaked in a test, 12-02): dead proxy stops
   // sockets, the flag stops UDP; routeWebSocket did not hold after setContent
-  const browser = await chromium.launch({
-    headless: true,
-    proxy: { server: "http://127.0.0.1:9", bypass: "<-loopback>" },
-    // no name lookups either: a DNS query can carry data out in its labels
-    args: [
-      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-      "--host-resolver-rules=MAP * ~NOTFOUND",
-    ],
-  });
+  const browser = closeOnSignal(
+    await chromium.launch({
+      headless: true,
+      ...PLAYWRIGHT_SIGNALS_OFF,
+      proxy: { server: "http://127.0.0.1:9", bypass: "<-loopback>" },
+      // no name lookups either: a DNS query can carry data out in its labels
+      args: [
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+      ],
+    }),
+  );
   const timer = setTimeout(() => void browser.close().catch(() => undefined), SANDBOX_MS);
   try {
     const page = await browser.newPage();

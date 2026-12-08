@@ -46,6 +46,7 @@ vi.mock("patchright", () => {
     }),
     setExtraHTTPHeaders: async () => undefined,
     on: () => undefined,
+    once: () => undefined,
     close: async () => undefined,
   };
   page.context = () => context;
