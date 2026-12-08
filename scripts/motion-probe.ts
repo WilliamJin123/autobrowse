@@ -18,6 +18,11 @@ const BASE = `http://127.0.0.1:${PORT}`;
 /** tsx keeps function names with a `__name` helper; page-side functions need it too */
 const prepPage = (ctx: BrowserContext) =>
   ctx.addInitScript({ content: "window.__name = (f) => f;" });
+/** the hub: Date stops, so a "4m" label never ticks mid-step; timers and animations still run */
+const prepHub = async (ctx: BrowserContext) => {
+  await prepPage(ctx);
+  await ctx.clock.setFixedTime(new Date());
+};
 
 // ---- the viewer: the harness plays the session (k=probe, POST /probe) ----
 
@@ -355,7 +360,7 @@ const hubSpec = (
   events: events as ProbeSpec["events"],
   act: hubAct,
   check: hubCheck,
-  prep: prepPage,
+  prep: prepHub,
   start: async (p) => {
     if (width !== 1280) await p.setViewportSize({ width, height: 800 });
     await p.goto(`${BASE}/?f=typical&rows=mix${query}`);
@@ -456,12 +461,20 @@ try {
   let found = 0;
   for (const r of runs) {
     const { specs: ran, findings } = await probe(
-      { browser, url: r.url, root: "body", ready: r.ready, log: console.log },
+      {
+        browser,
+        url: r.url,
+        root: "body",
+        ready: r.ready,
+        // long tasks only: frame gaps on this Mac are load noise (Granule's advice)
+        hang: { taskMs: 50, frameMs: 1000 },
+        log: console.log,
+      },
       r.specs,
     );
     for (const f of findings)
       console.log(
-        `${f.kind.toUpperCase().padEnd(6)} ${f.spec}: ${f.step} | ${f.what.replace(/\s+/g, " ").slice(0, 240)}\n       path: ${f.path}${f.said ? `\n       said: ${f.said}` : ""}`,
+        `${f.kind.toUpperCase().padEnd(6)} ${f.spec}: ${f.step} | ${f.what.replace(/\s+/g, " ").slice(0, 240)}${(f as { ms?: number }).ms ? ` ${Math.round((f as { ms?: number }).ms as number)} ms` : ""}\n       path: ${f.path}${f.said ? `\n       said: ${f.said}` : ""}`,
       );
     played += ran.reduce((n, x) => n + x.steps, 0);
     found += findings.length;

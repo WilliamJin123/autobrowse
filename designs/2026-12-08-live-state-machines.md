@@ -118,4 +118,4 @@ Options: pages (clicks to reach a row; ⌘F and j/k stop at the page edge), a vi
 
 `keyed()` builds at most 40 new rows in the task that fills the explorer (`ROWS_FIRST`), then 120 per animation frame (`ROWS_STEP`); a list cut short keeps its place, so sections fill top to bottom. A row's html is built on first read. Off-screen List rows take `content-visibility: auto`. Measured: largest frame 34 ms cold, 18 ms warm, no long task.
 
-Next: a hang check in Granule's probe (a long task over 50 ms per step fails), asked of the Granule session; then a 1000-row queue spec here.
+Hang check: Granule 0.3.16 records long tasks and frame gaps per step. The probe runs it on long tasks only (`hang: {taskMs: 50, frameMs: 1000}`); frame gaps on this Mac are load noise. No big-queue spec yet: on a 700-row page the probe's own box sampling is the long task (2 s in the probe, none by hand). Asked of Granule: a hang pass with sampling off. Until then test/hub-queues.test.ts guards the steps (700 rows: 40 at once, then all, in order). The hub's clock is fixed in prep, so a "4m" label never ticks mid-step.
