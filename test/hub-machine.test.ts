@@ -176,14 +176,43 @@ describe("hub machine, one Esc does one thing (drag, sheet, explorer, flyout)", 
   });
 
   it("the explorer over the flyout", () => {
-    const { seen } = play([{ type: "xp", on: true }, { type: "pin" }, { type: "esc" }]);
+    const { seen, actor } = play([{ type: "xp", on: true }, { type: "pin" }, { type: "esc" }]);
     expect(seen).toMatchObject({ xpShut: 1, flyout: true });
+    // shut in the machine at once; the page's own xp off then does nothing
+    expect(actor.getSnapshot().value).toMatchObject({ explorer: "shut", flyout: "pinned" });
   });
 
-  it("the flyout last, even while its menu is open", () => {
+  it("the flyout takes its menu with it (pin, side, grip)", () => {
+    for (const close of [
+      { type: "pin" },
+      { type: "side" },
+      { type: "grip.down", e: {} },
+    ] as const) {
+      const { actor } = play([{ type: "pin" }, { type: "pop", which: "menu", open: true }, close]);
+      expect(actor.getSnapshot().value, close.type).toMatchObject({
+        flyout: "closed",
+        overlay: "none",
+      });
+    }
+  });
+
+  it("an open popover takes the Esc: the flyout and the explorer stay", () => {
+    const { seen, actor } = play([
+      { type: "peek", on: true },
+      { type: "xp", on: true },
+      { type: "pop", which: "display", open: true },
+      { type: "esc" },
+    ]);
+    expect(seen).toMatchObject({ xpShut: 0 });
+    expect(actor.getSnapshot().value).toMatchObject({ explorer: "open" });
+  });
+
+  it("the flyout last, once its menu is shut", () => {
     const { seen } = play([
       { type: "peek", on: true },
       { type: "pop", which: "menu", open: true },
+      { type: "esc" },
+      { type: "pop", which: "menu", open: false },
       { type: "esc" },
     ]);
     expect(seen.flyout).toBe(false);

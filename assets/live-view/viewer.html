@@ -40,22 +40,23 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 .tab .x:hover{background:var(--tabh);opacity:1}
 .tab.main .x{visibility:hidden}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#newtab{flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);margin-bottom:3px}
+#newtab{flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);margin-bottom:3px;transition:background-color .12s,color .12s,opacity .15s}
 #newtab:hover{background:var(--tabh);color:var(--fg)}
 #nav{display:flex;align-items:center;gap:2px;padding:6px 8px;background:var(--on);border-bottom:1px solid var(--line)}
-.nb{width:30px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);transition:background-color .12s,color .12s}
+.nb{width:30px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mut);transition:background-color .12s,color .12s,opacity .15s}
 .nb:hover{background:var(--tabh);color:var(--fg)}
 .nb:disabled{opacity:.35;color:var(--mut);pointer-events:none}
-#field{position:relative;flex:1;min-width:80px;height:28px;margin:0 6px;border-radius:7px;background:var(--field);display:flex;align-items:center;overflow:hidden;transition:background-color .12s,box-shadow .12s}
+#field{position:relative;flex:1;min-width:80px;height:28px;margin:0 6px;border-radius:7px;background:var(--field);display:flex;align-items:center;overflow:hidden;transition:background-color .12s,box-shadow .12s,opacity .15s}
 #field:focus-within{background:var(--fieldf);box-shadow:0 0 0 2px var(--ring)}
 #lock{flex:none;width:28px;height:28px;display:grid;place-items:center;color:var(--mut)}
 #lock .ic{width:13px;height:13px}
 #field.bad #lock{color:var(--warn)}
 #url{flex:1;min-width:0;height:28px;border:0;padding:0 10px 0 0;background:none;color:var(--fg);font:inherit;outline:none;-webkit-user-select:text;user-select:text}
 #url::placeholder{color:var(--mut)}
+#url{transition:color .12s}
 #field:not(:focus-within).has #url{color:transparent}
-#disp{position:absolute;left:28px;right:10px;top:0;height:28px;display:flex;align-items:center;white-space:pre;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
-#field:focus-within #disp{visibility:hidden}
+#disp{position:absolute;left:28px;right:10px;top:0;height:28px;display:flex;align-items:center;white-space:pre;overflow:hidden;pointer-events:none;transition:opacity .12s;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+#field:focus-within #disp{opacity:0}
 #disp .h{color:var(--fg)}
 #disp .p{color:var(--mut)}
 #prog{position:absolute;left:0;bottom:0;width:28%;height:2px;border-radius:2px;background:var(--ring);opacity:0;transform:translateX(-110%);transition:opacity .2s}
@@ -97,7 +98,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 .cover{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--bg);color:var(--mut);font-size:14px;transition:opacity .15s}
 .cv{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:0 24px}
 .mk{display:block;color:var(--mki)}
-.cover .mk{width:56px;height:56px}
+.cover .mk{width:56px;height:56px;transition:opacity .15s}
 .cover.wait .mk{animation:breathe 1.6s ease-in-out infinite}
 .cover.ended .mk{opacity:.55}
 .cover.hide{opacity:0;pointer-events:none}
@@ -162,7 +163,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 /* the account button: a provider's sign-in page; the saved accounts, one click (§Logins by account) */
 #acct{position:absolute;top:10px;right:16px;z-index:5;max-width:calc(100% - 32px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .16s cubic-bezier(.16,1,.3,1),transform .16s cubic-bezier(.16,1,.3,1)}
 #acct.on{opacity:1;transform:none}
-#acctb{min-height:30px;max-width:100%;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 10px;border-radius:15px;background:var(--sheet);box-shadow:var(--shadow);font-size:12px;font-weight:600;text-align:left;overflow-wrap:anywhere;transition:background-color .12s}
+#acctb{min-height:30px;max-width:100%;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 10px;border-radius:15px;background:var(--sheet);box-shadow:var(--shadow);font-size:12px;font-weight:600;text-align:left;overflow-wrap:anywhere;transition:background-color .12s,color .12s}
 #acctb:hover{background:color-mix(in srgb,var(--fg) 6%,var(--sheet))}
 #acct.on #acctb{pointer-events:auto}
 #acctb:focus-visible,#acctl .ar:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
@@ -500,7 +501,7 @@ function watchOnly() {
 // nothing left to drive: the chrome goes quiet
 function ended() {
   document.body.classList.add('ended');
-  acct = null; acctShow();
+  acct = null; acctShow(null);
   $('rw').hidden = true;
   for (const b of document.querySelectorAll('#nav button, #newtab, .tab .x')) b.disabled = true;
   urlEl.disabled = true;
@@ -508,14 +509,22 @@ function ended() {
 function cover(text, look) {
   const el = $('cover');
   if (!text) { el.classList.add('hide'); return; }
-  $('cvt').textContent = text;
+  const t = $('cvt'), swap = t.textContent !== text && !el.classList.contains('hide');
+  t.textContent = text;
+  // new words over a cover that shows: they fade in, never a jump
+  if (swap && !matchMedia('(prefers-reduced-motion: reduce)').matches) t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
   el.classList.toggle('wait', look === 'wait');
   el.classList.toggle('ended', look === 'ended');
   el.classList.remove('hide');
 }
 const needs = (why) => ui.send({ type: 'needs', why: typeof why === 'string' && why ? why : null });
 function needsBar(why) {
-  $('why').textContent = why ? `The run waits for you: ${why}` : '';
+  const el = $('why'), text = why ? `The run waits for you: ${why}` : '';
+  // a new reason over an open bar: the words fade in, the bar keeps its place
+  const swap = !!why && $('needs').classList.contains('on') && el.textContent !== text;
+  // closing keeps the words: they leave with the bar
+  if (why) el.textContent = text;
+  if (swap && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
   $('needs').classList.toggle('on', !!why);
 }
 function note(text) {
@@ -593,6 +602,12 @@ const ICON = {
   play: '<path d="M5.5 3.5v9l7-4.5z"/>',
 };
 let lockKind = '';
+/** the field's icon: a swap fades the new one in; the first draw does not */
+function lockIcon(kind) {
+  const first = !lockKind;
+  $('lock').innerHTML = ICON[kind]; lockKind = kind;
+  if (!first && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('lock').firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+}
 function showUrl(u) {
   const blank = !u || u === 'about:blank';
   urlEl.value = blank ? '' : u;
@@ -605,7 +620,7 @@ function showUrl(u) {
       else rest = u;
     } catch { kind = 'page'; rest = u; }
   }
-  if (kind !== lockKind) { $('lock').innerHTML = ICON[kind]; lockKind = kind; }
+  if (kind !== lockKind) lockIcon(kind);
   const f = $('field');
   f.classList.toggle('bad', kind === 'open');
   f.classList.toggle('has', !blank);
@@ -729,7 +744,7 @@ const sug = { id: 0, typed: '', fill: true, rows: [], at: -1, timer: 0 };
 function askSug(fill) {
   sug.typed = urlEl.value; sug.fill = fill;
   // editing: the search icon, as Chrome; blur puts the page's back
-  if (lockKind !== 'find') { $('lock').innerHTML = ICON.find; lockKind = 'find'; $('field').classList.remove('bad'); }
+  if (lockKind !== 'find') { lockIcon('find'); $('field').classList.remove('bad'); }
   clearTimeout(sug.timer);
   if (!sug.typed.trim()) { closeSug(); return; }
   const id = ++sug.id;
@@ -868,7 +883,7 @@ const acctEl = $('acct'), acctB = $('acctb'), acctL = $('acctl');
 /** the provider's saved accounts (data); who signs in now is the machine's */
 let acct = null;
 const signing = () => ui.getSnapshot().context.as;
-const acctShow = () => acctEl.classList.toggle('on', !!acct || !!signing());
+const acctShow = (as = signing()) => acctEl.classList.toggle('on', !!acct || !!as);
 function accounts(a) {
   acct = a && !isWatch() && !isGone() && Array.isArray(a.accounts) && a.accounts.length ? a : null;
   if (acct) drawAccounts();
@@ -905,14 +920,25 @@ function acctList(on) {
 const signingAs = (as) => ui.send({ type: 'signing', as: typeof as === 'string' && as ? as : null });
 /** the button's words: who signs in now */
 let signShown = null;
-function signDraw() {
-  const as = signing(), was = signShown;
+/** `as` from the action: the snapshot updates only after the transition's actions ran */
+function signDraw(as) {
+  const was = signShown;
   signShown = as;
   acctEl.classList.toggle('busy', !!as);
-  const t = $('acctt');
+  const t = $('acctt'), w0 = acctB.offsetWidth;
   t.textContent = as ? `Signing in as ${as}` : 'Sign in';
-  if (was !== as && !matchMedia('(prefers-reduced-motion: reduce)').matches) t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
-  acctShow();
+  if (was !== as && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // new words and icon fade in; the pill glides to its new width
+    for (const el of [t, acctB.querySelector(as ? '.asp' : '.ic')]) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+    const w1 = acctB.offsetWidth, oneLine = acctB.offsetHeight <= 32;
+    if (w0 && w1 && w0 !== w1) {
+      // one line at rest: it stays one line mid-glide (the words clip, never wrap and unwrap)
+      if (oneLine) Object.assign(acctB.style, { whiteSpace: 'nowrap', overflow: 'hidden' });
+      const a = acctB.animate([{ width: `${w0}px` }, { width: `${w1}px` }], { duration: 160, easing: 'cubic-bezier(.16,1,.3,1)' });
+      a.onfinish = a.oncancel = () => Object.assign(acctB.style, { whiteSpace: '', overflow: '' });
+    }
+  }
+  acctShow(as);
 }
 acctB.addEventListener('click', () => ui.send({ type: 'accounts' }));
 acctL.addEventListener('keydown', (e) => {
@@ -1387,7 +1413,7 @@ const ui = createActor(viewerMachine.provide({
     quiet: ended,
     showNeeds: ({ context }) => needsBar(context.why),
     hideNeeds: () => needsBar(null),
-    showSigning: signDraw,
+    showSigning: ({ context }) => signDraw(context.as),
     openSheet,
     closeSheet,
     openAccounts: () => acctList(true),

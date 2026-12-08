@@ -854,6 +854,8 @@ describe("hub page: explorer (WA-1548)", () => {
     } as never;
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
+    // rows past the first screen come in later frames
+    await page.clock.runFor(200);
     expect(await page.getAttribute("#xp .path", "title")).toMatch(/^724 jobs, updated /);
     expect(await page.$$("#xp .qr")).toHaveLength(724);
     expect(await text(page, "#xp .qr .qh")).toEqual([
@@ -990,6 +992,22 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
+  it("a big queue: the first screen of rows at once, the rest in later frames, in order", async () => {
+    const page = await open({ careers: careers({ items: items(700) }) });
+    // one task: the click and its first fill; no frame has run yet
+    const first = await page.evaluate((sel) => {
+      (document.querySelector(sel) as HTMLElement).click();
+      return document.querySelectorAll("#xp .qr").length;
+    }, feedRow("careers"));
+    expect(first).toBe(40);
+    await page.clock.runFor(200);
+    const ns = await page.$$eval("#xp .qr", (els) =>
+      els.map((e) => Number((e as HTMLElement).dataset.n)),
+    );
+    expect(ns).toHaveLength(700);
+    expect(ns.every((n, i) => n === i + 1)).toBe(true);
+    await page.close();
+  });
   it("an empty queue says so under a list mark; the views read 0", async () => {
     const page = await open({ careers: careers({ items: [], status: {} }) });
     await page.keyboard.press("Meta+Shift+Period");

@@ -3,7 +3,7 @@
  * (a popover or the keys sheet), a resize drag and the explorer. Geometry stays in the page; the
  * machine holds the phase. Pure: the page gives each action its DOM work. WA-1630.
  */
-import { and, assign, not, setup, stateIn } from "xstate";
+import { and, assign, not, raise, setup, stateIn } from "xstate";
 import type { Motion } from "./viewer-machine.js";
 
 /** the hub's four popovers; the browser already lets one show at a time */
@@ -36,21 +36,25 @@ type Ctx = { groups: unknown[] };
 const dragging = not(stateIn("#hub.drag.idle"));
 const sheet = stateIn("#hub.overlay.keys.shown");
 const explorer = stateIn("#hub.explorer.open");
+/** an open popover takes Esc itself (light dismiss): one Esc, one thing */
+const popped = stateIn("#hub.overlay.popover");
 /** the sidebar menu holds the flyout open */
 const held = stateIn("#hub.overlay.popover.menu");
 
 const SHUT = { type: "shutFlyout", params: { animate: true } } as const;
 const SNAP = { type: "shutFlyout", params: { animate: false } } as const;
+/** the flyout takes its menu with it (hub.html shutFlyout) */
+const MENU_GOES = "menuGoes" as const;
 /** the flyout shuts at once: the room re-lays out under it */
 const flyoutSnaps = {
   side: {
     target: "closed",
-    actions: SNAP,
+    actions: [SNAP, MENU_GOES],
     meta: { instant: "the mode changes the room; the panes sweep" },
   },
   "grip.down": {
     target: "closed",
-    actions: SNAP,
+    actions: [SNAP, MENU_GOES],
     meta: { instant: "the grip takes the sidebar's width 1:1" },
   },
 } as const;
@@ -62,7 +66,7 @@ const flyoutShuts = {
     meta: { motion: "the clip closes 150ms" },
   },
   esc: {
-    guard: and([not(dragging), not(sheet), not(explorer)]),
+    guard: and([not(dragging), not(sheet), not(explorer), not(popped)]),
     target: "closed",
     actions: SHUT,
     meta: { motion: "the clip closes 150ms" },
@@ -155,6 +159,7 @@ export const hubMachine = setup({
       groups: ({ event }) => (event.type === "keys.groups" ? event.groups : []),
     }),
     dropGroups: assign({ groups: () => [] }),
+    menuGoes: raise({ type: "pop", which: "menu", open: false }),
   },
 }).createMachine({
   id: "hub",
@@ -191,7 +196,11 @@ export const hubMachine = setup({
           on: {
             ...flyoutShuts,
             ...flyoutSnaps,
-            pin: { target: "closed", actions: SHUT, meta: { motion: "the clip closes 150ms" } },
+            pin: {
+              target: "closed",
+              actions: [SHUT, MENU_GOES],
+              meta: { motion: "the clip closes 150ms" },
+            },
           },
         },
       },
@@ -215,6 +224,12 @@ export const hubMachine = setup({
           on: {
             // ⌘/ over a menu: the menu goes, the sheet comes (William, 12-08)
             keys: openKeys.map((t) => ({ ...t, actions: "hidePops" })),
+            // a click on a queue row: the browser light-dismisses the menu first
+            xp: {
+              target: "#hub.overlay.none",
+              actions: "hidePops",
+              meta: { instant: "the click outside dismisses it" },
+            },
             "keys.groups": { ...groupsIn, actions: ["hidePops", "keepGroups"] },
             ...dragClears,
           },
@@ -238,6 +253,12 @@ export const hubMachine = setup({
                 },
               },
               on: {
+                // nothing shows yet: a second ⌘/ or a close just cancels it
+                keys: { target: "#hub.overlay.none", meta: { instant: "nothing shows yet" } },
+                "keys.close": {
+                  target: "#hub.overlay.none",
+                  meta: { instant: "nothing shows yet" },
+                },
                 "keys.groups": {
                   target: "shown",
                   actions: "keepGroups",
@@ -292,23 +313,23 @@ export const hubMachine = setup({
                 guard: "commit",
                 target: "idle",
                 actions: { type: "endGrip", params: { keep: true } },
-                meta: { motion: "a width past a limit settles back to it, 200ms" },
+                meta: { motion: "(a width past a limit eases back to it, 200ms)" },
               },
               {
                 target: "idle",
                 actions: { type: "endGrip", params: { keep: false } },
-                meta: { motion: "the sidebar returns to its width, 200ms" },
+                meta: { motion: "the sidebar eases back 200ms (its width, when full)" },
               },
             ],
             blur: {
               target: "idle",
               actions: { type: "endGrip", params: { keep: false } },
-              meta: { motion: "the sidebar returns to its width, 200ms" },
+              meta: { motion: "the sidebar eases back 200ms (its width, when full)" },
             },
             esc: {
               target: "idle",
               actions: { type: "endGrip", params: { keep: false } },
-              meta: { motion: "the sidebar returns to its width, 200ms" },
+              meta: { motion: "the sidebar eases back 200ms (its width, when full)" },
             },
           },
         },
@@ -357,9 +378,11 @@ export const hubMachine = setup({
           on: {
             xp: { guard: not("on"), target: "shut", meta: { motion: "the explorer fades out" } },
             esc: {
-              guard: and([not(dragging), not(sheet)]),
+              guard: and([not(dragging), not(sheet), not(popped)]),
+              target: "shut",
+              // the page's own xp off then finds it shut
               actions: "shutExplorer",
-              meta: { instant: "the page shuts it and sends xp off" },
+              meta: { motion: "the explorer fades out" },
             },
           },
         },

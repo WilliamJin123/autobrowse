@@ -73,7 +73,8 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
    §Hub motion: the room takes its width at once (the panes sweep); the clip edge moves by two opposite translateXs, #sideclip and #sidein, so no layout and no clip repaint */
 #side{position:relative;z-index:3;flex:none;width:var(--sidew,264px)}
 /* the sidebar column runs to the window top, under the traffic lights (mockup) */
-#side::before{content:"";position:absolute;inset:-38px 0 auto 0;height:38px;background:var(--side);box-shadow:inset -1px 0 var(--line)}
+/* full width, pinned to the column's right edge (any extra hangs off the window), so a mode change slides it by transform */
+#side::before{content:"";position:absolute;top:-38px;right:0;width:var(--sidew,264px);height:38px;background:var(--side);box-shadow:inset -1px 0 var(--line)}
 .m-rail #side{width:52px}
 .m-hidden #side{width:0}
 #sideclip{--vis:var(--sidew,264px);position:absolute;inset:0 auto 0 0;width:calc(var(--sidew,264px) + 60px);overflow:hidden;transform:translateX(calc(var(--vis) - var(--sidew,264px) - 60px));transition:transform .2s cubic-bezier(.16,1,.3,1)}
@@ -469,7 +470,12 @@ html.resizing{user-select:none}
 #grip:hover::after,#grip:focus-visible::after,.sizing #grip::after{opacity:1}
 #grip:focus-visible{outline:none}
 #grip:focus-visible::after{opacity:1;background:var(--ring)}
-.m-hidden #grip,.peek #grip,.narrow #grip{display:none}
+.m-hidden #grip,.narrow #grip{display:none}
+/* over the flyout the grip steps aside; it fades back with the clip */
+#grip{transition:opacity .15s}
+.peek #grip{opacity:0;pointer-events:none}
+/* a width let go (a cancel, or past a limit) eases back: --sidew is registered, so it can animate */
+.width-ease{transition:--sidew .2s cubic-bezier(.16,1,.3,1)}
 /* a drag: 1:1 with the pointer, so no tweens; frames take no pointer */
 .sizing,.sizing *{cursor:col-resize}
 .sizing #side :is(#sideclip,#sidein),.sizing #stage .pane{transition:none}
@@ -562,7 +568,10 @@ html.resizing{user-select:none}
 /* v3: flat on the stage, no card (mockup .stage); with the sidebar full it takes the top row too, so the head is the window's title row */
 #xp{inset:0;border-radius:0;box-shadow:none}
 #xp{top:-38px}
-.xping #top>:is(#segs,#pauseall,#keysbtn){visibility:hidden}
+/* the explorer takes the top row: its controls fade with it (150 ms out as it opens, 200 ms back as it shuts) */
+#top>:is(#segs,#pauseall,#keysbtn){transition:opacity .2s cubic-bezier(.16,1,.3,1),background-color .15s,color .15s}
+.xping #top>:is(#segs,#pauseall,#keysbtn){opacity:0;visibility:hidden;transition:opacity .15s cubic-bezier(.16,1,.3,1),visibility 0s .15s,background-color .15s,color .15s}
+@media (prefers-reduced-motion:reduce){#top>:is(#segs,#pauseall,#keysbtn){transition:none}}
 /* rail and hidden: the window buttons (sidebar, record) sit over the stage; the head starts past them, at 182 px */
 .m-rail #xp .hd{padding-left:126px}
 .m-hidden #xp .hd{padding-left:182px}
@@ -735,6 +744,8 @@ html.resizing{user-select:none}
 /* a job, one line (mockup Q, Linear list): mark, name and role, the step or hold, pills, age; a click opens it in place */
 .qr{position:relative;display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,max-content) auto;grid-template-areas:"s t l m";align-items:center;column-gap:12px;min-height:40px;padding:0 16px 0 18px;font-size:13px;line-height:18px;cursor:default;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .12s}
 @starting-style{.qr{opacity:0}}
+/* rows off screen skip layout and paint */
+#xp:not(.board) .qr{content-visibility:auto;contain-intrinsic-size:auto 40px}
 .qr:hover{background:var(--qhov)}
 #xp .qr{margin-inline:-10px}
 .qr[aria-expanded=true]{background:var(--qhov)}
@@ -1143,6 +1154,8 @@ const ui = createActor(hubMachine.provide({
   },
 }));
 const hubIn = (s) => ui.getSnapshot().matches(s);
+// a close reaches the machine at once: beforetoggle is sync, toggle comes a task later (a fast Esc landed first)
+for (const [which, id] of Object.entries(POP_IDS)) $(id).addEventListener('beforetoggle', (e) => { if (e.newState === 'closed') ui.send({ type: 'pop', which, open: false }); });
 const stampHub = (snap) => {
   const d = root0.dataset;
   for (const [k, v] of Object.entries(snap.value)) { const w = typeof v === 'string' ? v : Object.entries(v).map(([a, b]) => `${a}.${typeof b === 'string' ? b : Object.keys(b)[0]}`)[0]; if (d[k] !== w) d[k] = w; }
@@ -1554,6 +1567,18 @@ function preview(R) {
 function clearPreview() {
   for (const p of panes.values()) { p.el.style.transform = ''; p.el.firstChild.style.transform = ''; }
 }
+/** a cancel: each pane eases from its preview back to its box (the preview is transforms only, so the boxes never moved) */
+function unpreview() {
+  const t = { duration: SWEEP_MS, easing: `cubic-bezier(${SWEEP_EASE})` }, ease = motionOn() && !reduceQ.matches;
+  for (const p of panes.values()) {
+    const box = p.el.style.transform, pin = p.el.firstChild.style.transform;
+    p.el.style.transform = ''; p.el.firstChild.style.transform = '';
+    if (!ease || !box) continue;
+    stopSweep(p);
+    p.sweep = [p.el.animate([{ transform: box }, { transform: 'none' }], t), p.el.firstChild.animate([{ transform: pin || 'none' }, { transform: 'none' }], t)];
+    p.sweep[0].onfinish = () => { p.sweep = null; };
+  }
+}
 function endDrag(commit) {
   const d = drag;
   if (!d) return;
@@ -1562,6 +1587,8 @@ function endDrag(commit) {
   cancelAnimationFrame(d.raf);
   document.documentElement.classList.remove('resizing');
   document.documentElement.style.cursor = '';
+  // a cancel: the panes sweep back from where the preview left them
+  if (!commit) { unpreview(); render(); return; }
   if (commit && d.R && d.key === sizeKey()) {
     sized.set(d.key, d.R);
     if (layout === 'focus') store.set('hub.strip', String(1 - d.R[0][3]));
@@ -2581,15 +2608,28 @@ function askHtml(it, a, src, link = '', key = '', label = true) {
 const untilWord = (ms) => until(ms);
 /** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
 function keyed(ol, list) {
+  rowLater.delete(ol);
   // the open row's detail (.xd) is not a row: never moved or dropped here, so its live frame keeps its load
   const old = new Map([...ol.children].filter((el) => el.classList.contains('qr')).map((el) => [el.dataset.k, el]));
   const keep = new Set(list.map((it) => it.k));
   for (const [k, el] of old) if (!keep.has(k)) { old.delete(k); el.remove(); }
   // after the drops: a dropped first row is no anchor
-  let at = ol.firstElementChild;
-  list.forEach((it) => {
+  keyedFrom(ol, list, 0, ol.firstElementChild, old);
+}
+/** new rows per frame: the first screen at once, the rest in later frames (an 821-row queue froze 150 ms) */
+const ROWS_FIRST = 40, ROWS_STEP = 120;
+let rowBudget = Infinity;
+/** lists cut by the budget: ol → the rest */
+const rowLater = new Map();
+function keyedFrom(ol, list, from, at, old) {
+  for (let i = from; i < list.length; i++) {
+    const it = list[i];
     let el = old.get(it.k);
-    if (!el) { el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k; }
+    if (!el) {
+      if (rowBudget <= 0) { rowLater.set(ol, () => keyedFrom(ol, list, i, at, old)); rowsSoon(); return; }
+      rowBudget--;
+      el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k;
+    }
     if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
     el.classList.toggle('ask', !!it.raw?.ask);
     el.classList.toggle('sent', !!it.raw?.ask && picks.get(`${feeds.get(xpOf)?.source}\n${itemOf(it.raw).id}`)?.sent != null);
@@ -2607,6 +2647,19 @@ function keyed(ol, list) {
       for (let n = at; n !== el;) { const nx = n.nextSibling; ol.insertBefore(n, after); n = nx; }
       at = el.nextElementSibling;
     } else ol.insertBefore(el, at);
+  }
+  rowLater.delete(ol);
+}
+let rowsTick = 0;
+function rowsSoon() {
+  if (rowsTick) return;
+  rowsTick = requestAnimationFrame(() => {
+    rowsTick = 0;
+    rowBudget = ROWS_STEP;
+    // an unfinished list keeps its place: sections fill top to bottom
+    for (const go of [...rowLater.values()]) { if (rowBudget <= 0) break; go(); }
+    rowBudget = Infinity;
+    if (rowLater.size) rowsSoon();
   });
 }
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
@@ -2631,7 +2684,9 @@ function itemRows(items, refs, from = 1, cols = [], step = false, f = {}, props 
     seen.set(id, n + 1);
     // the tier's ink on the place number: the first toned column
     const t = cols.map((c) => toneOf(c, cellText(o[c.k]))).find(Boolean) ?? '';
-    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), html: itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null, pills(o), f), raw };
+    // the html on first read: a row past the first screen pays when it is built
+    let h;
+    return { k: n ? `${id}#${n}` : id, n: from == null ? null : from + i, t, url: linkOf(o), get html() { if (h == null) h = itemHtml(o, refs.get(id), step, logos ? iconOf(f.icons, o.icon) : null, pills(o), f); return h; }, raw };
   });
 }
 const show1 = (el, on) => { if (el.hidden === on) el.hidden = !on; };
@@ -3250,6 +3305,7 @@ function fillXp() {
   for (const b of bs) { attr(b, 'aria-checked', String(b.dataset.v === v)); b.tabIndex = b.dataset.v === v ? 0 : -1; }
   xpEl.classList.toggle('board', board);
   const box = xpEl.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
+  rowBudget = ROWS_FIRST;
   let shown = 0;
   /** row key → [item, its section's words, place], in list order */
   const vis = new Map();
@@ -3269,7 +3325,8 @@ function fillXp() {
     show1(el, on);
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
   });
-  for (const el of have.values()) el.remove();
+  for (const el of have.values()) { rowLater.delete(el.querySelector('.qi')); el.remove(); }
+  rowBudget = Infinity;
   const none = xpEl.querySelector('.none');
   // empty: the feed's own why says what fills it
   const fills = !fs.conds.length && typeof f.status?.why === 'string' ? f.status.why.trim() : '';
@@ -3742,14 +3799,21 @@ function flipRows(change, ms) {
 function applySide() {
   const m = sizing ? sizing.m : shownMode(), open = m === 'rail' && flyShown;
   // the room changes width: the panes sweep from where they are now (§Hub motion)
-  if (!sizing && booted && !root.classList.contains(`m-${m}`)) { roomFrom = sweepFrom(); roomAt = performance.now(); roomMoved = true; }
+  const modeMoves = !sizing && booted && !root.classList.contains(`m-${m}`), sideEl = $('side'), w0 = modeMoves ? sideEl.offsetWidth : 0;
+  if (modeMoves) { roomFrom = sweepFrom(); roomAt = performance.now(); roomMoved = true; }
   for (const k of ['full', 'rail', 'hidden']) root.classList.toggle(`m-${k}`, m === k);
+  // the title-row strip over the sidebar glides with the clip, not at once with the room
+  if (modeMoves && motionOn() && !reduceQ.matches) {
+    const w1 = sideEl.offsetWidth;
+    if (w0 !== w1) sideEl.animate([{ transform: `translateX(${w0 - w1}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)', pseudoElement: '::before' });
+  }
   root.classList.toggle('narrow', narrowQ.matches);
   root.classList.toggle('peek', open);
   root.classList.toggle('compact', compact);
   const sw = `${sizing ? sizing.w : sidew}px`;
   if (root.style.getPropertyValue('--sidew') !== sw) root.style.setProperty('--sidew', sw);
-  railRows(m === 'rail' && !open);
+  // hidden is a rail of width 0: its rows are icons too, so it opens to the rail with no swap
+  railRows(m === 'hidden' || (m === 'rail' && !open));
   attr($('sidebtn'), 'aria-pressed', String(m === 'full' || open));
   const now = m === 'full' ? Math.round(sizing ? sizing.w : sidew) : m === 'rail' ? RAIL : 0;
   attr(grip, 'aria-valuenow', String(now));
@@ -3764,7 +3828,7 @@ function railRows(on) {
   if (!on) { clickHold = performance.now() + 170; flipRows(() => root.classList.remove('railrows'), 150); return; }
   // to icons: once the clip has closed, rows fade out, icons fade in
   const swap = () => {
-    if (!root.classList.contains('m-rail') || root.classList.contains('peek')) return;
+    if (root.classList.contains('m-full') || root.classList.contains('peek')) return;
     root.classList.add('railrows');
     if (!reduceQ.matches && motionOn()) list.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
   };
@@ -3796,6 +3860,8 @@ function setPeek(on) {
 function flyoutMoved(on, animate = true) {
   clearTimeout(peekT);
   flyShown = on;
+  // the sidebar menu lives in the flyout: it goes with it
+  if (!on && menuOpen()) menu.hidePopover();
   if (!animate) { root.classList.remove('unpeek'); applySide(); return; }
   // reduced motion: no clip sweep, a short fade
   if (reduceQ.matches && motionOn()) sidein.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
@@ -3852,6 +3918,14 @@ grip.addEventListener('pointermove', (e) => {
   if (sizing.m !== m0) { root.classList.add('snap'); clearTimeout(snapT); snapT = setTimeout(() => root.classList.remove('snap'), 140); }
   if (!sizeRaf) sizeRaf = requestAnimationFrame(() => { sizeRaf = 0; if (sizing) applySide(); });
 });
+/** the sidebar's width eases to where it lands for 200 ms; the room follows it frame by frame */
+let widthT = 0;
+function easeWidth() {
+  if (reduceQ.matches || !motionOn()) return;
+  root.classList.add('width-ease'); clearTimeout(widthT);
+  widthT = setTimeout(() => root.classList.remove('width-ease'), 220);
+}
+try { CSS.registerProperty({ name: '--sidew', syntax: '<length>', inherits: true, initialValue: '264px' }); } catch {}
 function endSize(keep) {
   if (!sizing) return;
   const s = sizing;
@@ -3859,6 +3933,7 @@ function endSize(keep) {
   cancelAnimationFrame(sizeRaf); sizeRaf = 0;
   if (grip.hasPointerCapture?.(s.id)) grip.releasePointerCapture(s.id);
   root.classList.remove('sizing', 'snap'); clearTimeout(snapT);
+  easeWidth();
   if (!keep) { render(); return; }
   // a width past a limit settles back to it (200 ms)
   if (s.m === 'full') { sidew = clampW(s.w); store.set('hub.sidew', String(sidew)); }

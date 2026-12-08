@@ -73,6 +73,9 @@ export const viewerMachine = setup({
   guards: {
     asks: ({ event }) => event.type === "needs" && !!event.why,
     signs: ({ event }) => event.type === "signing" && !!event.as,
+    /** another account: the same name again changes nothing */
+    renames: ({ context, event }) =>
+      event.type === "signing" && !!event.as && event.as !== context.as,
     readOnly: ({ event }) => event.type === "hello" && event.readOnly,
     movingOn: ({ event }) => event.type === "moving" && event.on,
     movingOff: ({ event }) => event.type === "moving" && !event.on,
@@ -136,11 +139,11 @@ export const viewerMachine = setup({
             moving: {
               guard: "movingOn",
               target: "moving",
-              meta: { motion: "the cover's words cross to the window's, 150ms" },
+              meta: { motion: "the cover's words fade in 150ms" },
             },
             closed: {
               target: "ended",
-              meta: { motion: "the cover's mark stops breathing and dims, 150ms" },
+              meta: { motion: "the cover's words fade in 150ms; the mark eases to dim" },
             },
           },
         },
@@ -153,7 +156,7 @@ export const viewerMachine = setup({
             },
             closed: {
               target: "ended",
-              meta: { motion: "the cover fades in 150ms; the bar dims" },
+              meta: { motion: "the cover fades in 150ms; the bar fades to dim" },
             },
           },
         },
@@ -168,7 +171,7 @@ export const viewerMachine = setup({
             },
             closed: {
               target: "ended",
-              meta: { motion: "the cover's words cross to the end's, 150ms" },
+              meta: { motion: "the cover's words fade in 150ms; the bar fades to dim" },
             },
           },
         },
@@ -221,7 +224,7 @@ export const viewerMachine = setup({
               {
                 guard: "asks",
                 actions: ["keepWhy", "showNeeds"],
-                meta: { instant: "a new reason swaps in place: the bar keeps its height" },
+                meta: { motion: "the new reason fades in 120ms (the bar's height animates 180ms)" },
               },
               {
                 target: "idle",
@@ -249,7 +252,9 @@ export const viewerMachine = setup({
               guard: "signsLive",
               target: "signing",
               actions: ["keepAs", "showSigning"],
-              meta: { motion: "the label fades in 120ms; a spinner takes the key's place" },
+              meta: {
+                motion: "the label and a spinner fade in 120ms; the pill's width animates 160ms",
+              },
             },
           },
         },
@@ -257,14 +262,17 @@ export const viewerMachine = setup({
           on: {
             signing: [
               {
-                guard: "signs",
+                guard: "renames",
                 actions: ["keepAs", "showSigning"],
-                meta: { motion: "the new name fades in 120ms" },
+                meta: { motion: "the new name fades in 120ms; the pill's width animates 160ms" },
               },
               {
+                guard: not("signs"),
                 target: "idle",
                 actions: ["keepAs", "showSigning"],
-                meta: { motion: "'Sign in' fades in 120ms; the key icon returns" },
+                meta: {
+                  motion: "'Sign in' and the key fade in 120ms; the pill's width animates 160ms",
+                },
               },
             ],
             closed: {
@@ -307,7 +315,6 @@ export const viewerMachine = setup({
               },
               { meta: { instant: "new rows redraw in place" } },
             ],
-            dismiss: { target: "none", meta: { motion: "the list fades out 120ms" } },
           },
         },
         accounts: {
@@ -336,7 +343,6 @@ export const viewerMachine = setup({
           exit: "closeSheet",
           on: {
             ...PAGE_ASKS,
-            accounts: PERSON.accounts,
             sheet: { target: "none", meta: { motion: "scrim and card fade out 120ms" } },
             dismiss: { target: "none", meta: { motion: "scrim and card fade out 120ms" } },
           },

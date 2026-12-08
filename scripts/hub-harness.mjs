@@ -2,7 +2,7 @@
 // The hub page outside the app, for shots and checks (ui-design step 5): serves assets/live-view, stubs the app's ipc,
 // feeds synthetic data (test/fixtures/hub-feeds.mjs). Each state is a URL:
 //   /?f=<real|typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|none>
-//     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&do=<css>|<css>
+//     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&side=<full|rail|hidden>&do=<css>|<css>
 // `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub (`view=real`: the real viewer.html, its session state `vk`, default typical).
 // `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
 // (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app;
@@ -10,6 +10,7 @@
 // /viewer.html?k=<typical|one|needs|watch|ended|loading|worst>: the run's live view, its session faked over the socket
 //   (test/fixtures/viewer-states.mjs; no k: no session, the view ends). /toast?s=<typical|none|worst>: the toast at the
 //   app's 380 px window, height capped at 360. `f=worst&host=worst` and k=worst and s=worst: the break-ui catalog.
+// /viewer.html?k=probe: no session until the motion probe sends one (POST /probe; scripts/motion-probe.ts).
 // usage: node scripts/hub-harness.mjs [port]   (default 4710)
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -38,6 +39,7 @@ const TYPES = {
 const STUB = `<script>
 { const q = new URLSearchParams(location.search);
   try { localStorage.clear(); localStorage.setItem('hub.theme', q.get('theme') || 'dark'); localStorage.setItem('hub.empty', q.get('empty') || '0');
+    if (q.get('side')) localStorage.setItem('hub.side', q.get('side'));
     // hist=1: an hour of dock samples, [time, value, limit or cap]
     if (q.get('hist')) { const t0 = Date.now() - 3600_000, n = 60, at = (i) => t0 + i * 60_000;
       // hist=step: a load peak, then auto's limit 25 for the last 20 min (the feed may say 30 now)
@@ -95,6 +97,19 @@ const realFeeds = () => {
 };
 const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
+  // k=probe: the motion probe plays the session's side: POST {send}, {frame: true} or {close: true}
+  if (u.pathname === "/probe" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const m = JSON.parse(body);
+      if (probeWs?.readyState !== 1) res.writeHead(409);
+      else if (m.close) probeWs.close();
+      else probeWs.send(m.frame ? FRAME : JSON.stringify(m.send));
+      res.end();
+    });
+    return;
+  }
   // the terminal's files, as src/browser/live-term.ts serves them
   const X = {
     "/x/xterm.js": "@xterm/xterm/lib/xterm.js",
@@ -151,14 +166,28 @@ const server = createServer((req, res) => {
 
 // viewer.html's session: the state's messages, then one page frame; k="" or unknown: closed, as a run that ended
 const FRAME = readFileSync(join(root, "test/fixtures/viewer-frame.jpg"));
+/** the last k=probe socket: it sends nothing until the probe says */
+let probeWs = null;
+const SUGGEST = [
+  { kind: "history", title: "Careers at Example", url: "https://jobs.example.com/careers" },
+  { kind: "search", title: "jobs example", url: "https://www.google.com/search?q=jobs+example" },
+];
 new WebSocketServer({ server }).on("connection", (ws, req) => {
   // /term: the Claude terminal's own socket, held open and silent (the strip shows the hello's termLines)
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/term") return;
+  // the address field's suggestions, for any view
+  ws.on("message", (d) => {
+    const m = JSON.parse(String(d));
+    if (m.t === "suggest") ws.send(JSON.stringify({ t: "suggest", id: m.id, rows: SUGGEST }));
+  });
+  if (u.searchParams.get("k") === "probe") {
+    probeWs = ws;
+    return;
+  }
   const v = VIEWS[u.searchParams.get("k") ?? ""];
   if (!v) return ws.close();
   for (const m of v.send) ws.send(JSON.stringify(m));
   if (v.frame !== false) ws.send(FRAME);
   if (v.close) setTimeout(() => ws.close(), 300);
-  ws.on("message", () => {});
 });

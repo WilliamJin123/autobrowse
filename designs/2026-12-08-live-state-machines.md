@@ -74,3 +74,48 @@ Pairs the machine newly forbids (William's yes, 12-08):
 - One resize at a time: the grip and a pane corner never drag together.
 
 Not changed: Esc during a corner drag still reaches the pane under focus, not the hub (as before).
+
+## Motion probe
+
+William, 12-08: "build a probe, just make sure all the ui is polished and there's not any missing state transition." He picked the port and the needs cross-fade.
+
+`pnpm probe:motion [viewer|hub]` (scripts/motion-probe.ts) runs Granule's probe (`@william_jin/granule/probe`, 0.3.14) on both machines. It walks every transition in a real browser through the harness. For each step it checks two things:
+
+- The page matches the machine (`data-*`, popovers, the sheet, the drag, the explorer).
+- Each change moved, and the motion that played is the one `meta.motion` names.
+
+The viewer plays the session over the harness's `k=probe` socket (`POST /probe`). The hub uses the stub panes (`rows=mix`).
+
+Specs: viewer session, needs, signin, overlay; hub rail, narrow (700 px), overlay, drag. Each act is the person's own input (a hover, a key, a click, a drag), never a direct `ui.send`.
+
+What the probe found and what changed:
+
+| Found | Change |
+|---|---|
+| The cover, the pill, the lock, the bars and the needs words switched with no motion | Each fades; the pill glides its width and stays on one line mid-glide; the needs words cross-fade and stay while the bar closes |
+| The pill read the old snapshot; it stayed after the session ended | It reads the action's `as`; the end hides it |
+| A cancelled grip drag snapped the width back | `--sidew` is registered and eases 200 ms (`easeWidth`) |
+| A cancelled corner drag snapped the panes back | `unpreview()` eases each pane's preview transforms back to none (300 ms) |
+| The explorer took the top-row controls away with no motion | They fade with it |
+| Pin, a mode change or the grip shut the flyout and its menu; the machine kept the menu | Those edges raise `pop menu shut` |
+| A click on a queue row light-dismissed the menu; the machine kept it | `xp` in a popover goes to none |
+| Esc shut the explorer, but the machine waited for the page's `xp off` | Esc goes to `shut` itself |
+| Esc closed the sidebar menu and the flyout together | An open popover takes the Esc alone (`popped`); a second Esc shuts the flyout. A behaviour change |
+| A grip cancel from hidden back to the rail showed the full rows clipped, then swapped to icons | Hidden is a rail of width 0: its rows are icons too |
+| The sidebar strip animated its width on a mode change | It sits at the right edge, `--sidew` wide, and slides by translateX (transform only) |
+| Esc in a popover left the machine one frame behind (`toggle` is async) | Popovers report the close on `beforetoggle` |
+| From the rail, the grip cancel's label named width, but only the clip's transform moves there | The label reads "the sidebar eases back 200ms (its width, when full)" |
+
+Probe rules learned: a step needs a fresh pointer enter (leave first); no click lands inside a 150 ms wait; a scrim covers the buttons under it; a commit that leaves the rail belongs to the drag spec.
+
+Last run (Granule 0.3.14, which counts a clip as paint): 476 steps. Viewer 347, no findings. Hub 129. Left: probe edge cases reported to Granule (a box that grows from none and draws nothing; a relative-time tick; a delayed transition's timer racing a late act under load). ui-proof/2026-12-08-live-motion.md has the shots.
+
+### Hangs (William, 12-08: "there's microhangs when moving between the queues")
+
+The probe checks motion, not frame time, and the fixtures topped out at 48 rows, so it never saw this. On this Mac's feeds, Applications (821 rows) built every row in one task: a 140–160 ms frame. A fade or a stagger cannot hide that: no animation runs while the main thread is blocked.
+
+Options: pages (clicks to reach a row; ⌘F and j/k stop at the page edge), a virtual list (fastest; ⌘F misses off-screen rows; the open row's live frame must not unmount), or rows in steps. William picked steps.
+
+`keyed()` builds at most 40 new rows in the task that fills the explorer (`ROWS_FIRST`), then 120 per animation frame (`ROWS_STEP`); a list cut short keeps its place, so sections fill top to bottom. A row's html is built on first read. Off-screen List rows take `content-visibility: auto`. Measured: largest frame 34 ms cold, 18 ms warm, no long task.
+
+Next: a hang check in Granule's probe (a long task over 50 ms per step fails), asked of the Granule session; then a 1000-row queue spec here.
