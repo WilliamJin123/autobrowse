@@ -19,6 +19,7 @@ import {
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { notifyOn } from "../app/notify.js";
 import {
   buildAbove,
   type HostEvent,
@@ -413,12 +414,15 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
     send(m) {
       if (closed) return;
       // the live view's first word: the viewer's address
-      const out = m.t === "open" ? { t: "url", url: m.url } : stripHtml(m);
+      const raw = m.t === "open" ? { t: "url", url: m.url } : stripHtml(m);
+      // notify off: the row still shows the ask; no toast, no hub start
+      const quiet = raw.t === "attention" && !notifyOn();
+      const out = quiet ? { ...raw, quiet } : raw;
       if (KEEP.has(out.t)) last.set(out.t, out);
       if (out.t === "calm") last.delete("attention");
       if (sock) write(out);
       // a person is asked for: a dead or missing hub starts
-      else if (out.t === "attention") void ready(true);
+      else if (out.t === "attention" && !quiet) void ready(true);
     },
     on(fn) {
       always.push(fn);

@@ -5,6 +5,7 @@
  */
 import * as restate from "@restatedev/restate-sdk";
 import { z } from "zod";
+import { notifyOn } from "../app/notify.js";
 import type { Recorder, RecorderState } from "./recorder.js";
 
 export const CALLS_SERVICE = "calls";
@@ -62,6 +63,7 @@ export function watchCalls(
 
 /** A Notification Center banner (osascript `display notification`): words only, no input. */
 export async function macBanner(msg: string): Promise<void> {
+  if (!notifyOn()) return;
   const { execFile } = await import("node:child_process");
   await new Promise<void>((ok, fail) =>
     execFile(

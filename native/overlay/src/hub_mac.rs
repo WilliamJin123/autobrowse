@@ -17,8 +17,8 @@ use objc2::{MainThreadMarker, MainThreadOnly, class, define_class, msg_send, sel
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy,
     NSBackingStoreType, NSColor, NSEventModifierFlags, NSMenu, NSMenuItem, NSPanel, NSPasteboard,
-    NSPasteboardTypeString, NSRequestUserAttentionType, NSRunningApplication, NSScreen, NSWindow,
-    NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSPasteboardTypeString, NSRunningApplication, NSScreen, NSWindow, NSWindowCollectionBehavior,
+    NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
 use raw_window_handle::{
@@ -249,7 +249,6 @@ struct Hub {
     ready: bool,
     shown: bool,
     hub_visible: bool,
-    attention: isize,
     idle_since: Option<Instant>,
     /// a person opened the hub: it stays while its window does, sessions or not
     opened: bool,
@@ -790,10 +789,6 @@ impl Hub {
     }
 
     fn calm(&mut self) {
-        if self.attention != 0 {
-            NSApplication::sharedApplication(self.mtm).cancelUserAttentionRequest(self.attention);
-            self.attention = 0;
-        }
         self.toast.orderOut(None);
         self.toast_for = None;
     }
@@ -981,7 +976,10 @@ impl Hub {
                     sess.needs = why.clone();
                 }
                 self.push_row(&id);
-                self.ask(&id, &why);
+                // notify off (settings.json): the row shows it, nothing pops
+                if !o.get("quiet").and_then(Value::as_bool).unwrap_or(false) {
+                    self.ask(&id, &why);
+                }
             }
             "calm" => {
                 if let Some(sess) = self.sessions.get_mut(&id) {
@@ -1016,7 +1014,7 @@ impl Hub {
         }
     }
 
-    /// The toast and the Dock bounce, named by site; text only.
+    /// The toast, named by site; text only.
     fn ask(&mut self, id: &str, why: &str) {
         let site = self
             .sessions
@@ -1033,11 +1031,7 @@ impl Hub {
         self.toast_h = TOAST_H;
         self.place_toast();
         self.toast.orderFrontRegardless();
-        let app = NSApplication::sharedApplication(self.mtm);
-        // a no-op while we are the active app: the person is already here
-        if self.attention == 0 && !app.isActive() {
-            self.attention = app.requestUserAttention(NSRequestUserAttentionType::CriticalRequest);
-        }
+        // no Dock bounce (William 12-08): the toast is the only signal
     }
 
     fn from_toast(&mut self, s: String) {
@@ -1792,7 +1786,6 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
             ready: false,
             shown: false,
             hub_visible: false,
-            attention: 0,
             idle_since: Some(Instant::now()),
             opened,
             prefs: settings_path().map_or(json!({}), |p| read_prefs(&p)),

@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { basename } from "node:path";
 import type { BrowserContext, CDPSession, Page, Request } from "playwright";
 import { type WebSocket, WebSocketServer } from "ws";
+import { notifyOn } from "../app/notify.js";
 import type { HostEvent, OverlayHost } from "../explore/overlay-host.js";
 import { addressSuggest, addressTarget } from "./address-suggest.js";
 import { captureBusy, cdpScreenshot, takeShot, watchCaptures } from "./capture.js";
@@ -1649,7 +1650,7 @@ export async function startLiveView(
       }
       // a viewer the person quit comes back for the next ask; a new one shows the toast itself
       if (host && !hostDead) host.send({ t: "attention", why });
-      else void app();
+      else if (notifyOn()) void app();
     },
     overlayHost: () => overlayHost(),
     pause: (held) => hold(held),

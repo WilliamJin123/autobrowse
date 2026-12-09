@@ -281,10 +281,14 @@ const mail = (n) => ({
   v: 1,
   source: "careers-mail",
   topic: "careers",
-  label: "Careers high-prio",
+  label: "Next steps",
   icon: "tray",
   updatedAt: iso(),
   everySec: 1800,
+  // the application's facts on each step (careers 12-08): an OA maps to its job
+  columns: careers([]).columns,
+  icons: ICONS,
+  unit: ["step", "steps"],
   status: {
     state: n ? "attention" : "read",
     why: n ? `Read 8:30 AM. ${n} need you` : "Read 8:30 AM. None held",
@@ -299,6 +303,10 @@ const mail = (n) => ({
     detail: "Start the online assessment",
     due: iso(-60 * 24 * (i + 1)).slice(0, 10),
     url: `https://example.com/mail/${i}`,
+    tier: i % 3 === 0 ? "A" : "B",
+    loc: PLACES[i % PLACES.length],
+    ...(PAY[i % PAY.length] ? { pay: PAY[i % PAY.length] } : {}),
+    site: SITES[i % SITES.length],
   })),
 });
 const reviewer = (n) => ({

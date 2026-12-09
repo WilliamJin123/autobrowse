@@ -308,6 +308,8 @@ const schema = z.object({
    * Needs the instance role to stop itself (deploy/terraform box policy).
    */
   idleStopMinutes: z.coerce.number().min(0).default(0),
+  /** Toasts and Notification Center banners when a session asks for a person (`notify`). off: rows still show it, nothing pops. */
+  notify: z.enum(["on", "off"]).default("on"),
   /** This machine's EC2 instance id; read from IMDS when unset. */
   instanceId: z.string().min(1).optional(),
   /**
@@ -543,6 +545,7 @@ export const ENV_KEYS = {
   sentryEnvironment: "SENTRY_ENVIRONMENT",
   evaluateEveryHours: "EVALUATE_EVERY_HOURS",
   idleStopMinutes: "IDLE_STOP_MINUTES",
+  notify: "AUTOBROWSE_NOTIFY",
   instanceId: "AUTOBROWSE_INSTANCE_ID",
   spendAllow: "SPEND_ALLOW",
   spendAutoYesUnder: "SPEND_AUTO_YES_UNDER",
