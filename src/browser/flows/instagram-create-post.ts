@@ -124,7 +124,7 @@ async function signedInAs(fp: { html(): Promise<string> }): Promise<string | nul
   const html = await fp.html();
   // img nested in the link (2026-12: divs between); the alt names the same handle
   return (
-    /href="\/([A-Za-z0-9._]+)\/"[^]{0,3000}?alt="\1's profile picture"/.exec(html)?.[1] ?? null
+    /href="\/([A-Za-z0-9._]+)\/"[\s\S]{0,3000}?alt="\1's profile picture"/.exec(html)?.[1] ?? null
   );
 }
 

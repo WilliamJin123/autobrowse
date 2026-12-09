@@ -1888,11 +1888,13 @@ mod tests {
     #[test]
     fn a_rename_reads_only_that_file_and_a_removal_sends_null() {
         let d = Tmp::new("change");
-        d.put("host.json", r#"{"v":1,"source":"host","n":1}"#);
-        d.put("careers.json", r#"{"v":1,"source":"careers"}"#);
+        // valid v1 feeds: the contract check would read a bare body as an error
+        let feed = |src: &str, n: u32| format!(r#"{{"v":1,"source":"{src}","label":"{src}","updatedAt":"2026-12-06T10:00:00Z","everySec":60,"items":[],"n":{n}}}"#);
+        d.put("host.json", &feed("host", 1));
+        d.put("careers.json", &feed("careers", 1));
         let mut f = Feeds::default();
         f.poll(&d.0).unwrap();
-        d.put("host.json", r#"{"v":1,"source":"host","n":2}"#);
+        d.put("host.json", &feed("host", 2));
         let ch = f.poll(&d.0).expect("host changed");
         assert_eq!(ch.keys().collect::<Vec<_>>(), ["host"]);
         assert_eq!(ch["host"]["n"], 2);
