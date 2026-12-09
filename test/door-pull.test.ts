@@ -5,7 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as restate from "@restatedev/restate-sdk";
 import { describe, expect, it } from "vitest";
-import { type Call, type DoorPost, plainContext, pullFromDoor } from "../src/app/door-pull.js";
+import {
+  type Call,
+  type DoorPost,
+  plainContext,
+  pullFromDoor,
+  SLEPT_RETRY_MS,
+  type SleepWatch,
+  sleepWatch,
+} from "../src/app/door-pull.js";
 import { startRunner } from "../src/runtime/index.js";
 
 const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64");
@@ -133,6 +141,40 @@ describe("pullFromDoor", () => {
       terminal: false,
       retry: { maxAttempts: 7 },
     });
+  });
+
+  it("a run the Mac slept through goes back with a delay, no failure; a TerminalError still ends", async () => {
+    const f = fakeDoor([call("refuse", {}), call("flaky", {})], (path) =>
+      path === "/rt/release" ? {} : undefined,
+    );
+    const slept: SleepWatch = { slept: () => true, settling: () => false, stop: () => {} };
+    const p = await pullFromDoor({
+      door: f.door,
+      services: [desk],
+      retry: { maxAttempts: 1 },
+      concurrency: 4,
+      log: quiet,
+      sleep: slept,
+    });
+    await until(() => f.posts.some((x) => x.path === "/rt/release") && f.finished().length === 1);
+    await p.stop();
+    expect(f.posts.find((x) => x.path === "/rt/release")?.body).toEqual({
+      id: "inv_flaky",
+      attempt: 1,
+      delayMs: SLEPT_RETRY_MS,
+    });
+    expect(f.finished().map((x) => x.body.id)).toEqual(["inv_refuse"]);
+  });
+
+  it("sleepWatch: a late tick marks a wake; runs that span it or fail inside the grace slept", () => {
+    let t = 1_000_000;
+    const w = sleepWatch({ tickMs: 5_000, gapMs: 30_000, graceMs: 180_000, now: () => t });
+    expect(w.slept(t - 1)).toBe(false);
+    const started = t;
+    t += 10 * 60_000; // lid shut ten minutes; no tick ran
+    expect(w.slept(started)).toBe(true);
+    expect(w.settling()).toBe(true);
+    w.stop();
   });
 
   it("a door that refuses the register does not stop the desk: it registers later, then claims", async () => {

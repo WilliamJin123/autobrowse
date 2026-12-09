@@ -303,7 +303,48 @@ export interface PullOptions {
   /** First wait after a failed register or claim; doubles to 60 s for register. */
   retryMs?: number;
   log: (msg: string, extra?: Record<string, unknown>) => void;
+  /** Sleep detection; a fake in tests. */
+  sleep?: SleepWatch;
 }
+
+/**
+ * The Mac slept (lid shut, DarkWake): the event loop stood still, so a tick lands late. A run that
+ * spans a sleep, or fails just after a wake (DarkWake's network flaps), never failed on its own.
+ */
+export function sleepWatch(
+  o: { tickMs?: number; gapMs?: number; graceMs?: number; now?: () => number } = {},
+) {
+  const tick = o.tickMs ?? 5_000;
+  const gap = o.gapMs ?? 30_000;
+  const grace = o.graceMs ?? 3 * 60_000;
+  const now = o.now ?? Date.now;
+  let last = now();
+  let wokeAt = 0;
+  const t = setInterval(() => {
+    const n = now();
+    if (n - last > tick + gap) wokeAt = n;
+    last = n;
+  }, tick);
+  t.unref();
+  // the tick may not have run yet when a failure lands right after the wake
+  const woke = () => (now() - last > tick + gap ? now() : wokeAt);
+  return {
+    /** The run began before a wake, or ends within the grace after one. */
+    slept: (startedAt: number) => {
+      const w = woke();
+      return w > 0 && (startedAt <= w || now() - w < grace);
+    },
+    /** Just woke: hold new claims a minute (a DarkWake sleeps again in ~45 s). */
+    settling: () => {
+      const w = woke();
+      return w > 0 && now() - w < 60_000;
+    },
+    stop: () => clearInterval(t),
+  };
+}
+export type SleepWatch = ReturnType<typeof sleepWatch>;
+/** A run the Mac slept through goes back this long after, no failure counted. */
+export const SLEPT_RETRY_MS = 2 * 60_000;
 
 /** Register, then claim and run calls until `stop`. */
 export async function pullFromDoor(o: PullOptions) {
@@ -327,6 +368,7 @@ export async function pullFromDoor(o: PullOptions) {
     }
     return false;
   };
+  const asleep = o.sleep ?? sleepWatch();
   let registered = await register();
   const running = new Set<Promise<void>>();
 
@@ -363,6 +405,7 @@ export async function pullFromDoor(o: PullOptions) {
         .catch(() => {});
     }, o.renewMs ?? 20_000);
     beat.unref();
+    const startedAt = Date.now();
     try {
       if (state.cancel) throw cancelled();
       const out = await h.wrapper.invoke(
@@ -371,6 +414,17 @@ export async function pullFromDoor(o: PullOptions) {
       );
       await finish(c, { value: Buffer.from(out).toString("base64") });
     } catch (err) {
+      if (!(err instanceof restate.TerminalError) && asleep.slept(startedAt)) {
+        o.log("door pull: slept through the run, released", {
+          call: c.id,
+          err: String(err).slice(0, 200),
+        });
+        const r = await o
+          .door("/rt/release", { id: c.id, attempt: c.attempt, delayMs: SLEPT_RETRY_MS })
+          .catch(() => null);
+        // a lost lease: the call came back on its own; an old door (400) or no door: the normal finish
+        if (r?.status === 200 || r?.status === 409) return;
+      }
       const e = err as Error & { code?: number; metadata?: Record<string, string> };
       const error = {
         message: e?.message ?? String(err),
@@ -393,6 +447,10 @@ export async function pullFromDoor(o: PullOptions) {
       registered = !stopped && (await register());
     }
     while (!stopped) {
+      if (asleep.settling()) {
+        await sleep(5_000);
+        continue;
+      }
       const free = o.concurrency - running.size;
       if (free <= 0) {
         await Promise.race(running);
@@ -424,6 +482,7 @@ export async function pullFromDoor(o: PullOptions) {
     /** Stops claiming; calls in hand run to their end. */
     async stop() {
       stopped = true;
+      asleep.stop();
       await loop;
       await Promise.all(running);
     },
