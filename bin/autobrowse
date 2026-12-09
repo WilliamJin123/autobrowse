@@ -6,8 +6,8 @@
 # src/browser/load.ts): ~0.1 s, not ~0.5 s (30 s+ under a launchd daemon's I/O throttle).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-# `cmd finish` and `cmd human` (a task's verbs) need the CLI
-if [ "${1:-}" = "cmd" ] && [ "${2:-}" != "finish" ] && [ "${2:-}" != "human" ]; then
+# `cmd finish`, `cmd human` (a task's verbs) and `cmd wait` (a person's note) need the CLI
+if [ "${1:-}" = "cmd" ] && [ "${2:-}" != "finish" ] && [ "${2:-}" != "human" ] && [ "${2:-}" != "wait" ]; then
   shift
   exec node "$ROOT/bin/explore-cmd.mjs" "$@"
 fi
