@@ -743,9 +743,11 @@ html.resizing{user-select:none}
 .qi{position:relative;list-style:none;margin:0;padding:0}
 /* a job, one line (mockup Q, Linear list): mark, name and role, the step or hold, pills, age; a click opens it in place */
 .qr{position:relative;display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,max-content) auto;grid-template-areas:"s t l m";align-items:center;column-gap:12px;min-height:40px;padding:0 16px 0 18px;font-size:13px;line-height:18px;cursor:default;transition:opacity .15s cubic-bezier(.16,1,.3,1),background-color .12s}
-@starting-style{.qr{opacity:0}}
-/* rows off screen skip layout and paint */
-#xp:not(.board) .qr{content-visibility:auto;contain-intrinsic-size:auto 40px}
+/* a row new to the list fades in; one scrolled in does not */
+@starting-style{.qr.fresh{opacity:0}}
+/* the virtual list's spacers (WA-1639); the list keeps its own scroll place */
+.qgap{list-style:none;pointer-events:none}
+#xp .b,#xp.board .qsec{overflow-anchor:none}
 .qr:hover{background:var(--qhov)}
 #xp .qr{margin-inline:-10px}
 .qr[aria-expanded=true]{background:var(--qhov)}
@@ -2606,61 +2608,167 @@ function askHtml(it, a, src, link = '', key = '', label = true) {
   return `<div class="qa" data-src="${esc(String(src ?? ''))}" data-id="${esc(String(it.id ?? ''))}"${multi ? ` data-multi="${a.max ?? 0}"` : ''}>${a.q && label ? `<p class="qq" dir="auto">${esc(a.q)}</p>` : ''}${note}${pick}<div class="qab"><button type="button" class="qan" disabled>${a.n ? `Answer for ${nf.format(a.n)} postings` : 'Answer'}${key}</button><span class="qaw" role="status"></span>${link}${a.follow ? go : ''}</div></div>`;
 }
 const untilWord = (ms) => until(ms);
-/** rows by id: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
+/* the explorer's rows: a virtual list (WA-1639). Only rows near the screen are in the page, spacers hold the rest:
+   WebKit restyles every row node on any explorer change (790 rows: 200 ms frames). In flow, so the sticky heads,
+   the open row's detail and Board's columns keep their layout. TanStack Virtual measures and keeps the scroll */
+const { Virtualizer, elementScroll, observeElementOffset, observeElementRect, defaultRangeExtractor } = window.liveMachines;
+/** ol → its list: items, rows by key (kept out of the page for a scroll back), the virtualizer */
+const vls = new Map();
+/** the shown rows' keys in list order, every section (↑↓, Skip) */
+let xpOrder = [];
+const rowNear = (k, d) => { const i = xpOrder.indexOf(k); return i < 0 ? undefined : xpOrder[i + d]; };
+/** a row's height before it is measured (this Mac's feeds: most rows 53 px, a question with its reason 71 px).
+   Fixed: a learned estimate moves every unmeasured row, and the scroll with them */
+const rowH = { row: 53, ask: 71, card: 64 };
+const rowKind = (it) => (xpEl.classList.contains('board') ? 'card' : it?.raw?.ask ? 'ask' : 'row');
+/** rows that stay in the page off screen: the open one (its live frame never reloads), the focused one, one asked for */
+function vlPins(s) {
+  const ks = [s.want, document.activeElement?.closest?.('.qr')?.dataset.k];
+  if (xpv === 'list') ks.push(xpSel.get(xpOf));
+  return ks.filter((k) => k != null && s.idx.has(k));
+}
+function vlOf(ol) {
+  let s = vls.get(ol);
+  if (s) return s;
+  s = { ol, list: [], idx: new Map(), els: new Map(), fresh: new Set(), feed: undefined, board: undefined, want: null, gaps: new Map(), painting: false, again: false };
+  const board = () => xpEl.classList.contains('board');
+  s.opts = {
+    count: 0,
+    getScrollElement: () => (board() ? ol.closest('.qsec') : xpBody),
+    estimateSize: (i) => rowH[rowKind(s.list[i])],
+    getItemKey: (i) => s.list[i]?.k ?? i,
+    overscan: 6,
+    scrollMargin: 0,
+    indexAttribute: 'data-i',
+    // the open row's size takes its detail: the rows under it sit right
+    measureElement: (el) => {
+      const open = el.nextElementSibling === xdEl && !xdEl.hidden;
+      return el.offsetHeight + (open ? xdEl.offsetHeight : 0);
+    },
+    rangeExtractor: null,
+    observeElementRect, observeElementOffset, scrollToFn: elementScroll,
+    useAnimationFrameWithResizeObserver: true,
+    onChange: () => vlPaint(s),
+  };
+  s.pins = '';
+  s.opts.rangeExtractor = vlRange(s);
+  s.v = new Virtualizer(s.opts);
+  s.unmount = s.v._didMount();
+  vls.set(ol, s);
+  return s;
+}
+/** the range plus the pinned rows; a new function when the pins move (TanStack keeps the indexes until its options change) */
+const vlRange = (s) => (r) => { const out = defaultRangeExtractor(r); for (const k of vlPins(s)) { const i = s.idx.get(k); if (!out.includes(i)) out.push(i); } return out.sort((a, b) => a - b); };
+function vlDrop(ol) { const s = vls.get(ol); if (s) { s.unmount(); vls.delete(ol); } }
+/** a section's rows by key: a row that stays keeps its node (a 60 s rewrite touches only what changed), a new one fades in */
 function keyed(ol, list) {
-  rowLater.delete(ol);
-  // the open row's detail (.xd) is not a row: never moved or dropped here, so its live frame keeps its load
-  const old = new Map([...ol.children].filter((el) => el.classList.contains('qr')).map((el) => [el.dataset.k, el]));
-  const keep = new Set(list.map((it) => it.k));
-  for (const [k, el] of old) if (!keep.has(k)) { old.delete(k); el.remove(); }
-  // after the drops: a dropped first row is no anchor
-  keyedFrom(ol, list, 0, ol.firstElementChild, old);
+  const s = vlOf(ol), board = xpEl.classList.contains('board');
+  // another feed or layout: other sizes
+  if (s.feed !== xpOf || s.board !== board) { s.feed = xpOf; s.board = board; s.idx = new Map(); s.els.clear(); s.v.measure(); }
+  const old = s.idx;
+  s.list = list; s.idx = new Map(list.map((it, i) => [it.k, i]));
+  for (const [k, el] of s.els) if (!s.idx.has(k)) { el.remove(); s.els.delete(k); }
+  s.fresh = new Set(list.filter((it) => !old.has(it.k)).map((it) => it.k));
+  s.opts.count = list.length; s.v.setOptions(s.opts); s.v._willUpdate();
+  vlPaint(s);
+  // a row scrolled in later is not new
+  s.fresh.clear();
 }
-/** new rows per frame: the first screen at once, the rest in later frames (an 821-row queue froze 150 ms) */
-const ROWS_FIRST = 40, ROWS_STEP = 120;
-let rowBudget = Infinity;
-/** lists cut by the budget: ol → the rest */
-const rowLater = new Map();
-function keyedFrom(ol, list, from, at, old) {
-  for (let i = from; i < list.length; i++) {
-    const it = list[i];
-    let el = old.get(it.k);
-    if (!el) {
-      if (rowBudget <= 0) { rowLater.set(ol, () => keyedFrom(ol, list, i, at, old)); rowsSoon(); return; }
-      rowBudget--;
-      el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k;
-    }
-    if (el.dataset.h !== it.html) { el.dataset.h = it.html; el.innerHTML = it.html; }
-    el.classList.toggle('ask', !!it.raw?.ask);
-    el.classList.toggle('sent', !!it.raw?.ask && picks.get(`${feeds.get(xpOf)?.source}\n${itemOf(it.raw).id}`)?.sent != null);
-    txt(el.querySelector('.qn'), it.n == null ? '' : String(it.n));
-    if (it.n == null) delete el.dataset.n;
-    else if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
-    if (it.t) { if (el.dataset.t !== it.t) el.dataset.t = it.t; } else delete el.dataset.t;
-    if (it.url) el.dataset.url = it.url; else delete el.dataset.url;
-    if (el.tabIndex !== 0) el.tabIndex = 0;
-    while (at && !at.classList.contains('qr')) at = at.nextElementSibling;
-    if (at === el) at = el.nextElementSibling;
-    else if (at && el.nextElementSibling === xdEl) {
-      // the open row moves up: the rows before it move down instead, so its live frame never reloads (WebKit has no moveBefore)
-      const after = xdEl.nextSibling;
-      for (let n = at; n !== el;) { const nx = n.nextSibling; ol.insertBefore(n, after); n = nx; }
-      at = el.nextElementSibling;
-    } else ol.insertBefore(el, at);
+/** the row for `k`, put in the page when it was out (↑↓ past the edge, Skip) */
+function queueRowEl(k) {
+  for (const s of vls.values()) if (s.idx.has(k)) { if (!s.els.get(k)?.isConnected) { s.want = k; vlPaint(s); } return s.els.get(k); }
+  return undefined;
+}
+function vlRow(s, i) {
+  const it = s.list[i];
+  let el = s.els.get(it.k);
+  if (!el) {
+    el = document.createElement('li'); el.className = 'qr'; el.dataset.k = it.k;
+    if (s.fresh.has(it.k)) el.classList.add('fresh');
+    s.els.set(it.k, el);
   }
-  rowLater.delete(ol);
+  if (el.dataset.i !== String(i)) el.dataset.i = String(i);
+  // the html as a property: a page attribute per row weighs on every restyle
+  if (el.vh !== it.html) { el.vh = it.html; el.innerHTML = it.html; }
+  el.classList.toggle('ask', !!it.raw?.ask);
+  el.classList.toggle('sent', !!it.raw?.ask && picks.get(`${feeds.get(xpOf)?.source}\n${itemOf(it.raw).id}`)?.sent != null);
+  txt(el.querySelector('.qn'), it.n == null ? '' : String(it.n));
+  if (it.n == null) delete el.dataset.n;
+  else if (el.dataset.n !== String(it.n)) el.dataset.n = String(it.n);
+  if (it.t) { if (el.dataset.t !== it.t) el.dataset.t = it.t; } else delete el.dataset.t;
+  if (it.url) el.dataset.url = it.url; else delete el.dataset.url;
+  if (xpv === 'board') el.removeAttribute('aria-expanded'); else attr(el, 'aria-expanded', String(it.k === xpSel.get(xpOf)));
+  if (el.tabIndex !== 0) el.tabIndex = 0;
+  return el;
 }
-let rowsTick = 0;
-function rowsSoon() {
-  if (rowsTick) return;
-  rowsTick = requestAnimationFrame(() => {
-    rowsTick = 0;
-    rowBudget = ROWS_STEP;
-    // an unfinished list keeps its place: sections fill top to bottom
-    for (const go of [...rowLater.values()]) { if (rowBudget <= 0) break; go(); }
-    rowBudget = Infinity;
-    if (rowLater.size) rowsSoon();
-  });
+function vlPaint(s) {
+  // a measure inside a paint asks for one more
+  if (s.painting) { s.again = true; return; }
+  s.painting = true;
+  try { for (let n = 0; n < 3; n++) { s.again = false; vlPaintOnce(s); if (!s.again) break; } } finally { s.painting = false; }
+}
+/** where the list starts in its scroller (the sections above it move it); true when it moved */
+function vlMargin(s) {
+  const sc = s.v.scrollElement;
+  if (!sc || !s.ol.isConnected) return false;
+  const m = s.ol.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+  if (Math.abs(m - s.opts.scrollMargin) <= 0.5) return false;
+  s.opts.scrollMargin = m; s.v.setOptions(s.opts);
+  return true;
+}
+function vlPaintOnce(s) {
+  const { ol, v, list } = s;
+  vlMargin(s);
+  const pins = vlPins(s).join('\n');
+  if (pins !== s.pins) { s.pins = pins; s.opts.rangeExtractor = vlRange(s); v.setOptions(s.opts); }
+  // TanStack keeps overscan rows at a list's start while the list is far off screen: only rows near the screen, or pinned
+  const sc = v.scrollElement, near = sc ? [sc.scrollTop - 600 + 0, sc.scrollTop + sc.clientHeight + 600] : [0, 0], pinned = new Set(vlPins(s));
+  const items = list.length ? v.getVirtualItems().filter((it) => (it.end > near[0] && it.start < near[1]) || pinned.has(list[it.index].k)) : [];
+  const want = [], added = [];
+  let end = 0;
+  // a spacer per row after it (or the list's end): a new spacer is a new node, never a row moved
+  const gaps = new Map();
+  const gap = (h, k) => {
+    if (h < 0.5) return;
+    const el = s.gaps.get(k) ?? Object.assign(document.createElement('li'), { className: 'qgap', ariaHidden: 'true' });
+    gaps.set(k, el); el.vh = h;
+    want.push(el);
+  };
+  for (const it of items) {
+    const st = it.start - s.opts.scrollMargin;
+    gap(st - end, list[it.index].k);
+    const el = vlRow(s, it.index);
+    if (!el.isConnected) added.push(el);
+    want.push(el);
+    end = st + it.size;
+  }
+  gap(v.getTotalSize() - end, '\n');
+  s.gaps = gaps;
+  const keep = new Set(want);
+  // in order, the spacers sized, then the old nodes out: a list shorter for a moment makes WebKit clamp the scroll
+  // the open row's detail (.xd) and a folding copy stay where they are
+  // WebKit clamps the scroll when the content is shorter for a moment: put it back (same task, no frame sees it)
+  const top0 = sc?.scrollTop;
+  let at = ol.firstChild;
+  for (const el of want) {
+    while (at && at !== el && !keep.has(at)) at = at.nextSibling;
+    if (at === el) { at = el.nextSibling; continue; }
+    if (el.parentNode === ol && (el.nextSibling === xdEl || el === document.activeElement)) {
+      // the open or focused row moves up: the nodes before it move down instead. A moved row loses focus, a moved frame reloads (WebKit has no moveBefore)
+      const tail = el.nextSibling === xdEl ? xdEl : el, after = tail.nextSibling;
+      for (let n = at; n && n !== el;) { const nx = n.nextSibling; ol.insertBefore(n, after); n = nx; }
+      at = tail.nextSibling;
+      continue;
+    }
+    ol.insertBefore(el, at);
+  }
+  for (const el of gaps.values()) if (el.style.height !== `${el.vh}px`) el.style.height = `${el.vh}px`;
+  for (const el of [...ol.children]) if (!keep.has(el) && (el.classList.contains('qr') || el.classList.contains('qgap'))) { el.remove(); el.classList.remove('fresh'); }
+  if (sc && sc.scrollTop !== top0) sc.scrollTop = top0;
+  for (const el of added) v.measureElement(el);
+  // this list's height moved: the lists under it start elsewhere (a stale start mounts the wrong rows and shifts the scroll)
+  const total = v.getTotalSize();
+  if (total !== s.total) { s.total = total; for (const o of vls.values()) if (o !== s && vlMargin(o)) vlPaint(o); }
 }
 /** list items for keyed(): ids repeat in a bad feed, so the nth copy gets #n; `n` numbers from `from`, or none */
 function itemRows(items, refs, from = 1, cols = [], step = false, f = {}, props = null) {
@@ -2908,8 +3016,7 @@ function openJob(e) {
     if (e.target !== el) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const all = [...xpEl.querySelectorAll('.qsec:not([hidden]) .qr')];
-      all[all.indexOf(el) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+      queueRowEl(rowNear(el.dataset.k, e.key === 'ArrowDown' ? 1 : -1))?.focus();
       return;
     }
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -2938,6 +3045,17 @@ const xdEl = xpEl.querySelector('.xd'), xdPark = xpEl.querySelector('.in');
 // moveBefore keeps the live frame loaded across a move (Chrome 133+)
 const mv = (p, el, ref) => (p.moveBefore && el.isConnected ? p.moveBefore(el, ref) : p.insertBefore(el, ref));
 mv(xdPark, xdEl, null);
+// the open row grows and folds its detail: its size follows
+// next frame: a size change inside the callback is a ResizeObserver loop
+let xdMeasure = 0;
+new ResizeObserver(() => {
+  if (xdMeasure) return;
+  xdMeasure = requestAnimationFrame(() => {
+    xdMeasure = 0;
+    const row = xdEl.previousElementSibling, s = vls.get(xdEl.parentNode);
+    if (s && row?.classList.contains('qr')) s.v.measureElement(row);
+  });
+}).observe(xdEl);
 let xdAnim = null;
 /** hidden in the park, frame dropped */
 function xdParkIt() {
@@ -2990,7 +3108,7 @@ function xdGrow([h, o]) {
   a.onfinish = () => { xdAnim = null; xdEl.style.overflow = ''; };
 }
 xpEl.addEventListener('click', openJob); xpEl.addEventListener('keydown', openJob);
-const nextRow = (el) => { const all = [...xpEl.querySelectorAll('.qsec:not([hidden]) .qr')]; return all[all.indexOf(el) + 1]; };
+const nextRow = (el) => queueRowEl(rowNear(el.dataset.k, 1));
 xdEl.addEventListener('click', (e) => {
   if (!e.target.closest('.qsk')) return;
   const el = xpEl.querySelector('.qr[aria-expanded=true]'), nx = el && nextRow(el);
@@ -3305,7 +3423,6 @@ function fillXp() {
   for (const b of bs) { attr(b, 'aria-checked', String(b.dataset.v === v)); b.tabIndex = b.dataset.v === v ? 0 : -1; }
   xpEl.classList.toggle('board', board);
   const box = xpEl.querySelector('.qsecs'), have = new Map([...box.children].map((el) => [el.dataset.g, el]));
-  rowBudget = ROWS_FIRST;
   let shown = 0;
   /** row key → [item, its section's words, place], in list order */
   const vis = new Map();
@@ -3325,8 +3442,10 @@ function fillXp() {
     show1(el, on);
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] ?? null);
   });
-  for (const el of have.values()) { rowLater.delete(el.querySelector('.qi')); el.remove(); }
-  rowBudget = Infinity;
+  for (const el of have.values()) { vlDrop(el.querySelector('.qi')); el.remove(); }
+  xpOrder = shownSecs.flatMap(([g, , rs]) => (board && g === 'held' ? [] : rs.map((r) => r.k)));
+  // a section above grew or shrank: the lists under it start elsewhere
+  for (const sx of vls.values()) vlPaint(sx);
   const none = xpEl.querySelector('.none');
   // empty: the feed's own why says what fills it
   const fills = !fs.conds.length && typeof f.status?.why === 'string' ? f.status.why.trim() : '';

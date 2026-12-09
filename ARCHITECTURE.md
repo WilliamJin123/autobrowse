@@ -80,6 +80,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **RQ-9 Attention** Non-activating window [native window](decisions/2026-11-04-overlay-native-window.md); hub toast [hub](decisions/2026-11-28-live-view-hub.md); Dock bounce [person step](decisions/2026-11-10-person-step-reruns-headed.md).
 - **RQ-10 Terminal** `tmux attach` in a pty per open panel, xterm DOM renderer; the strip captures over one read-only tmux control client ([terminal bridge](how-it-works/terminal-bridge.md)) [terminal](decisions/2026-12-04-terminal-bridge.md).
 - **RQ-11 Page states** Multi-state parts (lifecycle, overlays) run on XState machines in `src/`, bundled and inlined into the page by its host [page machines](decisions/2026-12-08-live-page-state-machines.md).
+- **RQ-12 Big lists** The explorer puts only rows near the screen in the page: TanStack Virtual, rows in flow with spacers; the open and focused rows stay [virtual list](decisions/2026-12-08-hub-explorer-virtual-list.md).
 
 ## Run and change
 

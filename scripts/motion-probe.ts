@@ -363,7 +363,10 @@ const hubSpec = (
   prep: prepHub,
   start: async (p) => {
     if (width !== 1280) await p.setViewportSize({ width, height: 800 });
-    await p.goto(`${BASE}/?f=typical&rows=mix${query}`);
+    // the spec's query wins over the default fixture
+    const q = new URLSearchParams("f=typical&rows=mix");
+    for (const [k, v] of new URLSearchParams(query)) q.set(k, v);
+    await p.goto(`${BASE}/?${q}`);
     await p.waitForFunction(() => document.documentElement.dataset.harness === "ready");
     await p.waitForTimeout(600);
   },
@@ -425,6 +428,8 @@ const HUB = [
       (x) => x.on !== s.matches({ explorer: "open" }) && !s.matches({ overlay: "keys" }),
     ),
   ]),
+  // 700 jobs: the explorer builds its rows in steps; the hang check flags a long task
+  hubSpec("big queue", "&f=many", () => H.xp),
   hubSpec("drag", "", () => [
     { type: "grip.down" },
     { type: "corner.down" },

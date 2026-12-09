@@ -854,10 +854,10 @@ describe("hub page: explorer (WA-1548)", () => {
     } as never;
     const page = await open({ careers: careers({ items: list }) });
     await explore(page, "careers");
-    // rows past the first screen come in later frames
     await page.clock.runFor(200);
     expect(await page.getAttribute("#xp .path", "title")).toMatch(/^724 jobs, updated /);
-    expect(await page.$$("#xp .qr")).toHaveLength(724);
+    // a virtual list: only the rows near the screen are in the page
+    expect((await page.$$("#xp .qr")).length).toBeLessThan(60);
     expect(await text(page, "#xp .qr .qh")).toEqual([
       expect.stringMatching(/^Ashby board wait, /),
       "Waiting for approval",
@@ -992,20 +992,38 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("a big queue: the first screen of rows at once, the rest in later frames, in order", async () => {
+  it("a big queue: only the rows near the screen are in the page, in order, top and end", async () => {
     const page = await open({ careers: careers({ items: items(700) }) });
-    // one task: the click and its first fill; no frame has run yet
-    const first = await page.evaluate((sel) => {
-      (document.querySelector(sel) as HTMLElement).click();
-      return document.querySelectorAll("#xp .qr").length;
-    }, feedRow("careers"));
-    expect(first).toBe(40);
+    await explore(page, "careers");
     await page.clock.runFor(200);
-    const ns = await page.$$eval("#xp .qr", (els) =>
-      els.map((e) => Number((e as HTMLElement).dataset.n)),
+    const ns = () =>
+      page.$$eval("#xp .qr", (els) => els.map((e) => Number((e as HTMLElement).dataset.n)));
+    const top = await ns();
+    expect(top.length).toBeGreaterThan(5);
+    expect(top.length).toBeLessThan(60);
+    expect(top.every((n, i) => n === i + 1)).toBe(true);
+    // WebKit's frame cost is its node count: ~16k nodes in 790 rows made 200 ms frames, ~600 make 35 ms (no Long Tasks API there)
+    expect(await page.$$eval("#xp *", (els) => els.length)).toBeLessThan(2000);
+    // the spacers hold every row's height
+    expect(await page.$eval("#xp .b", (b) => b.scrollHeight)).toBeGreaterThan(700 * 40);
+    // the scroll event comes from the browser's own frame, not the page clock: wait for it
+    await page.$eval(
+      "#xp .b",
+      (b) =>
+        new Promise<void>((done) => {
+          b.addEventListener("scroll", () => done(), { once: true });
+          b.scrollTop = b.scrollHeight;
+        }),
     );
-    expect(ns).toHaveLength(700);
-    expect(ns.every((n, i) => n === i + 1)).toBe(true);
+    await page.clock.runFor(200);
+    const end = await ns();
+    expect(end.length).toBeLessThan(60);
+    expect(end.at(-1)).toBe(700);
+    expect(end.every((n, i) => i === 0 || n === end[i - 1] + 1)).toBe(true);
+    // the scroll stays at the end
+    expect(
+      await page.$eval("#xp .b", (b) => b.scrollHeight - b.clientHeight - b.scrollTop),
+    ).toBeLessThan(2);
     await page.close();
   });
   it("an empty queue says so under a list mark; the views read 0", async () => {
