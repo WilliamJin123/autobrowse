@@ -471,6 +471,34 @@ describe("headed overlay, out of the page", () => {
     }
   });
 
+  it("a late batch never lags the cursor for the rest of the session; a late press plays at once", async () => {
+    const browser = await chromium.launch();
+    try {
+      const h = await webHost(browser);
+      const page = await browser.newPage();
+      const o = overlayFor(true, { prefs: { look: "panel" }, host: h.factory, geometry: geo() });
+      await o.set(page, { goal: "save the form" });
+      await h.idle();
+      // a stall: this move lands 600 ms after its time
+      handsLog(page, { kind: "move", t: Date.now() - 600, x: 10, y: 10 });
+      await h.idle();
+      await expect.poll(() => h.view.evaluate("ui.hx")).toBe(10);
+      // drained: the clock re-anchors, so the next act is not 600 ms behind
+      await expect.poll(() => h.view.evaluate("ui.off")).toBeNull();
+      // a click logged after the fact (down back-dated by the hold): its ripple is up at once
+      const up = Date.now();
+      handsLog(page, { kind: "down", t: up - 150, x: 30, y: 30 });
+      handsLog(page, { kind: "up", t: up, x: 30, y: 30 });
+      await h.idle();
+      const shown = await h.view.evaluate<number>(
+        "new Promise((r) => { const s = performance.now(); const f = () => document.querySelector('.hands .ripple') ? r(performance.now() - s) : requestAnimationFrame(f); f(); })",
+      );
+      expect(shown).toBeLessThan(150);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("Pause and Resume steer the agent; a note is Queued, then Read once an answer took it", async () => {
     const browser = await chromium.launch();
     try {

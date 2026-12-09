@@ -1149,13 +1149,17 @@ export const panelHtml = (
     const now = performance.now();
     while (ui.hq.length && ui.hq[0].due <= now) play(ui.hq.shift(), now);
     ui.raf = ui.hq.length ? requestAnimationFrame(tick) : 0;
+    // drained: the next act re-anchors, so one late batch never lags the rest of the session
+    if (!ui.raf) ui.off = null;
   };
   ui.hand = (list) => {
     const now = performance.now();
     for (const e of list) {
-      // hand clock → page clock; an event that lands past its slot moves the clock on
+      // hand clock → page clock; a late move moves the clock on (the path stays smooth)
       let due = ui.off == null ? -1 : e.t + ui.off;
-      if (due < now) { ui.off = now + PLAY_MS - e.t; due = now + PLAY_MS; }
+      // a press or focus is logged after the fact: late, it plays now, behind the path, clock kept
+      if (due < now && e.kind !== 'move') due = now;
+      else if (due < now) { ui.off = now + PLAY_MS - e.t; due = now + PLAY_MS; }
       ui.hq.push(Object.assign({}, e, { due }));
     }
     if (!ui.raf) ui.raf = requestAnimationFrame(tick);
