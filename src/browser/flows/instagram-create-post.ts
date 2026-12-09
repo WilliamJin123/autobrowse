@@ -62,8 +62,9 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
     const before = await postLinks(fp, handle ?? who);
     // The rail item opens the composer (2026-12), or on some accounts a menu
     // (Post / Live video / Ad) whose Post entry carries the icon.
+    // Enter, not a click: the pointer on the wide rail expands it, and the panel covers the link (2026-12-08)
     await fp.act(
-      { kind: "click" },
+      { kind: "press", key: "Enter" },
       { role: "link", name: "/^new post/i" },
       { goal: "open the create menu" },
     );

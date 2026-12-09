@@ -43,7 +43,7 @@ describe("instagram/create-post", () => {
   it("the rail opens the composer: walks its dialogs and answers with the new post's link", async () => {
     let shared = false;
     const { fp, acts } = fakePage({
-      text: ["", "", "", "", "Your post has been shared."],
+      text: ["", "", "", "Your post has been shared."],
       present: () => true,
       url: "https://www.instagram.com/",
       onAct: (n) => {
@@ -60,7 +60,7 @@ describe("instagram/create-post", () => {
       account: "wrenautomation",
     });
     expect(acts.map(line)).toEqual([
-      "click /^new post/i",
+      "press /^new post/i",
       "upload div[role=dialog] input[type=file]",
       "click /^next$/i",
       "click /^next$/i",
@@ -74,7 +74,7 @@ describe("instagram/create-post", () => {
     let opened = false;
     let shared = false;
     const { fp, acts } = fakePage({
-      text: ["", "", "", "", "", "Your post has been shared."],
+      text: ["", "", "", "", "Your post has been shared."],
       present: (h) => opened || !String(h.css ?? "").includes("Create new post"),
       url: "https://www.instagram.com/",
       onAct: (n) => {
@@ -92,7 +92,7 @@ describe("instagram/create-post", () => {
       account: "wrenautomation",
     });
     expect(acts.map(line)).toEqual([
-      "click /^new post/i",
+      "press /^new post/i",
       'click a:has(svg[aria-label="Post"])',
       "upload div[role=dialog] input[type=file]",
       "click /^next$/i",
@@ -135,7 +135,7 @@ describe("instagram/create-post", () => {
     const { fp, acts } = fakePage({ text: [""], present: () => false });
     fp.html = async () => "<main>feed</main>";
     await instagramCreatePost.run(fp, { file: "/tmp/a.png" }).catch(() => null);
-    expect(acts.map(line)[0]).toBe("click /^new post/i");
+    expect(acts.map(line)[0]).toBe("press /^new post/i");
   });
 
   it("signed out for a beat: the reload finds the rail and the run goes on", async () => {
@@ -148,7 +148,7 @@ describe("instagram/create-post", () => {
     };
     fp.html = async () => (loads > 1 ? RAIL : "<p>Log into Instagram</p>");
     await instagramCreatePost.run(fp, { file: "/tmp/a.png" }).catch(() => null);
-    expect(acts.map(line)[0]).toBe("click /^new post/i");
+    expect(acts.map(line)[0]).toBe("press /^new post/i");
   });
 
   it("takes a profile pick (instagram@label) as no handle: the rail names the account", async () => {
@@ -156,7 +156,7 @@ describe("instagram/create-post", () => {
     expect(handleOf("@wrenautomation")).toBe("wrenautomation");
     let shared = false;
     const { fp } = fakePage({
-      text: ["", "", "", "", "Your post has been shared."],
+      text: ["", "", "", "Your post has been shared."],
       present: () => true,
       url: "https://www.instagram.com/",
       onAct: (n) => {
@@ -180,6 +180,6 @@ describe("instagram/create-post", () => {
     await expect(instagramCreatePost.run(fp, { file: "/tmp/a.png" })).rejects.toThrow(
       /composer did not open/,
     );
-    expect(acts.map(line)).toEqual(["click /^new post/i", 'click a:has(svg[aria-label="Post"])']);
+    expect(acts.map(line)).toEqual(["press /^new post/i", 'click a:has(svg[aria-label="Post"])']);
   });
 });
