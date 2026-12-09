@@ -27,6 +27,9 @@ const SETTLE_MS = 2_000;
 const DIALOG_MS = 20_000;
 /** The composer straight from the rail, else the menu: this long to tell. */
 const MENU_MS = 3_000;
+/** Signed out: this many reloads, this far apart (90 s), before a person is asked. */
+const SIGNED_OUT_TRIES = 6;
+const SIGNED_OUT_WAIT_MS = 15_000;
 
 const dialog = (name: string): Hints => ({ css: `div[role=dialog][aria-label="${name}"]` });
 const next: Hints = { role: "button", name: "/^next$/i" };
@@ -38,15 +41,25 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
   strategies: ["ui"],
   async run(fp, input) {
     await fp.open(HOME);
+    // Signed out (the login page, seen ~80 s on 2026-12-05 then signed in again): wait, reload;
+    // never on to the rail, where a repair picked "Create new account".
+    // The login form is the sign; a missing handle is not (the rail's markup moves).
+    let out = await signedOut(fp);
+    for (let i = 0; out && i < SIGNED_OUT_TRIES; i++) {
+      await fp.wait(SIGNED_OUT_WAIT_MS);
+      await fp.open(HOME);
+      out = await signedOut(fp);
+    }
+    if (out) return fp.human("the profile shows Instagram's login page: sign it in");
+    const who = (await signedInAs(fp)) ?? "";
     const handle = handleOf(input.account);
     if (handle) {
-      const who = await signedInAs(fp);
       if (who && who.toLowerCase() !== handle.toLowerCase())
         return fp.human(
           `this profile posts as @${who}, not @${handle}: sign it in as that account`,
         );
     }
-    const before = await postLinks(fp, handle ?? (await signedInAs(fp)) ?? "");
+    const before = await postLinks(fp, handle ?? who);
     // The rail item opens the composer (2026-12), or on some accounts a menu
     // (Post / Live video / Ad) whose Post entry carries the icon.
     await fp.act(
@@ -86,10 +99,10 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
       if (/something went wrong|couldn.t share|try again/i.test(text))
         return fp.human(`Instagram did not take the post: ${text.slice(0, 200)}`);
       if (!/your post has been shared|post shared/i.test(text)) continue;
-      const who = handle ?? (await signedInAs(fp)) ?? "";
+      const me = handle ?? who;
       for (let j = 0; j < 10; j++) {
-        await fp.open(`${HOME}${who}/`);
-        const fresh = (await postLinks(fp, who)).filter((u) => !before.includes(u));
+        await fp.open(`${HOME}${me}/`);
+        const fresh = (await postLinks(fp, me)).filter((u) => !before.includes(u));
         if (fresh[0]) return { url: fresh[0] };
         await fp.wait(SETTLE_MS);
       }
@@ -108,10 +121,16 @@ export function handleOf(account: string | undefined): string | undefined {
 /** The handle the rail shows for the signed-in account, or null when the page does not say. */
 async function signedInAs(fp: { html(): Promise<string> }): Promise<string | null> {
   const html = await fp.html();
+  // img nested in the link (2026-12: divs between); the alt names the same handle
   return (
-    /href="\/([A-Za-z0-9._]+)\/"[^>]*>\s*<img[^>]+alt="[^"]*'s profile picture/.exec(html)?.[1] ??
-    null
+    /href="\/([A-Za-z0-9._]+)\/"[^]{0,3000}?alt="\1's profile picture"/.exec(html)?.[1] ?? null
   );
+}
+
+/** Instagram's login page: its form, or its heading. */
+async function signedOut(fp: { html(): Promise<string> }): Promise<boolean> {
+  const html = await fp.html();
+  return /name="username"|Log into Instagram/.test(html);
 }
 
 /** Links to this account's posts on the page, newest first as Instagram lists them. `/p/X/`, or `/<handle>/p/X/` (2026-12). */
