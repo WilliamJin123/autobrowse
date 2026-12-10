@@ -28,6 +28,10 @@ If flows signed in themselves, every flow would carry every site's quirks and ev
 6. A method that throws `LoginFailed` yields to the next; none left → `no-credential` — `src/auth/login.ts:184,585-636`
 7. The runner retries the open; a wall still there is a person's (`NeedsHuman`) — `src/browser/flow.ts:512-533`
 
+## Accounts on per-company portals (`fp.account`)
+
+A compiled flow on a portal where each company holds its own accounts (UltiPro, SuccessFactors, Avature) calls `fp.account({ login: "<ats>@<company>", email })` on the sign-in page. The runner's `account` hook (`accountProvider`, `src/auth/account.ts`; `localAccount` builds it on this install) signs in once with the stored login; none stored: mints a 20-character password, stores it, fills the sign-up form; refused or "exists": a reset by mail with a fresh minted password, stored first. Reset and verify links come from the caller's `MailReader` (careers reads its own Gmail). No reset mail means no account there: it makes one. A lockout, a failed reset or a Google login stops with `sign-in refused:`. Careers designs/2026-12-10-compile-unblock.md D1.
+
 ## If you change this
 
 - **Hits:** every spec in `src/auth/sites.ts`, the repo walks (`src/walks/logins/*.ts`), `src/app/services-state.ts:269` (`loginFor`), compiled workflows and site browser legs (they meet walls through the same hook), `autobrowse login`, `accounts check`, `test/login-walks.test.ts`, `test/site-fakes.ts`.

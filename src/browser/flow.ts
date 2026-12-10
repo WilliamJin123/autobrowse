@@ -548,6 +548,17 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 signingIn = false;
               }
             },
+            async account(ask) {
+              if (!runner.account)
+                throw new NeedsHuman(`${flow.site}: account: this runner has no account hook`);
+              if (mode === "read") throw new SignInAlone();
+              const hook = runner.account;
+              const got = await stepped({ kind: "sign-in", goal: `account ${ask.login}` }, () =>
+                hook(fp, ask),
+              );
+              signedIn = true;
+              return got;
+            },
             captcha: () =>
               stepped(
                 { kind: "captcha", goal: "solve the captcha" },

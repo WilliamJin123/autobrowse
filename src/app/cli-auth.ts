@@ -331,6 +331,25 @@ export function registerAuthCommands(
       );
     });
   creds
+    .command("fork <from> <to>")
+    .description(
+      "Copy a shared login to its own name (ultipro → ultipro@<company>, careers 12-10 D2): one company's account keeps signing in, and a reset there never touches another. Refuses a taken name; prints lengths, never a value",
+    )
+    .action(async (fromArg: string, toArg: string) => {
+      const [from, to] = [accountSite(fromArg), accountSite(toArg)];
+      const store = credentialsFor(settings);
+      const cred = await store.get(from);
+      if (!cred) throw new Error(`no credential stored for ${from}`);
+      if (await store.get(to)) throw new Error(`${to} is taken; nothing copied`);
+      await store.put(to, { ...cred, roles: [] });
+      const back = await store.get(to);
+      if (!back || back.username !== cred.username || back.password !== cred.password)
+        throw new Error(`${to} did not read back as ${from}'s copy`);
+      console.log(
+        `${to}: copied from ${from} (password ${back.password?.length ?? 0} characters, the same as ${from}'s)`,
+      );
+    });
+  creds
     .command("same <site> <other>")
     .description(
       "Two stored entries are one account (github and github@jinwi): other's ways in (password, authenticator, passkeys) join site's, and other is removed (kept in history). The password goes first, the provider second",

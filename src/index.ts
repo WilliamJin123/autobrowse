@@ -10,7 +10,14 @@
 /** Compiled workflows ask for their redacted values through this. */
 export { envSecrets, memorySecrets, type SecretSource } from "credvault";
 /** The stored-login hook for a flow runner (`fp.signIn`): this install's logins. */
-export { localLogin } from "./app/local-login.js";
+export { localAccount, localLogin } from "./app/local-login.js";
+export type {
+  AccountAsk,
+  AccountHook,
+  AccountOutcome,
+  MailAsk,
+  MailReader,
+} from "./auth/account.js";
 /**
  * A durable call's key: a run under `withCall` never repeats an irreversible act on a retry,
  * and its next try resumes where it stopped (`RunnerOptions.resume`).

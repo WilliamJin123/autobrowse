@@ -1,4 +1,5 @@
 import type { Page } from "playwright";
+import type { AccountAsk, AccountHook, AccountOutcome } from "../auth/account.js";
 import type { OverlayDeps } from "../explore/overlay.js";
 import type { FlowRuns } from "../runs/flows.js";
 import type { DoneActs } from "./attempt.js";
@@ -129,6 +130,12 @@ export interface FlowPage {
     site?: Site,
     account?: string,
   ): Promise<"signed-in" | "no-credential" | "unknown-site" | "no-login">;
+  /**
+   * An account on a per-company portal (`auth/account`): sign in with the stored login; none:
+   * make it (minted password, stored first); refused or "exists": a reset by mail. Stops with
+   * "sign-in refused: …" on a lockout or a failed reset. Absent in fakes.
+   */
+  account?(ask: AccountAsk): Promise<AccountOutcome>;
   /**
    * Solve the captcha the page shows with the runner's hands and eyes
    * (`browser/captcha`): a checkbox always, a picture one when the runner
@@ -320,6 +327,8 @@ export interface RunnerOptions {
     /** Whose sign-in it is, when the caller knows: picks the `<site>@<label>` credential for it. */
     account?: string,
   ) => Promise<"signed-in" | "no-credential" | "unknown-site">;
+  /** `fp.account`: the runner's account hook (`localAccount`); absent, `fp.account` stops the flow. */
+  account?: AccountHook;
   /**
    * A captcha wall is solved before it goes to a person: checkboxes by the
    * hands alone, pictures when `eyes` is given (a model that sees). Absent =
