@@ -28,7 +28,7 @@ export const taskSchema = (timeoutMin: number) =>
   z
     .object({
       id: z.string().regex(TASK_ID, "letters, digits, _ and - only, at most 64"),
-      goal: z.string().min(1).max(4_000),
+      goal: z.string().min(1).max(8_000), // a caller's standing rules ride in the goal (careers ~3.8k)
       url: z.url().optional(),
       inputs: z
         .record(z.string(), z.unknown())
