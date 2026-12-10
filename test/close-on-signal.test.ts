@@ -7,10 +7,14 @@ import { describe, expect, it } from "vitest";
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const CHILD = join(import.meta.dirname, "close-on-signal-child.ts");
 
-const CLONES = join(
-  dirname(execFileSync("getconf", ["DARWIN_USER_TEMP_DIR"], { encoding: "utf8" }).trim()),
-  "X/com.google.Chrome.code_sign_clone",
-);
+// macOS only: getconf throws on Linux CI, where the suite is skipped
+const CLONES =
+  process.platform === "darwin"
+    ? join(
+        dirname(execFileSync("getconf", ["DARWIN_USER_TEMP_DIR"], { encoding: "utf8" }).trim()),
+        "X/com.google.Chrome.code_sign_clone",
+      )
+    : "";
 const clones = () => new Set(existsSync(CLONES) ? readdirSync(CLONES) : []);
 
 /** Job as wren runs it: its own process group; SIGTERM to the group, as `killGroup` and `reapLeft` send. */
