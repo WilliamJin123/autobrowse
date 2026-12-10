@@ -6,6 +6,7 @@ import { delimiter, join } from "node:path";
 import type { Command } from "commander";
 import type { SecretValues } from "../auth/signup.js";
 import { exitAfterBrowsers } from "../browser/close-on-signal.js";
+import type { Command as ExploreCommand } from "../explore/commands.js";
 import type { ExploreOptions, Explorer } from "../explore/server.js";
 import { expandHome } from "../google/auth.js";
 import type { Settings } from "./config.js";
@@ -18,6 +19,7 @@ import {
   type TaskEnd,
   type Tmux,
 } from "./task.js";
+import { JOURNAL, journalOf, restore, restorePlan, SENDS } from "./task-resume.js";
 
 /** The first executable `name` on the PATH, else in `extra` (a launchd PATH is short). */
 export function which(
@@ -75,6 +77,7 @@ export interface TaskWiring {
       ExploreOptions,
       | "tokenFile"
       | "journalFile"
+      | "once"
       | "idleMinutes"
       | "owner"
       | "allowHosts"
@@ -116,15 +119,19 @@ async function openBrowser(
   w: TaskWiring,
   site: string,
   t: Task,
-  taskDir: string,
+  memDir: string,
   tmuxBin: string | null,
 ): Promise<TaskBrowser> {
   const { claimPort } = await import("../share/ports.js");
   const { tokenFileFor } = await import("../explore/server.js");
+  const { fileSendJournal } = await import("../sites/send-journal.js");
   const port = await claimPort();
+  // a retry: the page the last run ended on, and the fields filled there since its screen changed
+  const plan = restorePlan(journalOf(memDir));
   const ex = await w.open(site, port, {
     tokenFile: tokenFileFor(port),
-    journalFile: join(taskDir, "journal.jsonl"),
+    journalFile: join(memDir, JOURNAL),
+    ...(t.retry === "once" ? { once: fileSendJournal(join(memDir, SENDS)) } : {}),
     // the task child owns the life of the session, not an idle clock or a Claude pid
     idleMinutes: 0,
     owner: {},
@@ -136,20 +143,28 @@ async function openBrowser(
   void ex.done.then(() => {
     closed = true;
   });
-  if (t.url)
-    await ex
-      .exec({ cmd: "open", url: t.url })
-      .catch((err) =>
-        console.error(`open ${t.url}: ${err instanceof Error ? err.message : String(err)}`),
-      );
+  const go = (url: string) =>
+    ex.exec({ cmd: "open", url }).then(
+      () => true,
+      (err) => {
+        console.error(`open ${url}: ${err instanceof Error ? err.message : String(err)}`);
+        return false;
+      },
+    );
+  const back = plan.url && /^https?:/.test(plan.url) ? plan.url : null;
+  const resumed = back !== null && (await go(back));
+  if (!resumed && t.url) await go(t.url);
+  const restored =
+    resumed && plan.cmds.length ? await restore(plan, (c) => ex.exec(c as ExploreCommand)) : null;
   return {
     port: ex.port,
+    ...(resumed ? { resumed: { url: back, restored } } : {}),
     humanAsk: () => ex.humanAsk(),
     terminal: (name) => ex.terminal(name && tmuxBin ? { tmux: tmuxBin, name } : null),
     closed: () => closed,
     async close() {
       if (closed) return;
-      // the journal stays in the task dir, to read what was done
+      // the journal stays in the memory dir: the next run resumes it
       await ex.exec({ cmd: "close", keep: true }).catch(() => undefined);
       await Promise.race([ex.done, new Promise((r) => setTimeout(r, 15_000).unref())]);
     },
@@ -197,13 +212,12 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
       const { admit, browsersNow, memoryNow, profileBusyOf } = await import(
         "../browser/browsers.js"
       );
-      const { fileDoneActs } = await import("../browser/attempt.js");
       const { skillDir } = await import("../skills-pack.js");
       const artifacts = expandHome(settings.artifactsDir);
       const { id, end } = await runTask(readFileSync(0, "utf8"), {
         env,
         root: join(artifacts, "tasks"),
-        marks: fileDoneActs(join(artifacts, "task-marks")),
+        resumeRoot: join(artifacts, "task-resume"),
         tmux: tmuxBin ? tmuxAt(tmuxBin) : null,
         claude,
         timeoutMin,
@@ -220,7 +234,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
           const mem = admit(await browsersNow(expandHome(settings.profilesDir)), memoryNow());
           return mem?.stop ? mem.text : null;
         },
-        open: ({ site, task, taskDir }) => openBrowser(w, site, task, taskDir, tmuxBin),
+        open: ({ site, task, memDir }) => openBrowser(w, site, task, memDir, tmuxBin),
         busy: (err) => profileBusyOf(err) !== null,
         onStop(fn) {
           for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const)

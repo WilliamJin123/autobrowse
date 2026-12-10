@@ -75,3 +75,6 @@ No change. The queue retries the job; the job runs the task with the same resume
 ## Decision log
 
 - 2026-12-10: William agreed the design: replay plus a compacted view, code in autobrowse. R1-R4 picked as above.
+- 2026-12-10, built: R2 changed in the build. The walk player is out. It finds a screen by its landmarks (labels, buttons), which look the same with the fields empty or filled, so it cannot tell a lost draft. It also builds a teach-mode spec and plan fields that a restore does not need. In its place: open the last page, then fill again each field filled since the screen last changed (a navigation, a click, a key), with the last value per field, through the session's own `fill`, `place` and `select`. A refill sets a value, so a rerun is harmless. Clicks never replay; the hand-off lists them. Stop at the first field that fails. Cost: fields filled before the last "Next" on a one-URL form come back only if the site kept the draft.
+- 2026-12-10, built: the memory dir is `<artifacts>/task-resume/<key>` (a task id may be `resume`). The once journal sits in it (`sends/`), on for `retry: "once"`. A done task clears its journal and stops; its once records stay 30 days. The start mark (MARK_ACT) is gone.
+- Gap: a submit by `press Enter`, `code` or `eval` skips the click check. The prompt's once rule covers it.

@@ -10,8 +10,6 @@ import {
   claudeEnvNames,
   exitOf,
   finishTask,
-  MARK_ACT,
-  onceEnds,
   promptText,
   readResult,
   runTask,
@@ -22,7 +20,6 @@ import {
   taskSchema,
   tick,
 } from "../src/app/task.js";
-import { fileDoneActs } from "../src/browser/attempt.js";
 import { startExplore } from "../src/explore/server.js";
 
 const MIN = 60_000;
@@ -99,15 +96,6 @@ describe("the exit table", () => {
       "t1",
     );
     expect((lines.at(-1) as string).length).toBeLessThan(4_000);
-  });
-});
-
-describe("the once rule", () => {
-  it("only a later try of a once task that finds the mark", () => {
-    expect(onceEnds({ attempt: 2, retry: "once", marked: true })?.status).toBe("needs-human");
-    expect(onceEnds({ attempt: 1, retry: "once", marked: true })).toBeNull();
-    expect(onceEnds({ attempt: 2, retry: "safe", marked: true })).toBeNull();
-    expect(onceEnds({ attempt: 2, retry: "once", marked: false })).toBeNull();
   });
 });
 
@@ -251,7 +239,6 @@ function rig(o: { env?: Record<string, string>; script?: (r: Rig) => void } = {}
     closed: false,
     ask: null,
     order: [],
-    marks: fileDoneActs(join(root, "marks")),
     script: o.script ?? (() => undefined),
   };
   const tmux: Tmux = {
@@ -275,13 +262,7 @@ function rig(o: { env?: Record<string, string>; script?: (r: Rig) => void } = {}
   const deps: TaskDeps = {
     env: o.env ?? {},
     root,
-    marks: {
-      has: (c, a) => r.marks.has(c, a),
-      add: (c, a) => {
-        r.order.push("mark");
-        r.marks.add(c, a);
-      },
-    },
+    resumeRoot: join(root, "resume"),
     tmux,
     claude: "/bin/claude",
     timeoutMin: 60,
@@ -313,12 +294,11 @@ interface Rig {
   closed: boolean;
   ask: { why: string; at: number } | null;
   order: string[];
-  marks: ReturnType<typeof fileDoneActs>;
   script: (r: Rig) => void;
 }
 
 describe("a task run", () => {
-  it("Chrome, the mark, then Claude; finish ends it; tmux and Chrome close", async () => {
+  it("Chrome, then Claude; finish ends it; tmux and Chrome close", async () => {
     const { r, deps } = rig({
       env: { JOB_RUN: "run1", JOB_ATTEMPT: "1" },
       script: (r) => {
@@ -335,7 +315,7 @@ describe("a task run", () => {
       kind: "result",
       result: { status: "done", output: "Example Domain", run: "run1" },
     });
-    expect(r.order).toEqual(["chrome", "mark", "claude"]);
+    expect(r.order).toEqual(["chrome", "claude"]);
     expect(r.sessions.size).toBe(0);
     expect(r.closed).toBe(true);
     const run = readFileSync(join(r.root, "t1", "run.sh"), "utf8");
@@ -347,22 +327,41 @@ describe("a task run", () => {
     );
   });
 
-  it("once: a retry that finds the mark ends needs-human and opens no Chrome", async () => {
-    const { r, deps } = rig({ env: { JOB_RUN: "run2", JOB_ATTEMPT: "2" } });
-    r.marks.add("run2", MARK_ACT);
-    r.sessions.add("task-t1"); // the killed try's session
-    const { end } = await runTask(task(), deps);
-    expect(end).toMatchObject({ kind: "result", result: { status: "needs-human" } });
-    expect(r.opened).toBe(0);
-    expect(r.sessions.size).toBe(0);
+  it("a retry under the same resume key: a new task id, the last stop in the prompt; done clears it", async () => {
+    const finishWith = (id: string, json: string) => (r: Rig) => {
+      if (r.now === 20_000) finishTask({ AUTOBROWSE_TASK_DIR: join(r.root, id) }, json);
+    };
+    const first = rig({
+      script: finishWith("p-x-1", '{"status":"needs-human","why":"which start date?"}'),
+    });
+    const mem = join(first.r.root, "resume", "p-x");
+    first.deps.open = async ({ memDir }) => {
+      expect(memDir).toBe(mem);
+      writeFileSync(
+        join(memDir, "journal.jsonl"),
+        `${JSON.stringify({ kind: "navigate", t: 0, url: "https://a.test/apply" })}\n`,
+      );
+      return { port: 1, humanAsk: () => null, closed: () => false, close: async () => undefined };
+    };
+    await runTask(task({ id: "p-x-1", resume: "p-x" }), first.deps);
+    expect(readFileSync(join(mem, "stops.jsonl"), "utf8")).toMatch(/which start date\?/);
+
+    const second = rig({ script: finishWith("p-x-2", '{"status":"done"}') });
+    second.deps.resumeRoot = join(first.r.root, "resume");
+    await runTask(task({ id: "p-x-2", resume: "p-x" }), second.deps);
+    const prompt = readFileSync(join(second.r.root, "p-x-2", "prompt.md"), "utf8");
+    expect(prompt).toMatch(/## Where the last run stopped/);
+    expect(prompt).toMatch(/needs-human: which start date\?/);
+    expect(prompt).toMatch(/- open https:\/\/a.test\/apply/);
+    expect(existsSync(join(mem, "journal.jsonl"))).toBe(false);
+    expect(existsSync(join(mem, "stops.jsonl"))).toBe(false);
   });
 
-  it("safe: the same retry runs", async () => {
+  it("safe: a retry runs", async () => {
     const { r, deps } = rig({
       env: { JOB_RUN: "run3", JOB_ATTEMPT: "2" },
       script: (r) => r.sessions.clear(),
     });
-    r.marks.add("run3", MARK_ACT);
     const { end } = await runTask(task({ retry: "safe" }), deps);
     expect(r.opened).toBe(1);
     expect(end).toEqual({

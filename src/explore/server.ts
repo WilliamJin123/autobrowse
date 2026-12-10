@@ -108,11 +108,13 @@ import {
 } from "../browser/session.js";
 import { memoryDir, readMemory, recall, rememberCalls } from "../browser/site-memory.js";
 import type { KeyKeeper } from "../deps/keys.js";
+import type { SendJournal } from "../sites/send-journal.js";
 import { actKind, refusedFields, tabWaiter } from "./act-outcome.js";
 import { checkFill, checkSelect } from "./control-kind.js";
+import { ONCE_CLICK, onceEnd, onceStart } from "./once.js";
 import { pageChange, steering } from "./steer.js";
 import { AmbiguousTarget, oneTarget } from "./target-matches.js";
-import { commandId, SENT_KEEP, withRepeat } from "./wire.js";
+import { commandId, onceOf, SENT_KEEP, withRepeat } from "./wire.js";
 
 export { type PageChange, pageChange } from "./steer.js";
 export { commandId, withRepeat } from "./wire.js";
@@ -494,6 +496,12 @@ export interface ExploreOptions {
    */
   journalFile?: string;
   /**
+   * One-time acts (designs/2026-12-10-task-resume.md R3): a command with an id and `"once": true`
+   * is kept here (start, submitted on disk before the act, the verdict after), so a later session
+   * never repeats it unchecked. Set: a click that reads submit, send or pay without the mark is refused.
+   */
+  once?: SendJournal;
+  /**
    * The Claude Code session that started it. `session` goes in the info file: `autobrowse stop`
    * with no port finds its own. `alive` false (that Claude exited): nobody is left to drive, so
    * the lease drops to `TAKE_IDLE_MINUTES`; a person at the window keeps it by loading pages.
@@ -743,6 +751,8 @@ async function serve(
   const signIns = signInHolder();
   /** Commands in flight, and when the last one's own late DOM events stop counting as a person's. */
   let busy = 0;
+  /** The command in flight carries `"once": true` (R3): its submit click is allowed. */
+  let onceNow = false;
   let quietAt = 0;
   /** Tabs a command opened (a `target=_blank` link, a popup). A person's own tabs are never in it. */
   const stepTabs = new Set<Page>();
@@ -2659,6 +2669,11 @@ async function serve(
           );
         const t = (under ? { hints: under.hints } : c) as Target;
         const at = under ? under.at : given;
+        const reads = `${t.hints?.name ?? ""} ${t.hints?.text ?? ""}`;
+        if (opts.once && !onceNow && ONCE_CLICK.test(reads))
+          throw new Error(
+            `click: "${reads.trim()}" may send, apply or pay: give it an id and "once": true ({"cmd":"click",…,"id":"submit-1","once":true}), so a retry never sends it twice`,
+          );
         const spent = await gate("click", t, wait);
         const billing = spent ? await fillBilling() : [];
         await hands.think(page);
@@ -3428,9 +3443,11 @@ async function serve(
       res.setHeader("content-type", "application/json");
       let parsed: Command;
       let id: string | null = null;
+      let mark = { once: false, resend: false };
       try {
         const raw = JSON.parse(body || "{}") as Record<string, unknown>;
         id = commandId(raw);
+        mark = onceOf(raw);
         parsed = commandSchema.parse(raw);
       } catch (err) {
         res.statusCode = 400;
@@ -3451,6 +3468,16 @@ async function serve(
         res.end(withRepeat(got.body));
         return;
       }
+      // A one-time act: on disk as submitted before it runs; a record from an earlier session holds it (R3).
+      const onceId = opts.once && mark.once ? id : null;
+      if (opts.once && mark.once) {
+        const held = onceStart(opts.once, id, parsed, { site: opts.site, resend: mark.resend });
+        if (held) {
+          res.statusCode = held.status;
+          res.end(JSON.stringify(held.body));
+          return;
+        }
+      }
       let settle: (v: { status: number; body: string }) => void = () => undefined;
       if (id) remember(id, new Promise((r) => (settle = r)));
       const reply = (body: string) => {
@@ -3460,7 +3487,16 @@ async function serve(
         res.end(withSkew(body));
       };
       try {
-        const answer = await run(parsed, wait);
+        onceNow = onceId !== null;
+        const answer = await run(parsed, wait).finally(() => {
+          onceNow = false;
+        });
+        if (opts.once && onceId)
+          onceEnd(opts.once, onceId, {
+            ok: true,
+            url: page.url(),
+            invalid: ((answer as { invalid?: unknown[] } | null)?.invalid ?? []).length,
+          });
         // page text to the agent: no bidi, zero-width or tag characters
         const body = JSON.stringify(parsed.cmd === "url" ? answer : leanUrls(answer), cleanStrings);
         counted(parsed, t, null, body, undefined, session);
@@ -3468,6 +3504,13 @@ async function serve(
       } catch (err) {
         res.statusCode = err instanceof PaymentGate ? (err.reason === "asked" ? 202 : 403) : 500;
         const detail = err instanceof Error ? err.message : String(err);
+        if (opts.once && onceId)
+          onceEnd(opts.once, onceId, {
+            ok: false,
+            // a gate holds the act before it runs: not sent, the same command asks again
+            missed: missed(err) || err instanceof PaymentGate,
+            error: detail,
+          });
         const error = missText(err, "hints" in parsed ? parsed.hints : undefined);
         // A target the page lacks as named: the picture of what it has, numbered to act on.
         const shot =

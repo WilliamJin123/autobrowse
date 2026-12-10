@@ -333,6 +333,7 @@ export function explorerOpener(
     | "secretHosts"
     | "idleMinutes"
     | "journalFile"
+    | "once"
     | "driver"
     | "goal"
     | "fileSets"

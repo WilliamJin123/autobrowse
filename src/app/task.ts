@@ -7,8 +7,17 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import type { DoneActs } from "../browser/attempt.js";
 import { type ClaudeLaunch, claudeFlags, claudeLaunch } from "../claude/launch.js";
+import {
+  addStop,
+  clearMemory,
+  handoffText,
+  journalOf,
+  memoryDir,
+  type Restored,
+  readOnce,
+  readStops,
+} from "./task-resume.js";
 
 /** A dir name and a tmux target: tmux turns `.` and `:` into `_`. */
 export const TASK_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -22,7 +31,6 @@ export const STOP_GRACE_MS = 2 * 60_000;
 export const TIMEOUT_MARGIN_MIN = 3;
 /** The host's slack under `timeoutMin` that zod keeps free. */
 export const SLACK_MIN = 5;
-export const MARK_ACT = "started";
 
 export const taskSchema = (timeoutMin: number) =>
   z
@@ -57,7 +65,10 @@ export const taskSchema = (timeoutMin: number) =>
         })
         .strict()
         .prefault({}),
+      // once: submits, sends and payments go through the send journal (designs/2026-12-10-task-resume.md R3)
       retry: z.enum(["once", "safe"]).default("once"),
+      // the key a retry resumes under (careers: the posting): journal, stops and once acts outlive the task id
+      resume: z.string().regex(TASK_ID, "letters, digits, _ and - only, at most 64").optional(),
       humanWaitMin: z.number().int().min(1).max(120).default(15),
       // the session's own launch: model, effort, resume and the like; the tool set stays the task's
       claude: claudeLaunch
@@ -113,17 +124,6 @@ export function exitOf(end: TaskEnd, id: string | null): { code: number; lines: 
       output: { cut: true, text: JSON.stringify(r.output).slice(0, OUTPUT_MAX) },
     });
   return { code: 0, lines: [`wren:result ${line}`] };
-}
-
-/** The once rule: a later try of a `once` task that finds the start mark ends as needs-you, no Chrome. */
-export function onceEnds(o: {
-  attempt: number;
-  retry: Task["retry"];
-  marked: boolean;
-}): TaskResult | null {
-  return o.attempt > 1 && o.retry === "once" && o.marked
-    ? { status: "needs-human", why: "may have acted; check it (a retry found the start mark)" }
-    : null;
 }
 
 export const resultFile = (taskDir: string): string => join(taskDir, "result.json");
@@ -216,7 +216,10 @@ export const stopNote = (budgetMin: number): string =>
   `STOP: the task's budget (${budgetMin} min) is spent. Within 2 minutes run autobrowse cmd finish with what you have (status done, failed or needs-human, and a why); then this session ends.`;
 
 /** The prompt file: the goal, the inputs, the port, the two verbs, the budget. */
-export function promptText(t: Task, o: { site: string; port: number; skill: string }): string {
+export function promptText(
+  t: Task,
+  o: { site: string; port: number; skill: string; handoff?: string | null },
+): string {
   return `# Task ${t.id}
 
 You do one task in a browser for William. He watches this terminal and the browser, and may type here at any time: follow him.
@@ -227,7 +230,7 @@ Goal: ${t.goal}
 Start page: ${t.url ?? "none given (the browser is open on a blank page)"}
 Inputs (JSON): ${JSON.stringify(t.inputs)}
 Budget: ${t.budget.min} min of work. A person wait does not count. At the end a STOP note comes; 2 min later this session ends.
-
+${o.handoff ? `\n${o.handoff}\n` : ""}
 ## The browser
 
 Chrome is open on the site profile \`${o.site}\` (an explore session on port ${o.port}, the port is set for you). Drive it with \`autobrowse cmd '<json>'\` only, one command at a time.
@@ -251,7 +254,7 @@ End the task with exactly one of:
   autobrowse cmd finish '{"status":"failed","why":"<why it cannot be done>"}'
   autobrowse cmd finish '{"status":"needs-human","why":"<what William must do>"}'
 Output is at most ${OUTPUT_MAX} characters of JSON. The session ends a few seconds after finish.
-${t.retry === "once" ? '\nThis task acts once: never do a submit, a send or a payment twice. Give each act an id (`"id":"submit-1"`); a resend with the same id answers what happened.\n' : ""}`;
+${t.retry === "once" ? '\nThis task acts once: never do a submit, a send or a payment twice. Give each such act an id and `"once": true` (`{"cmd":"click","hints":{…},"id":"submit-application","once":true}`); a click that reads submit, send or pay without it is refused. The mark outlives this session: a later run finds it and checks before it sends again.\n' : ""}`;
 }
 
 /** Shell single quotes. */
@@ -333,6 +336,8 @@ export interface Tmux {
 
 export interface TaskBrowser {
   port: number;
+  /** A retry: the page it opened, and the fields it filled again there. */
+  resumed?: { url: string | null; restored: Restored | null };
   humanAsk(): { why: string; at: number } | null;
   /** The hub's Claude terminal on this tmux session; null takes it away. */
   terminal?(session: string | null): void;
@@ -344,7 +349,8 @@ export interface TaskDeps {
   env: Record<string, string | undefined>;
   /** `<artifactsDir>/tasks`: each task's dir below; Claude's cwd, trusted once. */
   root: string;
-  marks: DoneActs;
+  /** Memory per resume key: `<resumeRoot>/<key>` (journal, stops, once acts). */
+  resumeRoot: string;
   tmux: Tmux | null;
   claude: string | null;
   timeoutMin: number;
@@ -358,7 +364,7 @@ export interface TaskDeps {
   sleep(ms: number): Promise<void>;
   /** Text when memory is too low to open a browser; null when fine. */
   memoryStop(): Promise<string | null>;
-  open(o: { site: string; task: Task; taskDir: string }): Promise<TaskBrowser>;
+  open(o: { site: string; task: Task; taskDir: string; memDir: string }): Promise<TaskBrowser>;
   /** True when `err` is a busy profile (`ProfileBusy`). */
   busy(err: unknown): boolean;
   /** Called with the cleanup once a session exists: a SIGTERM runs it. */
@@ -410,29 +416,28 @@ export async function runTask(
   if (!d.tmux) return fail("tmux missing", "tmux is not installed: brew install tmux");
   if (!d.claude) return fail("claude missing", "the claude CLI is not on the PATH");
   const tmux = d.tmux;
+  const claude = d.claude;
   const name = `task-${t.id}`;
   const taskDir = join(d.root, t.id);
   mkdirSync(join(taskDir, "bin"), { recursive: true, mode: 0o700 });
   // a killed earlier try's session: never two Claudes on one task
   if (tmux.has(name)) tmux.kill(name);
   const run = d.env.JOB_RUN || null;
-  const attempt = Number(d.env.JOB_ATTEMPT ?? 1) || 1;
   // this run's own result, written before a crash: it stands
   const prior = readResult(taskDir);
   if (prior && run && prior.run === run) return { id, end: { kind: "result", result: prior } };
   rmSync(resultFile(taskDir), { force: true });
-  const once = onceEnds({
-    attempt,
-    retry: t.retry,
-    marked: run !== null && d.marks.has(run, MARK_ACT),
-  });
-  if (once) return { id, end: { kind: "result", result: once } };
   const mem = await d.memoryStop();
   if (mem) return { id, end: { kind: "glitch", why: `memory: ${mem}` } };
   const site = d.site ?? `scratch-${t.id}`;
+  // what the last runs left, read before this run's session adds to it
+  const memDir = memoryDir(d.resumeRoot, taskDir, t.resume);
+  mkdirSync(memDir, { recursive: true, mode: 0o700 });
+  const acts = journalOf(memDir);
+  const stops = readStops(memDir);
   let browser: TaskBrowser;
   try {
-    browser = await d.open({ site, task: t, taskDir });
+    browser = await d.open({ site, task: t, taskDir, memDir });
   } catch (err) {
     const msg = (err instanceof Error ? err.message : String(err)).split("\n")[0] ?? "";
     return {
@@ -443,8 +448,6 @@ export async function runTask(
       },
     };
   }
-  // after Chrome, before Claude: a later try of a `once` task that finds it acts no more
-  if (run) d.marks.add(run, MARK_ACT);
   let ended = false;
   const cleanup = () => {
     if (ended) return;
@@ -456,73 +459,97 @@ export async function runTask(
     }
   };
   d.onStop?.(cleanup);
-  try {
-    const promptFile = join(taskDir, "prompt.md");
-    writeFileSync(promptFile, promptText(t, { site, port: browser.port, skill: d.skill }));
-    const bin = join(taskDir, "bin");
-    writeFileSync(join(bin, "autobrowse"), shimText(d.cli), { mode: 0o755 });
-    const script = join(taskDir, "run.sh");
-    writeFileSync(
-      script,
-      runScript({
-        argv: claudeArgv(d.claude, promptFile, t.id, t.tools.commands, t.claude),
-        bin,
-        env: {
-          AUTOBROWSE_TASK_DIR: taskDir,
-          AUTOBROWSE_TASK_PORT: String(browser.port),
-          AUTOBROWSE_TASK_RUN: run ?? "",
-        },
-        unset: claudeEnvNames(d.env),
-      }),
-      { mode: 0o700 },
-    );
-    tmux.start(name, d.root, script);
-    if (!tmux.has(name)) return fail("tmux session did not start");
-    browser.terminal?.(name);
-    d.log(
-      `task ${t.id}: claude in tmux session ${name} (tmux attach -t ${name}); browser on port ${browser.port}`,
-    );
-    const startedAt = d.now();
-    let waitedMs = 0;
-    let lastAsk: { why: string; at: number } | null = null;
-    let noteAt: number | null = null;
-    let trusted = false;
-    for (;;) {
-      await d.sleep(d.pollMs ?? 1_000);
-      const now = d.now();
-      if (!trusted && now - startedAt < 60_000) trusted = acceptTrust(tmux, name);
-      const result = readResult(taskDir);
-      if (result) return { id, end: { kind: "result", result } };
-      if (browser.closed()) return fail("chrome closed mid-task");
-      if (!tmux.has(name)) return fail("claude ended without finish");
-      const ask = browser.humanAsk();
-      if (lastAsk && ask?.at !== lastAsk.at) waitedMs += now - lastAsk.at;
-      lastAsk = ask;
-      const next = tick({
-        now,
-        startedAt,
-        waitedMs,
-        ask,
-        budgetMin: t.budget.min,
-        humanWaitMin: t.humanWaitMin,
-        timeoutMin: d.timeoutMin,
-        noteAt,
+  const out = await drive();
+  // the next run's hand-off: how this one ended; a done task leaves nothing to resume
+  const end = out.end;
+  if (end.kind !== "glitch")
+    addStop(memDir, {
+      at: new Date(d.now()).toISOString(),
+      status: end.kind === "result" ? end.result.status : "failed",
+      why: end.kind === "result" ? (end.result.why ?? null) : end.why,
+    });
+  if (end.kind === "result" && end.result.status === "done") clearMemory(memDir);
+  return out;
+
+  async function drive(): Promise<{ id: string | null; end: TaskEnd }> {
+    try {
+      const handoff = handoffText({
+        acts,
+        stops,
+        once: readOnce(memDir),
+        restored: browser.resumed?.restored ?? null,
+        url: browser.resumed?.url ?? null,
       });
-      if (next === "go") continue;
-      if (next === "note") {
-        noteAt = now;
-        // Escape stops a turn in flight and shuts a dialog; then the note is sent as a message
-        tmux.keys(name, ["Escape"]);
-        tmux.keys(name, [stopNote(t.budget.min)], true);
-        tmux.keys(name, ["Enter"]);
-        d.log(`task ${t.id}: budget spent, stop note sent`);
-        continue;
+      const promptFile = join(taskDir, "prompt.md");
+      writeFileSync(
+        promptFile,
+        promptText(t, { site, port: browser.port, skill: d.skill, handoff }),
+      );
+      const bin = join(taskDir, "bin");
+      writeFileSync(join(bin, "autobrowse"), shimText(d.cli), { mode: 0o755 });
+      const script = join(taskDir, "run.sh");
+      writeFileSync(
+        script,
+        runScript({
+          argv: claudeArgv(claude, promptFile, t.id, t.tools.commands, t.claude),
+          bin,
+          env: {
+            AUTOBROWSE_TASK_DIR: taskDir,
+            AUTOBROWSE_TASK_PORT: String(browser.port),
+            AUTOBROWSE_TASK_RUN: run ?? "",
+          },
+          unset: claudeEnvNames(d.env),
+        }),
+        { mode: 0o700 },
+      );
+      tmux.start(name, d.root, script);
+      if (!tmux.has(name)) return fail("tmux session did not start");
+      browser.terminal?.(name);
+      d.log(
+        `task ${t.id}: claude in tmux session ${name} (tmux attach -t ${name}); browser on port ${browser.port}`,
+      );
+      const startedAt = d.now();
+      let waitedMs = 0;
+      let lastAsk: { why: string; at: number } | null = null;
+      let noteAt: number | null = null;
+      let trusted = false;
+      for (;;) {
+        await d.sleep(d.pollMs ?? 1_000);
+        const now = d.now();
+        if (!trusted && now - startedAt < 60_000) trusted = acceptTrust(tmux, name);
+        const result = readResult(taskDir);
+        if (result) return { id, end: { kind: "result", result } };
+        if (browser.closed()) return fail("chrome closed mid-task");
+        if (!tmux.has(name)) return fail("claude ended without finish");
+        const ask = browser.humanAsk();
+        if (lastAsk && ask?.at !== lastAsk.at) waitedMs += now - lastAsk.at;
+        lastAsk = ask;
+        const next = tick({
+          now,
+          startedAt,
+          waitedMs,
+          ask,
+          budgetMin: t.budget.min,
+          humanWaitMin: t.humanWaitMin,
+          timeoutMin: d.timeoutMin,
+          noteAt,
+        });
+        if (next === "go") continue;
+        if (next === "note") {
+          noteAt = now;
+          // Escape stops a turn in flight and shuts a dialog; then the note is sent as a message
+          tmux.keys(name, ["Escape"]);
+          tmux.keys(name, [stopNote(t.budget.min)], true);
+          tmux.keys(name, ["Enter"]);
+          d.log(`task ${t.id}: budget spent, stop note sent`);
+          continue;
+        }
+        return { id, end: { kind: "result", result: next } };
       }
-      return { id, end: { kind: "result", result: next } };
+    } finally {
+      browser.terminal?.(null);
+      cleanup();
+      await browser.close().catch(() => undefined);
     }
-  } finally {
-    browser.terminal?.(null);
-    cleanup();
-    await browser.close().catch(() => undefined);
   }
 }

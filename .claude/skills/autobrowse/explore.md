@@ -124,6 +124,8 @@ Act (journaled):
 - `id` on any command (1–80 of `A-Za-z0-9.:_-`): a resend gets the first answer
   (`repeat:true`), never a second act. Give each submit or pay click one.
   `outcome:"unknown"`: resend the id, or look first.
+- In a task, `"once":true` with the `id` keeps a submit, send or pay on disk; an unmarked one is
+  refused. A later run's 409 (`once`): check it went in; not sent, the same command with `"resend":true`.
 - `wait`: `text`, `gone`, `url`, `hints` (+`hidden`), `idle` or `download`; `timeout`
   (15 s, max 60); `ms` = a pause (max 10 s). A click that downloads returns `downloads`.
 - `dialog`: native dialogs seen. Default: yes to alert and leave page, no to confirm and

@@ -14,6 +14,17 @@ export function commandId(raw: Record<string, unknown>): string | null {
   return id;
 }
 
+/**
+ * A one-time act's marks (designs/2026-12-10-task-resume.md R3), taken off before the schema
+ * reads them: `once` keeps the act in the send journal; `resend` acts again after a check.
+ */
+export function onceOf(raw: Record<string, unknown>): { once: boolean; resend: boolean } {
+  const got = { once: raw.once === true, resend: raw.resend === true };
+  delete raw.once;
+  delete raw.resend;
+  return got;
+}
+
 /** The first answer, marked as a resend's. */
 export function withRepeat(body: string): string {
   try {
