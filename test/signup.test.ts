@@ -42,7 +42,7 @@ describe("signup", () => {
     const store = memoryCredentials();
     const c = await mintCredential(store, { site: "x", email: "hello@wren.test" });
     expect(c.username).toBe("hello@wren.test");
-    expect(c.password?.length).toBe(24);
+    expect(c.password?.length).toBe(20);
     expect(c.codesInbox).toBe("hello@wren.test");
     await expect(mintCredential(store, { site: "x", email: "other@wren.test" })).rejects.toThrow(
       /already has a stored credential/,
@@ -79,7 +79,7 @@ describe("signup", () => {
     });
     const { name, cred } = await mintPassword(store, "li", "Hello@wren.test");
     expect(name).toBe("li@wren");
-    expect(cred.password?.length).toBe(24);
+    expect(cred.password?.length).toBe(20);
     // The other account at the same site is untouched.
     expect((await store.get("li"))?.password).toBeUndefined();
     // A reset that stalled after storing: the same password stands.

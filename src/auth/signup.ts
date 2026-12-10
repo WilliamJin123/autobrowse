@@ -336,14 +336,14 @@ export interface NewAccount {
   birthday?: string;
 }
 
-/** Sites whose signup form caps a password below the minted 24 characters. */
-export const PASSWORD_MAX: Readonly<Record<string, number>> = {
-  tiktok: 20,
-  "tiktok-developers": 20,
-};
+/** Minted length: SuccessFactors and many career portals cap at 20 (12-10: Grainger, Ericsson, Skyworks refused 24). */
+const MINTED = 20;
+
+/** Sites whose signup form caps a password below the minted 20 characters. */
+export const PASSWORD_MAX: Readonly<Record<string, number>> = {};
 
 const passwordLength = (site: string) =>
-  Math.min(24, PASSWORD_MAX[site.split("@")[0] ?? site] ?? 24);
+  Math.min(MINTED, PASSWORD_MAX[site.split("@")[0] ?? site] ?? MINTED);
 const fits = (site: string, password: string) => password.length <= passwordLength(site);
 
 /** Mail hosts whose addresses name a person, not an organization: their label is the mailbox. */
@@ -423,7 +423,7 @@ export async function mintPassword(
   store: CredentialStore,
   site: string,
   account: string,
-  password: string = newPassword(),
+  password: string = newPassword(passwordLength(site)),
 ): Promise<{ name: string; cred: Credential }> {
   const same = (c: Credential | null) => c?.username.toLowerCase() === account.toLowerCase();
   const names = [site, ...(await store.list()).filter((n) => n.startsWith(`${site}@`))];
