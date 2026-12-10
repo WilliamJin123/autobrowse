@@ -312,7 +312,7 @@ async function walkSpec(
       asked.get(key) ??
       (f?.default !== undefined ? resolveDefault(f.default, now) : undefined) ??
       // A v1 walk ran on the example; a v2 one asks.
-      (spec.version === 1 ? (f?.example ?? undefined) : undefined) ??
+      (spec.version === 1 ? f?.example : undefined) ??
       (f && deps.ask ? ((await deps.ask(f, goal)) ?? undefined) : undefined);
     if (given === undefined) return fp.human(`${goal}: no ${key} given (--plan ${key}=…)`);
     asked.set(key, given);
@@ -765,7 +765,7 @@ const planValue = (spec: WalkSpec, input: WalkInput, now: Date) => (key: string)
   return (
     input[key] ??
     (f?.default !== undefined ? resolveDefault(f.default, now) : undefined) ??
-    (spec.version === 1 ? (f?.example ?? undefined) : undefined) ??
+    (spec.version === 1 ? f?.example : undefined) ??
     null
   );
 };

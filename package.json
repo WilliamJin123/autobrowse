@@ -90,7 +90,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "lint": "biome check --error-on-warnings . && sh map/_meta/rebuild.sh --check && tsx scripts/gen-page-world.ts --check && tsx scripts/gen-live-machines.ts --check",
     "lint:fix": "biome check --write .",
-    "typecheck": "tsc --noEmit && tsc -p ui --noEmit && tsc -p src/page --noEmit",
+    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit && node node_modules/typescript7/bin/tsc -p ui --noEmit && node node_modules/typescript7/bin/tsc -p src/page --noEmit",
     "build": "tsc && node scripts/prune-private.mjs && node scripts/pack-skills.mjs",
     "build:check": "pnpm build && node scripts/build-check.mjs",
     "test": "vitest run",
@@ -124,6 +124,7 @@
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
     "typescript": "5.9.3",
+    "typescript7": "npm:typescript@7.0.2",
     "vite": "8.3.0",
     "vitest": "5.0.1",
     "xstate": "5.33.5"
