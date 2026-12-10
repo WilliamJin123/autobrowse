@@ -60,6 +60,16 @@ export function tmuxAt(bin: string): Tmux {
       if (r.status !== 0) throw new Error(`tmux new-session: ${r.stderr.trim()}`);
       // the hub's panel and Ghostty show Claude only; the panel's header names the session. Target "=name:": tmux 3.8 refuses "=name" here
       t(["set-option", "-t", `=${n}:`, "status", "off"]);
+      // the task child that owns it: a SIGKILLed child's session is swept by the next task
+      t(["set-option", "-t", `=${n}:`, "@owner", String(process.pid)]);
+    },
+    owned() {
+      const r = t(["list-sessions", "-F", "#{session_name} #{@owner}"]);
+      return (r.status === 0 ? r.stdout : "")
+        .split("\n")
+        .map((l) => l.trim().split(" "))
+        .filter(([n]) => n?.startsWith("task-"))
+        .map(([name, owner]) => ({ name: name as string, owner: Number(owner) || null }));
     },
     kill: (n) => void t(["kill-session", "-t", `=${n}`]),
     capture: (n) => t(["capture-pane", "-p", "-t", `=${n}:`]).stdout ?? "",

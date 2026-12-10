@@ -14,6 +14,7 @@ import {
   readResult,
   runTask,
   STOP_GRACE_MS,
+  sweepTmux,
   type TaskBrowser,
   type TaskDeps,
   type Tmux,
@@ -567,5 +568,21 @@ describe("tools.signup", () => {
     const { w, asked } = wiring(false);
     await taskSecrets(w, "amazon", task(null));
     expect(asked).toEqual([{}]);
+  });
+});
+
+describe("sessions a killed task child left", () => {
+  it("go when their owner is dead; a live owner's and an unowned one stay", () => {
+    const killed: string[] = [];
+    const tmux = {
+      owned: () => [
+        { name: "task-a", owner: 11 },
+        { name: "task-b", owner: 22 },
+        { name: "task-c", owner: null },
+      ],
+      kill: (n: string) => void killed.push(n),
+    } as unknown as Tmux;
+    expect(sweepTmux(tmux, (pid) => pid === 22)).toEqual(["task-a"]);
+    expect(killed).toEqual(["task-a"]);
   });
 });

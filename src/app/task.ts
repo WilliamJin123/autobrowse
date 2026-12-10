@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { z } from "zod";
 import { type ClaudeLaunch, claudeFlags, claudeLaunch } from "../claude/launch.js";
+import { pidAlive } from "../explore/lease.js";
 import {
   addStop,
   clearMemory,
@@ -333,6 +334,15 @@ export interface Tmux {
   capture(name: string): string;
   /** tmux key names (`Enter`, `Down`, `Escape`), or text with `literal`. */
   keys(name: string, keys: string[], literal?: boolean): void;
+  /** `task-*` sessions and the pid of the task child that started each (null: none set). */
+  owned?(): { name: string; owner: number | null }[];
+}
+
+/** Kill `task-*` sessions whose task child is gone (SIGKILLed: its finally never ran). Returns their names. */
+export function sweepTmux(tmux: Tmux, alive: (pid: number) => boolean): string[] {
+  const gone = (tmux.owned?.() ?? []).filter((s) => s.owner !== null && !alive(s.owner));
+  for (const s of gone) tmux.kill(s.name);
+  return gone.map((s) => s.name);
 }
 
 export interface TaskBrowser {
@@ -423,6 +433,8 @@ export async function runTask(
   mkdirSync(join(taskDir, "bin"), { recursive: true, mode: 0o700 });
   // a killed earlier try's session: never two Claudes on one task
   if (tmux.has(name)) tmux.kill(name);
+  for (const s of sweepTmux(tmux, pidAlive))
+    d.log(`task ${t.id}: killed ${s}, its task child is gone`);
   const run = d.env.JOB_RUN || null;
   // this run's own result, written before a crash: it stands
   const prior = readResult(taskDir);
