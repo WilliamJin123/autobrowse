@@ -309,24 +309,6 @@ const mail = (n) => ({
     site: SITES[i % SITES.length],
   })),
 });
-const reviewer = (n) => ({
-  v: 1,
-  source: "careers-reviewer",
-  topic: "careers",
-  label: "Careers with reviewer",
-  icon: "person",
-  ordered: false,
-  updatedAt: iso(),
-  everySec: 1800,
-  status: { state: n ? "attention" : "read", why: "An agent run stopped on these." },
-  items: Array.from({ length: n }, (_, i) => ({
-    id: `rev:${i}`,
-    title: CO[(i + 3) % CO.length],
-    sub: "Account email asks to finish the application",
-    detail: "No role named in the mail",
-    url: `https://example.com/rev/${i}`,
-  })),
-});
 export const HOSTS = {
   running: {
     state: "running",
@@ -528,7 +510,6 @@ const worst = () => ({
       },
     ],
   },
-  "careers-reviewer": reviewer(9999),
   "careers-answers": answers(4, [
     ["日本で働く資格はありますか？", "select", ["はい", "いいえ"], 1],
     ["هل أنت مستعد للانتقال؟", "select", ["نعم", "لا", "قابل للنقاش"], 2],
@@ -546,7 +527,6 @@ export function feeds(name = "typical", h = "running") {
         ...base,
         careers: careers([]),
         "careers-mail": mail(0),
-        "careers-reviewer": reviewer(0),
         "careers-answers": answers(0),
       };
     case "one":
@@ -554,7 +534,6 @@ export function feeds(name = "typical", h = "running") {
         ...base,
         careers: careers([job(1)]),
         "careers-mail": mail(1),
-        "careers-reviewer": reviewer(1),
         "careers-answers": answers(1),
       };
     case "many":
@@ -565,7 +544,6 @@ export function feeds(name = "typical", h = "running") {
           { done: Array.from({ length: 100 }, (_, i) => doneJob(i)) },
         ),
         "careers-mail": mail(40),
-        "careers-reviewer": reviewer(120),
         "careers-answers": answers(5),
       };
     case "long":
@@ -604,7 +582,6 @@ export function feeds(name = "typical", h = "running") {
           },
         ),
         "careers-mail": mail(3),
-        "careers-reviewer": reviewer(2),
         "careers-answers": answers(EDGES.length, EDGES),
       };
     case "bad":
@@ -612,7 +589,6 @@ export function feeds(name = "typical", h = "running") {
         ...base,
         careers: { error: "Unexpected token } in JSON at position 812" },
         "careers-mail": { ...mail(2), v: 3 },
-        "careers-reviewer": reviewer(3),
         "careers-answers": answers(3),
       };
     case "worst":
@@ -624,7 +600,6 @@ export function feeds(name = "typical", h = "running") {
         ...base,
         careers: careers([], { done: Array.from({ length: 3 }, (_, i) => doneJob(i)) }),
         "careers-mail": mail(0),
-        "careers-reviewer": reviewer(0),
         "careers-answers": answers(0),
       };
     case "partial":
@@ -650,7 +625,6 @@ export function feeds(name = "typical", h = "running") {
           },
         ),
         "careers-mail": mail(2),
-        "careers-reviewer": reviewer(0),
         "careers-answers": answers(2),
       };
     case "stale":
@@ -661,14 +635,12 @@ export function feeds(name = "typical", h = "running") {
           { updatedAt: iso(60 * 5) },
         ),
         "careers-mail": { ...mail(2), updatedAt: iso(60 * 30) },
-        "careers-reviewer": reviewer(3),
         "careers-answers": answers(3),
       };
     case "nohost":
       return {
         careers: careers(Array.from({ length: 20 }, (_, i) => job(i))),
         "careers-mail": mail(2),
-        "careers-reviewer": reviewer(3),
         "careers-answers": answers(3),
       };
     default:
@@ -679,7 +651,6 @@ export function feeds(name = "typical", h = "running") {
           { done: Array.from({ length: 8 }, (_, i) => doneJob(i)) },
         ),
         "careers-mail": mail(4),
-        "careers-reviewer": reviewer(25),
         "careers-answers": answers(5),
       };
   }

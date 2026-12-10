@@ -18,7 +18,6 @@ enum View {
     InLine,
     Done,
     Mail,
-    Reviewer,
 }
 
 fn feeds_dir() -> PathBuf {
@@ -180,7 +179,6 @@ impl Hub {
             View::InLine => from("careers", "items").into_iter().filter(|v| v.get("ask").is_none()).collect(),
             View::Done => from("careers", "done"),
             View::Mail => from("careers-mail", "items"),
-            View::Reviewer => from("careers-reviewer", "items"),
         }
     }
 
@@ -226,7 +224,6 @@ impl Hub {
             (View::InLine, "In line", IconName::Clock),
             (View::Done, "Done", IconName::Check),
             (View::Mail, "High-prio mail", IconName::Mail),
-            (View::Reviewer, "With reviewer", IconName::User),
         ]
         .into_iter()
         .map(|(v, l, i)| (v, l, i, self.items(v).len()))
@@ -377,7 +374,6 @@ impl Hub {
             View::InLine => "In line",
             View::Done => "Done",
             View::Mail => "High-prio mail",
-            View::Reviewer => "With reviewer",
         };
         let why = match self.view {
             View::Mail => self.feed("careers-mail").and_then(|f| f.get("status")).map(|st| s(st, "why").to_string()),

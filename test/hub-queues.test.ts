@@ -401,11 +401,11 @@ describe("hub page: Queues tree (WA-1548)", () => {
   it("Show empty queues (menu or ⌘⇧.): a feed with no items leaves the sidebar; off by default", async () => {
     const page = await open({
       careers: careers({ topic: "careers" }),
-      rev: careers({ topic: "careers", label: "Careers with reviewer", items: [], status: {} }),
+      spare: careers({ topic: "careers", label: "Careers spare", items: [], status: {} }),
     });
     expect(await feedKeys(page)).toEqual(["careers"]);
     await page.keyboard.press("Meta+Shift+Period");
-    expect(await feedKeys(page)).toEqual(["careers", "rev"]);
+    expect(await feedKeys(page)).toEqual(["careers", "spare"]);
     await page.evaluate(() => document.getElementById("menu")?.showPopover());
     expect(await page.getAttribute('#menu button[data-a="empty"]', "aria-checked")).toBe("true");
     await page.click('#menu button[data-a="empty"]');
