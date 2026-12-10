@@ -113,3 +113,4 @@ Removed: the Restate endpoint, the tunnel, self-registration, the `restate*` key
 - 2026-11-16: One dispatcher per file by pid. Leases alone double a live turn after the Mac sleeps past them.
 - 2026-11-16: `takeOver` and `due` are ours, not wren's verbs. wren runs one dispatcher per Lambda and has no idle stop.
 - 2026-11-16: The Restate backfill of the run history is removed, not ported: the engine has had no Restate since 11-09.
+- 2026-12-09: The copy is gone. The turn core, the store interface, the SQLite store and the runner are the package `@william_jin/durable`; `src/runtime/` re-exports it (designs/2026-12-09-durable-package.md, WA-1648).

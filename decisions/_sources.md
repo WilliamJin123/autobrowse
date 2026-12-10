@@ -113,3 +113,4 @@ Each design doc, with its cards or the reason it has none.
 - designs/htn-2026-demo.md: no card, a demo script
 - WA-1521 (no design doc in autobrowse; wren designs/2026-10-18-fetch-ladder.md) → [](2026-12-02-fetch-ladder-offline-solver.md)
 - designs/2026-12-04-email-codes.md → [](2026-12-04-email-code-routes.md), [](2026-12-05-mail-sources.md)
+- designs/2026-12-09-durable-package.md → [](2026-12-09-durable-queue-package.md)

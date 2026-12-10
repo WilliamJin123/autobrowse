@@ -1,16 +1,16 @@
 /**
- * The desk pulls its calls from wren's door (wren designs/2026-11-09-own-runtime.md, "Phase 5"):
- * no inbound port, and calls wait in wren's Postgres while the Mac sleeps. Each handler runs
- * whole with a plain `ctx`; there is no journal here, so a rerun starts the handler again. The send
- * journal keeps each keyed write once, as it did under Restate. wren imports nothing from here and
- * this imports nothing from wren: the contract is the four `/rt/*` routes. A call to a name the
- * door does not serve (keyRotate's run) goes to the local runner (designs/2026-11-16-local-runner.md).
+ * The desk pulls its calls from a remote door over the door's `/rt/*` routes: no inbound port,
+ * and calls wait in the door's store while the Mac sleeps. Each handler runs whole with a plain
+ * `ctx`; there is no journal here, so a rerun starts the handler again. The send journal keeps
+ * each keyed write once, as it did under Restate. The door and this file share no code: the
+ * contract is the `/rt/*` routes. A call to a name the door does not serve (keyRotate's run) goes
+ * to the local runner (`src/runtime/`, @william_jin/durable).
  */
 import { randomUUID } from "node:crypto";
 import * as restate from "@restatedev/restate-sdk";
 import { type Ingress, rpc } from "../runtime/index.js";
 
-/** The SDK's handler wrapper: the part a runtime calls (wren `packages/runtime/src/pg/registry.ts`). */
+/** The SDK's handler wrapper: the part a runtime calls (`Wrapper` in @william_jin/durable). */
 interface Wrapper {
   options?: { retryPolicy?: RetryPolicy; ingressPrivate?: boolean };
   invoke(context: unknown, input: Uint8Array): Promise<Uint8Array>;
@@ -119,7 +119,7 @@ type RunOpts = {
   maxRetryInterval?: unknown;
 };
 
-/** Thrown at the next step once wren asks for a cancel: ends the call with 409, as Restate. */
+/** Thrown at the next step once the door asks for a cancel: ends the call with 409, as Restate. */
 const cancelled = () => new restate.TerminalError("cancelled", { errorCode: 409 });
 
 /** Where calls to names the door does not serve go: the local runner. */
@@ -298,7 +298,7 @@ export interface PullOptions {
   concurrency: number;
   /** The runner, for names the door does not serve. */
   local?: LocalCalls;
-  /** wren's lease is 60 s: renew well inside it. */
+  /** The door's lease is 60 s: renew well inside it. */
   renewMs?: number;
   /** First wait after a failed register or claim; doubles to 60 s for register. */
   retryMs?: number;
@@ -380,7 +380,7 @@ export async function pullFromDoor(o: PullOptions) {
         else if (r.status !== 200) throw new Error(`finish ${r.status}: ${r.text.slice(0, 200)}`);
         return;
       } catch (e) {
-        // the door is down: try for a minute; past that the lease lapses and wren claims it again
+        // the door is down: try for a minute; past that the lease lapses and the door gives it out again
         if (i >= 12) return o.log("door pull: finish gave up", { call: c.id, err: String(e) });
         await sleep(5_000);
       }

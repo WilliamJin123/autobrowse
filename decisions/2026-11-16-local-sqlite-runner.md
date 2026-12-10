@@ -5,7 +5,7 @@ date: 2026-11-16
 area: Runtime and jobs
 replaces: [2026-09-19-restate-durable-runtime]
 replaced_by: []
-covers: [src/runtime/sqlite.ts, src/runtime/dispatcher.ts, src/runtime/door.ts]
+covers: [src/runtime/index.ts, src/app/desk.ts]
 verified: 711b8ca
 sources: [designs/2026-11-16-local-runner.md, WA-1415, commit 8104c4c]
 ---

@@ -43,6 +43,11 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-12-02** Page code sat inline in Node files: ~120 calls in 52 files. No DOM lib, so 15 files held hand-written DOM shims and casts. A closure or Node import compiled, then threw `ReferenceError` in the page. tsx `keepNames` added `__name(...)` the page lacks. DOM helpers were copied per file; a fix (82e5c4e, focus in a shadow root) reached one copy.
   → [Page code as its own DOM-typed project, one snippet per call](decisions/2026-12-02-page-code-own-project.md)
 
+## Hub
+
+- **2026-12-06** The hub draws every feed with one row view. The feed shape lived only in hub.html and in each writer. The failed and reviewer feeds sent bare rows (no columns, icon or state). The hub fell back to numbered "In line" rows, and nothing said why.
+  → [Hub queue feeds: one Zod schema in autobrowse, a copy in careers, a drift test](decisions/2026-12-06-queue-feed-schema.md)
+
 ## Live view
 
 - **2026-10-27** A person watching a headed run must see what the agent sees: numbered refs, the act's target, the agent's goal and trace.
@@ -61,6 +66,10 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [File-based status feeds polled by the hub; hub stays up while paused](decisions/2026-12-02-hub-shows-local-feeds.md)
 - **2026-12-04** The owner (WA-1552, 12-04): the terminal transport must be "as performant as possible". Each watched session forked `tmux capture-pane` every second for its 2-line strip. The panel used the xterm DOM renderer with no measured basis.
   → [Hub terminal: tmux attach in a pty per panel, xterm DOM renderer, strip over one tmux control client](decisions/2026-12-04-terminal-bridge.md)
+- **2026-12-08** William saw hangs between queues (12-08). The app draws the hub in WKWebView (WebKit). There, an inherited-style change on the explorer (inert, visibility) restyles every row node: 790 rows are ~16k nodes, so shut, Esc on a row and a queue switch took 180–220 ms frames. Rows built in steps (da17fa8) measured 18–34 ms, but in Chromium; in WebKit all rows still end up in the page.
+  → [The hub's explorer puts only the rows near the screen in the page (TanStack Virtual, rows in flow)](decisions/2026-12-08-hub-explorer-virtual-list.md)
+- **2026-12-08** The viewer and the hub hold each overlay and phase in loose flags (viewer: 11 that pick the cover, the needs bar and the overlay; hub: 8 for the flyout, popovers, sheet, drags and explorer). Nothing stops two overlays at once, an ask left with no answer, or a flag set after the session ended. William picked scope B on 12-08 (WA-1630): a part with more than on and off runs on a machine.
+  → [Live pages run their multi-state parts on XState machines, bundled and inlined](decisions/2026-12-08-live-page-state-machines.md)
 
 ## Observability
 
@@ -100,6 +109,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
     → [Pull-based worker: desk polls wren's door (/rt/*)](decisions/2026-11-09-desk-pulls-from-wren-door.md)
   - **2026-11-16** replaces: After wren left Restate (11-09) the engine (run objects, Runs registry, `browser`, `do`, `sites`) had no server. `autobrowse run` couldn't run.
     → [Embedded durable runtime: wren's turn code on node:sqlite, in-process](decisions/2026-11-16-local-sqlite-runner.md)
+    - **2026-12-09** extends: The turn core lived in wren and autobrowse held a hand copy, 50 lines behind. The queue named wren in its code and docs, so the dependency pointed the wrong way.
+      → [Shared package: the durable queue core in @william_jin/durable, never copied](decisions/2026-12-09-durable-queue-package.md)
 - **2026-09-19** Sites need an always-on host; some accept only the home IP and real Chrome profiles.
   → [Split deploy: sites worker on AWS, desk worker on the Mac](decisions/2026-09-19-worker-on-aws-box.md) (replaced)
   - **2026-10-02** replaces: The AWS box cost money monthly, and X, LinkedIn and Cloudflare flagged its datacenter IP and software WebGL. The Mac's Chrome showed no tells.
@@ -120,6 +131,13 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Reader-writer lock per profile: parallel read tabs, exclusive writes](decisions/2026-11-10-reads-share-a-profile-writes-alone.md)
 - **2026-12-01** Some browser work needs agent judgment for a whole task, queued like any job, watchable and take-over-able.
   → [Agent task: queued job running Claude Code in tmux](decisions/2026-12-01-agent-task-command-job.md)
+
+## Sign-in
+
+- **2026-12-04** The owner (WA-1572, 12-04): agents miss emailed 2FA codes and logins fail. Codes were read only from an address's own Gmail token or the Workspace. `w3jin@uwaterloo.ca` forwards to a Gmail, but nothing mapped one to the other. A bare `code` needed `--codes` at session start. One shared inbox serves many parallel applications.
+  → [Emailed codes: each address read by its route (own token, Workspace, or MAIL_FORWARDS filtered by To)](decisions/2026-12-04-email-code-routes.md) (replaced)
+  - **2026-12-05** replaces: The owner (WA-1588, 12-05): one call should give the code or link for an address, with the forward, the token and the mailbox under it. The route was strings (`web:<login>`, `MAIL_FORWARDS`, a token found by env name). The forward answered only when the mailbox read threw, never when it found nothing. careers read Gmail by its own token and never saw the UW mailbox.
+    → [Emailed codes and links: one mail module, a source list per account, sources raced](decisions/2026-12-05-mail-sources.md)
 
 ## Trust
 
@@ -180,5 +198,7 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Shared flow library with on-device PII scrubbing, opt-out](decisions/2026-10-24-shared-library-on-by-default.md)
 - **2026-11-02** Inputs were untyped strings, and a file input was a local path: dead on a server and for other users.
   → [Typed workflow inputs (zod); files as content-addressed S3 refs](decisions/2026-11-02-file-inputs-as-s3-refs.md)
+- **2026-12-05** The apply flows for Greenhouse, Ashby and Lever lived in the private careers repo, tied to its database, mail and one person's answers. A public post (12-05) tells readers to install autobrowse and apply with their own agent.
+  → [Job apply ships inside autobrowse as JavaScript; the person's data rides in a profile](decisions/2026-12-05-job-apply-pack.md)
 
 <!-- /timeline -->

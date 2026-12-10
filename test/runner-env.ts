@@ -6,8 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type * as clients from "@restatedev/restate-sdk-clients";
-import { startRunner } from "../src/runtime/index.js";
-import type { RuntimeStore } from "../src/runtime/store.js";
+import { type RuntimeStore, startRunner } from "../src/runtime/index.js";
 
 export interface TestRunner {
   ingress(): clients.Ingress;

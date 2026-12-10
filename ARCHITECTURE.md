@@ -16,7 +16,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 - **AQ-1 Topology** Single desk worker (launchd, Mac) with an in-process engine [one worker](decisions/2026-10-02-one-worker-on-the-mac.md), [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md). One hub app per Mac for live view [hub](decisions/2026-11-28-live-view-hub.md). Agent tasks are Claude Code sessions in tmux [agent task](decisions/2026-12-01-agent-task-command-job.md).
 - **AQ-2 Ownership and dependencies** Owns browser, account and desktop automation, plus each site's API client behind the facade [facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md). Job apply flows (Greenhouse, Ashby, Lever) ship as a pack [job apply](decisions/2026-12-05-job-apply-pack.md). Depends on credvault [vault](decisions/2026-09-22-vault-in-credvault.md), wren's door as job queue [door](decisions/2026-11-09-desk-pulls-from-wren-door.md), one LLM gateway [LLM seam](decisions/2026-09-21-one-llm-seam.md).
-- **AQ-4 Durable execution** Own [durable runtime](how-it-works/durable-execution.md) (ported from wren) on embedded SQLite, in-process [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md). wren's calls queue in wren's Postgres; the desk is a pull worker [door](decisions/2026-11-09-desk-pulls-from-wren-door.md).
+- **AQ-4 Durable execution** Own [durable runtime](how-it-works/durable-execution.md) from the shared package `@william_jin/durable` [package](decisions/2026-12-09-durable-queue-package.md) on embedded SQLite, in-process [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md). wren's calls queue in wren's Postgres; the desk is a pull worker [door](decisions/2026-11-09-desk-pulls-from-wren-door.md).
 - **AQ-5 Queues and claims** Single consumer: the desk long-polls and holds up to 8 claims [one worker](decisions/2026-10-02-one-worker-on-the-mac.md). A call for a busy profile queues [busy profile](decisions/2026-10-15-busy-profile-queues-call.md). Agent tasks: wren's host-agent pool, size 1 [agent task](decisions/2026-12-01-agent-task-command-job.md).
 - **AQ-6 Ordering and mutual exclusion** Chrome's profile lock ([PID lock file](how-it-works/pid-lock-file.md)): one browser per profile [profile lock](decisions/2026-10-06-profile-lock-and-held-sessions.md). Readers-writer: reads share it as tabs, writes run exclusive [read pool](decisions/2026-11-10-reads-share-a-profile-writes-alone.md). Exclusive handlers: one turn per key [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
 - **AQ-7 Leases and dead-worker recovery** Renewable leases; an expired lease is reclaimed. Single dispatcher per DB file via a [pid lock row](how-it-works/durable-execution.md), released when the pid dies [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
@@ -147,6 +147,10 @@ Every choice as problem → card: [TIMELINE.md](TIMELINE.md).
 
 - 2026-09-19 [Restate: durable execution for workflows](decisions/2026-09-19-restate-durable-runtime.md) → 2026-11-16 [Embedded durable runtime: wren's turn code on node:sqlite, in-process](decisions/2026-11-16-local-sqlite-runner.md) (current)
 - 2026-09-19 [Split deploy: sites worker on AWS, desk worker on the Mac](decisions/2026-09-19-worker-on-aws-box.md) → 2026-10-02 [Single worker (desk) on the operator's Mac, residential IP](decisions/2026-10-02-one-worker-on-the-mac.md) (current)
+
+### Sign-in
+
+- 2026-12-04 [Emailed codes: each address read by its route (own token, Workspace, or MAIL_FORWARDS filtered by To)](decisions/2026-12-04-email-code-routes.md) → 2026-12-05 [Emailed codes and links: one mail module, a source list per account, sources raced](decisions/2026-12-05-mail-sources.md) (current)
 
 ### Workflows
 

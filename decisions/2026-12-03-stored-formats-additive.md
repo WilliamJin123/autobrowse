@@ -5,7 +5,7 @@ date: 2026-12-03
 area: Run and change
 replaces: []
 replaced_by: []
-covers: [src/runtime/sqlite.ts, src/files/store.ts, src/files/migrate.ts]
+covers: [src/files/store.ts, src/files/migrate.ts]
 verified: 6f1331e
 sources: [designs/2026-11-16-local-runner.md, designs/2026-10-20-files.md, William 2026-12-03 ("autobrowse card sure add it")]
 ---

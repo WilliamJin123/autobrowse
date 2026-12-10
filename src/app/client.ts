@@ -12,9 +12,13 @@ import { REGISTRY_KEY, type RunsRegistry, registryOf } from "../engine/registry.
 import type { AnyWorkflow } from "../engine/workflow.js";
 import { expandHome } from "../google/auth.js";
 import { named, operator } from "../owner.js";
-import { doorFetch, ingressOf, RUNNER_URL } from "../runtime/index.js";
-import { sqliteStore } from "../runtime/sqlite.js";
-import type { RuntimeStore } from "../runtime/store.js";
+import {
+  doorFetch,
+  ingressOf,
+  RUNNER_URL,
+  type RuntimeStore,
+  sqliteStore,
+} from "../runtime/index.js";
 import { DESK_SERVICE, SITES_SERVICE, type SitesService } from "../sites/service.js";
 import { STUDIO_SERVICE } from "../studio/service.js";
 import { COMPILED_OBJECT, compiledKey, HAND_WRITTEN } from "../workflows/compiled.js";
@@ -25,6 +29,9 @@ export const DOOR_SERVICES = [DESK_SERVICE, CLAUDE_SERVICE, STUDIO_SERVICE, CALL
 /** A full name (`desk_acme`) the door serves; false: the local runner's. */
 export const atDoor = (name: string, owner: string): boolean =>
   DOOR_SERVICES.some((s) => named(s, owner) === name);
+
+/** The local runner's 404 for a service no worker has registered in the file yet. */
+const DOOR = { unknownHint: "start the desk or `autobrowse worker` once" };
 
 export interface IngressOptions {
   /** wren's door. */
@@ -46,7 +53,7 @@ export function ingress(opts: IngressOptions) {
     if (!local) {
       const store =
         typeof opts.runner === "string" ? sqliteStore(expandHome(opts.runner)) : opts.runner;
-      local = { store, conn: ingressOf(store), fetch: doorFetch(store) };
+      local = { store, conn: ingressOf(store, DOOR), fetch: doorFetch(store, DOOR) };
     }
     return local;
   };

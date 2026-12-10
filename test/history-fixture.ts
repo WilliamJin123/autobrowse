@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { openDatabase } from "../src/runtime/sqlite.js";
+import { openDatabase } from "../src/runtime/index.js";
 
 type Row = {
   url: string;

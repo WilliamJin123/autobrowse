@@ -1,6 +1,6 @@
 ---
 title: "Durable execution: journaled handler turns on one SQLite file, one dispatcher per file"
-covers: [src/runtime/sqlite.ts, src/runtime/dispatcher.ts, src/runtime/index.ts]
+covers: [src/runtime/index.ts, src/app/desk.ts]
 verified: 711b8ca
 ---
 ## In one line
@@ -13,11 +13,11 @@ Durable execution: each side effect runs in a named step whose result is saved b
 
 ## How it works here
 
-1. **Same code as wren.** `src/runtime/core/turn.ts` is a verbatim copy of wren's `packages/runtime/src/pg/turn.ts` (its header names the commit). Handlers import the Restate SDK types (`ctx.run`, `ctx.sleep`, `TerminalError`); the runner implements them. No Restate server runs.
-2. **Store.** `sqliteStore()` in `src/runtime/sqlite.ts`: one file, `node:sqlite`, WAL mode, `busy_timeout` 5 s. Tables are a subset of wren's `rt.*`: `invocations`, the journal, state, awakeables, `runners`. Every write is one `BEGIN IMMEDIATE` transaction.
-3. **Submit.** `POST /{svc}[/{key}]/{handler}` with an `idempotency-key` header goes through `doorFetch()` (`src/runtime/door.ts`), a `fetch` that speaks wren's door routes to the store. A second submit with the same key answers the first invocation's id.
-4. **Pick the dispatcher.** `startRunner()` in `src/runtime/index.ts` calls `takeOver(name)`. It reads the `runners` row: a live other pid (`process.kill(pid, 0)`) keeps it, so this process only submits. Otherwise this pid takes the row and sets every `running` invocation back to `pending`. A loser tries again every `takeOverMs` (5 s).
-5. **Claim.** `Dispatcher.loop()` (`src/runtime/dispatcher.ts`) calls `claim()`: due `pending` or `suspended` rows, and `running` rows whose lease ran out. Each claim sets `attempt = attempt + 1` and `lease_until = now + 60 s` (`DEFAULT_LEASE_MS`). Up to 8 turns at once.
+1. **One package.** The turn, store, dispatcher and door come from `@william_jin/durable` ([package](../decisions/2026-12-09-durable-queue-package.md)); `src/runtime/index.ts` re-exports them. wren imports the same package. Handlers import the Restate SDK types (`ctx.run`, `ctx.sleep`, `TerminalError`) through `src/runtime/sdk.ts`; the runner implements them. No Restate server runs.
+2. **Store.** `sqliteStore()` from `@william_jin/durable/sqlite`: one file, `node:sqlite`, WAL mode, `busy_timeout` 5 s. Tables: `invocations`, the journal, state, awakeables, `runners`. Every write is one `BEGIN IMMEDIATE` transaction.
+3. **Submit.** `POST /{svc}[/{key}]/{handler}` with an `idempotency-key` header goes through `doorFetch()`, a `fetch` that speaks Restate's ingress routes to the store. A second submit with the same key answers the first invocation's id.
+4. **Pick the dispatcher.** `startRunner()` (package `./sqlite`) calls `takeOver(name)`. It reads the `runners` row: a live other pid (`process.kill(pid, 0)`) keeps it, so this process only submits. Otherwise this pid takes the row and sets every `running` invocation back to `pending`. A loser tries again every `takeOverMs` (5 s).
+5. **Claim.** `Dispatcher.loop()` calls `claim()`: due `pending` or `suspended` rows, and `running` rows whose lease ran out. Each claim sets `attempt = attempt + 1` and `lease_until = now + 60 s` (`DEFAULT_LEASE_MS`). Up to 8 turns at once.
 6. **Exclusive keys.** A virtual object's exclusive handler runs one at a time per key, oldest first; the claim SQL skips the others.
 7. **Run a turn.** `runTurn()` loads the journal and replays it through the handler. Each op takes the next `seq`. A journal entry of another kind or name is non-determinism: the invocation pauses. New entries are buffered and flushed in order with the next `ctx.run` result, before the handler sees it.
 8. **Fence.** Each flush and each lease renewal checks `attempt` and `status = 'running'` in its `UPDATE`. If the row moved on (a newer attempt holds it), it throws `Fenced` and the old turn stops writing.

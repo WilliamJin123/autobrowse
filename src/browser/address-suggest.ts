@@ -5,7 +5,7 @@
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase } from "../runtime/sqlite.js";
+import { openDatabase } from "../runtime/index.js";
 import { shareFetch } from "../share/fetch.js";
 
 export type SuggestKind = "history" | "site" | "search";
