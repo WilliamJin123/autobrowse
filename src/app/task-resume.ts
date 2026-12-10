@@ -240,7 +240,7 @@ export function handoffText(o: {
 /** The journal of a memory dir, for the hand-off. */
 export const journalOf = (dir: string): Action[] => readJournal(join(dir, JOURNAL));
 
-/** Task and resume dirs untouched this long go (a done task's, a posting never retried). */
+/** Resume dirs untouched this long go (a posting never retried). Task dirs are kept (trace for compile and analytics). */
 export const KEEP_DIRS_MS = 30 * 24 * 3_600_000;
 
 /** Remove each dir under `root` whose newest top-level entry is older than `keepMs`, but `skip`. Never throws. */
