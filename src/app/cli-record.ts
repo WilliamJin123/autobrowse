@@ -518,8 +518,9 @@ export function registerRecordCommands(
     site: string,
     o: { url?: string; codes?: string; newPassword?: string; signup?: string },
   ): Promise<{ secrets?: SecretValues; secretHosts?: (host: string) => boolean }> => {
-    const { codeAddress, codeSecrets, mintCredential, mintPassword, signupHosts, signupSecrets } =
-      await import("../auth/signup.js");
+    const { codeAddress, codeSecrets, mintCredential, mintPassword, signupSecrets } = await import(
+      "../auth/signup.js"
+    );
     const { codesFor, credentialsFor, gmailFor, mailSpecsFor, ourPhone } = await import(
       "./services.js"
     );
@@ -574,7 +575,9 @@ export function registerRecordCommands(
         if (got !== null || name !== "code" || fixedInbox) return got;
         return ask?.address ? sentTo(ask.address, ask) : null;
       },
-      secretHosts: signupHosts(site, o.url ?? null),
+      // a minted login's email, password and code: any host, audited, as a stored login's (William 12-10;
+      // 12-06 for stored). Signups hand off to other hosts: twosigma.avature.net → careers.twosigma.com
+      secretHosts: () => true,
     };
   };
 
