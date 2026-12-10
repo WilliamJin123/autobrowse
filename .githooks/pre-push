@@ -23,12 +23,10 @@ sh map/_meta/rebuild.sh --check
 # Types read the working tree, so a peer's unfinished file would block a docs-only push: skip
 # typecheck when the push changes no code or config.
 printf '%s\n' $files | grep -qE '\.(ts|tsx|mts|cts|js|mjs|json)$' || exit 0
-# Typecheck queues on the Mac's checks lock (one tsc at a time, as the gates do); CI and a run that
-# already holds the lock skip it.
+# Typecheck takes one slot of the Mac's checks pool; CI and a run that already holds one skip it.
 set --
 if [ -z "${CI:-}" ] && [ -z "${CHECKS_LOCKED:-}" ]; then
-  LOCK=/tmp/wren_automation-checks.lock
-  lockf -s -t 0 "$LOCK" true || echo "==> waiting for another gate run to finish"
-  set -- lockf -s "$LOCK"
+  # one slot of the Mac's checks pool (peers slot): a full gate waits, a second light check runs beside it
+  set -- peers slot --
 fi
-CHECKS_LOCKED=1 "$@" pnpm -s typecheck
+"$@" env CHECKS_LOCKED=1 pnpm -s typecheck

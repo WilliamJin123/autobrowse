@@ -103,7 +103,7 @@
     "gen:live": "tsx scripts/gen-live-machines.ts",
     "probe:motion": "tsx scripts/motion-probe.ts",
     "gen:flow-inputs": "tsx scripts/gen-flow-inputs.ts && biome check --write src/browser/flows/inputs.gen.ts",
-    "gates": "node scripts/node-version-check.mjs && lockf -s /tmp/wren_automation-checks.lock sh -c 'export TMPDIR=$HOME/Library/Caches/wren_automation/tmp/autobrowse && rm -rf $TMPDIR && mkdir -p $TMPDIR && pnpm lint && pnpm typecheck && pnpm test'",
+    "gates": "node scripts/node-version-check.mjs && peers slot --all -- sh -c 'export TMPDIR=$HOME/Library/Caches/wren_automation/tmp/autobrowse && rm -rf $TMPDIR && mkdir -p $TMPDIR && pnpm lint && pnpm typecheck && pnpm test'",
     "ui:dev": "vite --config ui/vite.config.ts ui",
     "ui:build": "vite build --config ui/vite.config.ts ui",
     "test:live": "LIVE=1 vitest run test/live.test.ts",
