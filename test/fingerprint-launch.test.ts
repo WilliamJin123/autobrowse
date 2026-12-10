@@ -62,6 +62,7 @@ vi.mock("patchright", () => {
 vi.mock("../src/browser/reap.js", () => ({
   reapOrphans: async () => [],
   reapTempDirs: async () => undefined,
+  reapCodeSignClones: async () => [],
   listProcs: async () => [],
   profileRoots: () => [],
 }));

@@ -187,7 +187,8 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
       const timeoutMin = Number(o.timeoutMin ?? env.TASK_TIMEOUT_MIN ?? 60);
       const say = (end: TaskEnd, id: string | null) => {
         const { code, lines } = exitOf(end, id);
-        process.stdout.write(`${lines.join("\n")}\n`, () => process.exit(code));
+        // a Chrome still open closes first: a killed one leaves its 2 GB app copy
+        process.stdout.write(`${lines.join("\n")}\n`, () => void exitAfterBrowsers(code));
       };
       if (!Number.isFinite(timeoutMin) || timeoutMin <= 5)
         return say(

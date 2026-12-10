@@ -920,11 +920,15 @@ program
   )
   .option("--dry", "name them only")
   .action(async (o: { dry?: boolean }) => {
-    const { reapOrphans, reapTempDirs } = await import("../browser/reap.js");
+    const { reapCodeSignClones, reapOrphans, reapTempDirs } = await import("../browser/reap.js");
     const { expandHome } = await import("../google/auth.js");
     const gone = await reapOrphans(expandHome(settings.profilesDir), o.dry ? { dry: true } : {});
     if (!gone.length) console.log("no orphaned browsers");
     if (!o.dry) console.log(`${await reapTempDirs()} stale temp folders removed`);
+    if (!o.dry)
+      console.log(
+        `${(await reapCodeSignClones()).length} Chrome app copies left by a killed Chrome removed`,
+      );
     for (const x of gone)
       console.log(`${o.dry ? "orphan" : "stopped"} ${x.profile} (pid ${x.pid})`);
   });

@@ -1,5 +1,9 @@
+import { existsSync, mkdirSync, mkdtempSync, utimesSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { orphanBrowsers, reapOrphans } from "../src/browser/reap.js";
+import { sweepOld } from "../src/app/task-resume.js";
+import { orphanBrowsers, reapCodeSignClones, reapOrphans } from "../src/browser/reap.js";
 
 const dir = "/home/u/.config/autobrowse/profiles";
 const procs = [
@@ -40,5 +44,71 @@ describe("orphaned browsers", () => {
     expect(killed).toEqual([]);
     expect(await reapOrphans(dir, o)).toEqual([{ pid: 10, profile: "npm" }]);
     expect(killed).toEqual([10]);
+  });
+});
+
+describe("Chrome app copies a killed Chrome left", () => {
+  const rig = () => {
+    const root = mkdtempSync(join(tmpdir(), "clones-"));
+    const old = Date.now() / 1000 - 3600;
+    for (const c of ["code_sign_clone.HELD", "code_sign_clone.LEFT", "code_sign_clone.NEW"]) {
+      const d = join(root, "com.google.Chrome.code_sign_clone", c);
+      mkdirSync(join(d, "Google Chrome.app"), { recursive: true });
+      if (c !== "code_sign_clone.NEW") utimesSync(d, old, old);
+    }
+    return root;
+  };
+  const procs = async () => [
+    { pid: 7, ppid: 1, command: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
+    { pid: 8, ppid: 7, command: "/x/Google Chrome Helper --type=renderer" },
+  ];
+  it("removes an old copy no running Chrome maps; keeps the held one and a new one", async () => {
+    const root = rig();
+    let asked: number[] = [];
+    const gone = await reapCodeSignClones({
+      root,
+      procs,
+      openFiles: async (pids) => {
+        asked = pids;
+        // a directory handle on the copy itself: no trailing slash (Chrome 158 holds it so)
+        return `p7\nn${root}/com.google.Chrome.code_sign_clone/code_sign_clone.HELD\n`;
+      },
+    });
+    expect(asked).toEqual([7]);
+    expect(gone.map((g) => g.split("/").at(-1))).toEqual(["code_sign_clone.LEFT"]);
+    expect(
+      existsSync(join(root, "com.google.Chrome.code_sign_clone", "code_sign_clone.HELD")),
+    ).toBe(true);
+    expect(existsSync(join(root, "com.google.Chrome.code_sign_clone", "code_sign_clone.NEW"))).toBe(
+      true,
+    );
+  });
+  it("lsof fails: nothing goes", async () => {
+    const root = rig();
+    const gone = await reapCodeSignClones({
+      root,
+      procs,
+      openFiles: async () => {
+        throw new Error("lsof: no");
+      },
+    });
+    expect(gone).toEqual([]);
+  });
+});
+
+describe("old task dirs", () => {
+  it("go after a month untouched; a fresh one and the skipped one stay", () => {
+    const root = mkdtempSync(join(tmpdir(), "tasks-"));
+    const month = 31 * 86_400;
+    for (const n of ["old", "fresh", "mine"]) mkdirSync(join(root, n, "bin"), { recursive: true });
+    for (const n of ["old", "mine"]) {
+      const t = Date.now() / 1000 - month;
+      utimesSync(join(root, n, "bin"), t, t);
+      utimesSync(join(root, n), t, t);
+    }
+    expect(sweepOld(root, Date.now(), join(root, "mine"))).toBe(1);
+    expect(existsSync(join(root, "old"))).toBe(false);
+    expect(existsSync(join(root, "fresh"))).toBe(true);
+    expect(existsSync(join(root, "mine"))).toBe(true);
   });
 });

@@ -17,6 +17,7 @@ import {
   type Restored,
   readOnce,
   readStops,
+  sweepOld,
 } from "./task-resume.js";
 
 /** A dir name and a tmux target: tmux turns `.` and `:` into `_`. */
@@ -432,6 +433,9 @@ export async function runTask(
   const site = d.site ?? `scratch-${t.id}`;
   // what the last runs left, read before this run's session adds to it
   const memDir = memoryDir(d.resumeRoot, taskDir, t.resume);
+  // a month untouched: nobody resumes it
+  sweepOld(d.root, d.now(), taskDir);
+  if (t.resume) sweepOld(d.resumeRoot, d.now(), memDir);
   mkdirSync(memDir, { recursive: true, mode: 0o700 });
   const acts = journalOf(memDir);
   const stops = readStops(memDir);

@@ -75,7 +75,7 @@ import { addTab, backgroundTab, dropTab, ownTabsFile, reapTabs } from "./own-tab
 import { jobArgs } from "./owner.js";
 import { pageCall } from "./page-world.js";
 import { DISK_CACHE_BYTES } from "./profile-trim.js";
-import { listProcs, reapOrphans, reapTempDirs } from "./reap.js";
+import { listProcs, reapCodeSignClones, reapOrphans, reapTempDirs } from "./reap.js";
 import { assertNotReserved, isDesk } from "./reserve.js";
 import { watchTabFocus } from "./tab-focus.js";
 import { type PasskeyRecord, type Passkeys, virtualAuthenticator } from "./webauthn.js";
@@ -456,6 +456,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
         });
     }
     void reapTempDirs(); // files a crashed upload left, in the background
+    void reapCodeSignClones(); // the 2 GB app copy a killed Chrome left
     context = await launchLocal(profileDir, opts, exit, engine).catch((err: unknown) => {
       if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
       throw launchFailed(err, profile);

@@ -3,7 +3,7 @@
  * journal kept per resume key, the page's fields filled again, and the hand-off block the fresh
  * Claude session reads. Pure parts; cli-task.ts and task.ts wire them.
  */
-import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe } from "../compiler/structure.js";
 import { readJournal } from "../explore/journal.js";
@@ -239,3 +239,34 @@ export function handoffText(o: {
 
 /** The journal of a memory dir, for the hand-off. */
 export const journalOf = (dir: string): Action[] => readJournal(join(dir, JOURNAL));
+
+/** Task and resume dirs untouched this long go (a done task's, a posting never retried). */
+export const KEEP_DIRS_MS = 30 * 24 * 3_600_000;
+
+/** Remove each dir under `root` whose newest top-level entry is older than `keepMs`, but `skip`. Never throws. */
+export function sweepOld(root: string, now: number, skip: string, keepMs = KEEP_DIRS_MS): number {
+  let gone = 0;
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch {
+    return 0;
+  }
+  for (const name of names) {
+    const dir = join(root, name);
+    if (dir === skip) continue;
+    try {
+      if (!statSync(dir).isDirectory()) continue;
+      const newest = Math.max(
+        statSync(dir).mtimeMs,
+        ...readdirSync(dir).map((f) => statSync(join(dir, f)).mtimeMs),
+      );
+      if (now - newest < keepMs) continue;
+      rmSync(dir, { recursive: true, force: true });
+      gone++;
+    } catch {
+      // gone already, or in use
+    }
+  }
+  return gone;
+}

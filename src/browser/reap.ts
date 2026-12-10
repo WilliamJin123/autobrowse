@@ -191,3 +191,73 @@ export async function reapTempDirs(
   }
   return gone;
 }
+
+/** A Chrome main process (any build); helpers carry `--type=`. */
+const CHROME_ROOT = /(Google Chrome|Chromium|Google Chrome for Testing)(?: |$)/;
+
+/**
+ * macOS Chrome runs from a copy of its app made at launch (`$TMPDIR/../X/<bundle>.code_sign_clone/
+ * code_sign_clone.*`, about 2 GB) and removes it on a clean quit. A killed Chrome leaves it (12-10:
+ * 12 left, 26 GB). Remove each copy no running Chrome maps, older than `olderThanMs` (a launch in
+ * flight). lsof fails: nothing goes. Returns the copies removed. Never throws.
+ */
+export async function reapCodeSignClones(
+  o: {
+    root?: string;
+    procs?: () => Promise<Proc[]>;
+    /** `lsof -Fn` text for these pids. */
+    openFiles?: (pids: number[]) => Promise<string>;
+    olderThanMs?: number;
+    now?: number;
+  } = {},
+): Promise<string[]> {
+  if (process.platform !== "darwin" && !o.root) return [];
+  const { readdir, rm, stat } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = o.root ?? join(tmpdir(), "..", "X");
+  const cutoff = (o.now ?? Date.now()) - (o.olderThanMs ?? 10 * 60_000);
+  const clones: string[] = [];
+  for (const bundle of await readdir(root).catch(() => [] as string[])) {
+    if (!bundle.endsWith(".code_sign_clone")) continue;
+    for (const c of await readdir(join(root, bundle)).catch(() => [] as string[]))
+      if (c.startsWith("code_sign_clone.")) clones.push(join(root, bundle, c));
+  }
+  if (!clones.length) return [];
+  let held: string;
+  try {
+    const procs = await (o.procs ?? listProcs)();
+    const roots = procs
+      .filter((p) => !p.command.includes("--type=") && CHROME_ROOT.test(p.command))
+      .map((p) => p.pid);
+    held = roots.length
+      ? await (
+          o.openFiles ??
+          (async (pids) =>
+            (
+              await promisify(execFile)("lsof", ["-Fn", "-p", pids.join(",")], {
+                maxBuffer: 64 * 1024 * 1024,
+              }).catch((err: { stdout?: string }) => {
+                // lsof exits 1 when one pid is gone: its output still holds the rest
+                if (typeof err.stdout === "string" && err.stdout) return { stdout: err.stdout };
+                throw err;
+              })
+            ).stdout)
+        )(roots)
+      : "";
+  } catch {
+    return [];
+  }
+  const gone: string[] = [];
+  for (const c of clones) {
+    // a file inside it, or the folder itself (a directory handle: no trailing slash, 12-10)
+    if (held.includes(basename(c))) continue;
+    const st = await stat(c).catch(() => null);
+    if (!st || st.mtimeMs > cutoff) continue;
+    await rm(c, { recursive: true, force: true }).then(
+      () => gone.push(c),
+      () => {},
+    );
+  }
+  return gone;
+}
