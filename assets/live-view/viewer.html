@@ -88,6 +88,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:defa
 #needs p{margin:0;padding:8px 12px;display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
 #c{position:absolute;left:0;top:0;outline:none;background:var(--cbg,var(--page))}
+#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 /* a tile or a fixed device viewport: the stage around the page, never white */
 .embed,.fixed{--cbg:transparent}
 .ro #c{cursor:default}
@@ -262,6 +263,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
   </div>
   <div id="stage">
     <canvas id="c" tabindex="-1" aria-label="The page"></canvas>
+    <img id="still" alt="" hidden>
     <iframe id="ov" class="off" title="autobrowse overlay"></iframe>
     <textarea id="sink" aria-label="Keys to the page" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
     <div id="cover" class="cover wait"><div class="cv"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg><div id="cvt">Connecting</div></div></div>
@@ -283,7 +285,7 @@ kbd{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
-const c = $('c'), g = c.getContext('2d'), stage = $('stage'), sink = $('sink'), urlEl = $('url'), ov = $('ov');
+const c = $('c'), still = $('still'), g = c.getContext('2d'), stage = $('stage'), sink = $('sink'), urlEl = $('url'), ov = $('ov');
 const q = new URLSearchParams(location.search), k = q.get('k') || '';
 // a hub pane (an iframe of the hub page); a split pane keeps its own tab
 const embed = q.get('embed') === '1' && parent !== window, own = q.get('view') === 'own';
@@ -319,18 +321,22 @@ function connect() {
 
 // --- frames: one decode at a time, a newer frame replaces a waiting one ----------
 /** the newest frame, kept: a pane that resizes before the next one (a busy page sends none) redraws it to fit */
-let decoding = false, waiting = null, first = true, last = null;
+let decoding = false, waiting = null, first = true, last = null, lastJpeg = null;
+/** the last `visible` sent (seen): each one restarts the session's stream check; a new socket sends again. false: no canvas store */
+let seenOn = null;
 async function frame(buf) {
   if (decoding) { waiting = buf; return; }
   decoding = true;
   for (let b = buf; b; b = waiting, waiting = null) {
     try {
       const bmp = await createImageBitmap(new Blob([b], { type: 'image/jpeg' }));
+      if (seenOn === false) { bmp.close(); continue; } // hidden while it decoded
       // a new page size (pane grew or shrank): the old frame fades out over it, never a one-frame rescale
       if (last && !first && (bmp.width !== last.width || bmp.height !== last.height)) fadeFrom(last);
       else if (last !== fade?.old) last?.close();
       draw(bmp);
-      last = bmp;
+      last = bmp; lastJpeg = b;
+      unstill();
       if (first) { first = false; ui.send({ type: 'frame' }); }
     } catch {}
   }
@@ -391,7 +397,8 @@ let sizeT = 0;
 function layout() {
   const w = stage.clientWidth, h = stage.clientHeight, dpr = devicePixelRatio || 1;
   c.style.width = `${w}px`; c.style.height = `${h}px`;
-  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  // hidden: no canvas store (unpaint); the size comes back with `visible` on
+  const z = seenOn === false ? 0 : dpr, bw = Math.round(w * z), bh = Math.round(h * z);
   if (c.width !== bw || c.height !== bh) {
     // a resize clears the canvas: the last frame again, at the new fit (contain until the page answers the resize)
     c.width = bw; c.height = bh;
@@ -425,13 +432,27 @@ function size(now) {
   if (now) send(); else sizeT = setTimeout(send, 150);
 }
 new ResizeObserver(() => size(false)).observe(stage);
-/** the last `visible` sent: each one restarts the session's stream check; a new socket sends again */
-let seenOn = null;
 const seen = (force = false) => {
   const on = !document.hidden && onScreen;
   if (!force && on === seenOn) return;
-  seenOn = on; tx({ t: 'visible', on });
+  const back = seenOn === false;
+  seenOn = on;
+  if (!on) unpaint(); else if (back) layout();
+  tx({ t: 'visible', on });
 };
+/** off screen: the canvas store and the frames go (a hidden hub held ~150 MB of them); `visible` on brings the last frame back */
+function unpaint() {
+  if (fade) { fade.old.close(); fade = null; }
+  last?.close(); last = null;
+  c.width = c.height = 0;
+  // the last frame as a plain image (WebKit may purge its decode): the hub's timelapse films a hidden hub too
+  if (lastJpeg && still.hidden) { still.src = URL.createObjectURL(new Blob([lastJpeg], { type: 'image/jpeg' })); still.hidden = false; }
+}
+/** the still goes when a live frame is drawn over it: no blank pane between */
+function unstill() {
+  if (still.hidden) return;
+  URL.revokeObjectURL(still.src); still.removeAttribute('src'); still.hidden = true;
+}
 document.addEventListener('visibilitychange', () => seen());
 // the hub page: tile or not, on screen or not; the app's clipboard answer
 window.addEventListener('message', (e) => {
