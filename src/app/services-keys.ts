@@ -21,7 +21,9 @@ import { ownerKeys } from "../owner.js";
 import { fileKeyUses } from "../reach/key-ring.js";
 import { type KeysDep, ownerKeysIn, reachEnv, vaultSource } from "../reach/key-source.js";
 import { type KeyAdmin, keyAdmin } from "../sites/keys.js";
+import { MACHINE_LOCAL } from "./cli-env.js";
 import type { Settings } from "./config.js";
+import { type Drift, envDrift } from "./env-drift.js";
 import { awsFor } from "./owner.js";
 import { lateSsm } from "./services-kit.js";
 import { auditFor, credentialsFor } from "./services-state.js";
@@ -224,4 +226,16 @@ export function memoryFor(settings: Settings, http = httpClient()): Memory {
       assistant: settings.backboardAssistant,
     });
   return memoryStore();
+}
+
+/** This machine's drift from the store (`env drift`), for the Needs row. */
+export function driftFor(settings: Settings): Promise<Drift[]> {
+  const file = expandHome(settings.envFile);
+  return envDrift({
+    local: envFileStore(settings.envFile),
+    shared: envStoreFor(settings),
+    versions: (name) => envVersions(settings, name),
+    unshared: () => unsharedFile(join(dirname(file), "unshared.json")).names(),
+    skip: MACHINE_LOCAL,
+  });
 }

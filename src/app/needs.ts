@@ -67,6 +67,8 @@ export interface NeedsContext {
   owner?: string;
   /** How many live keys the vault holds for a vendor (`creds key`); absent = the env names alone. */
   keysHeld?: (vendor: string) => Promise<number>;
+  /** Names whose value here differs from the store (`env drift`); absent = not checked. */
+  drift?: () => Promise<Array<{ name: string }>>;
   /** The env file `env push` reads, named in a row for an owner (the default owner's is `.env`). */
   envFile?: string;
 }
@@ -432,6 +434,18 @@ export function fixedNeeds(ctx: NeedsContext): Need[] {
           records: ctx.identities,
         }),
     });
+  // A drift hides: this machine reads its own copy first (WA-1671).
+  if (ctx.drift) {
+    const drift = ctx.drift;
+    out.push({
+      id: "env-drift",
+      kind: "keys",
+      what: "a value on this machine that differs from the shared store",
+      unlocks: "every machine and the box using the same live token",
+      how: ["autobrowse env drift", "autobrowse env drift --fix"],
+      check: async () => (await drift().catch(() => [])).length === 0,
+    });
+  }
   return out;
 }
 

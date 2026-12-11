@@ -14,17 +14,20 @@ import {
   type EnvEntry,
   type EnvListing,
   type EnvStore,
+  envFileStore,
   isProjectedName,
   parseDotenv,
   parseVendorKeyName,
   toDotenv,
   toExports,
+  unsharedFile,
   upsertDotenv,
 } from "credvault";
 import { type Held, heldLine, replaceQuestion, valueMark } from "../deps/sink.js";
 import { expandHome } from "../google/auth.js";
 import { isDefaultOwner } from "../owner.js";
 import type { Settings } from "./config.js";
+import { driftFix, envDrift } from "./env-drift.js";
 import type { EnvVersion } from "./services-keys.js";
 import { editSetting, isSettingName, settingsPath } from "./settings-file.js";
 
@@ -125,6 +128,8 @@ export const MACHINE_LOCAL = new Set([
   "BROWSER_HEADLESS",
   "HEADED_VIEW",
   "SENTRY_ENVIRONMENT",
+  // Each machine's own Restate (this Mac's runner, the box's): the box's token is wren's here.
+  "RESTATE_AUTH_TOKEN",
 ]);
 
 export function registerEnvCommands(program: Command, settings: Settings, deps: EnvCliDeps): void {
@@ -159,6 +164,36 @@ export function registerEnvCommands(program: Command, settings: Settings, deps: 
         say(
           `${r.name.padEnd(32)} ${(r.updatedAt ?? "").padEnd(24)} ${r.expiresAt ? `expires ${r.expiresAt}` : ""}`.trimEnd(),
         );
+    });
+
+  env
+    .command("drift")
+    .description(
+      "Names whose value on this machine differs from the store, with which side is newer; exits 1 on any. Names only",
+    )
+    .option(
+      "--fix",
+      "pull each value the store has newer (a missed rotation); the rest need a proof or a yes",
+    )
+    .action(async (o: { fix?: boolean }) => {
+      const file = resolve(expandHome(settings.envFile));
+      const local = envFileStore(file);
+      const rows = await envDrift({
+        local,
+        shared: deps.store(),
+        versions: deps.versions ?? (async () => []),
+        unshared: () => unsharedFile(join(dirname(file), "unshared.json")).names(),
+        skip: MACHINE_LOCAL,
+      });
+      if (!rows.length) return say(`no drift: ${file} matches the store`);
+      for (const r of rows) say(`${r.name.padEnd(44)} ${r.verdict.padEnd(12)} ${driftFix(r)}`);
+      const pull = rows.filter((r) => r.verdict === "store-newer").map((r) => r.name);
+      if (o.fix && pull.length) {
+        const there = await deps.store().getMany(pull);
+        for (const n of pull) await local.put(n, there[n] as string, { replace: true });
+        say(`pulled ${pull.length} from the store: ${pull.join(", ")}`);
+      }
+      if (rows.length > (o.fix ? pull.length : 0)) process.exitCode = 1;
     });
 
   env
