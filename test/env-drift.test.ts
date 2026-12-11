@@ -37,4 +37,44 @@ describe("envDrift", () => {
   it("finds nothing when both sides agree", async () => {
     expect(await run({ A: "1" }, { A: "1", B: "2" })).toEqual([]);
   });
+
+  it("decrypts a name again only when its store version moved", async () => {
+    const shared = memoryEnvStore({ A: "1", B: "2" });
+    const ver: Record<string, number> = { A: 1, B: 1 };
+    let reads = 0;
+    const counted = {
+      ...shared,
+      list: async () =>
+        (await shared.list()).map((l) => ({ ...l, version: ver[l.name] as number })),
+      getMany: async (n: string[]) => {
+        reads += n.length;
+        return shared.getMany(n);
+      },
+    };
+    const map = new Map<string, { version: number; sha: string }>();
+    const seen = {
+      get: (n: string) => map.get(n),
+      set: (n: string, version: number, sha: string) => void map.set(n, { version, sha }),
+      save() {},
+    };
+    const go = (local: Record<string, string>) =>
+      envDrift({
+        local: memoryEnvStore(local),
+        shared: counted,
+        versions: async () => [],
+        unshared: () => [],
+        skip: new Set(),
+        seen,
+      });
+    expect(await go({ A: "1", B: "2" })).toEqual([]);
+    expect(reads).toBe(2);
+    // nothing moved: no read; a changed local value still shows as drift
+    expect(await go({ A: "1", B: "9" })).toEqual([{ name: "B", verdict: "unknown" }]);
+    expect(reads).toBe(2);
+    // the store moved A: only A is read
+    await shared.put("A", "5", { replace: true });
+    ver.A = 2;
+    expect(await go({ A: "1", B: "2" })).toEqual([{ name: "A", verdict: "unknown" }]);
+    expect(reads).toBe(3);
+  });
 });

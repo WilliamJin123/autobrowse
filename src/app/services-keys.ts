@@ -23,7 +23,7 @@ import { type KeysDep, ownerKeysIn, reachEnv, vaultSource } from "../reach/key-s
 import { type KeyAdmin, keyAdmin } from "../sites/keys.js";
 import { MACHINE_LOCAL } from "./cli-env.js";
 import type { Settings } from "./config.js";
-import { type Drift, envDrift } from "./env-drift.js";
+import { type Drift, envDrift, seenHashesFile } from "./env-drift.js";
 import { awsFor } from "./owner.js";
 import { lateSsm } from "./services-kit.js";
 import { auditFor, credentialsFor } from "./services-state.js";
@@ -237,5 +237,6 @@ export function driftFor(settings: Settings): Promise<Drift[]> {
     versions: (name) => envVersions(settings, name),
     unshared: () => unsharedFile(join(dirname(file), "unshared.json")).names(),
     skip: MACHINE_LOCAL,
+    seen: seenHashesFile(join(dirname(file), "store-seen.json")),
   });
 }

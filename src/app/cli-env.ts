@@ -27,7 +27,7 @@ import { type Held, heldLine, replaceQuestion, valueMark } from "../deps/sink.js
 import { expandHome } from "../google/auth.js";
 import { isDefaultOwner } from "../owner.js";
 import type { Settings } from "./config.js";
-import { driftFix, envDrift } from "./env-drift.js";
+import { driftFix, envDrift, seenHashesFile } from "./env-drift.js";
 import type { EnvVersion } from "./services-keys.js";
 import { editSetting, isSettingName, settingsPath } from "./settings-file.js";
 
@@ -184,6 +184,7 @@ export function registerEnvCommands(program: Command, settings: Settings, deps: 
         versions: deps.versions ?? (async () => []),
         unshared: () => unsharedFile(join(dirname(file), "unshared.json")).names(),
         skip: MACHINE_LOCAL,
+        seen: seenHashesFile(join(dirname(file), "store-seen.json")),
       });
       if (!rows.length) return say(`no drift: ${file} matches the store`);
       for (const r of rows) say(`${r.name.padEnd(44)} ${r.verdict.padEnd(12)} ${driftFix(r)}`);
