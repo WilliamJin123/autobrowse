@@ -250,6 +250,8 @@ struct Hub {
     order: Vec<String>,
     ready: bool,
     shown: bool,
+    /// a film of the hub page outside the app (`rows` with `film`): runs stream as if the hub were on screen until then (ms)
+    film_until: u64,
     hub_visible: bool,
     idle_since: Option<Instant>,
     /// a person opened the hub: it stays while its window does, sessions or not
@@ -798,7 +800,8 @@ impl Hub {
     /// Each session's `visible`: its torn window's, else the hub window's.
     fn visibility(&mut self) {
         // NSWindowOcclusionStateVisible = 1 << 1
-        let hub_on = self.shown && self.win.isVisible() && self.win.occlusionState().0 & 2 != 0;
+        let hub_on = (self.shown && self.win.isVisible() && self.win.occlusionState().0 & 2 != 0)
+            || now_ms() < self.film_until;
         ON.store(hub_on, std::sync::atomic::Ordering::Relaxed);
         if hub_on != self.hub_visible {
             self.hub_visible = hub_on;
@@ -935,6 +938,22 @@ impl Hub {
         }
         if s("t") == "update" {
             self.offer_update(&s("build"));
+            return;
+        }
+        if s("t") == "rows" {
+            // the page's `all`, for a hub page outside the app (a headless film of hub.html): same user-only socket the runs trust
+            // film: n s (at most 120) of frames from every run, the hub hidden or not
+            if let Some(n) = o.get("film").and_then(Value::as_u64) {
+                self.film_until = now_ms() + n.min(120) * 1000;
+                self.visibility();
+            }
+            if let Some(mut out) = self.fresh.remove(&conn) {
+                let rows: Vec<Value> = self.order.iter().filter_map(|id| self.row(id, true)).collect();
+                send(
+                    &mut out,
+                    &json!({"t": "all", "rows": rows, "visible": true, "prefs": self.prefs, "pace": self.pace_all, "feeds": self.feeds.all(), "rec": self.rec.status()}),
+                );
+            }
             return;
         }
         let Some(id) = self.conns.get(&conn).cloned() else {
@@ -1433,6 +1452,10 @@ impl Hub {
     }
 
     fn tick(&mut self) {
+        if self.film_until != 0 && now_ms() >= self.film_until {
+            self.film_until = 0;
+            self.visibility();
+        }
         self.reprefs();
         self.refeeds();
         let attended = self
@@ -1811,6 +1834,7 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
             update: None,
             relaunched,
             rec: rec::Rec::start(),
+            film_until: 0,
             delegate,
         })
     });
