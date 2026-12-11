@@ -66,6 +66,8 @@ export interface LinkWait {
   match?: readonly string[];
   /** Only a link on this host or its subdomains. */
   host?: string;
+  /** A password-reset link, not a verify one. */
+  reset?: boolean;
   timeoutMs: number;
 }
 
@@ -381,12 +383,20 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
     .option("--since <iso>", "only mail after this; default 5 minutes ago")
     .option("--match <words>", "only mail that names one of these (the company), comma-separated")
     .option("--host <host>", "only a link on this host or its subdomains (myworkdayjobs.com)")
+    .option("--reset", "a password-reset link, not a verify one")
     .option("--timeout <s>", "give up after this many seconds", "180")
     .option("--json", "{address, link}, or {address, link: null, miss}")
     .action(
       async (
         address: string,
-        o: { since?: string; match?: string; host?: string; timeout: string; json?: boolean },
+        o: {
+          since?: string;
+          match?: string;
+          host?: string;
+          reset?: boolean;
+          timeout: string;
+          json?: boolean;
+        },
       ) => {
         const d = deps();
         if (!d.link) throw new Error("no link reader here");
@@ -396,6 +406,7 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
             timeoutMs: Number(o.timeout) * 1000,
             ...(o.match ? { match: wordList(o.match) } : {}),
             ...(o.host ? { host: o.host } : {}),
+            ...(o.reset ? { reset: true } : {}),
           })
           .catch(missed);
         printFound(address, "link", link, o.json);

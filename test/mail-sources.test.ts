@@ -198,6 +198,20 @@ describe("the matcher", () => {
     expect(pickLink([wd], { ...ask, host: "greenhouse.io" }, none)).toBeNull();
     expect(pickLink([wd], ask, () => true)).toBeNull();
   });
+  it("links: reset asks take a reset mail's link, not a verify one", () => {
+    const rs = mail({
+      from: "Paycom <systemmessage@paycom.example>",
+      subject: "Password Reset Request",
+      text: "",
+      html: '<a href="https://paycom.example/web.php/reset?k=1">https://paycom.example/web.php/reset?k=1</a>',
+      at: plus(3),
+    });
+    const ask = { since: T0, match: ["paycom"] };
+    expect(pickLink([rs], ask, none)).toBeNull();
+    expect(pickLink([rs], { ...ask, reset: true }, none)?.link).toBe(
+      "https://paycom.example/web.php/reset?k=1",
+    );
+  });
 });
 
 describe("the mailbox", () => {

@@ -16,6 +16,9 @@ export const VERIFY_MAIL =
   /verify your (candidate )?(account|email)|confirm your (email|account)|activate your (candidate )?account|email verification|verification (link|code)|verify (your )?email/i;
 /** A verify link's text or URL (careers `VERIFY_LINK`). */
 export const VERIFY_LINK = /verif|confirm|activat|token|setup/i;
+/** A password-reset mail's subject and its link (careers `tools/reset-link.mjs`). */
+export const RESET_MAIL = /reset|password|forgot/i;
+export const RESET_LINK = /reset|password|token|forgot/i;
 /** Links that are never the one asked for. */
 const JUNK_LINK = /unsubscribe|privacy|mailto:|support|help/i;
 
@@ -225,11 +228,15 @@ export interface LinkAsk {
   match?: string | readonly string[];
   /** Only a link on this host or its subdomains. */
   host?: string;
+  /** A password-reset mail and link, not a verify one. */
+  reset?: boolean;
   skewMs?: number;
 }
 
 const isVerifyMail = (m: Message, links: readonly Link[]) =>
   VERIFY_MAIL.test(`${m.subject}\n${m.text}`) || links.some((l) => VERIFY_LINK.test(l.text));
+const isAsked = (ask: LinkAsk, m: Message, links: readonly Link[]) =>
+  ask.reset ? RESET_MAIL.test(m.subject) : isVerifyMail(m, links);
 
 /** The verify link: newest verify mail in the window with a word, its link on `host`, never a spent one. */
 export function pickLink(
@@ -242,10 +249,11 @@ export function pickLink(
   for (const m of ordered(mails)) {
     if (!inWindow(m, ask.since, skew)) continue;
     const links = linksOf(m).filter((l) => !JUNK_LINK.test(l.href));
-    if (!isVerifyMail(m, links) || !hasWord(m, words)) continue;
+    if (!isAsked(ask, m, links) || !hasWord(m, words)) continue;
     const fit = links.filter((l) => !spent(l.href) && (!ask.host || onHost(l.href, ask.host)));
+    const want = ask.reset ? RESET_LINK : VERIFY_LINK;
     const link =
-      fit.find((l) => VERIFY_LINK.test(`${l.text} ${l.href}`)) ?? (ask.host ? fit[0] : undefined);
+      fit.find((l) => want.test(`${l.text} ${l.href}`)) ?? (ask.host ? fit[0] : undefined);
     if (link) return { link: link.href, mail: m };
   }
   return null;
@@ -255,6 +263,6 @@ export function pickLink(
 export function unmatchedVerifyMails(mails: readonly Message[], ask: LinkAsk): string[] {
   const skew = ask.skewMs ?? SKEW_MS;
   return mails
-    .filter((m) => inWindow(m, ask.since, skew) && isVerifyMail(m, linksOf(m)))
+    .filter((m) => inWindow(m, ask.since, skew) && isAsked(ask, m, linksOf(m)))
     .map((m) => `${m.from} "${m.subject}"`);
 }
