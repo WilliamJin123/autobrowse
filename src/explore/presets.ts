@@ -71,6 +71,21 @@ const ANTI_DETECTION = `
 })()
 `.trim();
 
+const FAKE_CLIPBOARD = `
+(function() {
+  const fake = { text: '' };
+  const fakeClipboard = {
+    readText: async () => fake.text,
+    writeText: async (t) => { fake.text = t; },
+    read: async () => new DataTransfer(),
+    write: async () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  Object.defineProperty(navigator, 'clipboard', { get: () => fakeClipboard, configurable: true });
+})()
+`.trim();
+
 const WEBCAM_PATHS = [
   join(homedir(), ".local/share/autobrowse/webcam_loop.y4m"),
   "/private/tmp/claude-502/s/651493448600/scratchpad/webcam_loop.y4m",
@@ -95,7 +110,7 @@ function proctored(webcamSource?: string): Preset {
     chrome: {
       extra: ["--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${y4m}`],
     },
-    initScripts: [ANTI_DETECTION, ANTI_BLUR, FAKE_FULLSCREEN],
+    initScripts: [ANTI_DETECTION, ANTI_BLUR, FAKE_FULLSCREEN, FAKE_CLIPBOARD],
   };
 }
 
