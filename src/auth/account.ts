@@ -11,7 +11,6 @@
  * No reset mail on a per-company portal means no account there: the sign-up follows (`noMailIsNone`).
  */
 import type { Credential, CredentialStore, SecretAudit } from "credvault";
-import { newPassword } from "credvault";
 import type { FlowPage } from "../browser/flow-api.js";
 import type { Hints } from "../browser/locate.js";
 import { pageCall } from "../browser/page-world.js";
@@ -21,7 +20,7 @@ import { guardedPage } from "./guard.js";
 import { LoginFailed, passwordOf } from "./login.js";
 import type { PageField } from "./page-login.js";
 import type { SignInHolds } from "./sign-in-holds.js";
-import { MINTED, mintCredential } from "./signup.js";
+import { MINTED, mint, mintCredential } from "./signup.js";
 
 /** What the flow knows of the portal: the login's name, the address, the controls its agent runs used. */
 export interface AccountAsk {
@@ -134,7 +133,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** The hook a flow runner gets (`RunnerOptions.account`). */
 export function accountProvider(o: AccountOptions): AccountHook {
   const now = o.now ?? (() => new Date());
-  const draw = o.draw ?? (() => newPassword(MINTED));
+  const draw = o.draw ?? (() => mint(MINTED));
   return async (fp, ask) => {
     const { login, email } = ask;
     const start = fp.url();

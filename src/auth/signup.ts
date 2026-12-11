@@ -339,6 +339,10 @@ export interface NewAccount {
 /** Minted length: SuccessFactors caps at 18 (12-11: L3Harris, Seagate, Acuity refused 20), others at 20. */
 export const MINTED = 16;
 
+/** A minted password with only the widely taken symbols: `@ & =` become `! # $` (Los Alamos 12-11 takes ! # $ % ^ * - _ + ; : | ?). */
+export const mint = (length: number = MINTED) =>
+  newPassword(length).replace(/[@&=]/g, (c) => ({ "@": "!", "&": "#", "=": "$" })[c] ?? "!");
+
 /** Sites whose signup form caps a password below the minted 16 characters. */
 export const PASSWORD_MAX: Readonly<Record<string, number>> = {};
 
@@ -387,7 +391,7 @@ export async function accountKey(
 export async function mintCredential(
   store: CredentialStore,
   a: Pick<NewAccount, "site" | "email" | "inbox">,
-  password: string = newPassword(passwordLength(a.site)),
+  password: string = mint(passwordLength(a.site)),
 ): Promise<Credential> {
   const had = await store.get(a.site);
   const same = had?.username.toLowerCase() === a.email.toLowerCase();
@@ -423,7 +427,7 @@ export async function mintPassword(
   store: CredentialStore,
   site: string,
   account: string,
-  password: string = newPassword(passwordLength(site)),
+  password: string = mint(passwordLength(site)),
 ): Promise<{ name: string; cred: Credential }> {
   const same = (c: Credential | null) => c?.username.toLowerCase() === account.toLowerCase();
   const names = [site, ...(await store.list()).filter((n) => n.startsWith(`${site}@`))];

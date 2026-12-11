@@ -7,6 +7,7 @@ import {
   codeSecrets,
   localPhone,
   loginSecrets,
+  mint,
   mintCredential,
   mintPassword,
   signupGoal,
@@ -383,5 +384,19 @@ describe("accountKey", () => {
     expect(await accountKey(store, "x@wren", "anyone@x.io")).toBe("x@wren");
     await store.put("x@wrenautomation", { username: "other@wrenautomation.com", password: "q" });
     expect(await accountKey(store, "x", "w@wrenautomation.com")).toBe("x@wrenautomation2");
+  });
+});
+
+describe("mint", () => {
+  it("draws only the widely taken symbols, every class kept", () => {
+    for (let i = 0; i < 200; i++) {
+      const p = mint(16);
+      expect(p).toHaveLength(16);
+      expect(p).not.toMatch(/[@&=]/);
+      expect(p).toMatch(/[a-z]/);
+      expect(p).toMatch(/[A-Z]/);
+      expect(p).toMatch(/[2-9]/);
+      expect(p).toMatch(/[!#$%^*\-_+]/);
+    }
   });
 });

@@ -183,7 +183,7 @@ describe("fp.account on a real page", () => {
     const store = memoryCredentials({});
     expect(await run(store)).toBe("made");
     const cred = await store.get("acme@co");
-    expect(cred?.password).toHaveLength(20);
+    expect(cred?.password).toHaveLength(16);
     expect(cred?.madeAt).toBeTruthy();
     expect(accounts.get(EMAIL)).toBe(cred?.password);
     expect(named).toBe("Will");
