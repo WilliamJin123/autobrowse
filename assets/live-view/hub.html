@@ -442,6 +442,13 @@ html.resizing{user-select:none}
 #menu button.sw[aria-checked=true]::after{transform:translateX(14px)}
 #menu button.sw:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 #menu .rpn .hint{margin:0}
+#menu .rpn hr{margin:0 -6px}
+/* the clip's Record / Stop: a tint while it records, no motion (it is in every frame) */
+#menu .rpn .rcb{flex:none;width:auto;height:26px;gap:6px;padding:0 10px 0 8px;border-radius:7px;background:var(--seg);color:var(--fg);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#menu .rpn .rcb .ic{width:12px;height:12px;fill:var(--rec);stroke:none}
+#menu .rpn .rcb:hover{background:color-mix(in srgb,var(--fg) 12%,transparent)}
+#menu .rpn .rcb.on{background:color-mix(in srgb,var(--rec) 14%,transparent);color:var(--rec)}
+#menu .rpn .rcb:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 #menu .rpn .mt .mv{-webkit-user-select:text;user-select:text}
 #menu .rpn .rerr{margin:0;padding:7px 8px;border-radius:7px;background:color-mix(in srgb,var(--over) 12%,transparent);color:var(--over);font-size:12px;line-height:1.35;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;transition:opacity .15s ease,display .15s allow-discrete}
 @starting-style{#menu .rpn .rerr{opacity:0}}
@@ -4481,16 +4488,28 @@ function setSpeed(scope, k) {
   syncSpeed();
 }
 const speedGlide = (inp, to, ms) => slideTo(inp, to, ms, speedShow, () => setSpeed(inp.closest('.spd').dataset.scope, to));
-// --- recorder (WA-1566): a timelapse of this window; the app snapshots the page, the panel sets the rate ---
+// --- recorder (WA-1566, WA-1678): a timelapse of this window, and a real-time clip; the app snapshots the page ---
+// The clip starts only on Record: it is never saved on, so a restart never fills the disk.
 const recbtn = $('recbtn');
 const REC_W = 292; // outer
-const REC_ROWS = [['every', 'Frame every', [[1, '1 s'], [5, '5 s'], [15, '15 s']]], ['width', 'Size', [[960, '960 px'], [1280, '1280 px'], [1920, '1920 px']]], ['fps', 'Playback', [[15, '15 fps'], [30, '30 fps'], [60, '60 fps']]]];
-let rec = null;
+const TL_ROWS = [['every', 'Frame every', [[1, '1 s'], [5, '5 s'], [15, '15 s']]], ['fps', 'Playback', [[15, '15 fps'], [30, '30 fps'], [60, '60 fps']]]];
+const CLIP_ROWS = [['clipFps', 'Frame rate', [[15, '15 fps'], [30, '30 fps'], [60, '60 fps']]], ['clipMax', 'Stops after', [[1, '1 min'], [5, '5 min'], [15, '15 min']]]];
+const SIZE_ROWS = [['width', 'Size, both modes', [[960, '960 px'], [1280, '1280 px'], [1920, '1920 px']]]];
+const REC_ROWS = [...TL_ROWS, ...CLIP_ROWS, ...SIZE_ROWS];
+let rec = null, recTick = 0;
+const recSeg = (rows) => rows.map(([k, l, opts]) => `<div><div class="mh" id="rec-${k}">${l}</div><div class="seg3" data-k="${k}" role="radiogroup" aria-labelledby="rec-${k}"><span class="th"></span>${opts.map(([v, t]) => `<button type="button" role="radio" data-a="r:${k}:${v}">${t}</button>`).join('')}</div></div>`).join('');
 const recPanel = () => `<div class="hpn rpn" role="group" aria-label="Recorder">
-<div class="rh"><span class="mh" id="recl">Record this window</span><button type="button" class="sw" role="switch" data-a="r:on" aria-labelledby="recl"></button></div>
-${REC_ROWS.map(([k, l, opts]) => `<div><div class="mh" id="rec-${k}">${l}</div><div class="seg3" role="radiogroup" aria-labelledby="rec-${k}"><span class="th"></span>${opts.map(([v, t]) => `<button type="button" role="radio" data-a="r:${k}:${v}">${t}</button>`).join('')}</div></div>`).join('')}
+<div class="rh"><span class="mh" id="recl">Timelapse</span><button type="button" class="sw" role="switch" data-a="r:on" aria-labelledby="recl"></button></div>
+${recSeg(TL_ROWS)}
 <p class="hint rhint"></p>
+<hr>
+<div class="rh"><span class="mh">Clip</span><button type="button" class="rcb" data-a="r:clip"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"></svg><span></span></button></div>
+${recSeg(CLIP_ROWS)}
+<p class="hint rchint"></p>
+<hr>
+${recSeg(SIZE_ROWS)}
 <div class="mt rlast"><span class="ml">Last frame</span><span class="mv"></span><span class="rs"></span></div>
+<div class="mt rclip" hidden><span class="ml">Last clip</span><span class="mv"></span></div>
 <div class="mt"><span class="ml">Folder</span><span class="mv rdir"></span></div>
 <button type="button" class="shw" data-a="r:show">Show in Finder</button>
 <p class="rerr" role="status" hidden></p></div>`;
@@ -4501,14 +4520,19 @@ function recLength(r) {
   return s < 120 ? `${s} s` : `${Math.round(s / 60)} min`;
 }
 const recErr = (r) => [r.error, r.roll].filter(Boolean).join(' ');
+/** 0:12 */
+const recDur = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function takeRec(r) {
   rec = r && typeof r === 'object' ? r : null;
   recbtn.classList.toggle('has', !!rec);
   if (!rec) return;
   const err = recErr(rec);
-  recbtn.classList.toggle('on', !!rec.on);
+  recbtn.classList.toggle('on', !!rec.on || !!rec.clip);
   recbtn.classList.toggle('err', !!err);
-  attr(recbtn, 'title', err ? `Recorder: ${err}` : rec.on ? `Recording this window: a frame every ${rec.every} s${rec.last ? `, last at ${recClock(rec.last)}` : ''}` : 'Record this window: off');
+  attr(recbtn, 'title', err ? `Recorder: ${err}` : rec.clip ? `Recording a clip at ${rec.clipFps} fps` : rec.on ? `Recording this window: a frame every ${rec.every} s${rec.last ? `, last at ${recClock(rec.last)}` : ''}` : 'Record this window: off');
+  // the clip's clock: once a second, only while the panel shows it
+  clearInterval(recTick);
+  if (rec.clip && menuAt === recbtn) recTick = setInterval(syncRec, 1000);
   if (menuAt === recbtn) syncRec();
 }
 function syncRec() {
@@ -4516,12 +4540,21 @@ function syncRec() {
   if (!p || !rec) return;
   const sw = p.querySelector('.sw');
   attr(sw, 'aria-checked', String(!!rec.on));
-  REC_ROWS.forEach(([k, , opts], n) => {
-    const seg = p.querySelectorAll('.seg3')[n], i = Math.max(0, opts.findIndex(([v]) => v === rec[k]));
+  REC_ROWS.forEach(([k, , opts]) => {
+    const seg = p.querySelector(`.seg3[data-k="${k}"]`), i = Math.max(0, opts.findIndex(([v]) => v === rec[k]));
     seg.querySelector('.th').style.setProperty('--i', String(i));
     seg.querySelectorAll('button').forEach((b, j) => { attr(b, 'aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
   });
   txt(p.querySelector('.rhint'), `1 hour of recording gives ${recLength(rec)} of video. A new video each hour.`);
+  const cb = p.querySelector('.rcb'), on = !!rec.clip, max = (rec.clipMax ?? 5) * 60_000;
+  cb.classList.toggle('on', on);
+  if (cb.dataset.on !== String(on)) { cb.dataset.on = String(on); cb.querySelector('svg').innerHTML = on ? '<rect x="4.5" y="4.5" width="7" height="7" rx="1.5"/>' : '<circle cx="8" cy="8" r="4"/>'; }
+  txt(cb.querySelector('span'), on ? `Stop ${recDur(Date.now() - rec.clip)}` : 'Record');
+  attr(cb, 'aria-label', on ? 'Stop the clip' : 'Record a clip');
+  txt(p.querySelector('.rchint'), on ? `Recording. Stops by itself at ${recDur(max)}. A change applies to the next clip.` : 'Real time. Starts only when you click Record.');
+  const lc = p.querySelector('.rclip');
+  lc.hidden = !rec.clipFile;
+  txt(lc.querySelector('.mv'), (rec.clipFile || '').split('/').pop());
   const last = p.querySelector('.rlast');
   txt(last.querySelector('.mv'), rec.last ? recClock(rec.last) : rec.on ? 'Waiting' : 'None');
   txt(last.querySelector('.rs'), rec.frames ? `${nf.format(rec.frames)} frames this hour` : '');
@@ -4535,6 +4568,7 @@ function setRec(a) {
   if (!rec) return;
   if (a === 'r:show') { app({ t: 'rec-show' }); return; }
   const ch = {};
+  if (a === 'r:clip') { const on = !rec.clip; takeRec({ ...rec, clip: on ? Date.now() : null }); app({ t: 'rec-clip', on }); return; }
   if (a === 'r:on') ch.on = !rec.on;
   else { const [, k, v] = a.split(':'); ch[k] = Number(v); }
   takeRec({ ...rec, ...ch });
@@ -4570,7 +4604,8 @@ menu.addEventListener('toggle', (e) => {
   const open = e.newState === 'open';
   ui.send({ type: 'pop', which: 'menu', open });
   (menuAt ?? more).setAttribute('aria-expanded', String(open));
-  if (!open && menuAt) { menuAt = null; spFor = null; return; }
+  if (!open && menuAt) { menuAt = null; spFor = null; clearInterval(recTick); return; }
+  if (open && menuAt === recbtn && rec) takeRec(rec);
   if (open) { menu.querySelector(menuAt === recbtn ? '.sw' : spFor ? '.spd input' : 'button:not(:disabled)')?.focus(); return; }
   if (hubIn({ flyout: 'peek' })) {
     clearTimeout(peekT);

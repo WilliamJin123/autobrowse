@@ -107,6 +107,8 @@ enum Ev {
     Tick,
     /// the recorder's timer: one frame of the hub page
     Snap,
+    /// the clip's timer: one real-time frame
+    ClipSnap,
     /// the recorder's threads: a frame, an error, a roll (`rec::Rec::patch`)
     Rec(Map<String, Value>),
 }
@@ -844,6 +846,14 @@ impl Hub {
             Ev::Snap => self
                 .rec
                 .snap(self.mtm, &self.web.webview(), &self.win, self.ready),
+            Ev::ClipSnap => {
+                let was = self.rec.clipping();
+                self.rec
+                    .clip_snap(self.mtm, &self.web.webview(), &self.win, self.ready);
+                if was && !self.rec.clipping() {
+                    self.page(json!({"t": "rec", "rec": self.rec.status()}));
+                }
+            }
             Ev::Rec(p) => {
                 self.rec.patch(&p);
                 self.page(json!({"t": "rec", "rec": self.rec.status()}));
@@ -1089,6 +1099,11 @@ impl Hub {
                 self.page(json!({"t": "rec", "rec": self.rec.status()}));
             }
             "rec-show" => self.rec.show(),
+            "rec-clip" => {
+                self.rec
+                    .clip(o.get("on").and_then(Value::as_bool).unwrap_or(false));
+                self.page(json!({"t": "rec", "rec": self.rec.status()}));
+            }
             // a tab line in the sidebar: that tab to the front
             "tab" => {
                 if let Some(n) = o.get("tab").and_then(Value::as_u64) {

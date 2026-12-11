@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The hub page outside the app, for shots and checks (ui-design step 5): serves assets/live-view, stubs the app's ipc,
 // feeds synthetic data (test/fixtures/hub-feeds.mjs). Each state is a URL:
-//   /?f=<real|typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|none>
+//   /?f=<real|typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|clip|none>
 //     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&side=<full|rail|hidden>&do=<css>|<css>
 // `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub (`view=real`: the real viewer.html, its session state `vk`, default typical).
 // `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
@@ -52,8 +52,8 @@ const STUB = `<script>
   addEventListener('load', async () => {
     const feeds = await (await fetch('/feeds?' + q)).json();
     // the recorder (WA-1566): none = an app without it
-    const base = { on: false, every: 5, width: 1280, fps: 30, dir: '~/Movies/Autobrowse Live', last: null, frames: 0, error: null, roll: null };
-    const recs = { off: base, on: { ...base, on: true, last: Date.now() - 2000, frames: 412 }, err: { ...base, on: true, last: Date.now() - 4000, frames: 37, roll: 'ffmpeg is not installed (brew install ffmpeg). The frames are kept.' }, none: undefined };
+    const base = { on: false, every: 5, width: 1280, fps: 30, dir: '~/Movies/Autobrowse Live', last: null, frames: 0, error: null, roll: null, clip: null, clipFps: 30, clipMax: 5, clipFrames: 0, clipFile: null };
+    const recs = { off: base, on: { ...base, on: true, last: Date.now() - 2000, frames: 412 }, err: { ...base, on: true, last: Date.now() - 4000, frames: 37, roll: 'ffmpeg is not installed (brew install ffmpeg). The frames are kept.' }, clip: { ...base, clip: Date.now() - 12_000, clipFrames: 360, clipFile: '/Users/x/Movies/Autobrowse Live/Clip 2026-12-11 14.02.10.mp4' }, none: undefined };
     const at = Date.now() - 4 * 60_000, live = (n) => location.origin + (q.get('view') === 'real' ? '/viewer.html?k=' + (q.get('vk') ?? 'typical') + '&n=' : '/stub?n=') + n;
     const rows = q.get('rows') === 'mix' ? [
       { id: 'run:1', kind: 'explore', site: 'jobs.example.com', url: live(1), pausable: true, since: at, job: { ref: 'job:1' }, state: { agent: true } },

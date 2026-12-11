@@ -1,6 +1,8 @@
-//! The hub recorder (designs/2026-11-25-live-view.md §Recorder, WA-1566): a timelapse of the hub page.
+//! The hub recorder (designs/2026-11-25-live-view.md §Recorder, WA-1566, WA-1678): a timelapse of the hub page,
+//! and a real-time clip on a click (never on its own: a clip's storage is ~100× a timelapse's).
 //! A WKWebView snapshot needs no Screen Recording grant (the ad-hoc signed hub would lose one at each build).
 //! timer thread → `Ev::Snap` → main: snapshot → writer thread: JPEG, drop repeats, hourly folder → roll: detached ffmpeg.
+//! clip: clip timer → `Ev::ClipSnap` → main: snapshot → clip writer: JPEG into one running ffmpeg's stdin.
 use super::{Ev, post};
 use block2::RcBlock;
 use objc2::rc::{Retained, autoreleasepool};
@@ -24,7 +26,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const EVERY: [u64; 3] = [1, 5, 15];
 pub const WIDTH: [u64; 3] = [960, 1280, 1920];
 pub const FPS: [u64; 3] = [15, 30, 60];
+/// a clip's capture rate; its cap in minutes
+pub const CLIP_FPS: [u64; 3] = [15, 30, 60];
+pub const CLIP_MAX: [u64; 3] = [1, 5, 15];
 const QUALITY: f64 = 0.7;
+/// a clip is for showing: sharper text
+const CLIP_QUALITY: f64 = 0.9;
 const FRAMES: &str = ".frames";
 const ROLLING: &str = ".rolling";
 
@@ -39,6 +46,9 @@ pub struct Cfg {
     pub fps: u64,
     /// the videos' folder; frames sit in `<dir>/.frames`
     pub dir: PathBuf,
+    /// a clip's frames a second, and its cap (minutes)
+    pub clip_fps: u64,
+    pub clip_max: u64,
 }
 
 fn home() -> Option<PathBuf> {
@@ -60,6 +70,8 @@ impl Default for Cfg {
             width: 1280,
             fps: 30,
             dir: home().unwrap_or_default().join("Movies/Autobrowse Live"),
+            clip_fps: 30,
+            clip_max: 5,
         }
     }
 }
@@ -83,11 +95,13 @@ impl Cfg {
                 .and_then(Value::as_str)
                 .filter(|d| !d.is_empty())
                 .map_or_else(|| self.dir.clone(), tilde),
+            clip_fps: pick(o.get("clipFps"), &CLIP_FPS, self.clip_fps),
+            clip_max: pick(o.get("clipMax"), &CLIP_MAX, self.clip_max),
         }
     }
 
     fn json(&self) -> Value {
-        json!({"on": self.on, "every": self.every, "width": self.width, "fps": self.fps, "dir": self.dir.to_string_lossy()})
+        json!({"on": self.on, "every": self.every, "width": self.width, "fps": self.fps, "dir": self.dir.to_string_lossy(), "clipFps": self.clip_fps, "clipMax": self.clip_max})
     }
 }
 
@@ -177,6 +191,8 @@ struct Frame {
 /// drops work while HUB is borrowed). Past STUCK_MS the next tick drops it: a lost callback (an
 /// occluded or reloading view) never stops the recorder.
 static BUSY: AtomicU64 = AtomicU64::new(0);
+/// the clip's snapshot in flight: its own mark, so a clip and the timelapse never block each other
+static CLIP_BUSY: AtomicU64 = AtomicU64::new(0);
 const STUCK_MS: u64 = 10_000;
 
 pub struct Rec {
@@ -192,6 +208,12 @@ pub struct Rec {
     frames: u64,
     error: Option<String>,
     roll: Option<String>,
+    /// the clip: its rate (µs between frames; 0 = off), its writer, start (ms), frames, last video
+    clip_us: Arc<AtomicU64>,
+    clip_tx: Option<Sender<Frame>>,
+    clip_since: Option<u64>,
+    clip_frames: u64,
+    clip_file: Option<String>,
 }
 
 impl Rec {
@@ -204,6 +226,9 @@ impl Rec {
         let (tx, rx) = channel();
         let e = every_ms.clone();
         std::thread::spawn(move || timer(&e));
+        let clip_us = Arc::new(AtomicU64::new(0));
+        let c = clip_us.clone();
+        std::thread::spawn(move || clip_timer(&c));
         let (dir, f) = (cfg.dir.clone(), fps.clone());
         std::thread::spawn(move || writer(&rx, &dir, &f));
         Rec {
@@ -216,6 +241,11 @@ impl Rec {
             frames: 0,
             error: None,
             roll: None,
+            clip_us,
+            clip_tx: None,
+            clip_since: None,
+            clip_frames: 0,
+            clip_file: None,
         }
     }
 
@@ -234,6 +264,9 @@ impl Rec {
             o.insert("frames".into(), json!(self.frames));
             o.insert("error".into(), json!(self.error));
             o.insert("roll".into(), json!(self.roll));
+            o.insert("clip".into(), json!(self.clip_since));
+            o.insert("clipFrames".into(), json!(self.clip_frames));
+            o.insert("clipFile".into(), json!(self.clip_file));
         }
         v
     }
@@ -281,6 +314,50 @@ impl Rec {
         if let Some(v) = p.get("roll") {
             self.roll = v.as_str().map(String::from);
         }
+        if let Some(v) = p.get("clipFrames") {
+            self.clip_frames = v.as_u64().unwrap_or(0);
+        }
+        if let Some(v) = p.get("clipFile") {
+            self.clip_file = v.as_str().map(String::from);
+        }
+    }
+
+    pub fn clipping(&self) -> bool {
+        self.clip_tx.is_some()
+    }
+
+    /// A clip starts only on the person's click; nothing saved turns it on.
+    pub fn clip(&mut self, on: bool) {
+        if on == self.clip_tx.is_some() {
+            return;
+        }
+        if !on {
+            self.clip_us.store(0, Ordering::Relaxed);
+            // the writer sees the channel close: ffmpeg gets EOF and finishes the file
+            self.clip_tx = None;
+            self.clip_since = None;
+            return;
+        }
+        let (tx, rx) = channel();
+        let (dir, fps, at) = (self.cfg.dir.clone(), self.cfg.clip_fps, SystemTime::now());
+        std::thread::spawn(move || clip_writer(&rx, &dir, fps, at));
+        self.clip_tx = Some(tx);
+        self.clip_since = Some(now_ms());
+        self.clip_frames = 0;
+        self.error = None;
+        self.clip_us.store(1_000_000 / fps, Ordering::Relaxed);
+    }
+
+    /// one clip frame; past the cap the clip stops
+    pub fn clip_snap(&mut self, mtm: MainThreadMarker, web: &WKWebView, win: &NSWindow, ready: bool) {
+        let Some(since) = self.clip_since else { return };
+        if now_ms().saturating_sub(since) >= self.cfg.clip_max * 60_000 {
+            self.clip(false);
+            return;
+        }
+        if let (Some(tx), true) = (&self.clip_tx, ready) {
+            take(mtm, web, win, self.cfg.width, &CLIP_BUSY, tx.clone(), false);
+        }
     }
 
     /// Finder at the videos' folder: the person's click
@@ -291,55 +368,68 @@ impl Rec {
             .spawn();
     }
 
-    /// One frame of the hub page, `width` pixels wide, never wider than the view's own pixels.
+    /// One timelapse frame of the hub page.
     pub fn snap(&self, mtm: MainThreadMarker, web: &WKWebView, win: &NSWindow, ready: bool) {
-        if !self.cfg.on || !ready {
-            return;
+        if self.cfg.on && ready {
+            take(mtm, web, win, self.cfg.width, &BUSY, self.tx.clone(), true);
         }
-        let (now, prev) = (now_ms(), BUSY.load(Ordering::Acquire));
-        if prev != 0 && now.saturating_sub(prev) < STUCK_MS {
-            return;
-        }
-        if prev != 0 {
-            post(Ev::Rec(patch(
-                json!({"error": "A snapshot did not return in 10 s. Trying again."}),
-            )));
-        }
-        let scale = win.backingScaleFactor().max(1.0);
-        let pts = web.frame().size.width.min(self.cfg.width as f64 / scale);
-        if pts < 1.0 {
-            return;
-        }
-        BUSY.store(now, Ordering::Release);
-        let conf = unsafe { WKSnapshotConfiguration::new(mtm) };
-        unsafe { conf.setSnapshotWidth(Some(&NSNumber::new_f64(pts.round()))) };
-        let tx = self.tx.clone();
-        let done = RcBlock::new(move |img: *mut NSImage, err: *mut NSError| {
-            // a dropped snap's late answer leaves a newer one's mark
-            let _ = BUSY.compare_exchange(now, 0, Ordering::AcqRel, Ordering::Acquire);
-            let cg = unsafe { img.as_ref() }.and_then(|i| unsafe {
-                i.CGImageForProposedRect_context_hints(std::ptr::null_mut(), None, None)
-            });
-            match cg {
-                Some(img) => {
-                    let _ = tx.send(Frame {
-                        img,
-                        at: SystemTime::now(),
-                    });
-                }
-                None => {
-                    let why = unsafe { err.as_ref() }.map_or_else(
-                        || "no image".into(),
-                        |e| e.localizedDescription().to_string(),
-                    );
-                    post(Ev::Rec(patch(
-                        json!({"error": format!("The snapshot failed: {why}")}),
-                    )));
-                }
-            }
-        });
-        unsafe { web.takeSnapshotWithConfiguration_completionHandler(Some(&conf), &done) };
     }
+}
+
+/// A snapshot `width` pixels wide, never wider than the view's own pixels. `loud`: a stuck snapshot shows
+/// an error (a clip just skips the tick; its writer repeats the last frame to keep real time).
+fn take(
+    mtm: MainThreadMarker,
+    web: &WKWebView,
+    win: &NSWindow,
+    width: u64,
+    busy: &'static AtomicU64,
+    tx: Sender<Frame>,
+    loud: bool,
+) {
+    let (now, prev) = (now_ms(), busy.load(Ordering::Acquire));
+    if prev != 0 && now.saturating_sub(prev) < STUCK_MS {
+        return;
+    }
+    if prev != 0 && loud {
+        post(Ev::Rec(patch(
+            json!({"error": "A snapshot did not return in 10 s. Trying again."}),
+        )));
+    }
+    let scale = win.backingScaleFactor().max(1.0);
+    let pts = web.frame().size.width.min(width as f64 / scale);
+    if pts < 1.0 {
+        return;
+    }
+    busy.store(now, Ordering::Release);
+    let conf = unsafe { WKSnapshotConfiguration::new(mtm) };
+    unsafe { conf.setSnapshotWidth(Some(&NSNumber::new_f64(pts.round()))) };
+    let done = RcBlock::new(move |img: *mut NSImage, err: *mut NSError| {
+        // a dropped snap's late answer leaves a newer one's mark
+        let _ = busy.compare_exchange(now, 0, Ordering::AcqRel, Ordering::Acquire);
+        let cg = unsafe { img.as_ref() }.and_then(|i| unsafe {
+            i.CGImageForProposedRect_context_hints(std::ptr::null_mut(), None, None)
+        });
+        match cg {
+            Some(img) => {
+                let _ = tx.send(Frame {
+                    img,
+                    at: SystemTime::now(),
+                });
+            }
+            None if loud => {
+                let why = unsafe { err.as_ref() }.map_or_else(
+                    || "no image".into(),
+                    |e| e.localizedDescription().to_string(),
+                );
+                post(Ev::Rec(patch(
+                    json!({"error": format!("The snapshot failed: {why}")}),
+                )));
+            }
+            None => {}
+        }
+    });
+    unsafe { web.takeSnapshotWithConfiguration_completionHandler(Some(&conf), &done) };
 }
 
 fn patch(v: Value) -> Map<String, Value> {
@@ -367,10 +457,111 @@ fn timer(every_ms: &AtomicU64) {
     }
 }
 
-fn jpeg(img: &CGImage) -> Option<Vec<u8>> {
+/// a clip tick each `us` µs, on a deadline (no drift); idle while 0
+fn clip_timer(us: &AtomicU64) {
+    let mut next = Instant::now();
+    loop {
+        let u = us.load(Ordering::Relaxed);
+        if u == 0 {
+            std::thread::sleep(Duration::from_millis(50));
+            next = Instant::now();
+            continue;
+        }
+        let now = Instant::now();
+        if next > now {
+            std::thread::sleep(next - now);
+        }
+        // behind by more than a frame: skip ahead, the writer fills the gap
+        next = (next + Duration::from_micros(u)).max(Instant::now());
+        post(Ev::ClipSnap);
+    }
+}
+
+/// The clip: ffmpeg to a hidden temp name, then renamed. Its own process group, so it finishes a hub's last clip.
+const CLIP_SH: &str = r#"s=$4; w=${s%x*}; h=${s#*x}
+"$3" -nostdin -loglevel error -y -f image2pipe -framerate "$5" -c:v mjpeg -i - -vf "scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2" -c:v libx264 -crf 20 -preset veryfast -threads 2 -pix_fmt yuv420p -movflags +faststart -f mp4 "$1" 2>"$1.log" || exit 1
+mv "$1" "$2" && rm -f "$1.log""#;
+
+/// frame n of a clip at `fps` that started at `t0`
+fn clip_index(t0: SystemTime, at: SystemTime, fps: u64) -> u64 {
+    let s = at.duration_since(t0).map_or(0.0, |d| d.as_secs_f64());
+    (s * fps as f64).round() as u64
+}
+
+/// JPEGs into ffmpeg at a fixed rate: a late or skipped tick repeats the last frame, so the clip plays in real time
+fn clip_writer(rx: &Receiver<Frame>, dir: &Path, fps: u64, t0: SystemTime) {
+    use std::io::Write;
+    let (y, mo, d, h, mi, sec) = local(t0);
+    let name = format!("Clip {y:04}-{mo:02}-{d:02} {h:02}.{mi:02}.{sec:02}");
+    let (out, tmp) = (dir.join(format!("{name}.mp4")), dir.join(format!(".{name}.mp4")));
+    let fail = |e: String| post(Ev::Rec(patch(json!({"error": e}))));
+    let Some(ff) = ffmpeg() else {
+        fail("ffmpeg is not installed (brew install ffmpeg). No clip is saved.".into());
+        return;
+    };
+    let mut child: Option<std::process::Child> = None;
+    let (mut written, mut last): (u64, Vec<u8>) = (0, Vec::new());
+    while let Ok(f) = rx.recv() {
+        let Some(bytes) = jpeg(&f.img, CLIP_QUALITY) else { continue };
+        if child.is_none() {
+            // the first frame sets the canvas
+            let (w, h) = (CGImage::width(Some(&f.img)), CGImage::height(Some(&f.img)));
+            let _ = std::fs::create_dir_all(dir);
+            let c = std::process::Command::new("/usr/bin/nice")
+                .args(["-n", "10", "/bin/sh", "-c", CLIP_SH, "sh"])
+                .arg(&tmp)
+                .arg(&out)
+                .arg(&ff)
+                .arg(format!("{}x{}", w + w % 2, h + h % 2))
+                .arg(fps.to_string())
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .process_group(0)
+                .spawn();
+            match c {
+                Ok(c) => child = Some(c),
+                Err(e) => return fail(format!("The clip did not start: {e}")),
+            }
+        }
+        let Some(stdin) = child.as_mut().and_then(|c| c.stdin.as_mut()) else { return };
+        let n = clip_index(t0, f.at, fps);
+        let sec = written / fps;
+        // the gap since the last frame gets that frame again; an early frame waits its turn as `last`
+        let mut broke = false;
+        while written < n && !last.is_empty() && !broke {
+            broke = stdin.write_all(&last).is_err();
+            written += 1;
+        }
+        if written <= n && !broke {
+            broke = stdin.write_all(&bytes).is_err();
+            written += 1;
+        }
+        if broke {
+            break;
+        }
+        last = bytes;
+        if written / fps != sec {
+            post(Ev::Rec(patch(json!({"clipFrames": written}))));
+        }
+    }
+    let Some(mut c) = child else { return };
+    drop(c.stdin.take());
+    let ok = c.wait().is_ok_and(|s| s.success());
+    let p = if ok {
+        json!({"clipFrames": written, "clipFile": out.to_string_lossy()})
+    } else {
+        let log = std::fs::read_to_string(tmp.with_extension("mp4.log")).unwrap_or_default();
+        let tail = log.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("ffmpeg failed");
+        json!({"error": format!("The clip failed: {tail}")})
+    };
+    post(Ev::Rec(patch(p)));
+}
+
+fn jpeg(img: &CGImage, quality: f64) -> Option<Vec<u8>> {
     autoreleasepool(|_| {
         let rep = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), img);
-        let q = NSNumber::new_f64(QUALITY);
+        let q = NSNumber::new_f64(quality);
         let key: &NSString = unsafe { NSImageCompressionFactor };
         let props = NSDictionary::<NSString, AnyObject>::from_slices(&[key], &[&*q as &AnyObject]);
         let data =
@@ -408,7 +599,7 @@ fn writer(rx: &Receiver<Frame>, dir: &Path, fps: &AtomicU64) {
         }
         let Some(f) = f else { continue };
         let at = now_ms();
-        let Some(bytes) = jpeg(&f.img) else {
+        let Some(bytes) = jpeg(&f.img, QUALITY) else {
             post(Ev::Rec(patch(json!({"error": "The frame did not encode"}))));
             continue;
         };
@@ -581,6 +772,26 @@ mod tests {
         save(&f, &c).unwrap();
         assert_eq!(load(Some(&f)), c);
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_clip_is_never_saved_on() {
+        // the file has no clip state: a hub restart never starts one
+        let c = Cfg::default().merged(&patch(json!({"clip": true, "clipFps": 60, "clipMax": 15})));
+        assert_eq!((c.clip_fps, c.clip_max), (60, 15));
+        assert!(!c.json().as_object().unwrap().contains_key("clip"));
+        let off = Cfg::default().merged(&patch(json!({"clipFps": 25, "clipMax": 0})));
+        assert_eq!((off.clip_fps, off.clip_max), (30, 5));
+    }
+
+    #[test]
+    fn clip_frames_follow_the_clock() {
+        let t0 = UNIX_EPOCH + Duration::from_secs(1_000);
+        let at = |ms| t0 + Duration::from_millis(ms);
+        assert_eq!(clip_index(t0, at(0), 30), 0);
+        assert_eq!(clip_index(t0, at(1_000), 30), 30);
+        assert_eq!(clip_index(t0, at(1_010), 60), 61);
+        assert_eq!(clip_index(at(5), t0, 30), 0);
     }
 
     #[test]
