@@ -622,7 +622,7 @@ describe("headed overlay, out of the page", () => {
     }
   });
 
-  it("the island: top centre by default, the act and the step before, a click opens it", async () => {
+  it("the island: top left by default, the act and the step before, a click opens it", async () => {
     const browser = await chromium.launch();
     try {
       const h = await webHost(browser);
@@ -642,8 +642,8 @@ describe("headed overlay, out of the page", () => {
       expect(a.l1).toBe("Typethe post text");
       expect(a.l2).toBe("Click Compose");
       expect(a.more).toBe("none");
-      // centred, 8px from the top; the host's rect is the pill's
-      expect(Math.abs(a.r[0] + a.r[2] / 2 - 500)).toBeLessThan(1);
+      // top left, 12px in and 8px down; the host's rect is the pill's
+      expect(a.r[0]).toBe(12);
       expect(a.r[1]).toBe(8);
       const last = h.rects.at(-1) as number[];
       expect(last.map(Math.round)).toEqual(a.r.map(Math.round));
@@ -652,7 +652,7 @@ describe("headed overlay, out of the page", () => {
         await h.view.evaluate("getComputedStyle(document.querySelector('.tui')).display"),
       ).toBe("none");
       // a click on the pill drops the one-line note row, not the card
-      await h.view.mouse.click(500, a.r[1] + a.r[3] / 2 - 4);
+      await h.view.mouse.click(a.r[0] + 60, a.r[1] + a.r[3] / 2 - 4);
       await settled(h.view);
       const reply = () =>
         h.view.evaluate<{ shown: string; focused: boolean }>(
@@ -739,6 +739,49 @@ describe("headed overlay, out of the page", () => {
       await o.set(page, { open: true });
       await h.idle();
       expect(await open()).not.toBe("none");
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it("the island: a drag snaps it to the nearest corner and keeps the pick; a press stays a click", async () => {
+    const browser = await chromium.launch();
+    try {
+      const h = await webHost(browser);
+      const page = await browser.newPage();
+      const kept: string[] = [];
+      const o = overlayFor(true, {
+        host: h.factory,
+        geometry: geo(),
+        islandCorner: { read: () => "top-right", write: (c) => void kept.push(c) },
+      });
+      await o.set(page, { goal: "post the update", thought: "the composer is open" });
+      await h.idle();
+      await settled(h.view);
+      const rect = () =>
+        h.view.evaluate<{ r: number[]; vw: number; vh: number; reply: string }>(
+          "(() => { const r = document.querySelector('.isl').getBoundingClientRect(); return { r: [r.x, r.y, r.width, r.height], vw: innerWidth, vh: innerHeight, reply: getComputedStyle(document.querySelector('.isl .reply')).display }; })()",
+        );
+      // the kept corner places it
+      const a = await rect();
+      expect(Math.round(a.r[0] + a.r[2])).toBe(a.vw - 12);
+      expect(a.r[1]).toBe(8);
+      // drag it to the lower left
+      const sx = a.r[0] + 40,
+        sy = a.r[1] + a.r[3] / 2;
+      await h.view.mouse.move(sx, sy);
+      await h.view.mouse.down();
+      await h.view.mouse.move(sx - 200, sy + 100, { steps: 4 });
+      await h.view.mouse.move(60, a.vh - 40, { steps: 6 });
+      await h.view.mouse.up();
+      await settled(h.view);
+      const b = await rect();
+      expect(b.r[0]).toBe(12);
+      expect(Math.round(b.r[1] + b.r[3])).toBe(b.vh - 12);
+      // the drag opened nothing; the host's rect follows; the pick is kept
+      expect(b.reply).toBe("none");
+      expect((h.rects.at(-1) as number[]).map(Math.round)).toEqual(b.r.map(Math.round));
+      expect(kept).toEqual(["bottom-left"]);
     } finally {
       await browser.close();
     }

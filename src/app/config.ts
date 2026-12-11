@@ -12,6 +12,10 @@ import { DEFAULT_DB } from "../devices/phone.js";
 import { PROVIDERS } from "../llm/index.js";
 import { checkOwner, isDefaultOwner, OWNER_NAME, operator } from "../owner.js";
 
+/** Where the overlay's island sits (`explore/overlay`). */
+export const ISLAND_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+export type IslandCorner = (typeof ISLAND_CORNERS)[number];
+
 /** An IANA zone Chrome knows (`America/New_York`, or an alias like `Asia/Kolkata`); a typo would leave the browser on UTC unsaid. */
 const timeZone = z.string().refine(
   (tz) => {
@@ -185,6 +189,8 @@ const schema = z.object({
    * auto: on for `try --headed` and a film; the worker only with `on`.
    */
   overlay: z.enum(["auto", "on", "off"]).default("auto"),
+  /** The overlay's island corner; a drag sets it. Read from settings.json at each session. */
+  overlayIslandCorner: z.enum(ISLAND_CORNERS).default("top-left"),
   /** Draw the pointer on the page as a dot, to watch a headed run; it adds an element sites can see. */
   showPointer: z
     .string()
@@ -488,6 +494,7 @@ export const ENV_KEYS = {
   netAllowDomains: "NET_ALLOW_DOMAINS",
   showPointer: "SHOW_POINTER",
   overlay: "AUTOBROWSE_OVERLAY",
+  overlayIslandCorner: "AUTOBROWSE_OVERLAY_ISLAND_CORNER",
   film: "AUTOBROWSE_FILM",
   har: "AUTOBROWSE_HAR",
   filmSize: "AUTOBROWSE_FILM_SIZE",

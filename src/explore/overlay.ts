@@ -11,6 +11,8 @@
  * Headless or off macOS, nothing is drawn.
  */
 import type { BrowserContext, CDPSession, Page } from "playwright";
+import { ISLAND_CORNERS, type IslandCorner } from "../app/config.js";
+import { editSetting, readSettings, settingsPath } from "../app/settings-file.js";
 import { watchHands } from "../browser/film.js";
 import type { HandEvent } from "../browser/human/index.js";
 import { type Hints, locate } from "../browser/locate.js";
@@ -416,8 +418,17 @@ const TERM_CSS = [
  * and the note box. Size moves on a spring; words that change blur across.
  */
 const ISLAND_CSS = [
-  `.isl{position:fixed;left:50%;top:var(--top,8px);transform:translateX(-50%);background:#000;color:#f5f5f7;border-radius:22px;overflow:hidden;isolation:isolate;cursor:pointer;user-select:none;-webkit-user-select:none;font:13px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;box-shadow:0 0 0 .5px rgb(255 255 255/.12),0 12px 32px -10px rgb(0 0 0/.6);transition:width .6s cubic-bezier(.34,1.25,.64,1),height .6s cubic-bezier(.34,1.25,.64,1),border-radius .6s cubic-bezier(.34,1.25,.64,1);transition:width .6s ${SPRING},height .6s ${SPRING},border-radius .6s ${SPRING}}`,
+  `.isl{position:fixed;left:12px;top:var(--top,8px);touch-action:none;background:#000;color:#f5f5f7;border-radius:22px;overflow:hidden;isolation:isolate;cursor:pointer;user-select:none;-webkit-user-select:none;font:13px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;box-shadow:0 0 0 .5px rgb(255 255 255/.12),0 12px 32px -10px rgb(0 0 0/.6);transition:width .6s cubic-bezier(.34,1.25,.64,1),height .6s cubic-bezier(.34,1.25,.64,1),border-radius .6s cubic-bezier(.34,1.25,.64,1);transition:width .6s ${SPRING},height .6s ${SPRING},border-radius .6s ${SPRING}}`,
   ".isl.still{transition:none}",
+  // a right or bottom corner: the pill grows away from it; at the bottom the card opens upward
+  ".isl.r{left:auto;right:12px}",
+  ".isl.b{top:auto;bottom:12px}",
+  ".isl.r .in{left:auto;right:0}",
+  ".isl.b .in{top:auto;bottom:0;display:flex;flex-direction:column-reverse}",
+  ".isl.drag{cursor:grabbing;z-index:1}",
+  ".isl.b .more{padding:12px 14px 2px}",
+  ".isl.b .exp svg{transform:rotate(180deg)}",
+  ".isl.b.open .exp svg{transform:none}",
   ".isl.open{border-radius:26px;cursor:default}",
   ".isl .in{position:absolute;left:0;top:0;width:max-content;min-width:200px;max-width:min(480px,calc(100vw - 24px))}",
   ".isl.open .in{width:min(420px,calc(100vw - 24px))}",
@@ -496,12 +507,14 @@ export interface Prefs {
   marks: boolean;
   /** null: the system's. */
   theme: "light" | "dark" | null;
-  /** The floating panel, the old terminal look, or the island at top centre. */
+  /** The floating panel, the old terminal look, or the island in a corner. */
   look: "panel" | "term" | "island";
   /** The island opened to its full card. */
   open: boolean;
   /** The island's top inset, px: below the menu bar on a screen overlay. */
   top?: number;
+  /** The island's corner; a drag snaps it to the nearest one. */
+  islandCorner?: IslandCorner;
   /** Top-left corner, px; null = the bottom corner `corner` names. */
   x: number | null;
   y: number | null;
@@ -522,7 +535,7 @@ export const panelHtml = (
   prefs: Prefs,
 ) => `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style><style id="ph"></style></head><body><script>(() => {
   const ui = window.ui = { ...${JSON.stringify(prefs)} };
-  ui.prefs = () => ({ min: ui.min, trace: ui.trace, marks: ui.marks, theme: ui.theme, look: ui.look, open: ui.open, top: ui.top, x: ui.x, y: ui.y, w: ui.w, h: ui.h, sized: ui.sized, corner: ui.corner });
+  ui.prefs = () => ({ min: ui.min, trace: ui.trace, marks: ui.marks, theme: ui.theme, look: ui.look, open: ui.open, top: ui.top, islandCorner: ui.islandCorner, x: ui.x, y: ui.y, w: ui.w, h: ui.h, sized: ui.sized, corner: ui.corner });
   /** a long ask: buttons on the row below; the text scrolls in its box, so Approve stays on screen; a fade says more is below */
   const askText = (t) => { const q = el('span', 'q', t); if (t.length > 120 || t.includes('\\n')) q.classList.add('long'); const more = () => q.classList.toggle('more', q.scrollTop + q.clientHeight < q.scrollHeight - 1); q.addEventListener('scroll', more, { passive: true }); requestAnimationFrame(more); return q; };
   const el = (tag, cls, text, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (css) e.style.cssText = css; return e; };
@@ -625,10 +638,22 @@ export const panelHtml = (
       { opacity: 1, ...f(0), transform: 'none' },
     ], { duration: 340, delay: 50, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   };
+  // The island's corner: classes pick the edges; the rect is where it lands, not mid-spring.
+  const corner = () => ui.islandCorner || 'top-left';
+  const placeIsland = () => {
+    const c = corner();
+    isl.classList.toggle('r', c.endsWith('right'));
+    isl.classList.toggle('b', c.startsWith('bottom'));
+    isl.style.setProperty('--top', (ui.top ?? 8) + 'px');
+  };
+  const islandRect = () => {
+    const c = corner(), w = ui.iw || 0, h = ui.ih || 0;
+    return { x: c.endsWith('right') ? innerWidth - 12 - w : 12, y: c.startsWith('bottom') ? innerHeight - 12 - h : ui.top ?? 8, width: w, height: h };
+  };
   // The host: the rect that takes the mouse, and the prefs (boxes on or off) for the session.
   const post = (extra) => {
     const r = island()
-      ? { x: (innerWidth - (ui.iw || 0)) / 2, y: ui.top ?? 8, width: ui.iw || 0, height: ui.ih || 0 }
+      ? islandRect()
       : (ui.min ? tab : tui).getBoundingClientRect();
     const m = { rect: [r.x, r.y, r.width, r.height], prefs: ui.prefs(), ...extra };
     if (ui.answer) { m.answer = ui.answer; ui.answer = null; }
@@ -698,6 +723,46 @@ export const panelHtml = (
   const drop = () => { if (ui.drag) { ui.drag = null; post(); } };
   tui.addEventListener('pointerup', drop);
   tui.addEventListener('pointercancel', drop);
+  // The island moves by drag: past 4px it follows the pointer, then snaps to the nearest corner.
+  // A press under 4px stays a click. Buttons and fields never start a drag.
+  isl.addEventListener('pointerdown', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || e.button !== 0 || t.closest('.btn,.go,.say,input,textarea,.list,.ask .q')) return;
+    ui.idrag = { x: e.clientX, y: e.clientY, r: isl.getBoundingClientRect(), id: e.pointerId, on: false };
+  });
+  // on the document: a fast first move can leave the pill before the 4px mark
+  document.addEventListener('pointermove', (e) => {
+    const d = ui.idrag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.on) {
+      if (Math.hypot(dx, dy) < 4) return;
+      d.on = true;
+      isl.setPointerCapture(d.id);
+      isl.classList.add('drag');
+    }
+    isl.style.translate = dx + 'px ' + dy + 'px';
+  });
+  const islDrop = (e) => {
+    const d = ui.idrag;
+    ui.idrag = null;
+    if (!d || !d.on) return;
+    const cx = d.r.left + d.r.width / 2 + e.clientX - d.x, cy = d.r.top + d.r.height / 2 + e.clientY - d.y;
+    const from = isl.getBoundingClientRect();
+    isl.style.translate = '';
+    isl.classList.remove('drag');
+    ui.islandCorner = (cy > innerHeight / 2 ? 'bottom' : 'top') + '-' + (cx > innerWidth / 2 ? 'right' : 'left');
+    placeIsland();
+    const to = isl.getBoundingClientRect();
+    if (!still()) isl.animate([{ translate: (from.left - to.left) + 'px ' + (from.top - to.top) + 'px' }, { translate: '0 0' }], { duration: 420, easing: '${SPRING}' });
+    // the click that ends a drag opens nothing
+    ui.dragged = true;
+    setTimeout(() => { ui.dragged = false; }, 0);
+    post();
+  };
+  document.addEventListener('pointerup', islDrop);
+  document.addEventListener('pointercancel', islDrop);
+  document.addEventListener('click', (e) => { if (ui.dragged) { ui.dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('click', (e) => {
     const a = e.target instanceof Element ? e.target.closest('[data-a]') : null;
     if (!a || !ui.s) return;
@@ -759,7 +824,7 @@ export const panelHtml = (
     }
   };
   const paintIsland = (s, since) => {
-    isl.style.setProperty('--top', (ui.top ?? 8) + 'px');
+    placeIsland();
     isl.classList.toggle('open', !!ui.open);
     // the glyph: spinning while the hands act, breathing while the agent thinks
     const g = s.ask ? 'wait' : s.held ? 'held' : s.busy ? 'busy' : s.goal ? 'think' : 'wait';
@@ -1393,7 +1458,28 @@ export interface OverlayDeps<S = Page> {
   prefs?: Partial<Prefs>;
   /** Open the host with the overlay off too: its menu bar item pauses (headed sessions only). */
   tray?: boolean;
+  /** Where the island's corner is kept between sessions; default settings.json. */
+  islandCorner?: { read(): IslandCorner | undefined; write(c: IslandCorner): void };
 }
+
+/** The island's corner in settings.json: a drag in one session places it in the next. */
+export const islandCornerSetting = {
+  read(): IslandCorner | undefined {
+    try {
+      const v = readSettings(settingsPath()).overlayIslandCorner;
+      return (ISLAND_CORNERS as readonly string[]).includes(v ?? "")
+        ? (v as IslandCorner)
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  write(c: IslandCorner) {
+    try {
+      editSetting(settingsPath(), "overlayIslandCorner", c);
+    } catch {}
+  },
+};
 
 /** One session's overlay; `enabled` false makes every call a no-op. */
 export function overlayFor<S extends object = Page>(startOn: boolean, deps: OverlayDeps<S> = {}) {
@@ -1418,6 +1504,11 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
     sized: false,
     ...deps.prefs,
   };
+  const cornerStore = deps.islandCorner ?? islandCornerSetting;
+  if (!prefs.islandCorner) {
+    const kept = cornerStore.read();
+    if (kept) prefs.islandCorner = kept;
+  }
   /** The newest row the window holds; -1: none, so the next draw sends every row. */
   let sentN = -1;
   let host: OverlayHost | null = null;
@@ -1489,7 +1580,11 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       noteWaiters = [];
       for (const w of woken) w();
     }
-    if (e.t === "js" && e.prefs && typeof e.prefs === "object") prefs = e.prefs as Prefs;
+    if (e.t === "js" && e.prefs && typeof e.prefs === "object") {
+      const was = prefs.islandCorner;
+      prefs = e.prefs as Prefs;
+      if (prefs.islandCorner && prefs.islandCorner !== was) cornerStore.write(prefs.islandCorner);
+    }
     // Chrome's window changed size (full screen, an infobar) or went: measure again.
     else if (e.t === "lost") windowKey = null;
     else if (e.t === "found") {
