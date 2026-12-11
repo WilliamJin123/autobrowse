@@ -414,15 +414,31 @@ export async function runProbe(o: {
   root: string;
   sites?: Pick<SiteFacade, "call" | "list">;
   prove?: (name: string, plan: Record<string, unknown>) => Promise<Proof>;
+  /** Accounts that keep their own token for a site; default: `heldAccounts` over this process's env. */
+  accounts?: ReadonlyArray<{ site: string; account: string }>;
 }): Promise<ProbeRow[]> {
-  const { recordProbes, siteProbeRow } = await import("../runs/probes.js");
+  const { heldAccounts, recordProbes, siteProbeRow } = await import("../runs/probes.js");
   const rows: ProbeRow[] = [];
   if (o.sites) {
     const { checkSite } = await import("../sites/facade.js");
+    const { SITES } = await import("../sites/index.js");
+    const oauth = SITES.flatMap((x) =>
+      "oauth" in x.auth ? [{ site: x.site, refreshToken: x.auth.oauth.refreshToken }] : [],
+    );
+    const env = process.env;
+    const accounts = o.accounts ?? heldAccounts(oauth, Object.keys(env), (n) => env[n]);
     const sites = o.sites;
     const at = new Date().toISOString();
-    const checks = await Promise.all((await sites.list()).map((r) => checkSite(sites, r)));
+    const list = await sites.list();
+    const checks = await Promise.all(list.map((r) => checkSite(sites, r)));
     rows.push(...checks.map((c) => siteProbeRow(c, at)));
+    // Each account's own token too, as `site@ACCOUNT`: a copy only the policy skips can die unseen.
+    for (const { site, account } of accounts) {
+      const r = list.find((x) => x.site === site);
+      if (!r) continue;
+      const c = await checkSite(sites, r, account);
+      rows.push(siteProbeRow({ ...c, site: `${site}@${account}` }, at));
+    }
   }
   if (o.prove) {
     const { reproofPlanned } = await import("../share/gate.js");

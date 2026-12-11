@@ -10,6 +10,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { join } from "node:path";
 import { errorOf } from "../errors.js";
 import type { CheckRow } from "../sites/facade.js";
+import { pointedAt } from "../sites/oauth.js";
 import type { ErrorCode } from "../ui/http.js";
 import type { Proof } from "../workflows/proof.js";
 
@@ -72,6 +73,33 @@ export function siteProbeRow(c: CheckRow, at: string): ProbeRow {
     ...(c.ms !== undefined ? { ms: c.ms } : {}),
     ...(c.why ? { why: c.why.slice(0, WHY_CHARS) } : {}),
   };
+}
+
+/**
+ * Each account's own refresh token, one per real copy (an alias resolves to the copy it names).
+ * The plain probe calls as the policy's account only; a copy no caller reads can die unseen
+ * (WA-1671: a bare YouTube copy, dead for weeks). The account is the name's suffix, which
+ * `accountEnv` maps back to the same name.
+ */
+export function heldAccounts(
+  sites: ReadonlyArray<{ site: string; refreshToken: string }>,
+  names: readonly string[],
+  env: (name: string) => string | undefined,
+): Array<{ site: string; account: string }> {
+  const out: Array<{ site: string; account: string }> = [];
+  for (const { site, refreshToken } of sites) {
+    const seen = new Set<string>();
+    for (const n of [...names].sort()) {
+      if (!n.startsWith(`${refreshToken}__`)) continue;
+      const v = env(n);
+      if (!v) continue;
+      const real = pointedAt(v) ?? n;
+      if (seen.has(real)) continue;
+      seen.add(real);
+      out.push({ site, account: n.slice(refreshToken.length + 2) });
+    }
+  }
+  return out;
 }
 
 export function workflowProbeRow(name: string, p: Proof | Error, ms: number): ProbeRow {

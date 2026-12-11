@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
+  heldAccounts,
   latestProbes,
   probeDue,
   probeLines,
@@ -70,5 +71,32 @@ describe("probe ledger (U17)", () => {
     ]);
     expect(probeLines(latest)[0]).toBe("probes: 1 needs_login, 1 ready");
     expect(readProbes(dir, "2026-11-01T00:00:00.000Z")).toHaveLength(2);
+  });
+});
+
+describe("heldAccounts (WA-1671)", () => {
+  it("names one account per real copy, through aliases, never the bare name", () => {
+    const held: Record<string, string> = {
+      YT_REFRESH: "=>YT_REFRESH__A_X_COM",
+      YT_REFRESH__A_X_COM: "real-a",
+      YT_REFRESH__B_X_COM: "=>YT_REFRESH__A_X_COM",
+      YT_REFRESH__C_X_COM: "real-c",
+      TT_REFRESH: "real-t",
+      TT_REFRESH__A_X_COM: "=>TT_REFRESH",
+      OTHER__A_X_COM: "x",
+    };
+    const got = heldAccounts(
+      [
+        { site: "yt", refreshToken: "YT_REFRESH" },
+        { site: "tt", refreshToken: "TT_REFRESH" },
+      ],
+      Object.keys(held),
+      (n) => held[n],
+    );
+    expect(got).toEqual([
+      { site: "yt", account: "A_X_COM" },
+      { site: "yt", account: "C_X_COM" },
+      { site: "tt", account: "A_X_COM" },
+    ]);
   });
 });
