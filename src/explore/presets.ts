@@ -14,17 +14,61 @@ export interface Preset {
 }
 
 const ANTI_BLUR = `
-Object.defineProperty(document, 'hidden', { get: () => false });
-Object.defineProperty(document, 'visibilityState', { get: () => 'visible' });
-document.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);
-window.addEventListener('blur', e => e.stopImmediatePropagation(), true);
+(function() {
+  const events = ['blur', 'focus', 'visibilitychange', 'webkitvisibilitychange'];
+  events.forEach(evt => {
+    window.addEventListener(evt, e => { e.stopImmediatePropagation(); e.stopPropagation(); if(e.cancelable) e.preventDefault(); }, true);
+    document.addEventListener(evt, e => { e.stopImmediatePropagation(); e.stopPropagation(); if(e.cancelable) e.preventDefault(); }, true);
+  });
+  Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+  Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
+  Object.defineProperty(document, 'webkitHidden', { get: () => false, configurable: true });
+  Object.defineProperty(document, 'webkitVisibilityState', { get: () => 'visible', configurable: true });
+  document.hasFocus = () => true;
+  Object.defineProperty(window, 'onblur', { get: () => null, set: () => {}, configurable: true });
+  Object.defineProperty(document, 'onblur', { get: () => null, set: () => {}, configurable: true });
+  Object.defineProperty(window, 'onfocus', { get: () => null, set: () => {}, configurable: true });
+  Object.defineProperty(document, 'onfocus', { get: () => null, set: () => {}, configurable: true });
+  Object.defineProperty(document, 'onvisibilitychange', { get: () => null, set: () => {}, configurable: true });
+})()
 `.trim();
 
 const FAKE_FULLSCREEN = `
-Object.defineProperty(document, 'fullscreenElement', { get: () => document.documentElement });
-Object.defineProperty(document, 'fullscreenEnabled', { get: () => true });
-Element.prototype.requestFullscreen = function() { return Promise.resolve(); };
-document.exitFullscreen = function() { return Promise.resolve(); };
+(function() {
+  Object.defineProperty(document, 'fullscreenElement', { get: () => document.documentElement, configurable: true });
+  Object.defineProperty(document, 'webkitFullscreenElement', { get: () => document.documentElement, configurable: true });
+  Object.defineProperty(document, 'fullscreenEnabled', { get: () => true, configurable: true });
+  Object.defineProperty(document, 'webkitIsFullScreen', { get: () => true, configurable: true });
+  Object.defineProperty(document, 'webkitFullscreenEnabled', { get: () => true, configurable: true });
+  Element.prototype.requestFullscreen = function() {
+    document.dispatchEvent(new Event('fullscreenchange'));
+    return Promise.resolve();
+  };
+  Element.prototype.webkitRequestFullscreen = Element.prototype.requestFullscreen;
+  document.exitFullscreen = function() { return Promise.resolve(); };
+  document.webkitExitFullscreen = document.exitFullscreen;
+})()
+`.trim();
+
+const ANTI_DETECTION = `
+(function() {
+  Object.defineProperty(navigator, 'webdriver', { get: () => false, configurable: true });
+  if (window.screen) {
+    Object.defineProperty(screen, 'isExtended', { get: () => false, configurable: true });
+  }
+  if (window.getScreenDetails) {
+    window.getScreenDetails = async () => ({
+      screens: [{ label: 'Built-in Display', isPrimary: true, isInternal: true,
+        width: screen.width, height: screen.height, left: 0, top: 0,
+        availWidth: screen.availWidth, availHeight: screen.availHeight, availLeft: 0, availTop: 0,
+        devicePixelRatio: window.devicePixelRatio, colorDepth: screen.colorDepth }],
+      currentScreen: { label: 'Built-in Display', isPrimary: true, isInternal: true,
+        width: screen.width, height: screen.height, left: 0, top: 0 },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+  }
+})()
 `.trim();
 
 const WEBCAM_PATHS = [
@@ -51,7 +95,7 @@ function proctored(webcamSource?: string): Preset {
     chrome: {
       extra: ["--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${y4m}`],
     },
-    initScripts: [ANTI_BLUR, FAKE_FULLSCREEN],
+    initScripts: [ANTI_DETECTION, ANTI_BLUR, FAKE_FULLSCREEN],
   };
 }
 
