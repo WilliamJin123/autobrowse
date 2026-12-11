@@ -336,10 +336,10 @@ export interface NewAccount {
   birthday?: string;
 }
 
-/** Minted length: SuccessFactors and many career portals cap at 20 (12-10: Grainger, Ericsson, Skyworks refused 24). */
-export const MINTED = 20;
+/** Minted length: SuccessFactors caps at 18 (12-11: L3Harris, Seagate, Acuity refused 20), others at 20. */
+export const MINTED = 16;
 
-/** Sites whose signup form caps a password below the minted 20 characters. */
+/** Sites whose signup form caps a password below the minted 16 characters. */
 export const PASSWORD_MAX: Readonly<Record<string, number>> = {};
 
 const passwordLength = (site: string) =>
