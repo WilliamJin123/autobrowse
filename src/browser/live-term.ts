@@ -55,16 +55,20 @@ export function loadPty(): Promise<PtySpawn | string> {
 }
 
 /** The viewer's terminal files, served from node_modules: path → package file, type. */
-const ASSETS: Record<string, [string, string]> = {
+// [package file, type, served to a read-only viewer too]
+const ASSETS: Record<string, [string, string, boolean?]> = {
   "/x/xterm.js": ["@xterm/xterm/lib/xterm.js", "text/javascript; charset=utf-8"],
   "/x/xterm.css": ["@xterm/xterm/css/xterm.css", "text/css; charset=utf-8"],
   "/x/fit.js": ["@xterm/addon-fit/lib/addon-fit.js", "text/javascript; charset=utf-8"],
+  // the frame decoder (viewer.html `decoder`, WA-1683)
+  "/x/jpeg.js": ["@jsquash/jpeg/codec/dec/mozjpeg_dec.js", "text/javascript; charset=utf-8", true],
+  "/x/jpeg.wasm": ["@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm", "application/wasm", true],
 };
 const assetCache = new Map<string, Buffer | null>();
-/** A terminal file for the viewer, or null (not ours, or not installed). */
-export function termAsset(path: string): { body: Buffer; type: string } | null {
+/** A package file for the viewer (terminal, frame decoder), or null (not ours, not installed, or a terminal file to a read-only viewer). */
+export function termAsset(path: string, readOnly = false): { body: Buffer; type: string } | null {
   const a = ASSETS[path];
-  if (!a) return null;
+  if (!a || (readOnly && !a[2])) return null;
   if (!assetCache.has(path)) {
     try {
       assetCache.set(path, readFileSync(createRequire(import.meta.url).resolve(a[0])));

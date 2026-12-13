@@ -1529,7 +1529,7 @@ export async function startLiveView(
     res.setHeader("referrer-policy", "no-referrer");
     const path = new URL(req.url ?? "/", `http://127.0.0.1:${port}`).pathname;
     if (path.startsWith("/x/")) {
-      const a = opts.readOnly ? null : termAsset(path);
+      const a = termAsset(path, opts.readOnly);
       res.statusCode = a ? 200 : 404;
       if (a) res.setHeader("content-type", a.type);
       res.end(a?.body);
@@ -1538,7 +1538,7 @@ export async function startLiveView(
     res.setHeader("content-type", "text/html; charset=utf-8");
     res.setHeader(
       "content-security-policy",
-      `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; connect-src ws://127.0.0.1:${port}; frame-src about:`,
+      `default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self' ws://127.0.0.1:${port}; frame-src about:`,
     );
     res.end(viewerHtml);
   });

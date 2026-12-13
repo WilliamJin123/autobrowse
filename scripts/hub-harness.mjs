@@ -33,6 +33,7 @@ const TYPES = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".json": "application/json",
+  ".wasm": "application/wasm",
 };
 
 // runs before the page's own theme script: the look and fresh prefs per URL
@@ -110,11 +111,13 @@ const server = createServer((req, res) => {
     });
     return;
   }
-  // the terminal's files, as src/browser/live-term.ts serves them
+  // the terminal's files and the frame decoder, as src/browser/live-term.ts serves them
   const X = {
     "/x/xterm.js": "@xterm/xterm/lib/xterm.js",
     "/x/xterm.css": "@xterm/xterm/css/xterm.css",
     "/x/fit.js": "@xterm/addon-fit/lib/addon-fit.js",
+    "/x/jpeg.js": "@jsquash/jpeg/codec/dec/mozjpeg_dec.js",
+    "/x/jpeg.wasm": "@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm",
   };
   if (X[u.pathname]) {
     res.writeHead(200, { "content-type": TYPES[extname(u.pathname)] });

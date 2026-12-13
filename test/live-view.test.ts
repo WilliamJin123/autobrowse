@@ -291,7 +291,7 @@ describe("live view session", () => {
     expect((await get(lv.port, `/?k=${lv.token}`, `evil.test:${lv.port}`)).status).toBe(403);
     const ok = await get(lv.port, `/?k=${lv.token}`);
     expect(ok.status).toBe(200);
-    expect(ok.csp).toContain(`connect-src ws://127.0.0.1:${lv.port}`);
+    expect(ok.csp).toContain(`connect-src 'self' ws://127.0.0.1:${lv.port}`);
     expect(ok.csp).toContain("script-src 'self' 'unsafe-inline'");
     expect(liveViewOf(context)).toBe(lv);
   });
@@ -1448,6 +1448,8 @@ describe("live view session", () => {
     ro.terminal({ tmux: TMUX, name: "none" });
     await expect(termSock(ro)).rejects.toThrow(/403/);
     expect((await get(ro.port, `/x/xterm.js?k=${ro.token}`)).status).toBe(404);
+    for (const f of ["jpeg.js", "jpeg.wasm"])
+      expect((await get(ro.port, `/x/${f}?k=${ro.token}`)).status).toBe(200); // the frame decoder: every viewer
     const v = await viewer(ro);
     expect((await v.until(() => v.msgs.find((m) => m.t === "hello"))).term).toBeNull();
     v.ws.close();
