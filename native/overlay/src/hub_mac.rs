@@ -319,10 +319,45 @@ fn footprint(pid: libc::pid_t) -> Option<u64> {
     (rc == 0).then(|| unsafe { ri.assume_init() }.ri_phys_footprint)
 }
 
-/// The hub and its WebKit helpers (WebContent, GPU, Networking: parent pid 1, so no tree walk finds
-/// them). A helper is ours when macOS blames it on the same process as the hub.
-fn live_procs() -> Vec<(libc::pid_t, String, u64)> {
+/// One web view's WebKit helpers (WebContent, GPU, Networking) by WebKit SPI; None when this WebKit lacks it.
+/// A pid of 0 is a helper not launched yet.
+fn view_pids(web: &WebView) -> Option<Vec<libc::pid_t>> {
+    let wk = web.webview();
+    let v: &AnyObject = unsafe { &*Retained::as_ptr(&wk).cast::<AnyObject>() };
+    unsafe {
+        let has = |o: &AnyObject, s: objc2::runtime::Sel| -> bool { msg_send![o, respondsToSelector: s] };
+        let conf: Retained<AnyObject> = msg_send![v, configuration];
+        let pool: Retained<AnyObject> = msg_send![&conf, processPool];
+        let store: Retained<AnyObject> = msg_send![&conf, websiteDataStore];
+        if !(has(v, sel!(_webProcessIdentifier))
+            && has(&pool, sel!(_gpuProcessIdentifier))
+            && has(&store, sel!(_networkProcessIdentifier)))
+        {
+            return None;
+        }
+        let a: libc::pid_t = msg_send![v, _webProcessIdentifier];
+        let b: libc::pid_t = msg_send![&pool, _gpuProcessIdentifier];
+        let c: libc::pid_t = msg_send![&store, _networkProcessIdentifier];
+        Some([a, b, c].into_iter().filter(|p| *p > 0).collect())
+    }
+}
+
+/// The hub and its WebKit helpers (parent pid 1, so no tree walk finds them): the pids its web views
+/// name (`view_pids`). Without that SPI, a helper macOS blames on the hub's own blame; that also counts
+/// other WebKit apps started from the same terminal (WA-1683).
+fn live_procs(named: Option<Vec<libc::pid_t>>) -> Vec<(libc::pid_t, String, u64)> {
     let me = std::process::id() as libc::pid_t;
+    let name_of = |pid: libc::pid_t| {
+        let mut name = [0u8; 256];
+        let len = unsafe { libc::proc_name(pid, name.as_mut_ptr().cast(), name.len() as u32) };
+        String::from_utf8_lossy(&name[..len.max(0) as usize]).into_owned()
+    };
+    if let Some(mut pids) = named {
+        pids.insert(0, me);
+        pids.sort_unstable();
+        pids.dedup();
+        return pids.into_iter().filter_map(|p| footprint(p).map(|b| (p, name_of(p), b))).collect();
+    }
     let blame = unsafe { responsibility_get_pid_responsible_for_pid(me) };
     let mut pids = vec![0 as libc::pid_t; 8192];
     let n = unsafe {
@@ -330,9 +365,7 @@ fn live_procs() -> Vec<(libc::pid_t, String, u64)> {
     };
     let mut out = vec![];
     for &pid in pids.iter().take(n.max(0) as usize) {
-        let mut name = [0u8; 256];
-        let len = unsafe { libc::proc_name(pid, name.as_mut_ptr().cast(), name.len() as u32) };
-        let name = String::from_utf8_lossy(&name[..len.max(0) as usize]).into_owned();
+        let name = name_of(pid);
         let ours = pid == me
             || (name.starts_with("com.apple.WebKit.")
                 && blame > 0
@@ -344,8 +377,8 @@ fn live_procs() -> Vec<(libc::pid_t, String, u64)> {
     out
 }
 
-fn write_live_mem(path: &Path) -> std::io::Result<()> {
-    let procs = live_procs();
+fn write_live_mem(path: &Path, named: Option<Vec<libc::pid_t>>) -> std::io::Result<()> {
+    let procs = live_procs(named);
     let mb = |b: u64| (b as f64 / 1048576.0).round() as u64;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(
@@ -1582,7 +1615,11 @@ impl Hub {
         self.refeeds();
         if now_ms() >= self.mem_at + MEM_EVERY_MS {
             self.mem_at = now_ms();
-            let _ = write_live_mem(&std::path::Path::new(&self.sock).with_file_name("live-mem.json"));
+            let views = [&self.web, &self.toast_web]
+                .into_iter()
+                .chain(self.sessions.values().filter_map(|s| s.torn.as_ref().map(|t| &t.web)));
+            let named = views.map(view_pids).collect::<Option<Vec<_>>>().map(|v| v.concat());
+            let _ = write_live_mem(&std::path::Path::new(&self.sock).with_file_name("live-mem.json"), named);
         }
         let attended = self
             .sessions

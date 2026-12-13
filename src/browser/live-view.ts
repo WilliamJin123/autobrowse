@@ -1538,7 +1538,7 @@ export async function startLiveView(
     res.setHeader("content-type", "text/html; charset=utf-8");
     res.setHeader(
       "content-security-policy",
-      `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ws://127.0.0.1:${port}; frame-src about:`,
+      `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; connect-src ws://127.0.0.1:${port}; frame-src about:`,
     );
     res.end(viewerHtml);
   });

@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ws://127.0.0.1:*; frame-src about:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; connect-src ws://127.0.0.1:*; frame-src about:">
 <title>autobrowse</title>
 <!-- The live view's page (designs/2026-11-25-live-view.md), in the `overlay-host live` window. Talks only to its session's socket. -->
 <script>
@@ -324,12 +324,19 @@ function connect() {
 let decoding = false, waiting = null, first = true, last = null, lastJpeg = null;
 /** the last `visible` sent (seen): each one restarts the session's stream check; a new socket sends again. false: no canvas store */
 let seenOn = null;
+/** a frame as a data: URL. Never a Blob: WebKit keeps ~0.5 KB per Blob in its Networking process and more in
+ * the page, never freed while the page lives (WA-1683: 166 MB after 10 h at ~9 frames/s). Data URLs decode in the page. */
+const jpegUrl = (buf) => `data:image/jpeg;base64,${new Uint8Array(buf).toBase64()}`;
+/** one decoder image, reused: frames decode one at a time */
+const dec = new Image();
 async function frame(buf) {
   if (decoding) { waiting = buf; return; }
   decoding = true;
   for (let b = buf; b; b = waiting, waiting = null) {
     try {
-      const bmp = await createImageBitmap(new Blob([b], { type: 'image/jpeg' }));
+      dec.src = jpegUrl(b);
+      await dec.decode();
+      const bmp = await createImageBitmap(dec);
       if (seenOn === false) { bmp.close(); continue; } // hidden while it decoded
       // a new page size (pane grew or shrank): the old frame fades out over it, never a one-frame rescale
       if (last && !first && (bmp.width !== last.width || bmp.height !== last.height)) fadeFrom(last);
@@ -446,12 +453,12 @@ function unpaint() {
   last?.close(); last = null;
   c.width = c.height = 0;
   // the last frame as a plain image (WebKit may purge its decode): the hub's timelapse films a hidden hub too
-  if (lastJpeg && still.hidden) { still.src = URL.createObjectURL(new Blob([lastJpeg], { type: 'image/jpeg' })); still.hidden = false; }
+  if (lastJpeg && still.hidden) { still.src = jpegUrl(lastJpeg); still.hidden = false; }
 }
 /** the still goes when a live frame is drawn over it: no blank pane between */
 function unstill() {
   if (still.hidden) return;
-  URL.revokeObjectURL(still.src); still.removeAttribute('src'); still.hidden = true;
+  still.removeAttribute('src'); still.hidden = true;
 }
 document.addEventListener('visibilitychange', () => seen());
 // the hub page: tile or not, on screen or not; the app's clipboard answer
