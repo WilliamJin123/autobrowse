@@ -316,6 +316,7 @@ export const HOSTS = {
     pause: null,
     runs: { CareersApply: 3, CareersScan: 1 },
     usedMb: 4196,
+    liveMb: 640,
     memMb: 4608,
     load: 12,
     loadLimit: 30,

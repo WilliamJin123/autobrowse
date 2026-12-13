@@ -252,6 +252,10 @@ struct Hub {
     shown: bool,
     /// a film of the hub page outside the app (`rows` with `film`): runs stream as if the hub were on screen until then (ms)
     film_until: u64,
+    /// last `live-mem.json` write (ms)
+    mem_at: u64,
+    /// `tap` conns: a copy of each page message (a soak of hub.html outside the app replays it)
+    taps: std::cell::RefCell<Vec<UnixStream>>,
     hub_visible: bool,
     idle_since: Option<Instant>,
     /// a person opened the hub: it stays while its window does, sessions or not
@@ -298,6 +302,63 @@ fn with(f: impl FnOnce(&mut Hub)) {
 
 fn post(ev: Ev) {
     DispatchQueue::main().exec_async(move || autoreleasepool(|_| with(|h| h.on(ev))));
+}
+
+/// `live-mem.json` beside the socket: the hub's own memory, for the host's memory cap (`autobrowse load`)
+const MEM_EVERY_MS: u64 = 10_000;
+
+unsafe extern "C" {
+    // libquarantine (libSystem): the app macOS blames for a process; WebKit's XPC helpers get their app's
+    fn responsibility_get_pid_responsible_for_pid(pid: libc::pid_t) -> libc::pid_t;
+}
+
+/// phys_footprint (Activity Monitor's Memory: compressed and swapped pages too), bytes
+fn footprint(pid: libc::pid_t) -> Option<u64> {
+    let mut ri = std::mem::MaybeUninit::<libc::rusage_info_v4>::zeroed();
+    let rc = unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V4, ri.as_mut_ptr().cast()) };
+    (rc == 0).then(|| unsafe { ri.assume_init() }.ri_phys_footprint)
+}
+
+/// The hub and its WebKit helpers (WebContent, GPU, Networking: parent pid 1, so no tree walk finds
+/// them). A helper is ours when macOS blames it on the same process as the hub.
+fn live_procs() -> Vec<(libc::pid_t, String, u64)> {
+    let me = std::process::id() as libc::pid_t;
+    let blame = unsafe { responsibility_get_pid_responsible_for_pid(me) };
+    let mut pids = vec![0 as libc::pid_t; 8192];
+    let n = unsafe {
+        libc::proc_listallpids(pids.as_mut_ptr().cast(), (pids.len() * size_of::<libc::pid_t>()) as libc::c_int)
+    };
+    let mut out = vec![];
+    for &pid in pids.iter().take(n.max(0) as usize) {
+        let mut name = [0u8; 256];
+        let len = unsafe { libc::proc_name(pid, name.as_mut_ptr().cast(), name.len() as u32) };
+        let name = String::from_utf8_lossy(&name[..len.max(0) as usize]).into_owned();
+        let ours = pid == me
+            || (name.starts_with("com.apple.WebKit.")
+                && blame > 0
+                && unsafe { responsibility_get_pid_responsible_for_pid(pid) } == blame);
+        if let (true, Some(b)) = (ours, footprint(pid)) {
+            out.push((pid, name, b));
+        }
+    }
+    out
+}
+
+fn write_live_mem(path: &Path) -> std::io::Result<()> {
+    let procs = live_procs();
+    let mb = |b: u64| (b as f64 / 1048576.0).round() as u64;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(
+        &tmp,
+        json!({
+            "v": 1,
+            "at": now_ms(),
+            "mb": mb(procs.iter().map(|p| p.2).sum()),
+            "procs": procs.iter().map(|(pid, name, b)| json!({"pid": pid, "name": name, "mb": mb(*b)})).collect::<Vec<_>>(),
+        })
+        .to_string(),
+    )?;
+    std::fs::rename(tmp, path)
 }
 
 fn now_ms() -> u64 {
@@ -469,8 +530,13 @@ impl Feeds {
             }
             self.reads += 1;
             let v = read_feed(&path, m.len());
-            self.files.insert(stem.to_string(), (seen, v.clone()));
-            out.insert(stem.to_string(), v);
+            // the page holds the last one: only what changed goes (a careers feed is MBs, rewritten each minute)
+            let send = match self.files.get(stem) {
+                Some((_, was)) => feed_patch(was, &v),
+                None => v.clone(),
+            };
+            self.files.insert(stem.to_string(), (seen, v));
+            out.insert(stem.to_string(), send);
         }
         let gone: Vec<String> = self
             .files
@@ -501,6 +567,52 @@ impl Feeds {
 }
 
 /// A feed file as the page takes it; a bad one is `{error}`, so the page names it.
+/// A feed as a change to the one the page holds: `{"$patch": {field: new value, or null = gone}}`.
+/// A list of objects with unique string ids goes as `{"$ids", "$set"}`: its id order and only its new or changed objects.
+fn feed_patch(was: &Value, now: &Value) -> Value {
+    let (Value::Object(o), Value::Object(n)) = (was, now) else {
+        return now.clone();
+    };
+    let mut p = Map::new();
+    for (k, v) in n {
+        match o.get(k) {
+            Some(w) if w == v => {}
+            Some(w) => {
+                p.insert(k.clone(), list_patch(w, v).unwrap_or_else(|| v.clone()));
+            }
+            None => {
+                p.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    for k in o.keys().filter(|k| !n.contains_key(*k)) {
+        p.insert(k.clone(), Value::Null);
+    }
+    json!({ "$patch": p })
+}
+
+/// each object's string `id`, when every item has one and none repeats
+fn ids_of(v: &Value) -> Option<Vec<&str>> {
+    let ids: Vec<&str> = v
+        .as_array()?
+        .iter()
+        .map(|x| x.get("id")?.as_str())
+        .collect::<Option<_>>()?;
+    (ids.iter().collect::<HashSet<_>>().len() == ids.len()).then_some(ids)
+}
+
+fn list_patch(was: &Value, now: &Value) -> Option<Value> {
+    let old: HashMap<&str, &Value> = ids_of(was)?.into_iter().zip(was.as_array()?).collect();
+    let ids = ids_of(now)?;
+    let set: Vec<&Value> = ids
+        .iter()
+        .zip(now.as_array()?)
+        .filter(|(id, x)| old.get(*id) != Some(x))
+        .map(|(_, x)| x)
+        .collect();
+    Some(json!({ "$ids": ids, "$set": set }))
+}
+
 fn read_feed(path: &Path, len: u64) -> Value {
     if len > FEED_MAX {
         return json!({"error": "too big"});
@@ -629,6 +741,9 @@ impl Hub {
 
     /// To the hub page; dropped before it says `ready` (it asks for the whole list then).
     fn page(&self, v: Value) {
+        self.taps
+            .borrow_mut()
+            .retain_mut(|t| writeln!(t, "{v}").is_ok());
         if self.ready {
             let _ = self
                 .web
@@ -938,6 +1053,13 @@ impl Hub {
         }
         if s("t") == "update" {
             self.offer_update(&s("build"));
+            return;
+        }
+        if s("t") == "tap" {
+            // every page message from now on, to this conn (same user-only socket)
+            if let Some(out) = self.fresh.remove(&conn) {
+                self.taps.borrow_mut().push(out);
+            }
             return;
         }
         if s("t") == "rows" {
@@ -1458,6 +1580,10 @@ impl Hub {
         }
         self.reprefs();
         self.refeeds();
+        if now_ms() >= self.mem_at + MEM_EVERY_MS {
+            self.mem_at = now_ms();
+            let _ = write_live_mem(&std::path::Path::new(&self.sock).with_file_name("live-mem.json"));
+        }
         let attended = self
             .sessions
             .values()
@@ -1835,6 +1961,8 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
             relaunched,
             rec: rec::Rec::start(),
             film_until: 0,
+            mem_at: 0,
+            taps: std::cell::RefCell::new(Vec::new()),
             delegate,
         })
     });
@@ -1936,7 +2064,8 @@ mod tests {
         d.put("host.json", &feed("host", 2));
         let ch = f.poll(&d.0).expect("host changed");
         assert_eq!(ch.keys().collect::<Vec<_>>(), ["host"]);
-        assert_eq!(ch["host"]["n"], 2);
+        // only what changed: the page holds the rest
+        assert_eq!(ch["host"], json!({"$patch": {"n": 2}}));
         assert_eq!(f.reads, 3);
         std::fs::remove_file(d.0.join("careers.json")).unwrap();
         let ch = f.poll(&d.0).expect("careers went");
@@ -1945,6 +2074,21 @@ mod tests {
         // a bad file is named, never dropped
         d.put("bad.json", "{half");
         assert_eq!(f.poll(&d.0).unwrap()["bad"], json!({"error": "not JSON"}));
+    }
+
+    #[test]
+    fn a_changed_feed_goes_as_its_changes() {
+        let was = json!({"label": "Careers", "gone": 1, "icons": {"a": "x"}, "done": [{"id": "1", "t": "a"}, {"id": "2", "t": "b"}], "runs": [1, 2]});
+        let now = json!({"label": "Careers", "icons": {"a": "x"}, "done": [{"id": "3", "t": "c"}, {"id": "1", "t": "a"}, {"id": "2", "t": "B"}], "runs": [1, 3]});
+        assert_eq!(
+            feed_patch(&was, &now),
+            json!({"$patch": {"gone": null, "runs": [1, 3], "done": {"$ids": ["3", "1", "2"], "$set": [{"id": "3", "t": "c"}, {"id": "2", "t": "B"}]}}})
+        );
+        // repeated ids: the whole list
+        let dup = json!({"items": [{"id": "1"}, {"id": "1"}]});
+        assert_eq!(feed_patch(&json!({"items": []}), &dup), json!({"$patch": dup}));
+        // not an object (a broken file reads as an error object; a list): the whole value
+        assert_eq!(feed_patch(&json!([1]), &json!({"a": 1})), json!({"a": 1}));
     }
 
     #[test]

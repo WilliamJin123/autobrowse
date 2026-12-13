@@ -414,6 +414,40 @@ describe("hub page: Queues tree (WA-1548)", () => {
     await page.close();
   });
 
+  it("a feed change comes as a patch: a list by id takes only its new items; a patch with no feed held asks for all", async () => {
+    const it1 = { id: "j1", title: "Stripe", sub: "Intern" };
+    const page = await open({
+      spare: careers({ topic: "careers", label: "Careers spare", items: [], status: {} }),
+    });
+    expect(await feedKeys(page)).toEqual([]);
+    await send(page, {
+      t: "feeds",
+      feeds: { spare: { $patch: { items: { $ids: ["j1"], $set: [it1] } } } },
+    });
+    expect(await feedKeys(page)).toEqual(["spare"]);
+    // an id it holds is kept from its copy; a null field goes
+    await send(page, {
+      t: "feeds",
+      feeds: {
+        spare: {
+          $patch: { items: { $ids: ["j2", "j1"], $set: [{ ...it1, id: "j2" }] }, status: null },
+        },
+      },
+    });
+    await page.clock.runFor(400);
+    expect(await text(page, `${feedRow("spare")} .cap`)).toEqual(["2"]);
+    await send(page, {
+      t: "feeds",
+      feeds: { spare: { $patch: { items: { $ids: [], $set: [] } } } },
+    });
+    expect(await feedKeys(page)).toEqual([]);
+    const asks = async () => (await sent(page)).filter((m) => m.t === "ready").length;
+    const before = await asks(); // the page's own, at load
+    await send(page, { t: "feeds", feeds: { other: { $patch: { label: "x" } } } });
+    expect(await asks()).toBe(before + 1);
+    await page.close();
+  });
+
   it("a paused host with no reason shows its state word and no reason line", async () => {
     const page = await open({ host: host({ status: { state: "paused", why: null } }) });
     expect(await text(page, "#mac .st")).toEqual(["Paused"]);

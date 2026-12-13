@@ -2416,12 +2416,32 @@ function hideDropped(f, fresh) {
   if (fresh) for (const k of dropped) { const [s, i] = k.split('\n'); if (s === f.source && !has.has(i)) dropped.delete(k); }
   f.items = f.items.filter((i) => !dropped.has(`${f.source}\n${i?.id}`));
 }
+/** file stem → feed as its producer wrote it: the app's patches apply here; `feeds` is it less dropped items */
+const rawFeeds = new Map();
+/** the app's change to a feed held here (`$patch`): a field, null = gone; `{$ids, $set}` = a list by id, only new or changed items sent */
+function unpatch(was, p) {
+  const f = { ...was };
+  for (const [k, v] of Object.entries(p)) {
+    if (v === null) delete f[k];
+    else if (v && Array.isArray(v.$ids) && Array.isArray(v.$set)) {
+      const by = new Map((Array.isArray(was[k]) ? was[k] : []).map((x) => [x?.id, x]));
+      for (const x of v.$set) by.set(x?.id, x);
+      f[k] = v.$ids.map((id) => by.get(id)).filter(Boolean);
+    } else f[k] = v;
+  }
+  return f;
+}
 /** fresh = a producer write (not a re-take of a feed held here) */
 function takeFeeds(m, whole, fresh = true) {
-  if (whole) feeds.clear();
-  for (const [k, v] of Object.entries(m && typeof m === 'object' ? m : {})) {
-    if (v && typeof v === 'object') { hideDropped(v, fresh); feeds.set(k, v); pickWrites(v); } else feeds.delete(k);
+  if (whole) { feeds.clear(); rawFeeds.clear(); }
+  let lost = false;
+  for (const [k, v0] of Object.entries(m && typeof m === 'object' ? m : {})) {
+    const p = v0?.$patch, v = p ? rawFeeds.has(k) && unpatch(rawFeeds.get(k), p) : v0;
+    if (p && !v) lost = true;
+    if (v && typeof v === 'object') { rawFeeds.set(k, v); const f = { ...v }; hideDropped(f, fresh); feeds.set(k, f); pickWrites(f); } else { rawFeeds.delete(k); feeds.delete(k); }
   }
+  // a change to a feed this page never had: the app sends all again
+  if (lost) app({ t: 'ready' });
   const vis = () => [...rows.keys()].filter(seen).join('\n'), before = vis();
   byRef.clear(); refTopic.clear(); refIcon.clear();
   for (const f of feeds.values()) for (const it of Array.isArray(f.items) ? f.items : []) if (it && typeof it.id === 'string') { byRef.set(it.id, it); refTopic.set(it.id, feedTopic(f)); const u = iconOf(f.icons, it.icon); if (u) refIcon.set(it.id, u); }
@@ -3499,7 +3519,7 @@ xdEl.addEventListener('click', (e) => {
     const { src, id: item, act: a } = fa.dataset, el = xpEl.querySelector('.qr[aria-expanded=true]'), nk = el && nextRow(el)?.dataset.k;
     app({ t: 'feed-act', source: src, id: item, act: a });
     dropped.add(`${src}\n${item}`);
-    for (const [k, f] of feeds) if (f.source === src) takeFeeds({ [k]: f }, false, false);
+    for (const [k, f] of rawFeeds) if (f.source === src) takeFeeds({ [k]: f }, false, false);
     if (nk) { pickRow(nk); xpEl.querySelector(`.qr[data-k="${CSS.escape(nk)}"]`)?.focus({ preventScroll: true }); }
     return;
   }
@@ -4284,7 +4304,7 @@ mx.innerHTML = `<h2>This Mac<span class="st"></span></h2><p class="why"></p>
 <div class="blk mcx"><div class="bh"><b>Memory</b><span class="v"></span></div>
 <div class="graph"><svg viewBox="0 0 480 120" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 120.5H480"/><path class="g2" d="M0 90H480M0 60H480M0 30H480"/><path class="ar"/><path class="ln"/><path class="lim"/></svg><i class="pt"></i><span class="yl" style="top:0"></span><span class="yl" style="top:60px"></span><span class="yl" style="top:120px">0</span><span class="tag"></span><input type="range" class="drg" min="${CAP_STEP}" step="${CAP_STEP}" aria-label="Memory cap"></div>
 <div class="ax2"><span class="a0"></span><span class="a1"></span><span>now</span></div>
-<div class="key"><span><i class="kn"></i>Used, last hour</span><span><i class="km"></i>Cap: drag the tag, 0.5 GB steps</span></div></div>`;
+<div class="key"><span><i class="kn"></i><span class="ku">Used, last hour</span></span><span><i class="km"></i>Cap: drag the tag, 0.5 GB steps</span></div></div>`;
 xpBody.after(mx);
 // hover scrubber: snaps to the nearest kept sample; the value and its time in a pill over the chart
 const hmFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -4382,6 +4402,9 @@ function fillMx(f) {
   const mtop = Number(inp.dataset.top) || (hi > 6656 || cap == null ? 16384 : 8192), my = (v) => 120 - (v / mtop) * 120;
   mcx.dataset.top = String(mtop);
   txt(mcx.querySelector('.v'), used ? `${gb(used)} used · ${cap ? `cap ${gb(cap)}` : 'no cap'}` : cap ? `Cap ${gb(cap)}` : 'No cap');
+  // used counts Autobrowse Live too (host feed liveMb): the key gives its share from 0.1 GB
+  const live = Number(f.liveMb) || 0;
+  txt(mx.querySelector('.ku'), `Used, last hour${live >= 102.4 ? `, ${gb(live)} of it Live` : ''}`);
   const yl = mcx.querySelectorAll('.yl'); txt(yl[0], nf.format(mtop / 1024)); txt(yl[1], nf.format(mtop / 2048));
   const md = memHist.length > 1 ? pathIn(memHist, 1, mtop, 480, 120) : '';
   tweenPath(mcx.querySelector('.ln'), md);
