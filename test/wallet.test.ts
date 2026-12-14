@@ -13,8 +13,10 @@ import {
   backedUpProfiles,
   billingKind,
   contactsOf,
+  dateForms,
   fileProfiles,
   holdsBilling,
+  optionFits,
   type Profile,
   profileField,
   profileOf,
@@ -251,6 +253,47 @@ describe("profiles", () => {
     expect(cardField({ ...c, postal: undefined }, "postal", home)).toBe("T6R 0K9");
     expect(cardField({ ...c, postal: "M5V2T6" }, "postal", home)).toBe("M5V2T6");
     expect(cardField(c, "city")).toBeNull();
+  });
+  it("place fills one part of a sealed date: the part name, its forms, the dropdown option that fits", () => {
+    expect(profileSecret("profile.birthday#month")).toEqual({
+      id: null,
+      field: "birthday",
+      part: "month",
+    });
+    expect(profileSecret("profile@w.birthday#year")).toEqual({
+      id: "w",
+      field: "birthday",
+      part: "year",
+    });
+    expect(profileSecret("profile.birthday#week")).toBeNull();
+    expect(dateForms("1999-04-07", "month")).toEqual({
+      text: "04",
+      options: ["April", "4", "04", "Apr"],
+    });
+    expect(dateForms("1999-09-07", "month")?.options).toContain("Sept");
+    expect(dateForms("1999-04-07", "day")).toEqual({ text: "07", options: ["7", "07"] });
+    expect(dateForms("1999-04-07", "year")).toEqual({ text: "1999", options: ["1999"] });
+    expect(dateForms("April 7", "day")).toBeNull();
+    const opts = (...labels: string[]) => labels.map((label, i) => ({ label, value: String(i) }));
+    const day = dateForms("1999-04-07", "day")?.options ?? [];
+    expect(optionFits(opts("Day", "6th", "7th", "8th"), day)?.label).toBe("7th");
+    expect(
+      optionFits(
+        opts("Month", "Mar.", "APR.", "May"),
+        dateForms("1999-04-07", "month")?.options ?? [],
+      )?.label,
+    ).toBe("APR.");
+    // the value fits when the label is only a picture of it
+    expect(
+      optionFits(
+        [
+          { label: "", value: "" },
+          { label: "…", value: "07" },
+        ],
+        day,
+      )?.value,
+    ).toBe("07");
+    expect(optionFits(opts("Jan", "Feb"), ["April", "4"])).toBeNull();
   });
   it("place fills a profile field by name: the tax id a billing page asks for, an address field", () => {
     expect(profileSecret("profile.taxId")).toEqual({ id: null, field: "taxId" });

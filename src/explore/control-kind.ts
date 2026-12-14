@@ -6,7 +6,7 @@
 import type { Locator } from "playwright";
 import { pageCall } from "../browser/page-world.js";
 
-interface Kind {
+export interface Kind {
   tag: string;
   type: string;
   /** A native select's options, by label then value. */
@@ -29,7 +29,8 @@ const listed = (o: { label: string; value: string }[]) => {
   return names.join(", ") + (o.length > 15 ? `, and ${o.length - 15} more` : "");
 };
 
-const kindOf = (loc: Locator, timeout: number): Promise<Kind> =>
+/** The control's tag, type, a native select's options, and whether a text box opens a list. */
+export const kindOf = (loc: Locator, timeout: number): Promise<Kind> =>
   pageCall(loc.first(), "explore.control", undefined, { timeout });
 
 /** A select's value must be one of its options; a plain text box is not a select. */

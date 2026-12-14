@@ -111,6 +111,7 @@ describe("explore mode", () => {
             : null,
       secretHosts: (host) => allowHost(host),
       audit,
+      profiles: async () => ({ id: "w", name: "Jane Roe", birthday: "1999-04-07", gender: "Male" }),
       cards: async ({ label }) => {
         if (label && label !== "main") throw new Error(`no card "${label}" in the wallet`);
         return { ...visa, tell: { email: "card-owner@x.co" } };
@@ -1036,6 +1037,66 @@ describe("explore mode", () => {
       srv.close();
     }
   }, 60_000);
+
+  it("places a sealed date's parts: a month and a day dropdown get the option that fits, a year box the text; the value never comes back", async () => {
+    const months = [
+      "Month",
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+    const days = ["Day", ...Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"))];
+    const opt = (v: string, i: number) => `<option value="${i ? v : ""}">${v}</option>`;
+    await send({
+      cmd: "open",
+      url: `data:text/html,${encodeURIComponent(
+        `<label>Month <select id="m">${months.map(opt).join("")}</select></label>
+         <label>Day <select id="d">${days.map(opt).join("")}</select></label>
+         <label>Year <input id="y"></label>
+         <label>Gender <select id="g"><option value="">Pick</option><option value="f">Female</option><option value="m">Male</option></select></label>
+         <label>Mon <select id="short"><option>Jan</option><option>Feb</option></select></label>`,
+      )}`,
+    });
+    for (const [css, secret] of [
+      ["#m", "profile.birthday#month"],
+      ["#d", "profile.birthday#day"],
+      ["#y", "profile.birthday#year"],
+      ["#g", "profile.gender"],
+    ] as const) {
+      const r = await send({ cmd: "place", hints: { css }, secret });
+      expect(r.body).toMatchObject({ ok: true, secret });
+      // the row's options stay; its choice is masked
+      expect(JSON.stringify(r.body)).not.toMatch(/\[value=(?!<redacted>)|text=(?!<redacted>)|1999/);
+    }
+    const values = await send({
+      cmd: "eval",
+      js: "[m.value, d.value, y.value, g.value].join(' ')",
+    });
+    expect(values.body.result).toBe("April 07 1999 m");
+    // a list with no fitting option: refused, its options named, never the value
+    const miss = await send({
+      cmd: "place",
+      hints: { css: "#short" },
+      secret: "profile.birthday#month",
+    });
+    expect(miss.status).toBe(500);
+    expect(miss.body.error).toMatch(
+      /^place: profile\.birthday#month: no option fits; options: "Jan", "Feb"/,
+    );
+    expect(JSON.stringify(miss.body)).not.toMatch(/April|1999/);
+    const uses = (await audit.recent()).filter((u) => u.by.startsWith("place profile"));
+    expect(uses.map((u) => u.by)).toContain("place profile.birthday#year");
+    expect(JSON.stringify(uses.map((u) => u.by))).not.toMatch(/April|1999|04-07/);
+  }, 30_000);
 });
 
 describe("pause: a person's hand acts land in the journal", () => {

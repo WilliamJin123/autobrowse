@@ -100,7 +100,7 @@ Act (journaled):
 - `scroll` `dy` (minus = up), `dx`, `hints` (a pane), `at`, `modifiers:["ControlOrMeta"]`
   zooms. Answers `moved`, `loaded`, `changed`. Acts scroll themselves: scroll to read or load rows.
 - `place` `hints`, `secret`: types a secret unseen (signup.md). Emailed code: `code`,
-  `code@<address>`. `profile.taxId`: a wallet profile field.
+  `code@<address>`. `profile.taxId`: a wallet profile field. `profile.birthday#month`: one date part.
 - `read` `hints`, `as`: page text into the output.
 - `records` `as`, `goal`, `fields:[{key, says, optional?}]`, `code`: a list page as rows.
   `code` is a sandboxed function body over `root`; none = the model writes one.

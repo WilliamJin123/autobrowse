@@ -27,7 +27,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { type CredentialStore, keyId, parseKeyAddress, type SecretAudit } from "credvault";
-import type { Page, Response } from "playwright";
+import type { Locator, Page, Response } from "playwright";
 import type { z } from "zod";
 import { writeRecords } from "../agent/records.js";
 import { pageWords } from "../auth/codes.js";
@@ -110,7 +110,7 @@ import { memoryDir, readMemory, recall, rememberCalls } from "../browser/site-me
 import type { KeyKeeper } from "../deps/keys.js";
 import type { SendJournal } from "../sites/send-journal.js";
 import { actKind, refusedFields, tabWaiter } from "./act-outcome.js";
-import { checkFill, checkSelect } from "./control-kind.js";
+import { checkFill, checkSelect, kindOf } from "./control-kind.js";
 import { ONCE_CLICK, onceEnd, onceStart } from "./once.js";
 import { pageChange, steering } from "./steer.js";
 import { AmbiguousTarget, oneTarget } from "./target-matches.js";
@@ -176,7 +176,10 @@ import {
   type BillingKind,
   billingKind,
   type Contacts,
+  type DatePart,
+  dateForms,
   holdsBilling,
+  optionFits,
   type Profile,
   profileField,
   profileSecret,
@@ -1418,9 +1421,45 @@ async function serve(
     const value = profileField(p, want.field);
     if (!value)
       throw new Error(
-        `place: ${name}: profile ${p.id} has no ${want.field} (fields: taxId, name, email, phone, ${ADDRESS_FIELDS.join(", ")})`,
+        `place: ${name}: profile ${p.id} has no ${want.field} (fields: taxId, name, firstName, lastName, email, phone, gender, birthday (a part: birthday#month, #day, #year), ${ADDRESS_FIELDS.join(", ")})`,
       );
     return value;
+  };
+  /**
+   * A profile field into its control, the value never in a message: a native select gets the option that fits it
+   * (a gender, a birth month); a part (`profile.birthday#month`) also picks from a custom list, trying each form
+   * (April, 4, 04, Apr); any other box takes it pasted, as before.
+   */
+  const placeOwn = async (name: string, loc: Locator, value: string, part?: DatePart) => {
+    const forms = part ? dateForms(value, part) : { text: value, options: [value] };
+    if (!forms) throw new Error(`place: ${name}: the profile's value is not a YYYY-MM-DD date`);
+    const k = await kindOf(loc, actMs).catch(() => null);
+    const hidden = (what: string) => () => {
+      throw new Error(`place: ${name}: ${what}`); // never the act's own error: it would name the value
+    };
+    if (k?.options) {
+      const o = optionFits(k.options, forms.options);
+      if (!o)
+        throw new Error(
+          `place: ${name}: no option fits; options: ${k.options
+            .slice(0, 15)
+            .map((x) => JSON.stringify(x.label || x.value))
+            .join(", ")}`,
+        );
+      return chooseOption(loc, o.value, actMs, hands).catch(hidden("the option did not take"));
+    }
+    if (!part || (k && (k.tag === "input" || k.tag === "textarea") && !k.listy))
+      return hands.paste(loc, forms.text, { timeout: actMs });
+    // a custom dropdown: open it and press the option, one form at a time
+    for (const form of forms.options) {
+      const ok = await chooseOption(loc, form, Math.min(actMs, 4_000), hands).then(
+        () => true,
+        () => false,
+      );
+      if (ok) return;
+      await page.keyboard.press("Escape").catch(() => undefined);
+    }
+    hidden("no option in the list fits (tried its name, number and short name)")();
   };
   /** File-and-host pairs a person said yes to this session (papers only). */
   const filesYes = new Set<string>();
@@ -2063,7 +2102,20 @@ async function serve(
     const out = await act(c, wait).finally(() => overlay.after(fp.page));
     page = fp.page;
     const after = await rows();
-    const changed = pageChange(before, after);
+    const diff = pageChange(before, after);
+    // a placed secret's own row shows its choice: masked, as the value never comes back
+    const seal = (r: string) =>
+      r
+        .replace(/\[value=[^\]]*\]/g, `[value=${REDACTED}]`)
+        .replace(/ text=.*$/, ` text=${REDACTED}`);
+    const changed =
+      c.cmd === "place"
+        ? {
+            ...diff,
+            added: diff.added.map(seal),
+            ...(diff.changed ? { changed: diff.changed.map(seal) } : {}),
+          }
+        : diff;
     lastChanged = changed.added.length + changed.gone + (changed.more ?? 0) > 0;
     const opened = dialogs.since(seen);
     if (downloads.count() > files)
@@ -2759,7 +2811,8 @@ async function serve(
         await gate("fill", c, wait);
         await hands.think(page);
         // A secret arrives whole, as autofill or a password manager puts it; nobody types a minted password.
-        await hands.paste(find(c), value, { timeout: actMs });
+        if (own) await placeOwn(c.secret, find(c), value, own.part);
+        else await hands.paste(find(c), value, { timeout: actMs });
         if (/(^|\.)(email|username)$/.test(c.secret)) noteAddress(value);
         journalAct(c, (target) => ({
           kind: "input",

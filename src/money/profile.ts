@@ -186,10 +186,79 @@ export function profileField(p: Profile, field: string): string | null {
   }
 }
 
-/** `profile.taxId` → the only profile, `taxId`; `profile@william.postal` → profile `william`. Null: not a profile field. */
-export function profileSecret(name: string): { id: string | null; field: string } | null {
-  const m = /^profile(?:@([a-z0-9-]+))?\.([A-Za-z][A-Za-z0-9]*)$/.exec(name);
-  return m ? { id: m[1] ?? null, field: m[2] as string } : null;
+export type DatePart = "month" | "day" | "year";
+
+/**
+ * `profile.taxId` → the only profile, `taxId`; `profile@william.postal` → profile `william`;
+ * `profile.birthday#month` → one part of the date, for a form with a dropdown per part. Null: not a profile field.
+ */
+export function profileSecret(
+  name: string,
+): { id: string | null; field: string; part?: DatePart } | null {
+  const m = /^profile(?:@([a-z0-9-]+))?\.([A-Za-z][A-Za-z0-9]*)(?:#(month|day|year))?$/.exec(name);
+  if (!m) return null;
+  return { id: m[1] ?? null, field: m[2] as string, ...(m[3] ? { part: m[3] as DatePart } : {}) };
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * One part of a YYYY-MM-DD date as a form may show it: `text` for a text box (MM, DD, YYYY), `options` for
+ * a dropdown in the order to try (April, 4, 04, Apr; a select matches them by `optionFits`). Null: not a date.
+ */
+export function dateForms(iso: string, part: DatePart): { text: string; options: string[] } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const [, y, mo, d] = m as unknown as [string, string, string, string];
+  if (part === "year") return { text: y, options: [y] };
+  if (part === "day") return { text: d, options: [String(Number(d)), d] };
+  const name = MONTHS[Number(mo) - 1];
+  if (!name) return null;
+  return {
+    text: mo,
+    options: [
+      name,
+      String(Number(mo)),
+      mo,
+      name.slice(0, 3),
+      ...(name === "September" ? ["Sept"] : []),
+    ],
+  };
+}
+
+/** An option's text as `dateForms` gives it: case, a trailing dot, leading zeros and an ordinal ("7th") dropped. */
+const plain = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "")
+    .replace(/^0+(?=\d)/, "")
+    .replace(/^(\d+)(st|nd|rd|th)$/, "$1");
+
+/** The first option (label, else value) that fits one of `forms`; null when none does. */
+export function optionFits<T extends { label: string; value: string }>(
+  options: readonly T[],
+  forms: readonly string[],
+): T | null {
+  const want = new Set(forms.map(plain));
+  return (
+    options.find((o) => want.has(plain(o.label))) ??
+    options.find((o) => o.value !== "" && want.has(plain(o.value))) ??
+    null
+  );
 }
 
 export const ADDRESS_FIELDS = [
