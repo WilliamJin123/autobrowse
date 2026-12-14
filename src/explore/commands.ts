@@ -581,3 +581,21 @@ export const toLocatorHints = (h: z.infer<typeof hintsSchema>): LocatorHints => 
   ...(h.nth ? { nth: h.nth } : {}),
   ...(h.frame ? { frame: h.frame } : {}),
 });
+
+/** `autobrowse cmd help`: each command with its keys (`?` = optional), read off the schema so it never drifts; the one guide a session outside this repo gets. */
+export function commandHelp(): string {
+  const rows = commandSchema.options.map((o) => {
+    const { cmd, ...rest } = (o as unknown as z.ZodObject).shape;
+    const keys = Object.entries(rest).map(([k, v]) =>
+      v.safeParse(undefined).success ? `${k}?` : k,
+    );
+    return [(cmd as z.ZodLiteral).value, ...keys].join(" ");
+  });
+  return [
+    ...rows.sort(),
+    "",
+    `hints: ${HINT_KEYS}`,
+    'iframes: snapshot lists a frame\'s controls under frame "<chain>"; plain hints reach them, `frame` pins one',
+    "guide: the autobrowse skill, explore.md",
+  ].join("\n");
+}

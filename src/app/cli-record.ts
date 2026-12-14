@@ -425,7 +425,7 @@ export function registerRecordCommands(
   program
     .command("cmd <json> [rest...]")
     .description(
-      'One command to an explore session (`{"cmd":"aria"}`, click, read, save, close…); prints its JSON answer, masked. In a task: `cmd finish \'{"status":"done","output":…}\'` ends it, `cmd human "<reason>"` asks William, `cmd wait [minutes]` (in the background) waits for his note',
+      'One command to an explore session (`{"cmd":"aria"}`, click, read, save, close…); prints its JSON answer, masked. In a task: `cmd finish \'{"status":"done","output":…}\'` ends it, `cmd human "<reason>"` asks William, `cmd wait [minutes]` (in the background) waits for his note. `cmd help` lists every command and its keys',
     )
     .option(
       "--port <port>",
@@ -433,6 +433,8 @@ export function registerRecordCommands(
       portArg,
     )
     .action(async (json: string, rest: string[], o: { port?: number }) => {
+      if (json === "help")
+        return console.log((await import("../explore/commands.js")).commandHelp());
       if (json === "finish") {
         const { finishTask } = await import("./task.js");
         return console.log(finishTask(process.env, rest.join(" ")).said);
