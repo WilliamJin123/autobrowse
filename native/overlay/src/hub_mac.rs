@@ -254,6 +254,8 @@ struct Hub {
     film_until: u64,
     /// last `live-mem.json` write (ms)
     mem_at: u64,
+    /// the last reload of a big hidden page (ms)
+    reload_at: u64,
     /// `tap` conns: a copy of each page message (a soak of hub.html outside the app replays it)
     taps: std::cell::RefCell<Vec<UnixStream>>,
     hub_visible: bool,
@@ -306,6 +308,11 @@ fn post(ev: Ev) {
 
 /// `live-mem.json` beside the socket: the hub's own memory, for the host's memory cap (`autobrowse load`)
 const MEM_EVERY_MS: u64 = 10_000;
+/// The hub page's WebContent over this (MB) while no one sees it: the page loads again, which frees
+/// WebKit's graphics and malloc (468 → 113 MB, WA-1683). Settings `hubReloadMb` (0 = off).
+const RELOAD_MB: u64 = 800;
+/// No second reload sooner than this: a page that comes back big does not loop.
+const RELOAD_GAP_MS: u64 = 10 * 60_000;
 
 unsafe extern "C" {
     // libquarantine (libSystem): the app macOS blames for a process; WebKit's XPC helpers get their app's
@@ -340,6 +347,19 @@ fn view_pids(web: &WebView) -> Option<Vec<libc::pid_t>> {
         let c: libc::pid_t = msg_send![&store, _networkProcessIdentifier];
         Some([a, b, c].into_iter().filter(|p| *p > 0).collect())
     }
+}
+
+/// The web view's WebContent pid; None when this WebKit lacks the SPI or it is not launched yet.
+fn web_pid(web: &WebView) -> Option<libc::pid_t> {
+    let wk = web.webview();
+    let v: &AnyObject = unsafe { &*Retained::as_ptr(&wk).cast::<AnyObject>() };
+    let has: bool = unsafe { msg_send![v, respondsToSelector: sel!(_webProcessIdentifier)] };
+    let pid: libc::pid_t = if has {
+        unsafe { msg_send![v, _webProcessIdentifier] }
+    } else {
+        0
+    };
+    (pid > 0).then_some(pid)
 }
 
 /// The hub and its WebKit helpers (parent pid 1, so no tree walk finds them): the pids its web views
@@ -1606,6 +1626,31 @@ impl Hub {
         }
     }
 
+    /// The hidden hub page over its cap loads again; it says `ready` and gets the whole list.
+    fn reload_if_big(&mut self) {
+        let cap = self
+            .prefs
+            .get("hubReloadMb")
+            .and_then(Value::as_u64)
+            .unwrap_or(RELOAD_MB);
+        if cap == 0
+            || self.hub_visible
+            || now_ms() < self.film_until
+            || now_ms() < self.reload_at + RELOAD_GAP_MS
+        {
+            return;
+        }
+        let Some(pid) = web_pid(&self.web) else {
+            return;
+        };
+        if footprint(pid).unwrap_or(0) / 1_048_576 < cap {
+            return;
+        }
+        self.reload_at = now_ms();
+        self.ready = false;
+        let _ = self.web.load_url("abhub://localhost/");
+    }
+
     fn tick(&mut self) {
         if self.film_until != 0 && now_ms() >= self.film_until {
             self.film_until = 0;
@@ -1620,6 +1665,7 @@ impl Hub {
                 .chain(self.sessions.values().filter_map(|s| s.torn.as_ref().map(|t| &t.web)));
             let named = views.map(view_pids).collect::<Option<Vec<_>>>().map(|v| v.concat());
             let _ = write_live_mem(&std::path::Path::new(&self.sock).with_file_name("live-mem.json"), named);
+            self.reload_if_big();
         }
         let attended = self
             .sessions
@@ -1999,6 +2045,7 @@ fn serve_hub(sock: String, page_path: String, opened: bool, relaunched: bool) {
             rec: rec::Rec::start(),
             film_until: 0,
             mem_at: 0,
+            reload_at: 0,
             taps: std::cell::RefCell::new(Vec::new()),
             delegate,
         })
