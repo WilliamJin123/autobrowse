@@ -10,6 +10,7 @@
  * space). `coords` prefixes each line with the box's page position.
  */
 import type { Page } from "playwright";
+import { frameOrigin, framesInView } from "./frames.js";
 import { pageCall } from "./page-world.js";
 
 /** One rendered block of text, in page pixels. `lvl` is a heading's level. */
@@ -203,9 +204,30 @@ export function render(tree: Tree, o: LayoutOptions = {}): string[] {
   return walk(tree);
 }
 
-/** Boxes from the page (src/page/layout.ts). A block is the text of one non-inline element between its block children. */
+/**
+ * Boxes from the page (src/page/layout.ts). A block is the text of one non-inline element
+ * between its block children. A frame's text (a card form's total, a bank's challenge) sits
+ * where the frame shows it; what the frame scrolls out of its box is left out.
+ */
 export async function pageBoxes(page: Page, max = MAX_BOXES): Promise<Box[]> {
-  return pageCall(page, "layout.textBoxes", max).catch(() => []);
+  const boxes: Box[] = await pageCall(page, "layout.textBoxes", max).catch(() => []);
+  const frames = await framesInView(page).catch(() => []);
+  if (!frames.length) return boxes;
+  const scroll = await pageCall(page, "layout.scroll").catch(() => ({ x: 0, y: 0 }));
+  for (const { frame } of frames) {
+    if (boxes.length >= max) break;
+    const v = await frameOrigin(frame);
+    if (!v || v.w < 2 || v.h < 2) continue;
+    const at = { x: v.x + scroll.x, y: v.y + scroll.y };
+    const own: Box[] = await pageCall(frame, "layout.textBoxes", {
+      max: max - boxes.length,
+      at,
+    }).catch(() => []);
+    for (const b of own)
+      if (b.y + b.h > at.y && b.y < at.y + v.h && b.x + b.w > at.x && b.x < at.x + v.w)
+        boxes.push(b);
+  }
+  return boxes;
 }
 
 /** Boxes → laid-out text. Pure, so a test needs no browser. */

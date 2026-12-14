@@ -13,6 +13,7 @@ import type { Page } from "playwright";
 import { z } from "zod";
 import { completeJson, type Llm } from "../llm/types.js";
 import type { Memory } from "../memory/types.js";
+import { framesInView } from "./frames.js";
 import type { Hints } from "./locate.js";
 import { pageCall } from "./page-world.js";
 import type { ScreenReader } from "./screens.js";
@@ -56,9 +57,19 @@ export interface RepairReport extends RepairProposal {
 
 const SNAPSHOT_LIMIT = 200;
 
-/** Interactive elements as the recorder would describe them: cheap to send, enough to choose. */
+/**
+ * Interactive elements as the recorder would describe them: cheap to send, enough to choose.
+ * Each frame's under `frame "<chain>":` (a card field, a bank's code box); its hints find them
+ * with no chain (withFrame).
+ */
 export async function snapshotPage(page: Page, limit = SNAPSHOT_LIMIT): Promise<string> {
   const rows = await pageCall(page, "repair.snapshot", limit).catch(() => [] as string[]);
+  for (const { frame, chain } of await framesInView(page).catch(() => [])) {
+    const left = limit - rows.length;
+    if (left <= 0) break;
+    const own = await pageCall(frame, "repair.snapshot", left).catch(() => [] as string[]);
+    if (own.length) rows.push(`frame ${JSON.stringify(chain)}:`, ...own.map((r) => `  ${r}`));
+  }
   return rows.join("\n");
 }
 

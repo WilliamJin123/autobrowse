@@ -69,11 +69,12 @@ only with its start's N.
 
 Look:
 - `snapshot`: one line per control, state last (`[checked]`, `[disabled]`, `[expanded]`,
-  `[filled]`/`[empty]`, `[value=…]`); `label=`, `options=`, `in=<row>`. Start here.
+  `[filled]`/`[empty]`, `[value=…]`); `label=`, `options=`, `in=<row>`; a frame's controls under
+  `frame "<chain>":` (hints reach them with no chain). Start here.
   `since:true`: only what changed since your last one.
 - `aria`: the masked tree with `[ref=…]`, iframes inline. `hints` scopes it, `limit` (12000),
   `extras:true` (closed shadow roots, script-only cards), `refs:false`, `since:true`.
-- `text`: the words as laid out (`Price | $40`, `[col 1/2]`). `coords:true` adds `@x,y`;
+- `text`: the words as laid out (`Price | $40`, `[col 1/2]`), frames' words where they show. `coords:true` adds `@x,y`;
   `layout:false` = DOM order; `article:true` = the article alone.
 - `url`; `count`; `screenshot` (`ifChanged:true`: `unchanged:true` under `threshold` 0.01).
   Pictures mask card fields; `os shot` is refused while a card field holds a value.

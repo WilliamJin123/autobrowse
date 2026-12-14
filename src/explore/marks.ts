@@ -7,7 +7,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { ElementHandle, Frame, Locator, Page } from "playwright";
-import { framesInView } from "../browser/frames.js";
+import { frameOrigin, framesInView } from "../browser/frames.js";
 import { type Hints, locateAll, planLocator } from "../browser/locate.js";
 import { pageCall } from "../browser/page-world.js";
 
@@ -61,29 +61,13 @@ export function missText(err: unknown, hints: unknown): string {
   return `no element matches ${JSON.stringify(hints)}${after}; pick one from marks`;
 }
 
-/** Where a frame's viewport starts in the page's: its element's box plus its border. */
-async function offsetOf(frame: Frame): Promise<{ x: number; y: number } | null> {
-  const el = await frame.frameElement().catch(() => null);
-  if (!el) return null;
-  try {
-    const box = await el.boundingBox();
-    if (!box) return null;
-    const edge = await pageCall(el, "marks.edge");
-    return { x: box.x + edge.l, y: box.y + edge.t };
-  } catch {
-    return null;
-  } finally {
-    await el.dispose().catch(() => undefined);
-  }
-}
-
 /** Every control in view, in the page and its visible frames, numbered top to bottom. */
 async function findAll(page: Page, attr: string): Promise<Found[]> {
   const frames: Array<{ frame: Frame; chain: string | null; at: { x: number; y: number } }> = [
     { frame: page.mainFrame(), chain: null, at: { x: 0, y: 0 } },
   ];
   for (const { frame, chain } of await framesInView(page)) {
-    const at = await offsetOf(frame);
+    const at = await frameOrigin(frame);
     if (at) frames.push({ frame, chain, at });
   }
   const view = page.viewportSize() ?? {

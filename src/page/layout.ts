@@ -12,10 +12,19 @@ interface Group {
   lvl: number;
 }
 
-/** Each block's visible text with its page box; `lvl` is the heading level. At most `max`. */
+/** The page's scroll: where a frame's text boxes start on the page (src/browser/layout.ts). */
+export function scroll(): { x: number; y: number } {
+  return { x: Math.round(window.scrollX), y: Math.round(window.scrollY) };
+}
+
+/**
+ * Each block's visible text with its page box; `lvl` is the heading level. At most `max`.
+ * `at`: this frame's viewport on the page, for a frame's boxes; else the page's own scroll.
+ */
 export function textBoxes(
-  max: number,
+  o: number | { max: number; at: { x: number; y: number } },
 ): { t: string; x: number; y: number; w: number; h: number; lvl?: number }[] {
+  const max = typeof o === "number" ? o : o.max;
   const shown = new Map<Element, boolean>();
   const visible = (el: Element) => {
     const known = shown.get(el);
@@ -43,8 +52,8 @@ export function textBoxes(
     }
     return document.body;
   };
-  const sx = window.scrollX;
-  const sy = window.scrollY;
+  const sx = typeof o === "number" ? window.scrollX : o.at.x;
+  const sy = typeof o === "number" ? window.scrollY : o.at.y;
   const groups: Group[] = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();

@@ -64,6 +64,29 @@ export async function captchaInView(page: Page): Promise<string | null> {
   return null;
 }
 
+/** Where a frame's viewport sits in the page's viewport: its element's box inside its border. */
+export async function frameOrigin(
+  frame: Frame,
+): Promise<{ x: number; y: number; w: number; h: number } | null> {
+  const el = await frame.frameElement().catch(() => null);
+  if (!el) return null;
+  try {
+    const box = await el.boundingBox();
+    if (!box) return null;
+    const edge = await pageCall(el, "marks.edge");
+    return {
+      x: box.x + edge.l,
+      y: box.y + edge.t,
+      w: box.width - 2 * edge.l,
+      h: box.height - 2 * edge.t,
+    };
+  } catch {
+    return null;
+  } finally {
+    await el.dispose().catch(() => undefined);
+  }
+}
+
 /** The page's visible frames, outermost first, each with the chain a `frame` hint takes. */
 export const framesInView = (page: Page) => visibleFrames(page.mainFrame(), null, 1, []);
 

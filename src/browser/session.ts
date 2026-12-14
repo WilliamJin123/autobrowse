@@ -834,8 +834,9 @@ async function launchLocal(
       ...(proxy ? PROXIED_ARGS : []),
       ...sizeArgs,
       ...uaArgs(ua),
-      // the live view's frames: else headless paints 1x and only says DPR 2
-      ...(opts.live && "deviceScaleFactor" in size
+      // else headless paints 1x and only says DPR 2: the live view's frames come at 1x, and a
+      // frame inside a frame (a bank's 3-D Secure challenge) misses every click
+      ...(headless && "deviceScaleFactor" in size
         ? [`--force-device-scale-factor=${size.deviceScaleFactor}`]
         : []),
       ...(headless ? [] : [...X11_ARGS, ...HEADED_ARGS]),

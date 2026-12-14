@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { digest, hintsFor } from "../src/agent/digest.js";
 import { ariaWithFrames, captchaInView, withFrame } from "../src/browser/frames.js";
 import { HUMAN_PACE, handsFor } from "../src/browser/human/index.js";
+import { pageBoxes } from "../src/browser/layout.js";
 import { locate } from "../src/browser/locate.js";
+import { snapshotPage } from "../src/browser/repair.js";
 import { marksFor } from "../src/explore/marks.js";
 
 describe("iframes in the outline", () => {
@@ -215,6 +217,52 @@ describe("marks drawn where the control is now", () => {
       expect(boxes).toEqual([{ x: 300, y: 200, w: 100, h: 40 }]);
     } finally {
       await browser.close();
+    }
+  });
+});
+
+describe("frames in snapshot and text", () => {
+  it("lists a nested cross-site frame's controls under its chain, and lays out frame text where it shows", async () => {
+    const srv = createServer((req, res) => {
+      res.setHeader("content-type", "text/html");
+      if (req.url === "/pay")
+        res.end(
+          `<h1>Checkout</h1><iframe title="3DS" width="360" height="160" style="margin-top:200px" src="http://127.0.0.1:${port}/acs"></iframe>`,
+        );
+      else if (req.url === "/acs")
+        res.end(
+          `<p>Bank check</p><iframe title="challenge" width="320" height="80" src="http://localhost:${port}/code"></iframe>`,
+        );
+      else
+        res.end(`<label>Code <input></label><button>Submit code</button><p>Due $42.00</p>
+          <p style="margin-top:400px">Scrolled away</p>`);
+    }).listen(0);
+    const port = (srv.address() as AddressInfo).port;
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto(`http://localhost:${port}/pay`);
+      await page.frameLocator('iframe[title="3DS"]').locator("iframe").waitFor();
+      const chain =
+        'iframe[title="3DS"] >> internal:control=enter-frame >> iframe[title="challenge"]';
+      await page
+        .frameLocator('iframe[title="3DS"]')
+        .frameLocator('iframe[title="challenge"]')
+        .getByRole("button")
+        .waitFor();
+      const rows = (await snapshotPage(page)).split("\n");
+      const at = rows.indexOf(`frame ${JSON.stringify(chain)}:`);
+      expect(at).toBeGreaterThan(-1);
+      expect(rows.slice(at + 1)).toContain("  button text=Submit code");
+      const boxes = await pageBoxes(page);
+      const due = boxes.find((b) => b.t === "Due $42.00");
+      // under the 200 px margin, inside both frames
+      expect(due?.y).toBeGreaterThan(200);
+      expect(boxes.some((b) => b.t === "Bank check")).toBe(true);
+      expect(boxes.some((b) => b.t === "Scrolled away")).toBe(false);
+    } finally {
+      await browser.close();
+      srv.close();
     }
   });
 });
