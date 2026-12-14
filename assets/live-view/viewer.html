@@ -408,8 +408,11 @@ function edgeFill(w, h) {
 
 // --- size: the stage is the page's viewport, in CSS px ----------------------------
 let sizeT = 0;
+/** device px per CSS px: a small hub pane (a Focus strip, a Grid tile under 900 px) draws and asks frames at 1×, a quarter of the graphics memory (WA-1683) */
+const SHARP_MIN_W = 900;
+const pxRatio = () => (!tile || mainPane || stage.clientWidth >= SHARP_MIN_W ? devicePixelRatio || 1 : 1);
 function layout() {
-  const w = stage.clientWidth, h = stage.clientHeight, dpr = devicePixelRatio || 1;
+  const w = stage.clientWidth, h = stage.clientHeight, dpr = pxRatio();
   c.style.width = `${w}px`; c.style.height = `${h}px`;
   // hidden: no canvas store (unpaint); the size comes back with `visible` on
   const z = seenOn === false ? 0 : dpr, bw = Math.round(w * z), bh = Math.round(h * z);
@@ -436,10 +439,9 @@ function size(now) {
   layout();
   if (!placed) return;
   clearTimeout(sizeT);
-  // a tile (every hub pane) caps the frames at its own device px; only a window of its own sizes its page
-  const dpr = devicePixelRatio || 1;
+  // a tile (every hub pane) caps the frames at the px it draws; only a window of its own sizes its page
   const send = () => {
-    const w = stage.clientWidth, h = stage.clientHeight;
+    const w = stage.clientWidth, h = stage.clientHeight, dpr = pxRatio();
     if (!tile) return tx({ t: 'size', w, h });
     tx({ t: 'cap', w: Math.round(w * dpr), h: Math.round(h * dpr) });
   };
@@ -474,7 +476,7 @@ window.addEventListener('message', (e) => {
   if (!embed || e.source !== parent || !e.data || typeof e.data !== 'object' || !e.data.hub) return;
   const m = e.data.hub;
   if (m.t === 'embed') {
-    const wasTile = tile;
+    const wasTile = tile, wasMain = mainPane;
     // a hub pane never resizes its run (William, WA-1535): always a tile, whatever an older hub says
     tile = true; onScreen = !!m.on; inPane = !!m.bare; mainPane = m.main ?? !inPane;
     // the hub's look wins over the viewer's own
@@ -486,6 +488,8 @@ window.addEventListener('message', (e) => {
     if (!inPane && wantUrl) { wantUrl = false; requestAnimationFrame(() => urlEl.focus()); }
     // a tile change mid-animation: wait for the pane to settle, so the run reflows once
     if (!placed || wasTile !== tile) { const first = !placed; placed = true; size(first); }
+    // into or out of the main pane: its px ratio changes
+    else if (wasMain !== mainPane) size(true);
     seen();
   } else if (m.t === 'clip') live.clip(m.text);
   else if (m.t === 'focus') focusPage();
