@@ -393,7 +393,7 @@ a row; it is work.
   session, and headless runs as rows you open to watch. The hub's own settings, in
   `settings.json` (it reads them live): `hubLayout` (`focus`, `split` or `grid`; unset: your
   last pick, Grid at first), `hubMaxPanes` (Grid's most, 1 to 9), `hubAutoOpen` (default on:
-  runs open by themselves into free panes), `hubMotion` (default on). Design: `designs/2026-11-25-live-view.md`.
+  runs open by themselves into free panes), `hubMotion` (default on), `hubReloadMb` (800; a hidden hub over it reloads; 0: never). Design: `designs/2026-11-25-live-view.md`.
 - **Where the browser is.** `BROWSER=local` (a Chrome per site profile),
   `browserbase`, or `cdp` with `BROWSER_CDP_URL=http://127.0.0.1:9222`: a
   browser already running, or an Electron app (new Outlook, Slack, Notion)

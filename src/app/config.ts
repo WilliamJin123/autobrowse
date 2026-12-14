@@ -135,6 +135,8 @@ const schema = z.object({
     .transform((v) => !/^(false|0|no|off)$/i.test(v)),
   /** Grid's most panes. */
   hubMaxPanes: z.coerce.number().int().min(1).max(9).default(9),
+  /** A hidden hub whose page passes this many MB reloads (at most once per 10 min); 0: never. The hub reads it itself. */
+  hubReloadMb: z.coerce.number().int().min(0).default(800),
   /** The hub's transitions; off: changes are instant. */
   hubMotion: z
     .string()
@@ -485,6 +487,7 @@ export const ENV_KEYS = {
   hubAutoOpen: "HUB_AUTO_OPEN",
   hubMaxPanes: "HUB_MAX_PANES",
   hubMotion: "HUB_MOTION",
+  hubReloadMb: "HUB_RELOAD_MB",
   liveViewSuggest: "LIVE_VIEW_SUGGEST",
   browserKeepMax: "BROWSER_KEEP_MAX",
   pace: "PACE",

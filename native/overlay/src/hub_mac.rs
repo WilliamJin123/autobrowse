@@ -1631,7 +1631,8 @@ impl Hub {
         let cap = self
             .prefs
             .get("hubReloadMb")
-            .and_then(Value::as_u64)
+            // settings.json holds strings (`autobrowse settings set`)
+            .and_then(|v| v.as_u64().or_else(|| v.as_str()?.parse().ok()))
             .unwrap_or(RELOAD_MB);
         if cap == 0
             || self.hub_visible
