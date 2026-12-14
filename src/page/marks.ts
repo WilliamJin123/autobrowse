@@ -79,19 +79,35 @@ export function framesOnTop(points: [number, number][]): boolean[] {
   });
 }
 
-/** The numbered boxes in a layer no press reaches (`name` its attribute); no `found` takes it away. */
+/**
+ * The numbered boxes in a layer no press reaches (`name` its attribute); no `found` takes it away.
+ * A control in this frame tagged `attr`=n is measured again: a page that moved since the find
+ * (an animated panel) gets its box where the control is now. Answers the boxes it drew.
+ */
 export function layer(a: {
   name: string;
+  attr?: string;
   colours: string[];
   found: { n: number; box: { x: number; y: number; w: number; h: number } }[] | null;
-}): void {
+}): { x: number; y: number; w: number; h: number }[] {
   for (const old of document.querySelectorAll(`[${a.name}]`)) old.remove();
-  if (!a.found) return;
+  if (!a.found) return [];
+  const now = new Map<string, DOMRect>();
+  if (a.attr)
+    for (const el of deepAll(document)) {
+      const v = el.getAttribute(a.attr);
+      if (v) now.set(v, el.getBoundingClientRect());
+    }
+  const drawn = a.found.map(({ n, box }) => {
+    const r = now.get(String(n));
+    return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : box;
+  });
   const host = document.createElement("div");
   host.setAttribute(a.name, "");
   host.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none";
   const root = host.attachShadow({ mode: "closed" });
-  for (const { n, box } of a.found) {
+  for (const [i, { n }] of a.found.entries()) {
+    const box = drawn[i] as { x: number; y: number; w: number; h: number };
     const c = a.colours[n % a.colours.length];
     const b = document.createElement("div");
     b.style.cssText = `position:fixed;box-sizing:border-box;border:2px solid ${c};left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
@@ -102,6 +118,7 @@ export function layer(a: {
     root.appendChild(b);
   }
   document.documentElement.appendChild(host);
+  return drawn;
 }
 
 /** The page's scroll: offset, full height, view height. */

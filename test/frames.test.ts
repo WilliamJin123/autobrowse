@@ -191,3 +191,30 @@ describe("marks in iframes", () => {
     }
   });
 });
+
+describe("marks drawn where the control is now", () => {
+  it("a control that moved between the find and the draw gets its box at the new place", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      await page.setContent(
+        `<button id="b" style="position:fixed;left:20px;top:30px;width:100px;height:40px">Solve</button>`,
+      );
+      const marks = marksFor();
+      // the clean shot runs between the find and the draw: an animated panel moves the button then
+      const { boxes } = await marks.take(
+        page,
+        async () => "shot.png",
+        () =>
+          page.evaluate(() => {
+            const b = document.getElementById("b") as HTMLElement;
+            b.style.left = "300px";
+            b.style.top = "200px";
+          }),
+      );
+      expect(boxes).toEqual([{ x: 300, y: 200, w: 100, h: 40 }]);
+    } finally {
+      await browser.close();
+    }
+  });
+});

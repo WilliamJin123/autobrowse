@@ -188,12 +188,18 @@ export function marksFor() {
       const scroll = await scrollOf(page);
       taken = new Map(found.map((f) => [f.n, f.hints]));
       await clean?.();
-      await pageCall(page, "marks.layer", { name: `${attr}-layer`, colours: MARK_COLOURS, found });
+      // boxes measured again as drawn: the page may have moved since the find (HackerRank's panels)
+      const drawn: Box[] = await pageCall(page, "marks.layer", {
+        name: `${attr}-layer`,
+        attr,
+        colours: MARK_COLOURS,
+        found,
+      });
       try {
         return {
           file: await shoot(),
           ...(scroll ? { scroll } : {}),
-          boxes: found.map((f) => f.box),
+          boxes: drawn,
           marks: found.map(({ n, hints: h }) => ({
             n,
             tag: h.tag ?? "",
