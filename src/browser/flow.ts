@@ -804,8 +804,9 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 captchaSolved = got.solved;
                 captchas.push(solveRow(got, active.url(), Date.now() - t0));
               }
-              // Nothing there, or a picture with no eyes: another try would say the same.
-              if (got.solved || !got.kind || (!eyes && got.kind !== "checkbox")) break;
+              // Nothing there, a picture with no eyes, a person's captcha: another try would say the same.
+              if (got.solved || !got.kind || got.code === "person") break;
+              if (!eyes && got.kind !== "checkbox") break;
             }
             return got;
           }

@@ -1993,11 +1993,13 @@ async function serve(
   const captchaNext = (left: number, code: string | null, widget: boolean) =>
     code === "no-eyes"
       ? `${TO_PERSON} (no model that sees: only checkboxes solve)`
-      : left
-        ? widget
-          ? '{"cmd":"captcha"} before you submit'
-          : '{"cmd":"captcha"}'
-        : TO_PERSON;
+      : code === "person"
+        ? `${TO_PERSON} (this captcha is never solved by machine)`
+        : left
+          ? widget
+            ? '{"cmd":"captcha"} before you submit'
+            : '{"cmd":"captcha"}'
+          : TO_PERSON;
   /**
    * One solve, counted against the page. The flow note replays it only when it worked.
    * Answers the outcome with `wallStill` (ticked, the wall's words stay), `triesLeft` and `next`.

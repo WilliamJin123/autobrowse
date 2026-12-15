@@ -138,6 +138,58 @@ describe("captcha", () => {
     });
   });
 
+  it("DataDome's slider is found and left to a person; the eyes never look", async () => {
+    let looked = 0;
+    const eyes: Eyes = {
+      look: async () => {
+        looked++;
+        return '{"pixels":222}';
+      },
+    };
+    const page = pageShowing("captcha-delivery.com/captcha");
+    expect(await findCaptcha(page)).toEqual({ kind: "slider", vendor: "datadome" });
+    expect(await solveCaptcha(page, { hands, eyes })).toMatchObject({
+      solved: false,
+      kind: "slider",
+      vendor: "datadome",
+      code: "person",
+    });
+    expect(looked).toBe(0);
+  });
+
+  it("a slider whose handle hides after the drag (a Retry, a fresh puzzle) is not solved", async () => {
+    // 12-12..12-15: the handle hid after every drag, so each wrong answer read as solved.
+    let state: "puzzle" | "retry" = "puzzle";
+    let drags = 0;
+    const page = {
+      frames: () => [frame],
+      waitForTimeout: async () => {
+        state = "puzzle";
+      },
+    } as unknown as Page;
+    const frame = {
+      url: () => "https://example.com/",
+      locator: (sel: string) => ({
+        first: () => ({
+          isVisible: async () => state === "puzzle" && /\[(class|id)\*="captcha" i\]/.test(sel),
+          boundingBox: async () => ({ x: 0, y: 0, width: 300, height: 200 }),
+          screenshot: async () => Buffer.from("png"),
+          page: () => page,
+        }),
+      }),
+    };
+    const eyes: Eyes = { look: async () => '{"pixels":222}' };
+    const dragger = {
+      drag: async () => {
+        drags++;
+        state = "retry";
+      },
+    } as unknown as Hands;
+    const got = await solveCaptcha(page, { hands: dragger, eyes, rounds: 3, settleMs: 4 });
+    expect(got).toMatchObject({ solved: false, kind: "slider", vendor: "generic" });
+    expect(drags).toBe(3);
+  });
+
   it("a hand or eye that throws comes back as the reason, not a crash", async () => {
     const page = pageShowing("recaptcha/api2/anchor");
     const clumsy = {

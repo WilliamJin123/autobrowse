@@ -15,6 +15,9 @@
  *   hold      "press and hold" (HUMAN, on Microsoft's signup): the button is
  *             held down until the challenge lets go
  *
+ * DataDome's slider ("Verification Required", a captcha-delivery.com frame)
+ * is found and named, never solved: it is a person's (code `person`).
+ *
  * The eyes are any model that can see (`Eyes`): the picture is the captcha
  * box alone, cut from the page in memory, never written to disk. Without
  * eyes only the checkbox kind is solved; the rest is a person's. A panel of
@@ -30,7 +33,13 @@ import { takeShot } from "../capture.js";
 import type { Hands } from "../human/index.js";
 
 export type CaptchaKind = "checkbox" | "grid" | "text" | "slider" | "hold";
-export type CaptchaVendor = "recaptcha" | "hcaptcha" | "turnstile" | "human" | "generic";
+export type CaptchaVendor =
+  | "recaptcha"
+  | "hcaptcha"
+  | "turnstile"
+  | "human"
+  | "datadome"
+  | "generic";
 
 export interface Captcha {
   kind: CaptchaKind;
@@ -57,8 +66,11 @@ export interface Look {
   of: number;
 }
 
-/** Why a solve failed, for code to branch on: `none` nothing found, `no-eyes` a picture with no model that sees, `off` 0 attempts. */
-export type CaptchaFail = "none" | "no-eyes" | "unsolved" | "off";
+/**
+ * Why a solve failed, for code to branch on: `none` nothing found, `no-eyes` a picture with no
+ * model that sees, `person` a captcha left to a person (DataDome), `off` 0 attempts.
+ */
+export type CaptchaFail = "none" | "no-eyes" | "person" | "unsolved" | "off";
 
 export type CaptchaOutcome = (
   | { solved: true; kind: CaptchaKind; vendor: CaptchaVendor; rounds: number }
@@ -130,6 +142,12 @@ const GENERIC = {
     '.secsdk-captcha-drag-icon, [class*="captcha" i] [class*="slider" i] [class*="btn" i], [class*="captcha" i] [class*="drag" i], [id*="captcha" i] [class*="slider" i]',
   puzzle:
     '[class*="captcha" i][class*="container" i], [class*="captcha" i][class*="verify" i], [id*="captcha" i]',
+};
+
+/** DataDome's challenge frame (`t=fe` the slider; `t=bv` a ban, no slider). */
+const DATADOME = {
+  frame: 'iframe[src*="captcha-delivery.com/captcha"]',
+  url: /captcha-delivery\.com\/captcha/,
 };
 
 /** HUMAN's press-and-hold button, by its label or its words (its frames nest two deep). */
@@ -230,6 +248,7 @@ export async function findCaptcha(page: Page): Promise<Captcha | null> {
     return { kind: "checkbox", vendor: "hcaptcha" };
   if (await turnstileShown(page)) return { kind: "checkbox", vendor: "turnstile" };
   if (await holdButton(page)) return { kind: "hold", vendor: "human" };
+  if (await has(DATADOME.frame, DATADOME.url)) return { kind: "slider", vendor: "datadome" };
   if (await on(GENERIC.slider)) return { kind: "slider", vendor: "generic" };
   if ((await on(GENERIC.picture)) && (await on(GENERIC.input)))
     return { kind: "text", vendor: "generic" };
@@ -265,6 +284,14 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
       if (!now) return { solved: true, ...last, rounds: round - 1 };
     }
     last = now;
+    // DataDome scores the drag itself; 12-12..12-15 every machine try failed and drew fresh puzzles.
+    if (now.vendor === "datadome")
+      return {
+        solved: false,
+        ...now,
+        reason: "DataDome's slider is a person's: slide it in the window",
+        code: "person",
+      };
     if (now.kind !== "checkbox" && now.kind !== "hold" && !eyes.length)
       return {
         solved: false,
@@ -687,11 +714,9 @@ async function slide(page: Page, hands: Hands, panel: Panel, settleMs: number): 
   if (px === null) return "gave-up";
   const from = { x: grip.width / 2, y: grip.height / 2 };
   await hands.drag(handle, from, { x: from.x + px, y: from.y }, T);
-  const until = Date.now() + settleMs;
-  while (Date.now() < until) {
-    if (!(await visible(handle))) return "ticked";
-    await page.waitForTimeout(500);
-  }
+  // A hidden handle is no proof: a "Retry" state or a fresh puzzle hides it too.
+  // The next round looks again; solved only once the captcha stays gone.
+  await page.waitForTimeout(settleMs / 4);
   return "again";
 }
 

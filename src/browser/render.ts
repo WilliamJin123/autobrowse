@@ -91,8 +91,8 @@ export async function solveWall(
   for (let n = 0; n < attempts; n++) {
     const got = await solve();
     if (got.solved) return clearChallenge(read, sleep);
-    // No captcha on the page, or one the solver can't do: another try says the same.
-    if (!got.kind || /needs eyes/.test(got.reason)) break;
+    // No captcha on the page, one the solver can't do, or a person's: another try says the same.
+    if (!got.kind || /needs eyes/.test(got.reason) || got.code === "person") break;
   }
   return page;
 }
