@@ -236,7 +236,7 @@ ${o.handoff ? `\n${o.handoff}\n` : ""}
 ## The browser
 
 Chrome is open on the site profile \`${o.site}\` (an explore session on port ${o.port}, the port is set for you). Drive it with \`autobrowse cmd '<json>'\` only, one command at a time.
-Read ${o.skill} for the commands (aria, click, type, read, open, flow, place…). Skip its Session section: the session is open and you never start or stop one.
+Read ${o.skill} for how to work. Each command, its keys and an example: \`autobrowse cmd help [name]\`. Skip its Session section: the session is open and you never start or stop one.
 
 ## Tools
 

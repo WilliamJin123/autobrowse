@@ -4,8 +4,8 @@
  * ready, the agent explores and what it achieved is compiled for next time.
  */
 import type { Command } from "commander";
-import { type AbilityKind, fieldLine } from "../do/catalog.js";
-import { listAbilities } from "../do/list.js";
+import { fieldLine } from "../do/catalog.js";
+import { type Listable, type ListKind, listAbilities } from "../do/list.js";
 import type { LocalBackend } from "./backend.js";
 
 export function registerDoCommands(program: Command, local: LocalBackend): void {
@@ -61,7 +61,7 @@ export function registerDoCommands(program: Command, local: LocalBackend): void 
     .description(
       "Everything this worker can do (site routes, workflows, flows, tools), found by words; each with the command that uses it",
     )
-    .option("--kind <kind>", "site | workflow | flow | tool")
+    .option("--kind <kind>", "site | workflow | flow | tool | command")
     .option("--site <site>", "one site's only")
     .option("--limit <n>", "a page's size", (v) => Number.parseInt(v, 10))
     .option("--offset <n>", "skip this many", (v) => Number.parseInt(v, 10))
@@ -69,9 +69,21 @@ export function registerDoCommands(program: Command, local: LocalBackend): void 
     .action(
       async (
         words: string[],
-        o: { kind?: AbilityKind; site?: string; limit?: number; offset?: number; json?: boolean },
+        o: { kind?: ListKind; site?: string; limit?: number; offset?: number; json?: boolean },
       ) => {
-        const page = listAbilities(await local().backend.abilities(), {
+        const { commandDocs } = await import("../explore/commands.js");
+        // explore commands: listed here only, never a verb `do` runs
+        const commands: Listable[] = commandDocs().map((d) => ({
+          kind: "command",
+          name: d.cmd,
+          site: null,
+          summary: d.description,
+          inputs: d.keys.map((k) => ({ name: k.name, type: k.type })),
+          irreversible: false,
+          ready: true,
+          missing: null,
+        }));
+        const page = listAbilities([...(await local().backend.abilities()), ...commands], {
           query: words.join(" "),
           ...(o.kind ? { kind: o.kind } : {}),
           ...(o.site ? { site: o.site } : {}),

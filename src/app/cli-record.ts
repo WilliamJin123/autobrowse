@@ -434,7 +434,7 @@ export function registerRecordCommands(
     )
     .action(async (json: string, rest: string[], o: { port?: number }) => {
       if (json === "help")
-        return console.log((await import("../explore/commands.js")).commandHelp());
+        return console.log((await import("../explore/commands.js")).commandHelp(rest[0]));
       if (json === "finish") {
         const { finishTask } = await import("./task.js");
         return console.log(finishTask(process.env, rest.join(" ")).said);

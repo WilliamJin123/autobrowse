@@ -8,8 +8,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const DIR = join(import.meta.dirname, "../.claude/skills/autobrowse");
-/** Bytes; 11-11 sizes plus about a fifth; explore.md cut to 17 KB on 12-04 (WA-1574). */
-const CEILING: Record<string, number> = { "explore.md": 18_500, "SKILL.md": 6_500 };
+/**
+ * Bytes; 11-11 sizes plus about a fifth. explore.md cut to 5.6 KB on 12-15: each command's words
+ * live in the schema (`cmd help`), designs/2026-12-15-command-help.md.
+ */
+const CEILING: Record<string, number> = { "explore.md": 7_000, "SKILL.md": 6_500 };
 const DEFAULT_CEILING = 5_500;
 const FLOOR = 800;
 // +1 KB 12-05: job-apply.md, a new job (WA-1587), trimmed to 1.8 KB first

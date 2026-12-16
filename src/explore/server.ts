@@ -265,6 +265,7 @@ import {
   siteFor,
 } from "./sign-in-keep.js";
 import { shotDiff, sinceStore } from "./since.js";
+import { notesBySite, siteNotesFor } from "./site-notes.js";
 
 export { type Command, commandSchema, placeHint } from "./commands.js";
 export { journalFileFor, readJournal, tokenFileFor } from "./journal.js";
@@ -1237,9 +1238,12 @@ async function serve(
   // preset init scripts: anti-blur, fullscreen fakes, etc.
   for (const src of opts.initScripts ?? [])
     await runInEveryDocument(page.context(), { isolated: "", main: src }).catch(() => undefined);
+  /** A value typed on this page since it loaded: `proof` reloads, so it would lose it. */
+  let typedOnPage = false;
   // A load between commands is a person's only when they also acted (a slow redirect is not).
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return;
+    typedOnPage = false;
     if (steer.paused() || ((helpedActs || opts.driver === "person") && byHand()))
       journal({ kind: "navigate" });
     if (opts.credentials && signIns.acted()) void checkSignIn(page);
@@ -1858,13 +1862,15 @@ async function serve(
       const plain = out.answer && typeof out.answer === "object" && !Array.isArray(out.answer);
       // only an object answer can carry it: the next one gets it otherwise
       const tools = plain ? await newSiteTools().catch(() => null) : null;
+      const siteNotes = plain && c.cmd !== "siteNotes" ? newSiteNotes() : null;
       const notes = plain ? overlay.takeNotes() : [];
-      return plain && (helped || tools || notes.length)
+      return plain && (helped || tools || siteNotes || notes.length)
         ? {
             ...(helped ? { helped } : {}),
             ...(notes.length ? { notes } : {}),
             ...(out.answer as object),
             ...(tools ? { tools } : {}),
+            ...(siteNotes ? { siteNotes } : {}),
           }
         : out.answer;
     } catch (err) {
@@ -1885,6 +1891,14 @@ async function serve(
       lookBefore = null;
       lookWhenQuiet();
     }
+  };
+  // A site's notes ride the first answer on its host, once per session per site.
+  const notesSent = new Set<string>();
+  const newSiteNotes = () => {
+    const host = URL.canParse(page.url()) ? new URL(page.url()).host : "";
+    const fresh = siteNotesFor({ host }).filter((n) => !notesSent.has(n.site));
+    for (const n of fresh) notesSent.add(n.site);
+    return fresh.length ? notesBySite(fresh) : null;
   };
   // The toolkit: the page's site's workflows, sent once per site (a host with no site clears it).
   const toolsNow = async () =>
@@ -2640,6 +2654,8 @@ async function serve(
         "goal" in c && c.goal ? String(c.goal) : undefined,
       );
     if (c.cmd !== "open" && !KEEPS_LOAD.has(c.cmd)) asLoaded = false;
+    if (c.cmd === "fill" || c.cmd === "place" || c.cmd === "select" || c.cmd === "type")
+      typedOnPage = true;
     switch (c.cmd) {
       case "window": {
         // headless Chrome still answers bounds: a placed window nobody sees
@@ -2867,6 +2883,15 @@ async function serve(
         return { url: page.url(), ...set };
       }
       case "type": {
+        // `hints`: click it first, so the keys land there and journal as its input.
+        if (c.hints) {
+          const t = c as Target;
+          await gate("fill", t, wait);
+          await hands.think(page);
+          await hands.click(find(t), { timeout: actMs });
+          await settle(page);
+          journalAct(t, (target) => ({ kind: "click", target }));
+        }
         // Into the control just clicked: journaled as its input, so the flow types it too.
         const into = lastClick;
         const held = into
@@ -3109,6 +3134,10 @@ async function serve(
         return { file: prev, unchanged: true, diff: Math.round(diff * 1e4) / 1e4 };
       }
       case "proof": {
+        if (typedOnPage && !c.force)
+          throw new Error(
+            "proof reloads the page and would lose what was typed on it: submit first, or force:true",
+          );
         const n = String(shotN++).padStart(4, "0");
         const proof = await proofPage(page, {
           url: c.url ?? page.url(),
@@ -3393,6 +3422,13 @@ async function serve(
         if (c.site)
           return { tools: await Promise.all(all.filter((t) => t.site === c.site).map(shown)) };
         return { sites: sitesTree(all) };
+      }
+      case "siteNotes": {
+        const host = URL.canParse(page.url()) ? new URL(page.url()).host : "";
+        const got = siteNotesFor(c.site ? { site: c.site } : { host });
+        return got.length
+          ? { siteNotes: notesBySite(got) }
+          : { siteNotes: {}, note: `no notes for ${c.site ?? (host || "this page")}` };
       }
       case "journal":
         return { total: actions.length, actions: c.last ? actions.slice(-c.last) : actions };

@@ -45,7 +45,7 @@ A person or a model maps a page and acts on it; what works is journaled and beco
 
 ## If you change this
 
-- **Hits:** `src/browser/browsers.ts` (reads the info file), `.claude/skills/autobrowse/scripts/state.sh` (held sessions), `src/agent/explorer.ts`, `test/layout.test.ts` (the `text` layout), `src/agent/sessions.ts`, `src/app/cli-record.ts`, `src/app/backend.ts:252`, `.claude/skills/autobrowse/explore.md` and the skill's scripts (the command list is documented there).
+- **Hits:** `src/browser/browsers.ts` (reads the info file), `.claude/skills/autobrowse/scripts/state.sh` (held sessions), `src/agent/explorer.ts`, `test/layout.test.ts` (the `text` layout), `src/agent/sessions.ts`, `src/app/cli-record.ts`, `src/app/backend.ts:252`, `.claude/skills/autobrowse/explore.md` and the skill's scripts (how to work; each command's words are in `commandSchema`, `cmd help`).
 - **Does not hit:** compiled workflows already rendered; the run object.
 
 ## Surfaces
@@ -58,4 +58,4 @@ A person or a model maps a page and acts on it; what works is journaled and beco
 ## See
 
 - Source: `src/explore/server.ts`
-- Skill: `.claude/skills/autobrowse/SKILL.md` (router), `explore.md` (the commands)
+- Skill: `.claude/skills/autobrowse/SKILL.md` (router), `explore.md` (how to work), `workflows.md`, `desktop.md`; each command: `autobrowse cmd help`

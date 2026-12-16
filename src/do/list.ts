@@ -1,21 +1,27 @@
 /**
  * `autobrowse list [query]` (OpenCLI audit U3): one paged finder over every ability (site
- * routes, workflows, flows, tools), each with the command that uses it. Fuzzy by `find`.
+ * routes, workflows, flows, tools, explore commands), each with the command that uses it. Fuzzy by `find`.
  */
 import { find } from "../workflows/find.js";
 import { type Ability, type AbilityKind, parseSiteAbility } from "./catalog.js";
 
 export const LIST_PAGE = 30;
 
+/** `command`: an explore command; only `list` shows them, `do` never runs one. */
+export type ListKind = AbilityKind | "command";
+export interface Listable extends Omit<Ability, "kind"> {
+  kind: ListKind;
+}
+
 export interface ListQuery {
   query?: string;
-  kind?: AbilityKind;
+  kind?: ListKind;
   site?: string;
   limit?: number;
   offset?: number;
 }
 
-export interface Listed extends Ability {
+export interface Listed extends Listable {
   /** The command that runs or shows it. */
   use: string;
 }
@@ -29,17 +35,18 @@ export interface ListPage {
 }
 
 /** The command an agent runs for this ability. */
-export function useOf(a: Ability): string {
+export function useOf(a: Listable): string {
   const route = parseSiteAbility(a.name);
   if (a.kind === "site" && route)
     return `autobrowse site call ${route.site} ${route.method} ${route.path} --body '<json>'`;
   if (a.kind === "workflow") return `autobrowse workflows ${a.name}`;
+  if (a.kind === "command") return `autobrowse cmd help ${a.name}`;
   return `autobrowse do '${a.name}'`;
 }
 
 const quote = (s: string) => (/^[\w./@-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
 
-export function listAbilities(all: readonly Ability[], q: ListQuery = {}): ListPage {
+export function listAbilities(all: readonly Listable[], q: ListQuery = {}): ListPage {
   const limit = q.limit ?? LIST_PAGE;
   const offset = q.offset ?? 0;
   const kept = all.filter((a) => (!q.kind || a.kind === q.kind) && (!q.site || a.site === q.site));

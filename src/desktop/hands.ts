@@ -488,9 +488,10 @@ export function desktopHands(d: Desktop, o: HandsOptions = {}) {
         };
       }
       case "launch": {
+        const args = launchArgs(a.app, a.fresh, a.args);
         const r = await d.launch(a.app, {
           ...(a.fresh ? { fresh: true } : {}),
-          ...(a.args ? { args: a.args } : {}),
+          ...(args.length ? { args } : {}),
         });
         let w = r.window;
         for (let i = 0; !w && i < tries; i++) {
@@ -751,3 +752,11 @@ export function desktopHands(d: Desktop, o: HandsOptions = {}) {
 }
 
 export type DesktopHands = ReturnType<typeof desktopHands>;
+
+/** A fresh Ghostty restores its last windows unless told not to: one window, the only safe target for keys. */
+export function launchArgs(app: string, fresh?: boolean, args: readonly string[] = []): string[] {
+  const out = [...args];
+  if (fresh && /^ghostty$/i.test(app) && !out.some((x) => x.startsWith("--window-save-state")))
+    out.push("--window-save-state=never");
+  return out;
+}

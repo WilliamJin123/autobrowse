@@ -20,6 +20,7 @@ Needs Node 24+. No keys, no account.
 ```sh
 npm i @william_jin/autobrowse && npx playwright install chromium   # in your project folder
 npx autobrowse explore scratch --url https://example.com --background   # one browser, waiting for commands
+npx autobrowse cmd help [name]                                          # every command, its keys, an example
 npx autobrowse cmd '{"cmd":"aria"}'                                     # the page as controls
 npx autobrowse cmd '{"cmd":"click","hints":{"role":"link","nth":0}}'
 npx autobrowse cmd '{"cmd":"read","hints":{"role":"paragraph","nth":0},"as":"text"}'
