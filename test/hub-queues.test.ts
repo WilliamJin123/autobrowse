@@ -491,7 +491,7 @@ describe("hub page: Queues tree (WA-1548)", () => {
     expect(await page.getAttribute("#mac .mc .lim", "d")).toMatch(/^M0\.0 /);
     expect(await text(page, "#mac .ax span")).toEqual(["under 1 min ago", "now"]);
     expect(
-      await page.evaluate(() => JSON.parse(localStorage.getItem("hub.memHist") ?? "[]").length),
+      await page.evaluate(() => JSON.parse(sessionStorage.getItem("hub.memHist") ?? "[]").length),
     ).toBe(2);
     // hover scrubber: the nearest sample's value and time in a pill; gone on leave
     const pill = () =>
