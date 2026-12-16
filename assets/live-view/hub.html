@@ -4163,10 +4163,13 @@ mac.innerHTML = `<div class="hh"><button type="button" class="mo" aria-expanded=
 <div class="whyw shut"><p class="why"></p></div>
 <div class="mt ld"><div class="mk"><b>Load</b><button type="button" class="chip" data-a="q:load"></button><span class="v"></span></div>${CH('<path class="lim"/><path class="ln"/><path class="pt"/>')}<p class="cp"></p></div>
 <div class="mt mc"><div class="mk"><b>Memory</b><span class="v"></span></div>${CH('<path class="lim"/><path class="ar"/><path class="ln"/><path class="pt"/>')}<div class="ax"><span class="a0"></span><span>now</span></div></div>`;
-// the dock's series: one sample per host write, [time, value, limit or cap], the last hour, kept across reloads (the feed holds no history)
+// the dock's series: one sample per host write, [time, value, limit or cap], the last hour, kept across reloads (the feed holds no history).
+// sessionStorage: survives a reload, never disk. In localStorage, a write per sample grew WebKit's log to 1 GB in 2 days (WA-1765).
 const HIST_MS = 3600_000, HIST_N = 240;
+const histStore = { get(k, d) { try { return sessionStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} } };
+try { localStorage.removeItem('hub.loadHist'); localStorage.removeItem('hub.memHist'); } catch {}
 function histOf(k) {
-  try { return JSON.parse(store.get(k, '[]')).filter((x) => Array.isArray(x) && x.length === 3 && Number.isFinite(x[0]) && Number.isFinite(x[1])); } catch { return []; }
+  try { return JSON.parse(histStore.get(k, '[]')).filter((x) => Array.isArray(x) && x.length === 3 && Number.isFinite(x[0]) && Number.isFinite(x[1])); } catch { return []; }
 }
 const hist = histOf('hub.loadHist'), memHist = histOf('hub.memHist');
 let histAt = '';
@@ -4174,7 +4177,7 @@ function keepSample(h, k, x) {
   h.push(x);
   const cut = x[0] - HIST_MS, old = h.findIndex((y) => y[0] >= cut);
   h.splice(0, Math.max(old < 0 ? 0 : old, h.length - HIST_N));
-  store.set(k, JSON.stringify(h));
+  histStore.set(k, JSON.stringify(h));
 }
 function sample(f) {
   const t = Date.parse(f.updatedAt);
