@@ -10,7 +10,8 @@ describe("the skill in the package (U21)", () => {
     expect(rows[0]?.name).toBe("autobrowse");
     expect(rows.map((r) => r.name)).toContain("explore");
     expect(rows.every((r) => r.summary.length > 0)).toBe(true);
-    expect(readSkill("explore")).toMatch(/Repair rules/);
+    expect(readSkill("explore")).toMatch(/cmd help/);
+    expect(readSkill("workflows")).toMatch(/Repair rules/);
     expect(() => readSkill("nope")).toThrow(/no skill file/);
   });
 
