@@ -1,6 +1,7 @@
 /**
- * Disk trim for closed browser profiles (WA-1056). Two moves, both safe to repeat:
- * - a cache folder over the cap goes whole; Chrome builds it again on the next launch.
+ * Disk trim for closed browser profiles (WA-1056, WA-1765). Two moves, both safe to repeat:
+ * - every cache folder goes whole; Chrome builds it again on the next launch. A cap per profile
+ *   failed: 600 profiles at 20 MB each is 12 GB, none over any line (2026-12-16).
  * - the component files Chrome copies into every profile (models, TTS, crx) become APFS
  *   clones of one copy: same bytes, one set of blocks, still copy-on-write per profile.
  * Identity data (cookies, storage, history, logins) is never touched.
@@ -25,10 +26,8 @@ import { promisify } from "node:util";
 // clonefile(2); Node's COPYFILE_FICLONE copies in full on macOS (measured 2026-11-04)
 const clone = (src: string, to: string) => promisify(execFile)("/bin/cp", ["-c", src, to]);
 
-/** HTTP cache cap per profile, as a launch flag and as the trim's line: Chrome's own grew to 1.6 GB. */
+/** HTTP cache cap per profile while it is open: Chrome's own grew to 1.6 GB. */
 export const DISK_CACHE_BYTES = 200 * 1024 * 1024;
-/** The flag is a soft cap: a trim line above it keeps a cache at 210 MB from going every day. */
-const TRIM_LINE_BYTES = 1.5 * DISK_CACHE_BYTES;
 
 /** Rebuilt by Chrome on demand; never identity. */
 export const CACHE_DIRS = [
@@ -96,6 +95,23 @@ async function lockedBy(
   if (!m) return null;
   const pid = Number(m[1]);
   return alive(pid) ? pid : null;
+}
+
+/** A closed profile's caches, gone (session close, any profiles dir). Skips a profile still locked. */
+export async function dropCaches(
+  profileDir: string,
+  alive: (pid: number) => boolean = isAlive,
+): Promise<number> {
+  if ((await lockedBy(profileDir, alive)) !== null) return 0;
+  let n = 0;
+  for (const c of CACHE_DIRS) {
+    const p = join(profileDir, c);
+    const bytes = await sizeOf(p);
+    if (!bytes) continue;
+    await rm(p, { recursive: true, force: true });
+    n += bytes;
+  }
+  return n;
 }
 
 async function* files(dir: string): AsyncGenerator<string> {
@@ -171,7 +187,7 @@ export async function trimProfiles(o: TrimOptions): Promise<TrimReport> {
     for (const c of CACHE_DIRS) {
       const p = join(dir, c);
       const bytes = await sizeOf(p);
-      if (bytes <= TRIM_LINE_BYTES) continue;
+      if (!bytes) continue;
       if (!o.dry) {
         if (await open(dir)) break;
         await rm(p, { recursive: true, force: true });
@@ -248,7 +264,7 @@ export function trimWording(r: TrimReport, dry: boolean): string[] {
   const verb = dry ? "would free" : "freed";
   const lines = [
     `${r.profiles} profiles, ${r.open.length} open (skipped)`,
-    `caches over ${TRIM_LINE_BYTES / 1024 ** 2} MB: ${r.removed.length}, ${verb} ${gb(r.freedBytes)}`,
+    `caches: ${r.removed.length}, ${verb} ${gb(r.freedBytes)}`,
   ];
   if (r.cloned)
     lines.push(`${dry ? "would clone" : "cloned"} ${r.cloned} shared files (${gb(r.clonedBytes)})`);

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DISK_CACHE_BYTES, trimProfiles } from "../src/browser/profile-trim.js";
+import { DISK_CACHE_BYTES, dropCaches, trimProfiles } from "../src/browser/profile-trim.js";
 
 const big = Buffer.alloc(1.5 * DISK_CACHE_BYTES + 1);
 const model = Buffer.alloc(200 * 1024, 7);
@@ -36,16 +36,28 @@ function profiles() {
 }
 
 describe("trimProfiles", () => {
-  it("removes caches over the cap in closed profiles only; identity stays", async () => {
+  it("removes every cache, small ones too, in closed profiles only; identity stays", async () => {
     const p = profiles();
     const r = await trimProfiles({ profilesDir: p.dir, ledgerFile: p.ledgerFile, alive: p.alive });
     expect(r.profiles).toBe(3);
     expect(r.open).toEqual(["open"]);
-    expect(r.removed.map((x) => x.path)).toEqual([join(p.dir, "a", "Default", "Cache")]);
-    expect(() => statSync(join(p.dir, "a", "Default", "Cache"))).toThrow();
+    expect(r.removed.map((x) => x.path)).toEqual([
+      join(p.dir, "a", "Default", "Cache"),
+      join(p.dir, "a", "Default", "Code Cache"),
+      join(p.dir, "b", "Default", "Code Cache"),
+    ]);
+    expect(() => statSync(join(p.dir, "b", "Default", "Code Cache"))).toThrow();
     expect(statSync(join(p.dir, "open", "Default", "Cache", "data")).size).toBe(big.length);
     expect(readFileSync(join(p.dir, "a", "Default", "Cookies"), "utf8")).toBe("identity");
-    expect(readFileSync(join(p.dir, "b", "Default", "Code Cache", "js"), "utf8")).toBe("small");
+  });
+
+  it("dropCaches empties one closed profile and leaves a locked one", async () => {
+    const p = profiles();
+    expect(await dropCaches(join(p.dir, "a"), p.alive)).toBe(big.length + 5);
+    expect(() => statSync(join(p.dir, "a", "Default", "Cache"))).toThrow();
+    expect(readFileSync(join(p.dir, "a", "Default", "Cookies"), "utf8")).toBe("identity");
+    expect(await dropCaches(join(p.dir, "open"), p.alive)).toBe(0);
+    expect(statSync(join(p.dir, "open", "Default", "Cache", "data")).size).toBe(big.length);
   });
 
   it("dry removes nothing", async () => {
@@ -56,7 +68,7 @@ describe("trimProfiles", () => {
       alive: p.alive,
       dry: true,
     });
-    expect(r.freedBytes).toBe(big.length);
+    expect(r.freedBytes).toBe(big.length + 10);
     expect(statSync(join(p.dir, "a", "Default", "Cache", "data")).size).toBe(big.length);
   });
 

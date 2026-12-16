@@ -74,7 +74,7 @@ import { notReachable, type OwnBrowser, ownEndpoint, runsInOwn } from "./own.js"
 import { addTab, backgroundTab, dropTab, ownTabsFile, reapTabs } from "./own-tabs.js";
 import { jobArgs } from "./owner.js";
 import { pageCall } from "./page-world.js";
-import { DISK_CACHE_BYTES } from "./profile-trim.js";
+import { DISK_CACHE_BYTES, dropCaches } from "./profile-trim.js";
 import { listProcs, reapCodeSignClones, reapOrphans, reapTempDirs } from "./reap.js";
 import { assertNotReserved, isDesk } from "./reserve.js";
 import { watchTabFocus } from "./tab-focus.js";
@@ -628,6 +628,8 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       if (keep) await keepSessionCookies(context, keep).catch(() => 0);
       await context.close().catch(() => undefined);
       if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
+      // WA-1765: a closed profile keeps no cache; the daily trim catches crashes
+      else if (local) await dropCaches(profileDir).catch(() => 0);
       if (recording) scrubOrDrop(recording);
       await browser?.close().catch(() => undefined);
     },

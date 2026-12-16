@@ -949,7 +949,7 @@ program
 program
   .command("trim")
   .description(
-    "Free disk in closed browser profiles: caches over 200 MB go, shared component files become one APFS copy; cookies and storage untouched (the desk does this daily)",
+    "Free disk in closed browser profiles: every cache goes, shared component files become one APFS copy; cookies and storage untouched (the desk does this daily)",
   )
   .option("--dry", "count only")
   .action(async (o: { dry?: boolean }) => {
