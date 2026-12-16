@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   utimesSync,
@@ -9,15 +10,22 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { DISK_CACHE_BYTES, dropCaches, trimProfiles } from "../src/browser/profile-trim.js";
 
 const big = Buffer.alloc(1.5 * DISK_CACHE_BYTES + 1);
 const model = Buffer.alloc(200 * 1024, 7);
 const crl = Buffer.alloc(200 * 1024, 9);
 
+// each fixture writes 300 MB caches: every root goes after the file (WA-1765)
+const roots: string[] = [];
+afterAll(() => {
+  for (const r of roots) rmSync(r, { recursive: true, force: true });
+});
+
 function profiles() {
   const root = mkdtempSync(join(tmpdir(), "trim-"));
+  roots.push(root);
   const dir = join(root, "profiles");
   for (const p of ["a", "b", "open"]) {
     mkdirSync(join(dir, p, "Default", "Cache"), { recursive: true });
