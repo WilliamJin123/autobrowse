@@ -20,7 +20,9 @@ Right now:
 | Read a page, search the web, Google's own page, ask Perplexity | [research.md](research.md) |
 | Lead lists: Google Maps, LinkedIn people and companies | [leads.md](leads.md) |
 | Post, read or set up a site's API (YouTube, LinkedIn, X, Gmail, …) | [site-apis.md](site-apis.md) |
-| Drive a browser or the desktop: map a page, do a chore, fix a flow (yourself; the `browser` subagent only for a side chore) | [explore.md](explore.md) |
+| Drive a browser: map a page, do a chore (yourself; the `browser` subagent only for a side chore). Each command: `autobrowse cmd help [name]` | [explore.md](explore.md) |
+| Turn runs into a walk or a workflow, fix a broken flow | [workflows.md](workflows.md) |
+| Drive a desktop app (`os`) | [desktop.md](desktop.md) |
 | Make an account, sign in, type a secret without seeing it | [signup.md](signup.md), then explore.md |
 | Apply to jobs (Greenhouse, Ashby, Lever, Workday, iCIMS, Oracle) from a resume and facts | [job-apply.md](job-apply.md) |
 | The terminal panel over a headed page, toggles, recording a run as video | [overlay.md](overlay.md) |
