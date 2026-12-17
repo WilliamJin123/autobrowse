@@ -23,7 +23,8 @@ describe("explore: once acts and the restore", () => {
   };
   const page = `data:text/html,${encodeURIComponent(
     `<title>0</title><label>First name <input id="f"></label>
-<button onclick="document.title=String(+document.title+1)">Submit application</button>
+<button onclick="document.body.append(Object.assign(document.createElement('p'),{textContent:'Thank you '+Date.now()}))">Submit application</button>
+<button onclick="void 0">Submit dead</button>
 <button onclick="void 0">Next</button>`,
   )}`;
   const submit = { cmd: "click", hints: { role: "button", name: "Submit application" } };
@@ -86,6 +87,24 @@ describe("explore: once acts and the restore", () => {
     expect(String(held.body.error)).toMatch(/may have gone out/);
     expect((await send({ ...submit, id: "submit-2b", once: true, resend: true })).status).toBe(200);
   }, 30_000);
+
+  it("a click the page ignores is not sent, and the same id may act again", async () => {
+    const dead = {
+      cmd: "click",
+      hints: { role: "button", name: "Submit dead" },
+      id: "submit-dead",
+      once: true,
+    };
+    for (const _ of [1, 2]) {
+      const r = await send(dead);
+      expect(r.status).toBe(200);
+      expect(r.body.send).toMatchObject({
+        verdict: "not_sent",
+        reason: expect.stringMatching(/did nothing/),
+      });
+    }
+    expect(once.get("submit-dead")?.verdict).toMatchObject({ verdict: "not_sent" });
+  }, 60_000);
 
   it("a miss is kept as not sent, so the same id may act again", async () => {
     const r = await send({

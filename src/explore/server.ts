@@ -255,6 +255,7 @@ import {
 } from "./marks.js";
 import { handColour, type OverlayDeps, overlayFor, scriptOf, traceRow } from "./overlay.js";
 import { scanScripts } from "./script-scan.js";
+import { pageRead, readSends, watchSends } from "./sends.js";
 import {
   applyKeep,
   askLine,
@@ -3581,15 +3582,34 @@ async function serve(
       };
       try {
         onceNow = onceId !== null;
-        const answer = await run(parsed, wait).finally(() => {
+        const watch = onceId ? watchSends(page.context()) : null;
+        let answer: unknown;
+        try {
+          const before = watch ? await pageRead(page) : null;
+          answer = await run(parsed, wait);
+          if (opts.once && onceId && watch) {
+            const a = (answer ?? {}) as { invalid?: unknown[] };
+            const went = await watch.settle();
+            const after = await pageRead(page);
+            const read = readSends(went, before === null || after === null || before !== after);
+            const invalid = (a.invalid ?? []).length;
+            onceEnd(opts.once, onceId, { ok: true, url: page.url(), invalid, read });
+            const not = invalid
+              ? `${invalid} field(s) refused`
+              : read.verdict === "not_sent"
+                ? read.reason
+                : null;
+            // not sent: the same id may act again, in this session too
+            if (not && id) sent.delete(id);
+            answer = {
+              ...a,
+              send: not ? { verdict: "not_sent", reason: not } : { verdict: "sent" },
+            };
+          }
+        } finally {
           onceNow = false;
-        });
-        if (opts.once && onceId)
-          onceEnd(opts.once, onceId, {
-            ok: true,
-            url: page.url(),
-            invalid: ((answer as { invalid?: unknown[] } | null)?.invalid ?? []).length,
-          });
+          watch?.end();
+        }
         // page text to the agent: no bidi, zero-width or tag characters
         const body = JSON.stringify(parsed.cmd === "url" ? answer : leanUrls(answer), cleanStrings);
         counted(parsed, t, null, body, undefined, session);

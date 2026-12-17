@@ -5,6 +5,7 @@
  */
 import type { SendJournal } from "../sites/send-journal.js";
 import type { Command } from "./commands.js";
+import type { SendRead } from "./sends.js";
 
 /** A click that may send, apply or pay: refused without `"once": true` where the journal is on. */
 export const ONCE_CLICK =
@@ -56,7 +57,9 @@ export function onceStart(
 export function onceEnd(
   j: SendJournal,
   id: string,
-  end: { ok: true; url: string; invalid: number } | { ok: false; missed: boolean; error: string },
+  end:
+    | { ok: true; url: string; invalid: number; read?: SendRead }
+    | { ok: false; missed: boolean; error: string },
   now: () => number = Date.now,
 ): void {
   if (end.ok)
@@ -68,13 +71,15 @@ export function onceEnd(
             reason: `${end.invalid} field(s) refused`,
             how: "refused",
           }
-        : {
-            verdict: "sent",
-            id: null,
-            url: end.url,
-            at: new Date(now()).toISOString(),
-            how: "answer",
-          },
+        : end.read?.verdict === "not_sent"
+          ? { verdict: "not_sent", reason: end.read.reason, how: "refused" }
+          : {
+              verdict: "sent",
+              id: null,
+              url: end.url,
+              at: new Date(now()).toISOString(),
+              how: "answer",
+            },
     );
   else if (end.missed)
     j.settle(id, { verdict: "not_sent", reason: end.error.slice(0, 200), how: "before_submit" });
