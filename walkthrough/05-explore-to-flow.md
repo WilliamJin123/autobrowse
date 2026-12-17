@@ -13,7 +13,7 @@ redaction, same compile.
 ## Explore by hand
 
 ```sh
-pnpm autobrowse explore scratch --url https://example.com --port 9090   # one hidden browser, loopback commands
+autobrowse explore scratch --url https://example.com --port 9090   # one hidden browser, loopback commands
 S=.claude/skills/autobrowse/scripts
 $S/cmd.sh 9090 '{"cmd":"aria"}'                       # every control by role and name
 $S/cmd.sh 9090 '{"cmd":"click","hints":{"role":"link","name":"Learn more"}}'
@@ -46,7 +46,7 @@ lands in the same journal (typed secrets redacted at capture).
 ## Record
 
 ```sh
-pnpm autobrowse record buy-domain --site cloudflare --url https://dash.cloudflare.com/ --terminal
+autobrowse record buy-domain --site cloudflare --url https://dash.cloudflare.com/ --terminal
 ```
 
 A headed browser with an observer: clicks, typing, navigations, each with a
@@ -56,9 +56,9 @@ finishes, any other line is a note. `--terminal` records the shell leg after.
 ## Compile
 
 ```sh
-pnpm autobrowse compile example-more            # recording → src/workflows/example-more/{index.ts, outline.json, test}
-pnpm autobrowse compile example-more --no-llm   # pure template, no model pass
-pnpm autobrowse compile example-more --from-outline   # after editing outline.json
+autobrowse compile example-more            # recording → src/workflows/example-more/{index.ts, outline.json, test}
+autobrowse compile example-more --no-llm   # pure template, no model pass
+autobrowse compile example-more --from-outline   # after editing outline.json
 ```
 
 `outline.json` is the editable truth: steps at notes and navigations, typed
@@ -69,11 +69,11 @@ in the UI edits the same file.
 ## Run
 
 ```sh
-pnpm autobrowse try example-more                # in-process, real browser, no Restate
-pnpm autobrowse try example-more --dry-run      # stop before the first irreversible step
-pnpm autobrowse try example-more --ask          # stop at the first gate instead of approving
-pnpm autobrowse try example-more --prove        # proof.json beside the flow, shown on the Runs page
-pnpm autobrowse run example-more k1 --plan '{}' # durable, through Restate; approve/pause/play/status/reset
+autobrowse try example-more                # in-process, real browser, no Restate
+autobrowse try example-more --dry-run      # stop before the first irreversible step
+autobrowse try example-more --ask          # stop at the first gate instead of approving
+autobrowse try example-more --prove        # proof.json beside the flow, shown on the Runs page
+autobrowse run example-more k1 --plan '{}' # durable, through Restate; approve/pause/play/status/reset
 ```
 
 Compiled workflows are served as they appear (one `Compiled` object keyed
@@ -85,7 +85,7 @@ Do a chore once yourself and keep it as a walk. Nothing is compiled and no
 model runs.
 
 ```sh
-pnpm autobrowse teach scratch join-list --url http://127.0.0.1:8765/
+autobrowse teach scratch join-list --url http://127.0.0.1:8765/
 # do the chore in the browser, then type done
 ```
 
@@ -96,8 +96,8 @@ gets one key: Enter keeps it, `f` fixes the text, `a` asks every run, `p`
 picks a profile value, `s` makes it a secret.
 
 ```sh
-pnpm autobrowse walks run scratch/join-list --plan note=hi --profile william --yes
-pnpm autobrowse teach scratch join-list --url ... --mod walkthrough/mods/autobrowse-mod-scratch
+autobrowse walks run scratch/join-list --plan note=hi --profile william --yes
+autobrowse teach scratch join-list --url ... --mod walkthrough/mods/autobrowse-mod-scratch
 ```
 
 `--mod` packs the walk into a mod folder. It refuses values that look like

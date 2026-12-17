@@ -9,7 +9,7 @@ how to add another account.
 ## The OAuth client (once)
 
 ```sh
-pnpm autobrowse site setup youtube oauth-client
+autobrowse site setup youtube oauth-client
 ```
 
 A compiled flow on Cloud Console (`google-cloud-project`,
@@ -22,9 +22,9 @@ consent as a test user (**you**, once per account), or the dialog refuses.
 ## Consent
 
 ```sh
-pnpm autobrowse site setup youtube consent
-pnpm autobrowse site setup gmail consent
-pnpm autobrowse site setup gmail consent --account will@x.dev   # another inbox
+autobrowse site setup youtube consent
+autobrowse site setup gmail consent
+autobrowse site setup gmail consent --account will@x.dev   # another inbox
 ```
 
 `google/oauth-consent` runs in the logged-in `google` (or `google@<label>`)
@@ -35,10 +35,10 @@ loopback redirect. The refresh token is kept under the site (or
 ## Use
 
 ```sh
-pnpm autobrowse site call youtube GET "/youtube/v3/channels?part=snippet,statistics&mine=true"
-pnpm autobrowse do "upload this to youtube" --input file=talk.mp4 --input title="Talk"   # gated: a publish
-pnpm autobrowse site call gmail GET "/gmail/v1/users/me/messages?q=newer_than:1d&maxResults=5"
-pnpm autobrowse site call gmail GET "/gmail/v1/users/me/messages?q=newer_than:1d" --account will@x.dev
+autobrowse site call youtube GET "/youtube/v3/channels?part=snippet,statistics&mine=true"
+autobrowse do "upload this to youtube" --input file=talk.mp4 --input title="Talk"   # gated: a publish
+autobrowse site call gmail GET "/gmail/v1/users/me/messages?q=newer_than:1d&maxResults=5"
+autobrowse site call gmail GET "/gmail/v1/users/me/messages?q=newer_than:1d" --account will@x.dev
 ```
 
 One-time codes and mail sending act as a consented address through its own

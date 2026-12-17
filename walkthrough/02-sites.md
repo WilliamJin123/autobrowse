@@ -6,7 +6,7 @@ can do right now and what setup is left.
 ## What is there
 
 ```sh
-pnpm autobrowse site
+autobrowse site
 ```
 
 ```
@@ -29,11 +29,11 @@ routes (a post, a publish) — those are gated.
 Paths are concrete, as the API takes them; the params come off the path.
 
 ```sh
-pnpm autobrowse site call youtube GET "/youtube/v3/channels?part=snippet,statistics&mine=true"
-pnpm autobrowse site call gmail GET "/gmail/v1/users/me/messages?q=newer_than:1d&maxResults=5"
-pnpm autobrowse site call gmail GET "/gmail/v1/users/me/messages/<id>?format=metadata"
-pnpm autobrowse site call linkedin POST /rest/posts --body '{"author":"urn:li:person:…","commentary":"hi"}'
-pnpm autobrowse site call meta GET "/act_123/campaigns"
+autobrowse site call youtube GET "/youtube/v3/channels?part=snippet,statistics&mine=true"
+autobrowse site call gmail GET "/gmail/v1/users/me/messages?q=newer_than:1d&maxResults=5"
+autobrowse site call gmail GET "/gmail/v1/users/me/messages/<id>?format=metadata"
+autobrowse site call linkedin POST /rest/posts --body '{"author":"urn:li:person:…","commentary":"hi"}'
+autobrowse site call meta GET "/act_123/campaigns"
 ```
 
 A template path with the id in `--body` does not work (`{id}` goes to the
@@ -46,9 +46,9 @@ A site lists what makes its token: a developer-app flow on the console
 through the logged-in profile).
 
 ```sh
-pnpm autobrowse site setup youtube oauth-client     # Cloud Console flow → GOOGLE_OAUTH_CLIENT_ID/SECRET
-pnpm autobrowse site setup youtube consent          # consent in the google profile → refresh token kept
-pnpm autobrowse site setup gmail consent --account will@x.dev   # another inbox, its own token
+autobrowse site setup youtube oauth-client     # Cloud Console flow → GOOGLE_OAUTH_CLIENT_ID/SECRET
+autobrowse site setup youtube consent          # consent in the google profile → refresh token kept
+autobrowse site setup gmail consent --account will@x.dev   # another inbox, its own token
 ```
 
 Keys land in the env store through the same sink `keep` uses. `OAUTH_PORT`

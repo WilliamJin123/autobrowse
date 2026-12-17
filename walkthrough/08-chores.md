@@ -4,12 +4,12 @@
 put it on, hands-off, without touching mail you did not opt into.
 
 ```sh
-pnpm autobrowse unsubscribe                              # list, all time: sender, count, path, latest subject
-pnpm autobrowse unsubscribe --days 45                    # only the last 45 days
-pnpm autobrowse unsubscribe --days 45 --keep wrenautomation.com,github.com
-pnpm autobrowse unsubscribe --yes --only news@x.io,hi@tool.io    # leave these
-pnpm autobrowse unsubscribe --yes --keep wrenautomation.com      # leave every listed sender
-pnpm autobrowse unsubscribe --yes --no-browser           # never open a link; report those instead
+autobrowse unsubscribe                              # list, all time: sender, count, path, latest subject
+autobrowse unsubscribe --days 45                    # only the last 45 days
+autobrowse unsubscribe --days 45 --keep wrenautomation.com,github.com
+autobrowse unsubscribe --yes --only news@x.io,hi@tool.io    # leave these
+autobrowse unsubscribe --yes --keep wrenautomation.com      # leave every listed sender
+autobrowse unsubscribe --yes --no-browser           # never open a link; report those instead
 ```
 
 What it does (`src/chores/unsubscribe.ts`):

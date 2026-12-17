@@ -50,7 +50,7 @@ Open the row for the thing you are about to change. Each row names the cards tha
 | wren `channel-email` inbox sync and mailbox code (from 2026-10-20) | `./mail` and `./google` (`src/mail/index.ts`, `src/google/index.ts`): `ImapReader`, `RoutedReader`, `InstantlyReader`, `GmailClient`, `serviceAccountToken`, `loadServiceAccountKey` | a renamed or removed export, a changed constructor or `FetchLike` shape, a browser or app import (`test/pieces.test.ts` fails first) |
 | wren OAuth sign-in: `core/oauth`, social connect, mail access, connectors (from 2026-10-20) | `./oauth` (`src/oauth/index.ts`): `tokenPost`, `exchangeCode`, `refreshGrant`, `metaUserToken`, `metaPages`, `whoAmI`, `mailExchange`, `mailRefresh`, `appExchange`, `appRefresh`, `authorizeUrl`, `OAUTH_PROVIDERS` | a changed URL, header, form field or error `code` in any call (wren's wire must stay the same), a renamed export, a browser or app import (`test/pieces.test.ts` fails first) |
 | wren `SiteTokenRenew`, credvault `syncedEnvStore` | SSM `/autobrowse/config` names (`accountEnv`) | a renamed token or account suffix |
-| `.claude/skills/autobrowse/scripts/*.sh` | `pnpm -s autobrowse explore` and the explore command set | a renamed CLI verb or command field |
+| `.claude/skills/autobrowse/scripts/*.sh` | `autobrowse explore` and the explore command set | a renamed CLI verb or command field |
 | `src/workflows/*/index.ts` (rendered) | `src/index.ts` exports (`COMPILED_LIB`) | an export removed or renamed |
 | `Dockerfile` | `src/app/main.ts`, env names | a moved entry file or a renamed variable |
 | `deploy/desk/install.sh` (launchd on the Mac) | `src/app/desk.ts`, `node_modules/tsx/dist/cli.mjs` | a moved entry file or tsx's cli path |

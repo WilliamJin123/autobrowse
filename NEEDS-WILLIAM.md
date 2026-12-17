@@ -1,6 +1,6 @@
 # Needs William
 
-Live list: `pnpm autobrowse needs`. Rows clear themselves. Dated 2026-09-30.
+Live list: `autobrowse needs`. Rows clear themselves. Dated 2026-09-30.
 
 ## To do
 

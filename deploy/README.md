@@ -29,9 +29,9 @@ The AWS provider is 766 MB. `~/.tofurc` sets `plugin_cache_dir = "~/Library/Cach
 ## Env store
 
 SSM `/autobrowse/config`, one SecureString per name.
-`pnpm autobrowse env push NAME…` (from `.env`) or `--from deploy/prod.env`;
-`pnpm autobrowse env ls|get|pull` reads them back on any machine with AWS
-access. Site credentials: `pnpm autobrowse creds push <site>`.
+`autobrowse env push NAME…` (from `.env`) or `--from deploy/prod.env`;
+`autobrowse env ls|get|pull` reads them back on any machine with AWS
+access. Site credentials: `autobrowse creds push <site>`.
 
 ## `aws login` without a person
 

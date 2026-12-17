@@ -77,14 +77,14 @@ publishing). `walkthrough/` is the guided path with demos that run now.
 
 ## One verb
 
-In this checkout, `bin/autobrowse` is the same CLI without pnpm: it runs the repo HEAD from any folder (Node runs the TypeScript itself, no build; a start is ~0.5 s), and `cmd` answers in ~0.1 s. Link it once: `ln -s "$PWD/bin/autobrowse" ~/.local/bin/autobrowse`.
+In a checkout, link the CLI once: `ln -s "$PWD/bin/autobrowse" ~/.local/bin/autobrowse`. `autobrowse` then runs the repo HEAD from any folder (Node runs the TypeScript itself, no build; a start is ~0.5 s), and `cmd` answers in ~0.1 s.
 
 ```sh
-pnpm autobrowse do "upload this to youtube" --input file=talk.mp4 --input title="Talk"
-pnpm autobrowse do "list my linkedin posts"
-pnpm autobrowse do "rename my google account" --input name=Wren --site google --dry-run
-pnpm autobrowse do "deploy this on cloudflare workers" --input dir=./worker
-pnpm autobrowse abilities                        # what `do` can pick from, and what is not recorded yet
+autobrowse do "upload this to youtube" --input file=talk.mp4 --input title="Talk"
+autobrowse do "list my linkedin posts"
+autobrowse do "rename my google account" --input name=Wren --site google --dry-run
+autobrowse do "deploy this on cloudflare workers" --input dir=./worker
+autobrowse abilities                        # what `do` can pick from, and what is not recorded yet
 ```
 
 `do` routes a goal to what does it: a site route under its official API
@@ -230,7 +230,7 @@ a row; it is work.
 - **Placed secrets.** `{"cmd":"place","hints":…,"secret":"password"}`
   fills a field with a value the session holds by name and the socket
   never carries: the agent has `place{ref,secret}` and is told which names
-  exist, never their values. `pnpm autobrowse signup instagram --email
+  exist, never their values. `autobrowse signup instagram --email
   hello@wrenautomation.com --name "Wren Automation" --handle wrenautomation
   --headed` mints a 24-char password, stores the credential sealed under
   `instagram` before the browser opens, and lets the agent make the account
@@ -300,11 +300,11 @@ a row; it is work.
   before a keystroke. A compiled workflow's secrets (`deps.secrets`) are
   bound the same way to the flow's own site at run time. Every use,
   allowed or refused, is one line in `~/.config/autobrowse/audit.jsonl`
-  (never the value); `pnpm autobrowse creds audit --last 50` reads it.
+  (never the value); `autobrowse creds audit --last 50` reads it.
   `creds canary stripe` plants a tripwire credential: any read of it is a
   refused line in that ledger and a note to you. The ledgers (audit, spend,
   agent steps) are hash-chained (credvault's `chain`: each row carries the
-  hash of the one before): `pnpm autobrowse ledger verify` finds an edited,
+  hash of the one before): `autobrowse ledger verify` finds an edited,
   dropped or inserted row. Tamper-evident, not tamper-proof; that is what
   the file mode and the box's IAM are for.
 - **Payment gate.** A billing field or a button that spends (`src/gates/`)
@@ -319,7 +319,7 @@ a row; it is work.
   named site while the day's total is under the cap, and refuse anything
   over the ceiling before anyone is asked; a button with no amount is
   always a question. Every decision is a line in
-  `~/.config/autobrowse/spend.jsonl`; `pnpm autobrowse spend` reads it.
+  `~/.config/autobrowse/spend.jsonl`; `autobrowse spend` reads it.
 - **The ledger comes to you.** Both files live on the box's disk, so when
   the box stops itself for idleness it first sends the session's summary
   over the channel (secret uses with every refusal, every gate decision
@@ -479,95 +479,95 @@ pnpm ui:build                   # the SPA the worker serves
 pnpm worker                     # the local runner + UI and API on :9080
 pnpm ui:dev                     # SPA with hot reload on :5173, proxied to :9080
 
-pnpm autobrowse setup --all                    # the operator roster: every known site in turn (hidden input, sealed store)
-pnpm autobrowse login cloudflare               # signs in by itself: password or the Google button, TOTP/email/SMS code
-pnpm autobrowse workspace logo logo.png   # the org logo across Gmail/Calendar/Drive (320×132 PNG < 30 KB)
-pnpm autobrowse google photo pfp.gif --as google@wren   # an account's round picture in Gmail; a GIF stays animated
-pnpm autobrowse mfa totp cloudflare --url https://dash.cloudflare.com/profile/authentication  # reads the seed, stores it, confirms
-pnpm autobrowse mfa totp will@a.com william@a.com  # several Google accounts, one after another
-pnpm autobrowse creds to-passwords will@a.com         # login + authenticator into Apple Passwords, sorted (all your devices)
-pnpm autobrowse creds to-bitwarden                   # every account into Bitwarden, the break-glass copy outside AWS (bw logged in once)
-pnpm autobrowse workspace inbox name will@a.com will jin        # fix a Workspace inbox's display name (admin API)
-pnpm autobrowse workspace inbox photo will@a.com pfp.png        # a Workspace inbox's picture, no sign-in (admin API; still, 96 px)
-pnpm autobrowse run bootstrap cloudflare --plan '{"provider":"cloudflare"}'   # mints CLOUDFLARE_ACCOUNT_ID + API token into .env (--plan: JSON, a file, or -)
+autobrowse setup --all                    # the operator roster: every known site in turn (hidden input, sealed store)
+autobrowse login cloudflare               # signs in by itself: password or the Google button, TOTP/email/SMS code
+autobrowse workspace logo logo.png   # the org logo across Gmail/Calendar/Drive (320×132 PNG < 30 KB)
+autobrowse google photo pfp.gif --as google@wren   # an account's round picture in Gmail; a GIF stays animated
+autobrowse mfa totp cloudflare --url https://dash.cloudflare.com/profile/authentication  # reads the seed, stores it, confirms
+autobrowse mfa totp will@a.com william@a.com  # several Google accounts, one after another
+autobrowse creds to-passwords will@a.com         # login + authenticator into Apple Passwords, sorted (all your devices)
+autobrowse creds to-bitwarden                   # every account into Bitwarden, the break-glass copy outside AWS (bw logged in once)
+autobrowse workspace inbox name will@a.com will jin        # fix a Workspace inbox's display name (admin API)
+autobrowse workspace inbox photo will@a.com pfp.png        # a Workspace inbox's picture, no sign-in (admin API; still, 96 px)
+autobrowse run bootstrap cloudflare --plan '{"provider":"cloudflare"}'   # mints CLOUDFLARE_ACCOUNT_ID + API token into .env (--plan: JSON, a file, or -)
 # map a page by hand or by model: one open browser, one command at a time (token printed at start)
-pnpm autobrowse explore cloudflare --url https://dash.cloudflare.com/profile/api-tokens --background   # no --port: the first free from 9090, claimed (src/share/ports.ts)
-pnpm autobrowse cmd '{"cmd":"aria","hints":{"css":"main"}}'   # no --port: your one open session
-pnpm autobrowse agent google "open Personal info and report the display name" --save google-name   # model explores, journal → recording
-pnpm autobrowse repair ~/.config/autobrowse/artifacts/google-x-2026-….failure.json   # agent picks up where a flow stopped
-pnpm autobrowse creds paste google@ops            # a second account: `email password [key]` on the clipboard (or the UI's Accounts page)
-pnpm autobrowse accounts add ops@x.com --for pays  # which of your accounts is for what (pays, default, signup); consents, signups, `via` read it
-pnpm autobrowse accounts add a@x.com b@x.com --for sends  # any other word is a group: many accounts share it
-pnpm autobrowse accounts list --for sends     # one group, with each account's credential and inbox
-pnpm autobrowse creds rm will@x.com           # forget a credential (an address = its Google account); creds restore brings it back
-pnpm autobrowse accounts                          # each account's purposes and readiness (credential, inbox, tokens); names only
-pnpm autobrowse needs                             # what only you can give (logins, keys, consents, phone, money, decisions), each with its check + command
+autobrowse explore cloudflare --url https://dash.cloudflare.com/profile/api-tokens --background   # no --port: the first free from 9090, claimed (src/share/ports.ts)
+autobrowse cmd '{"cmd":"aria","hints":{"css":"main"}}'   # no --port: your one open session
+autobrowse agent google "open Personal info and report the display name" --save google-name   # model explores, journal → recording
+autobrowse repair ~/.config/autobrowse/artifacts/google-x-2026-….failure.json   # agent picks up where a flow stopped
+autobrowse creds paste google@ops            # a second account: `email password [key]` on the clipboard (or the UI's Accounts page)
+autobrowse accounts add ops@x.com --for pays  # which of your accounts is for what (pays, default, signup); consents, signups, `via` read it
+autobrowse accounts add a@x.com b@x.com --for sends  # any other word is a group: many accounts share it
+autobrowse accounts list --for sends     # one group, with each account's credential and inbox
+autobrowse creds rm will@x.com           # forget a credential (an address = its Google account); creds restore brings it back
+autobrowse accounts                          # each account's purposes and readiness (credential, inbox, tokens); names only
+autobrowse needs                             # what only you can give (logins, keys, consents, phone, money, decisions), each with its check + command
                                                   # (the UI has the same list on its Needs page, and the account policy on Accounts)
-pnpm autobrowse needs do login-linkedin           # runs the row's ingestion (clipboard creds, a consent, a setup step); `needs done <id>` for decisions
-pnpm autobrowse creds copy google                 # one stored field onto the clipboard for 5 minutes (--field password|username|totp|recovery|previous); never printed
-pnpm autobrowse creds key add exa@main --clipboard --purpose default   # an API key as an account: vendor@label, value from the clipboard or stdin, never an argument; --cap 1000 --cap-unit calls
-pnpm autobrowse creds key ls [--all]                # address, owner, status, id, purposes, cap, uses; never a value
-pnpm autobrowse creds key spend exa@main [--until 2026-11-01]   # out of credit: skipped until the 1st (or the date)
-pnpm autobrowse creds key revoke exa@main           # dead for good, dropped from the env names; revoke it at the vendor too
-pnpm autobrowse creds key rotate anthropic@prod     # a vendor with a mint flow: starts its run (asks before it makes the key); watch with `autobrowse status`
-pnpm autobrowse creds key rotate exa@main --clipboard   # no flow: the new value from the clipboard. Same carry-over; revoke the old key at the vendor by hand
-pnpm autobrowse creds key purpose exa@main default bulk   # give purposes to a key, taking them from whichever held them
-pnpm autobrowse creds key audit exa@main -n 50      # one key's uses and refusals from the audit ledger
-pnpm autobrowse creds key project [--check]         # write the env names from the vault; --check exits 1 on a difference
-pnpm autobrowse creds key migrate [--apply]         # env keys into the vault: dry run first, the projection must then change nothing
-pnpm autobrowse creds link npm                    # one-time link for the phone: Wren sign-in, then Copy username / Copy password; 15 min
-pnpm autobrowse creds link --keys A_KEY,A_SECRET --open   # one-time link for someone outside Wren: no sign-in, 24h (--ttl 7d max)
-pnpm autobrowse creds password google             # you changed it on the site: type it here twice, echo off; only the store is touched
-pnpm autobrowse creds rotate google --ask         # change it on the site itself, to one you type here (no --ask: a random 24-char one)
-pnpm autobrowse creds push linkedin               # that stored credential into SSM as AUTOBROWSE_CRED_LINKEDIN_*: the box signs in too
-pnpm autobrowse creds push --all                  # every stored site (canaries never travel)
-pnpm autobrowse creds pull [sites...]             # the other way, on a second laptop; --overwrite to replace what is here
-pnpm autobrowse signup instagram --email hello@wrenautomation.com --name "Wren Automation" --handle wrenautomation --headed
-pnpm autobrowse workspace inbox accounts will@new.com       # the free accounts in src/auth/free-accounts.ts for one inbox (email signups + Google logins); skips what it holds
-pnpm autobrowse record buy-domain --site cloudflare --url https://dash.cloudflare.com/ --terminal
-pnpm autobrowse compile buy-domain             # → src/workflows/buy-domain/ in a clone, ~/.config/autobrowse/workflows/buy-domain/ in an install (AUTOBROWSE_WORKFLOWS moves it); on the Runs page at once
-pnpm autobrowse try google-name                # run a compiled workflow in process, no worker: the proof it is deterministic
+autobrowse needs do login-linkedin           # runs the row's ingestion (clipboard creds, a consent, a setup step); `needs done <id>` for decisions
+autobrowse creds copy google                 # one stored field onto the clipboard for 5 minutes (--field password|username|totp|recovery|previous); never printed
+autobrowse creds key add exa@main --clipboard --purpose default   # an API key as an account: vendor@label, value from the clipboard or stdin, never an argument; --cap 1000 --cap-unit calls
+autobrowse creds key ls [--all]                # address, owner, status, id, purposes, cap, uses; never a value
+autobrowse creds key spend exa@main [--until 2026-11-01]   # out of credit: skipped until the 1st (or the date)
+autobrowse creds key revoke exa@main           # dead for good, dropped from the env names; revoke it at the vendor too
+autobrowse creds key rotate anthropic@prod     # a vendor with a mint flow: starts its run (asks before it makes the key); watch with `autobrowse status`
+autobrowse creds key rotate exa@main --clipboard   # no flow: the new value from the clipboard. Same carry-over; revoke the old key at the vendor by hand
+autobrowse creds key purpose exa@main default bulk   # give purposes to a key, taking them from whichever held them
+autobrowse creds key audit exa@main -n 50      # one key's uses and refusals from the audit ledger
+autobrowse creds key project [--check]         # write the env names from the vault; --check exits 1 on a difference
+autobrowse creds key migrate [--apply]         # env keys into the vault: dry run first, the projection must then change nothing
+autobrowse creds link npm                    # one-time link for the phone: Wren sign-in, then Copy username / Copy password; 15 min
+autobrowse creds link --keys A_KEY,A_SECRET --open   # one-time link for someone outside Wren: no sign-in, 24h (--ttl 7d max)
+autobrowse creds password google             # you changed it on the site: type it here twice, echo off; only the store is touched
+autobrowse creds rotate google --ask         # change it on the site itself, to one you type here (no --ask: a random 24-char one)
+autobrowse creds push linkedin               # that stored credential into SSM as AUTOBROWSE_CRED_LINKEDIN_*: the box signs in too
+autobrowse creds push --all                  # every stored site (canaries never travel)
+autobrowse creds pull [sites...]             # the other way, on a second laptop; --overwrite to replace what is here
+autobrowse signup instagram --email hello@wrenautomation.com --name "Wren Automation" --handle wrenautomation --headed
+autobrowse workspace inbox accounts will@new.com       # the free accounts in src/auth/free-accounts.ts for one inbox (email signups + Google logins); skips what it holds
+autobrowse record buy-domain --site cloudflare --url https://dash.cloudflare.com/ --terminal
+autobrowse compile buy-domain             # → src/workflows/buy-domain/ in a clone, ~/.config/autobrowse/workflows/buy-domain/ in an install (AUTOBROWSE_WORKFLOWS moves it); on the Runs page at once
+autobrowse try google-name                # run a compiled workflow in process, no worker: the proof it is deterministic
 # Every value the recording typed lands in ~/.config/autobrowse/plans/<workflow>.json (PLANS_DIR), not in the module: the module names no one and still runs for you. Every run, try and prove merges that file under --plan; `workflows <name>` shows the saved values.
-pnpm autobrowse compile buy-domain --no-llm --from-outline
-pnpm autobrowse compile buy-domain --finish     # …then a model finishes it until tsc and its test pass
-pnpm autobrowse finish buy-domain --brief "the Buy button charges the card"
+autobrowse compile buy-domain --no-llm --from-outline
+autobrowse compile buy-domain --finish     # …then a model finishes it until tsc and its test pass
+autobrowse finish buy-domain --brief "the Buy button charges the card"
 
-pnpm autobrowse domains wren automation --max 15   # sending-domain ideas: ours / free at $price, from Cloudflare
-pnpm autobrowse domain wren-six.com --inbox will:William:Jin --inbox hello:William:Jin --dry-run
-pnpm autobrowse domain wren-six.com --inbox will:William:Jin --inbox hello:William:Jin
-pnpm autobrowse try domain --plan plan.json --ask     # same workflow in process, no worker (more inboxes on a live domain too)
-pnpm autobrowse workspace inbox add will@wren-six.com Will Jin      # one inbox, ready: user, sign-in, signature, Gmail consent, accounts row
-pnpm autobrowse warmup copy will@wren-six.com --dry-run   # which Instantly inboxes differ from that one's warmup settings; drop --dry-run to copy them
-pnpm autobrowse workflows                      # what this worker can run
-pnpm autobrowse tools reddit                    # every workflow and leg on a site: the routes on each, proof, then walks
-pnpm autobrowse workflows bootstrap            # its steps (! = irreversible) and every input: type, default, what it is
-pnpm autobrowse workflows bootstrap --template > plan.json   # fill in, then: run bootstrap cf --plan plan.json
-pnpm autobrowse job start desk call '{"site":"…","method":"GET","path":"/…"}' --why "…"   # a worker call by key: prints {id} at once
-pnpm autobrowse job wait <id...> --timeout 600    # collect; peek <id> never waits; list shows the ledger
-pnpm autobrowse runs --limit 20                # the registry, newest first (--before <cursor> pages)
-pnpm autobrowse history explore google                # explore runs kept for good: driver, goal, outcome, answer tokens (show <run>: its shape, no values)
-pnpm autobrowse walks build google admin-sso --goal-like "sso"   # runs that reached a goal → a walk, run as google/walk-admin-sso
-pnpm autobrowse teach scratch join-list --url http://127.0.0.1:8765/   # do it by hand, type done; review the guesses (--yes takes them), --mod <dir> packs it
-pnpm autobrowse film demo.tape.json --out takes/demo   # type a tape in a filmed terminal; each browser it opens films too (needs ffmpeg, ttyd)
-pnpm autobrowse walks run google/admin-sso --plan domain=x.com   # no model in the loop; --yes when it has a final act, --profile <id> for whose details
-pnpm autobrowse mods pack scratch --out ./mod   # your walks, screens, fixes, --login for a site, scrubbed; you npm publish it
-pnpm autobrowse mods search [words]             # npm mods: sites, domains, gates, code or data
-pnpm autobrowse mods add <npm-name|dir|tgz>     # checks hashes, domains, gates, asks yes; code needs --trust; mods list, mods remove
+autobrowse domains wren automation --max 15   # sending-domain ideas: ours / free at $price, from Cloudflare
+autobrowse domain wren-six.com --inbox will:William:Jin --inbox hello:William:Jin --dry-run
+autobrowse domain wren-six.com --inbox will:William:Jin --inbox hello:William:Jin
+autobrowse try domain --plan plan.json --ask     # same workflow in process, no worker (more inboxes on a live domain too)
+autobrowse workspace inbox add will@wren-six.com Will Jin      # one inbox, ready: user, sign-in, signature, Gmail consent, accounts row
+autobrowse warmup copy will@wren-six.com --dry-run   # which Instantly inboxes differ from that one's warmup settings; drop --dry-run to copy them
+autobrowse workflows                      # what this worker can run
+autobrowse tools reddit                    # every workflow and leg on a site: the routes on each, proof, then walks
+autobrowse workflows bootstrap            # its steps (! = irreversible) and every input: type, default, what it is
+autobrowse workflows bootstrap --template > plan.json   # fill in, then: run bootstrap cf --plan plan.json
+autobrowse job start desk call '{"site":"…","method":"GET","path":"/…"}' --why "…"   # a worker call by key: prints {id} at once
+autobrowse job wait <id...> --timeout 600    # collect; peek <id> never waits; list shows the ledger
+autobrowse runs --limit 20                # the registry, newest first (--before <cursor> pages)
+autobrowse history explore google                # explore runs kept for good: driver, goal, outcome, answer tokens (show <run>: its shape, no values)
+autobrowse walks build google admin-sso --goal-like "sso"   # runs that reached a goal → a walk, run as google/walk-admin-sso
+autobrowse teach scratch join-list --url http://127.0.0.1:8765/   # do it by hand, type done; review the guesses (--yes takes them), --mod <dir> packs it
+autobrowse film demo.tape.json --out takes/demo   # type a tape in a filmed terminal; each browser it opens films too (needs ffmpeg, ttyd)
+autobrowse walks run google/admin-sso --plan domain=x.com   # no model in the loop; --yes when it has a final act, --profile <id> for whose details
+autobrowse mods pack scratch --out ./mod   # your walks, screens, fixes, --login for a site, scrubbed; you npm publish it
+autobrowse mods search [words]             # npm mods: sites, domains, gates, code or data
+autobrowse mods add <npm-name|dir|tgz>     # checks hashes, domains, gates, asks yes; code needs --trust; mods list, mods remove
                                                   # (the UI Mods page lists, searches, adds data mods, removes; sample: walkthrough/mods/)
-pnpm autobrowse stats tokens --days 30               # model calls by purpose, explore answers vs whole-page reads, the verdict
-pnpm autobrowse stats success --days 30 [--site x]   # success rates: explore verdicts, failed commands by kind, site calls by route
-pnpm autobrowse stats success import                 # backfill site calls from the caps ledger (14 days)
-pnpm autobrowse status domain wren-six.com     # every run is <workflow> <key>
-pnpm autobrowse approve domain wren-six.com purchase
-pnpm autobrowse approve domain wren-six.com human     # after doing what the email asked
-pnpm autobrowse reject domain wren-six.com purchase
-pnpm autobrowse pause domain wren-six.com
-pnpm autobrowse play domain wren-six.com
-pnpm autobrowse run domain wren-six.com        # after a failure: resumes the stored plan
+autobrowse stats tokens --days 30               # model calls by purpose, explore answers vs whole-page reads, the verdict
+autobrowse stats success --days 30 [--site x]   # success rates: explore verdicts, failed commands by kind, site calls by route
+autobrowse stats success import                 # backfill site calls from the caps ledger (14 days)
+autobrowse status domain wren-six.com     # every run is <workflow> <key>
+autobrowse approve domain wren-six.com purchase
+autobrowse approve domain wren-six.com human     # after doing what the email asked
+autobrowse reject domain wren-six.com purchase
+autobrowse pause domain wren-six.com
+autobrowse play domain wren-six.com
+autobrowse run domain wren-six.com        # after a failure: resumes the stored plan
 # A plan that names a file on this Mac (a photo to upload) ships it to the shots bucket's inputs/
 # first; the box can read only that folder, and files there expire after a week.
-pnpm autobrowse reset domain wren-six.com
-pnpm autobrowse desktop                        # the Mac outside the browser: apps, menus, root commands
+autobrowse reset domain wren-six.com
+autobrowse desktop                        # the Mac outside the browser: apps, menus, root commands
 ```
 
 `pnpm gates` = lint + typecheck + tests (no Docker needed).
@@ -607,7 +607,7 @@ with its name, so it reaches its own paths only. The operator's tools (LLM,
 search, browsers) are shared; its accounts, cards and phone are not.
 
 ```sh
-pnpm autobrowse --owner acme needs                                 # what acme still owes
+autobrowse --owner acme needs                                 # what acme still owes
 AUTOBROWSE_OWNER=acme UI_PORT=9180 pnpm worker   # acme's worker beside wren's (its own runner file)
 ```
 
@@ -669,7 +669,7 @@ Agent sessions are runs too: rows in the Runs registry and on the live
 feed under workflow `agent` (started, one `step` per agent step, finished;
 a session that dies with the worker is finished as failed on the next
 start). Every step is also a row of the hash-chained step ledger
-(`pnpm autobrowse stats steps --last 50 [--session id]`): model, tokens, act,
+(`autobrowse stats steps --last 50 [--session id]`): model, tokens, act,
 outcome, time, host; never a page, a prompt or a value. With
 `OTEL_EXPORTER_OTLP_ENDPOINT` (+ `OTEL_EXPORTER_OTLP_HEADERS` for the
 vendor's auth, `OTEL_SERVICE_NAME`) every model call is a span over
@@ -683,17 +683,17 @@ Langfuse is the default endpoint, set up the way every key here is — nothing
 is copied by hand:
 
 ```sh
-pnpm autobrowse site setup langfuse project-keys   # mints a key pair in the browser, keeps both
-pnpm autobrowse site setup discord bot-token       # a bot on discord.com/developers; DISCORD_APP_ID + DISCORD_BOT_TOKEN kept
-pnpm autobrowse site setup discord invite          # the bot joins your server (channels, roles, webhooks; not admin)
-pnpm autobrowse site call discord POST "/channels/<id>/webhooks" --body '{"name":"intake","keep":"LANDER_DISCORD_WEBHOOK"}'  # URL kept, never printed
-pnpm autobrowse site call discord PUT "/guilds/<id>/layout"   # #ops, #intake, #meetings under one category, a webhook each; idempotent
-pnpm autobrowse site call discord PATCH "/guilds/<id>" --body '{"icon":"../lander/public/brand/wren-pfp.png"}'  # server icon
-pnpm autobrowse connectors keys jobber             # wren's HubSpot/QuickBooks/Jobber app keys off their consoles
-pnpm autobrowse connectors prod                    # … into wren's /wren/prod/env-2 as WREN_CONNECTOR_*
-pnpm autobrowse langfuse wire                      # derives the three OTEL names from them
-pnpm autobrowse langfuse check                     # the door opens
-pnpm autobrowse langfuse recent --minutes 30       # the spans that actually landed
+autobrowse site setup langfuse project-keys   # mints a key pair in the browser, keeps both
+autobrowse site setup discord bot-token       # a bot on discord.com/developers; DISCORD_APP_ID + DISCORD_BOT_TOKEN kept
+autobrowse site setup discord invite          # the bot joins your server (channels, roles, webhooks; not admin)
+autobrowse site call discord POST "/channels/<id>/webhooks" --body '{"name":"intake","keep":"LANDER_DISCORD_WEBHOOK"}'  # URL kept, never printed
+autobrowse site call discord PUT "/guilds/<id>/layout"   # #ops, #intake, #meetings under one category, a webhook each; idempotent
+autobrowse site call discord PATCH "/guilds/<id>" --body '{"icon":"../lander/public/brand/wren-pfp.png"}'  # server icon
+autobrowse connectors keys jobber             # wren's HubSpot/QuickBooks/Jobber app keys off their consoles
+autobrowse connectors prod                    # … into wren's /wren/prod/env-2 as WREN_CONNECTOR_*
+autobrowse langfuse wire                      # derives the three OTEL names from them
+autobrowse langfuse check                     # the door opens
+autobrowse langfuse recent --minutes 30       # the spans that actually landed
 ```
 
 `site call langfuse GET /api/public/v2/observations` reads the same spans
@@ -715,17 +715,17 @@ the desk records each booked call that has a Meet or Zoom window open, and hands
 A site behind "Continue with Google" needs no password of its own:
 
 ```sh
-pnpm autobrowse creds via new-tool google --url https://new-tool.test/login
-pnpm autobrowse login new-tool          # presses the button, signs in as the stored google account
-pnpm autobrowse creds set google@ops    # a second Google account, then:
-pnpm autobrowse creds via other-tool google --account ops@x.com --url https://other-tool.test/login
+autobrowse creds via new-tool google --url https://new-tool.test/login
+autobrowse login new-tool          # presses the button, signs in as the stored google account
+autobrowse creds set google@ops    # a second Google account, then:
+autobrowse creds via other-tool google --account ops@x.com --url https://other-tool.test/login
 ```
 
 A site with no password, only a code mailed each sign-in (Cap):
 
 ```sh
-pnpm autobrowse creds via cap email --account william@wrenautomation.com --url https://cap.so/login
-pnpm autobrowse login cap               # types the address, reads the code from that inbox, types it
+autobrowse creds via cap email --account william@wrenautomation.com --url https://cap.so/login
+autobrowse login cap               # types the address, reads the code from that inbox, types it
 ```
 
 Providers live in `src/auth/providers.ts` (google, github, microsoft); a `via`
@@ -790,44 +790,44 @@ so any Google inbox works, not only our Workspace (the service account's
 domain-wide delegation stays the path for those).
 
 ```sh
-pnpm autobrowse site                        # sites, token state, setup left
-pnpm autobrowse site status linkedin        # every route: api | browser | none (why)
-pnpm autobrowse site paths [site]           # which path each route takes: settled (API, or browser for good) or waiting, by blocker
-pnpm autobrowse site paths --waiting        # only what waits: each blocker, since when, its task, the routes it holds; --final lists each browser-for-good route and why
-pnpm autobrowse site paths --check          # names each route whose calls of the last 7 days ran another leg than stated; exit 1
-pnpm autobrowse site route youtube POST /upload/youtube/v3/videos   # one route's inputs; --template for a body file
-pnpm autobrowse site check                    # one who-am-I call per site: is each token alive; refused ones listed with since when
-pnpm autobrowse site renew                    # probe each site, then make again every refused token and every one lapsing within 14 days
-pnpm autobrowse site revoke tiktok --after 10 # end the grant (the only way our code revokes); its re-make is queued on the desk
-pnpm autobrowse read https://firm.test --max 4000   # a page as plain text, no browser
-pnpm autobrowse search fee-only RIA Austin -n 5     # web search: exa, brave, then duckduckgo
-pnpm autobrowse maps "ria in austin tx" --max-minutes 10   # Google Maps listings as a CSV (Docker); wren --format google-maps
-pnpm autobrowse creds key add exa@second --clipboard   # more Exa keys live in the vault; the env names (EXA_API_KEY_1..n, NUM_EXA) are its projection; one out of credit is skipped until the 1st
-pnpm autobrowse search fee-only RIA Austin --account exa@second   # run on one named key; a spent or revoked one is refused, never swapped
-pnpm autobrowse site call web GET "/linkedin/profile?url=linkedin.com/in/<vanity>"   # from Exa's cache; LinkedIn sees nothing
-pnpm autobrowse site call web GET "/linkedin/company?url=linkedin.com/company/<handle>"
-pnpm autobrowse site call web GET "/companies?domain=acme.com"   # Exa's company search: LinkedIn page, homepage match
-pnpm autobrowse site call web GET "/exa/companies?q=staffing%20agency%20in%20Austin&n=10"   # firms by niche and city: url, title, domain, raw; 7 mills a search
-pnpm autobrowse site call web GET "/fetch?url=https://firm.test&from=impersonate"   # one page raw up the fetch ladder: html, tier, block, tries
-pnpm autobrowse doctor                        # which read/search/maps backends and site tokens work now; browser warnings
-pnpm autobrowse browsers                      # our browsers (owner, age, MB) and explore sessions (idle, held); `browsers stop <port>`
-pnpm autobrowse port --site x --for $$          # claim the first free session port and print it (start.sh with no port)
-pnpm autobrowse browsers update-chrome        # Mac: newest Chrome for Testing (the `chrome` engine); the desk runs it daily. CHROME_BUILD=stable rolls back to Chrome.app
-pnpm autobrowse stop [port] achieved|failed "why"   # end an explore session: the verdict, then close. No port: the one this Claude session started (outside Claude Code: the one open)
-pnpm autobrowse stop --hook                   # Claude Code SubagentStop hook (`{"type":"command","command":"autobrowse stop --hook"}`): closes what an ended subagent started and left open; a paused or held session stays
-pnpm autobrowse site call linkedin GET "/search/results/people?keywords=ria%20founder%20austin&pages=2"   # as Wren's LinkedIn
-pnpm autobrowse site call linkedin GET "/in/<vanity>?company=true"   # one profile, every role, current employer's page
-pnpm autobrowse site call linkedin GET "/company/<handle>"   # website, size, industry, HQ, phone
-pnpm autobrowse people ria founder austin --pages 2 --enrich   # lead CSV, resumable; wren email import-people <file> --format linkedin --niche <niche>
-pnpm autobrowse site call linkedin GET "/company/<handle>/people?keywords=founder"
-pnpm autobrowse site call linkedin GET "/notifications?max=40" --account linkedin@wren   # the notifications page: kind, actor, text, url, approximate time; reads only, 12 a day
-pnpm autobrowse site call linkedin GET /audience --account linkedin@wren   # own followers and connections, and Wren's Page's followers; reads only, 4 a day
-pnpm autobrowse site call linkedin GET "/search/results/content?keywords=staffing%20agency&since=past-24h" --account linkedin@wren   # others' recent posts: urn, author, text, counts; no-urn cards dropped; reads only, 40 a day with company posts
-pnpm autobrowse site call linkedin GET "/company/<handle>/posts?max=10" --account linkedin@wren   # a company's recent posts, same shape
-pnpm autobrowse site setup youtube oauth-client   # a browser flow on Cloud Console keeps the client id/secret
-pnpm autobrowse site setup youtube consent        # OAuth consent in the logged-in profile; refresh token kept
-pnpm autobrowse site setup gmail consent --account will@x.dev   # another account's inbox: token under its own name
-pnpm autobrowse site call linkedin POST /rest/posts --body '{"author":"urn:li:person:…","commentary":"hi"}'
+autobrowse site                        # sites, token state, setup left
+autobrowse site status linkedin        # every route: api | browser | none (why)
+autobrowse site paths [site]           # which path each route takes: settled (API, or browser for good) or waiting, by blocker
+autobrowse site paths --waiting        # only what waits: each blocker, since when, its task, the routes it holds; --final lists each browser-for-good route and why
+autobrowse site paths --check          # names each route whose calls of the last 7 days ran another leg than stated; exit 1
+autobrowse site route youtube POST /upload/youtube/v3/videos   # one route's inputs; --template for a body file
+autobrowse site check                    # one who-am-I call per site: is each token alive; refused ones listed with since when
+autobrowse site renew                    # probe each site, then make again every refused token and every one lapsing within 14 days
+autobrowse site revoke tiktok --after 10 # end the grant (the only way our code revokes); its re-make is queued on the desk
+autobrowse read https://firm.test --max 4000   # a page as plain text, no browser
+autobrowse search fee-only RIA Austin -n 5     # web search: exa, brave, then duckduckgo
+autobrowse maps "ria in austin tx" --max-minutes 10   # Google Maps listings as a CSV (Docker); wren --format google-maps
+autobrowse creds key add exa@second --clipboard   # more Exa keys live in the vault; the env names (EXA_API_KEY_1..n, NUM_EXA) are its projection; one out of credit is skipped until the 1st
+autobrowse search fee-only RIA Austin --account exa@second   # run on one named key; a spent or revoked one is refused, never swapped
+autobrowse site call web GET "/linkedin/profile?url=linkedin.com/in/<vanity>"   # from Exa's cache; LinkedIn sees nothing
+autobrowse site call web GET "/linkedin/company?url=linkedin.com/company/<handle>"
+autobrowse site call web GET "/companies?domain=acme.com"   # Exa's company search: LinkedIn page, homepage match
+autobrowse site call web GET "/exa/companies?q=staffing%20agency%20in%20Austin&n=10"   # firms by niche and city: url, title, domain, raw; 7 mills a search
+autobrowse site call web GET "/fetch?url=https://firm.test&from=impersonate"   # one page raw up the fetch ladder: html, tier, block, tries
+autobrowse doctor                        # which read/search/maps backends and site tokens work now; browser warnings
+autobrowse browsers                      # our browsers (owner, age, MB) and explore sessions (idle, held); `browsers stop <port>`
+autobrowse port --site x --for $$          # claim the first free session port and print it (start.sh with no port)
+autobrowse browsers update-chrome        # Mac: newest Chrome for Testing (the `chrome` engine); the desk runs it daily. CHROME_BUILD=stable rolls back to Chrome.app
+autobrowse stop [port] achieved|failed "why"   # end an explore session: the verdict, then close. No port: the one this Claude session started (outside Claude Code: the one open)
+autobrowse stop --hook                   # Claude Code SubagentStop hook (`{"type":"command","command":"autobrowse stop --hook"}`): closes what an ended subagent started and left open; a paused or held session stays
+autobrowse site call linkedin GET "/search/results/people?keywords=ria%20founder%20austin&pages=2"   # as Wren's LinkedIn
+autobrowse site call linkedin GET "/in/<vanity>?company=true"   # one profile, every role, current employer's page
+autobrowse site call linkedin GET "/company/<handle>"   # website, size, industry, HQ, phone
+autobrowse people ria founder austin --pages 2 --enrich   # lead CSV, resumable; wren email import-people <file> --format linkedin --niche <niche>
+autobrowse site call linkedin GET "/company/<handle>/people?keywords=founder"
+autobrowse site call linkedin GET "/notifications?max=40" --account linkedin@wren   # the notifications page: kind, actor, text, url, approximate time; reads only, 12 a day
+autobrowse site call linkedin GET /audience --account linkedin@wren   # own followers and connections, and Wren's Page's followers; reads only, 4 a day
+autobrowse site call linkedin GET "/search/results/content?keywords=staffing%20agency&since=past-24h" --account linkedin@wren   # others' recent posts: urn, author, text, counts; no-urn cards dropped; reads only, 40 a day with company posts
+autobrowse site call linkedin GET "/company/<handle>/posts?max=10" --account linkedin@wren   # a company's recent posts, same shape
+autobrowse site setup youtube oauth-client   # a browser flow on Cloud Console keeps the client id/secret
+autobrowse site setup youtube consent        # OAuth consent in the logged-in profile; refresh token kept
+autobrowse site setup gmail consent --account will@x.dev   # another account's inbox: token under its own name
+autobrowse site call linkedin POST /rest/posts --body '{"author":"urn:li:person:…","commentary":"hi"}'
 ```
 
 Keys and tokens land in the env store (`autobrowse env`) through the same
@@ -881,9 +881,9 @@ CSS by script still answers. It does not climb to the exit; a worker with no bro
 ### Chores on those APIs
 
 ```sh
-pnpm autobrowse unsubscribe --days 30                 # every recent sender with List-Unsubscribe: count, path, latest subject
-pnpm autobrowse unsubscribe --yes --keep wrenautomation.com      # leave them: one-click POST, else mailto, else the link in the browser
-pnpm autobrowse unsubscribe --yes --only news@x.io,hi@tool.io    # a subset
+autobrowse unsubscribe --days 30                 # every recent sender with List-Unsubscribe: count, path, latest subject
+autobrowse unsubscribe --yes --keep wrenautomation.com      # leave them: one-click POST, else mailto, else the link in the browser
+autobrowse unsubscribe --yes --only news@x.io,hi@tool.io    # a subset
 ```
 
 Only mail that says how to leave it is listed (a receipt, a code, a person
@@ -891,8 +891,8 @@ has no `List-Unsubscribe`); nothing leaves without `--yes`. The list is
 `src/chores/unsubscribe.ts`.
 
 ```sh
-pnpm autobrowse cli-login aws --user william              # renew the Mac's AWS CLI session: `aws login --remote` answered from the aws profile
-pnpm autobrowse cli-login aws --user william --overwrite  # …even when the profile holds another identity's (root) session
+autobrowse cli-login aws --user william              # renew the Mac's AWS CLI session: `aws login --remote` answered from the aws profile
+autobrowse cli-login aws --user william --overwrite  # …even when the profile holds another identity's (root) session
 ```
 
 `aws login --remote` prints an authorize URL and waits for a verification
@@ -903,8 +903,8 @@ CLI then refreshes its own credentials until the console session expires.
 `src/chores/aws-login.ts`, flow `src/browser/flows/aws-cli-login.ts`.
 
 ```sh
-pnpm autobrowse cli-login wrangler --cwd ../lander   # renew wrangler's Cloudflare OAuth token
-pnpm autobrowse cloudflare token wren-workers --env WREN_CLOUDFLARE_WORKERS_TOKEN --perm "Account:Workers Scripts:Edit" "Zone:DNS:Edit"   # a scoped API token, minted + verified + stored under its own key
+autobrowse cli-login wrangler --cwd ../lander   # renew wrangler's Cloudflare OAuth token
+autobrowse cloudflare token wren-workers --env WREN_CLOUDFLARE_WORKERS_TOKEN --perm "Account:Workers Scripts:Edit" "Zone:DNS:Edit"   # a scoped API token, minted + verified + stored under its own key
 ```
 
 `wrangler login --browser=false` prints an authorize URL and waits on
@@ -914,8 +914,8 @@ token. Run it on the machine the browser runs on. `--scopes` narrows the
 grant. `src/chores/wrangler-login.ts`, flow `src/browser/flows/wrangler-login.ts`.
 
 ```sh
-pnpm autobrowse cli-login gcloud                       # renew gcloud's credentials as its active account
-pnpm autobrowse cli-login gcloud william@wrenautomation.com
+autobrowse cli-login gcloud                       # renew gcloud's credentials as its active account
+autobrowse cli-login gcloud william@wrenautomation.com
 ```
 
 `gcloud auth login --no-launch-browser` prints a Google authorize URL and

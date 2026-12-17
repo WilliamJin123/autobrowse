@@ -1,4 +1,4 @@
-// Preload for the checkout's CLI (bin/autobrowse, `pnpm autobrowse`): Node runs src/*.ts itself.
+// Preload for the checkout's CLI (bin/autobrowse): Node runs src/*.ts itself.
 // - imports say `./x.js` (NodeNext); the file is `./x.ts`
 // - compiled code is kept per file, so a start compiles only what changed
 // Types are stripped by Node, never transformed: tsconfig `erasableSyntaxOnly` holds the source to that.

@@ -54,7 +54,8 @@ Settings go to `.env` in the folder you run from (0600, never committed).
 ```sh
 git clone https://github.com/WilliamJin123/autobrowse && cd autobrowse
 pnpm install && pnpm exec playwright install chromium
-pnpm autobrowse --help                  # same CLI; `pnpm worker` runs the worker from source
+ln -s "$PWD/bin/autobrowse" ~/.local/bin/autobrowse   # once: the CLI from this checkout, in any folder
+autobrowse --help                       # same CLI; `pnpm worker` runs the worker from source
 pnpm gates                              # lint + typecheck + tests; the Restate test needs Docker
 ```
 

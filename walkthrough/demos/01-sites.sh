@@ -6,10 +6,10 @@ cd "$(dirname "$0")/../.."
 mask() { sed 's/[A-Za-z0-9_-]\{30,\}/<tok>/g'; }
 
 echo "== sites"
-pnpm -s autobrowse site | mask
+autobrowse site | mask
 echo
 echo "== youtube, route by route"
-pnpm -s autobrowse site status youtube | mask
+autobrowse site status youtube | mask
 echo
 echo "== the channel behind the token (YouTube Data API v3)"
-pnpm -s autobrowse site call youtube GET "/youtube/v3/channels?part=snippet,statistics&mine=true" | mask
+autobrowse site call youtube GET "/youtube/v3/channels?part=snippet,statistics&mine=true" | mask

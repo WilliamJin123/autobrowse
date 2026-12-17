@@ -1,7 +1,7 @@
 # Desktop: apps outside the browser
 
 From an explore session: `{"cmd":"os","act":{"op":…}}`. It needs Accessibility. A `root`
-shell needs `pnpm autobrowse desktop setup` once.
+shell needs `autobrowse desktop setup` once.
 
 | op | keys | does |
 |---|---|---|

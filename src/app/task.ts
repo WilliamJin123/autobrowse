@@ -4,8 +4,8 @@
  * once rule, the clocks, `cmd finish`, and the run itself over injected parts (cli-task.ts wires
  * the real ones).
  */
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { type ClaudeLaunch, claudeFlags, claudeLaunch } from "../claude/launch.js";
 import { pidAlive } from "../explore/lease.js";
@@ -262,9 +262,29 @@ ${t.retry === "once" ? '\nThis task acts once: never do a submit, a send or a pa
 /** Shell single quotes. */
 export const sq = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
+/** The task child's own install: how its session runs `autobrowse`. */
+export interface TaskCli {
+  node: string;
+  args: string[];
+  cwd: string;
+  /** a checkout's `bin/autobrowse`: `cmd` skips the CLI's imports; an npm install has none */
+  launcher: string | null;
+}
+
+/** `bin/autobrowse` of the checkout whose `src/app/cli.ts` is `entry`. */
+export function launcherOf(entry: string): string | null {
+  if (!entry.endsWith(join("src", "app", "cli.ts"))) return null;
+  const file = join(dirname(entry), "..", "..", "bin", "autobrowse");
+  return existsSync(file) ? file : null;
+}
+
 /** `autobrowse` first on the session's PATH: the same install as the task child, from its cwd. */
-export function shimText(cli: { node: string; args: string[]; cwd: string }): string {
-  return `#!/bin/sh\ncd ${sq(cli.cwd)} || exit 1\nexec ${[cli.node, ...cli.args].map(sq).join(" ")} "$@"\n`;
+export function shimText(cli: TaskCli): string {
+  // the launcher finds node on the PATH: the task child's own node first
+  const run = cli.launcher
+    ? `PATH=${sq(dirname(cli.node))}:"$PATH" exec ${sq(cli.launcher)}`
+    : `exec ${[cli.node, ...cli.args].map(sq).join(" ")}`;
+  return `#!/bin/sh\ncd ${sq(cli.cwd)} || exit 1\n${run} "$@"\n`;
 }
 
 /**
@@ -368,7 +388,7 @@ export interface TaskDeps {
   /** The path key (`JOB_KEY`) or `--site`; null: `scratch-<id>`. */
   site: string | null;
   /** The CLI this child runs, for the shim. */
-  cli: { node: string; args: string[]; cwd: string };
+  cli: TaskCli;
   /** Where the explore skill's commands are. */
   skill: string;
   now(): number;

@@ -12,6 +12,7 @@ import { expandHome } from "../google/auth.js";
 import type { Settings } from "./config.js";
 import {
   exitOf,
+  launcherOf,
   runTask,
   sq,
   type Task,
@@ -237,6 +238,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
           node: process.execPath,
           args: [...process.execArgv, process.argv[1] as string],
           cwd: process.cwd(),
+          launcher: launcherOf(process.argv[1] as string),
         },
         skill: join(skillDir(), "explore.md"),
         now: Date.now,

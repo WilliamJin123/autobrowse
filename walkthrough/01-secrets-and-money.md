@@ -6,13 +6,13 @@ without a yes; the ledger reaches you.
 ## Credentials
 
 ```sh
-pnpm autobrowse setup                     # asks once, hidden input, for the root credentials sites need
-pnpm autobrowse creds paste google        # clipboard holds `email password [authenticator key]`; emptied after
-pnpm autobrowse creds paste google@ops    # a second identity: its own profile, its own credential
-pnpm autobrowse creds list                # names only, never values
-pnpm autobrowse creds push linkedin       # this credential into SSM so the box signs in too
-pnpm autobrowse creds push --all          # every site (canaries stay home)
-pnpm autobrowse creds pull                # second laptop: SSM → local sealed file
+autobrowse setup                     # asks once, hidden input, for the root credentials sites need
+autobrowse creds paste google        # clipboard holds `email password [authenticator key]`; emptied after
+autobrowse creds paste google@ops    # a second identity: its own profile, its own credential
+autobrowse creds list                # names only, never values
+autobrowse creds push linkedin       # this credential into SSM so the box signs in too
+autobrowse creds push --all          # every site (canaries stay home)
+autobrowse creds pull                # second laptop: SSM → local sealed file
 ```
 
 Stored in `~/.config/autobrowse/credentials.json`, sealed with the login
@@ -31,8 +31,8 @@ Any other host throws `SecretLeak` before a keystroke. The same holds for
 placed signup secrets and a compiled workflow's `deps.secrets`.
 
 ```sh
-pnpm autobrowse creds audit --last 20     # every use: site, host, allowed | REFUSED
-pnpm autobrowse creds canary stripe       # a tripwire: any read of it is a REFUSED line and a note to you
+autobrowse creds audit --last 20     # every use: site, host, allowed | REFUSED
+autobrowse creds canary stripe       # a tripwire: any read of it is a REFUSED line and a note to you
 ```
 
 ## Money
@@ -59,7 +59,7 @@ API routes that start spend (a Meta campaign/ad set/ad going ACTIVE) go
 through the same gate with the request's budget as the amount.
 
 ```sh
-pnpm autobrowse spend --last 20           # auto | person | denied | over-cap, with amounts
+autobrowse spend --last 20           # auto | person | denied | over-cap, with amounts
 ```
 
 ## The ledger comes to you
@@ -72,11 +72,11 @@ serves the same window.
 ## Moving secrets between machines
 
 ```sh
-pnpm autobrowse env ls                    # names + changed-at, never values
-pnpm autobrowse env push ANTHROPIC_API_KEY    # local .env → SSM /autobrowse/config
-pnpm autobrowse env push --from deploy/prod.env
-pnpm autobrowse env pull                  # SSM → 0600 .env (merged)
-pnpm autobrowse env get META_ACCESS_TOKEN # to the clipboard for a minute
+autobrowse env ls                    # names + changed-at, never values
+autobrowse env push ANTHROPIC_API_KEY    # local .env → SSM /autobrowse/config
+autobrowse env push --from deploy/prod.env
+autobrowse env pull                  # SSM → 0600 .env (merged)
+autobrowse env get META_ACCESS_TOKEN # to the clipboard for a minute
 ```
 
 The box reads the store on every deploy. Design:

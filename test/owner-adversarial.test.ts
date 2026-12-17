@@ -530,10 +530,10 @@ describe("needs", () => {
   });
 
   it("an owner's commands carry its flag exactly once", () => {
-    const how = "autobrowse needs done x; then pnpm autobrowse creds paste github";
+    const how = "autobrowse needs done x; then autobrowse creds paste github";
     const once = commandFor(how, "acme");
     expect(once).toBe(
-      "autobrowse --owner acme needs done x; then pnpm autobrowse --owner acme creds paste github",
+      "autobrowse --owner acme needs done x; then autobrowse --owner acme creds paste github",
     );
     expect(commandFor(once, "acme")).toBe(once);
     expect(commandFor(how, "me")).toBe(how);

@@ -6,10 +6,10 @@ that does it, or builds that thing once.
 ## `do`
 
 ```sh
-pnpm autobrowse do "list my youtube videos" --dry-run     # what would run, running nothing
-pnpm autobrowse do "upload this to youtube" --input file=talk.mp4 --input title="Talk"
-pnpm autobrowse do "rename my google account" --input name=Wren --site google
-pnpm autobrowse abilities                                # what it can pick from, what is not recorded
+autobrowse do "list my youtube videos" --dry-run     # what would run, running nothing
+autobrowse do "upload this to youtube" --input file=talk.mp4 --input title="Talk"
+autobrowse do "rename my google account" --input name=Wren --site google
+autobrowse abilities                                # what it can pick from, what is not recorded
 ```
 
 Routing order: a site route under its API shape → a compiled workflow → a
@@ -25,8 +25,8 @@ for wren (`restateDo`), the `do` tool of `autobrowse mcp`.
 ## The agent
 
 ```sh
-pnpm autobrowse agent google "open Personal info and report the display name" --save google-name
-pnpm autobrowse agent anthropic "make an API key named wren and keep it as ANTHROPIC_API_KEY" --headed
+autobrowse agent google "open Personal info and report the display name" --save google-name
+autobrowse agent anthropic "make an API key named wren and keep it as ANTHROPIC_API_KEY" --headed
 ```
 
 Each step the model sees the URL and a digest of the page (`[n]B Save`
@@ -41,8 +41,8 @@ which names exist, never values.
 ## Repair and heal
 
 ```sh
-pnpm autobrowse repair ~/.config/autobrowse/artifacts/google-x-2026-….failure.json
-pnpm autobrowse heal   ~/.config/autobrowse/artifacts/google-x-2026-….failure.json
+autobrowse repair ~/.config/autobrowse/artifacts/google-x-2026-….failure.json
+autobrowse heal   ~/.config/autobrowse/artifacts/google-x-2026-….failure.json
 ```
 
 `repair`: the agent picks up on the failed page toward the flow's goal and

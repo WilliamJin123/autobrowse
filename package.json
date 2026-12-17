@@ -96,7 +96,6 @@
     "test": "vitest run",
     "worker": "tsx src/app/main.ts",
     "desk": "tsx src/app/desk.ts",
-    "autobrowse": "node --disable-warning=ExperimentalWarning --import ./bin/ts-loader.mjs src/app/cli.ts",
     "record": "tsx src/app/cli-record.ts",
     "catalog": "tsx scripts/catalog.ts",
     "gen:page": "tsx scripts/gen-page-world.ts",

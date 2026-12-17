@@ -16,7 +16,7 @@ What only you can do is marked **you**. The rest is `site setup meta …`.
 ## What you need first
 
 - **you** A Facebook login that admins the Page and the ad account
-  (yours, or Wren's — guide 7 makes one). `pnpm autobrowse creds paste facebook`.
+  (yours, or Wren's — guide 7 makes one). `autobrowse creds paste facebook`.
 - **you** A Business portfolio on business.facebook.com with the Page and an
   ad account that has a payment method. The card is yours to add; the gate
   would stop me at it.
@@ -45,17 +45,17 @@ On developers.facebook.com, as that login:
 
 `site setup meta developer-app` is this as a recorded flow once
 `meta-developer-app` exists (I drive it headed with you the first time:
-`pnpm autobrowse agent facebook "make a Business app …" --save
+`autobrowse agent facebook "make a Business app …" --save
 meta-developer-app --headed`). By hand, keep the two values:
 
 ```sh
-pnpm autobrowse env push META_CLIENT_ID META_CLIENT_SECRET   # after putting them in .env
+autobrowse env push META_CLIENT_ID META_CLIENT_SECRET   # after putting them in .env
 ```
 
 ## Consent (once per 60 days)
 
 ```sh
-pnpm autobrowse site setup meta consent
+autobrowse site setup meta consent
 ```
 
 The `facebook/oauth-consent` flow opens the dialog in the facebook profile,
@@ -66,9 +66,9 @@ token, keeps it as `META_ACCESS_TOKEN`. Run it again when it lapses; the
 site's status says so.
 
 ```sh
-pnpm autobrowse site status meta            # every route api
-pnpm autobrowse site call meta GET /me/adaccounts
-pnpm autobrowse site call meta GET /me/accounts     # Pages, each with its instagram_business_account
+autobrowse site status meta            # every route api
+autobrowse site call meta GET /me/adaccounts
+autobrowse site call meta GET /me/accounts     # Pages, each with its instagram_business_account
 ```
 
 ## App review

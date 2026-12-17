@@ -3,10 +3,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 echo "== credentials stored (names only)"
-pnpm -s autobrowse creds list
+autobrowse creds list
 echo
 echo "== last 10 secret uses"
-pnpm -s autobrowse creds audit --last 10
+autobrowse creds audit --last 10
 echo
 echo "== last 10 gate decisions"
-pnpm -s autobrowse spend --last 10
+autobrowse spend --last 10

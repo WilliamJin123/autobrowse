@@ -27,7 +27,8 @@ describe("the CLI", () => {
   // Every command registers at start: a clash (two `steps`) breaks every command, not one.
   it("loads with every command registered, and no package that waits for first use", async () => {
     const probe = fileURLToPath(new URL("./startup-probe.mjs", import.meta.url));
-    const { stdout, stderr } = await promisify(execFile)("pnpm", ["-s", "autobrowse", "--help"], {
+    const launcher = fileURLToPath(new URL("../bin/autobrowse", import.meta.url));
+    const { stdout, stderr } = await promisify(execFile)(launcher, ["--help"], {
       // CI has no .env: the one required setting, so start-up gets to registering.
       env: {
         RESTATE_INGRESS_URL: "http://localhost:8080",

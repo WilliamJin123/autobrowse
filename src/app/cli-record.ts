@@ -1326,7 +1326,7 @@ async function runAgent(settings: Settings, r: AgentRun): Promise<{ achieved: bo
     console.log(`${result.achieved ? "achieved" : "not achieved"}: ${result.summary}`);
     console.log(`tokens in ${result.usage.inputTokens} out ${result.usage.outputTokens}`);
     const saved = (await ex.exec({ cmd: "save", name: r.save })) as { dir: string };
-    console.log(`recording: ${saved.dir}  →  pnpm autobrowse compile ${r.save}`);
+    console.log(`recording: ${saved.dir}  →  autobrowse compile ${r.save}`);
     return { achieved: result.achieved };
   } finally {
     await ex.exec({ cmd: "close" });

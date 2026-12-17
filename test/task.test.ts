@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type TaskWiring, taskSecrets } from "../src/app/cli-task.js";
 import {
@@ -10,10 +12,12 @@ import {
   claudeEnvNames,
   exitOf,
   finishTask,
+  launcherOf,
   promptText,
   readResult,
   runTask,
   STOP_GRACE_MS,
+  shimText,
   sweepTmux,
   type TaskBrowser,
   type TaskDeps,
@@ -268,7 +272,7 @@ function rig(o: { env?: Record<string, string>; script?: (r: Rig) => void } = {}
     claude: "/bin/claude",
     timeoutMin: 60,
     site: null,
-    cli: { node: "/bin/node", args: ["cli.js"], cwd: "/w" },
+    cli: { node: "/bin/node", args: ["cli.js"], cwd: "/w", launcher: null },
     skill: "/s/explore.md",
     now: () => r.now,
     sleep: async () => {
@@ -297,6 +301,31 @@ interface Rig {
   order: string[];
   script: (r: Rig) => void;
 }
+
+describe("the session's own autobrowse", () => {
+  it("a checkout runs its launcher, with the task child's node first; an install runs its CLI", () => {
+    const root = fileURLToPath(new URL("..", import.meta.url));
+    const launcher = launcherOf(join(root, "src", "app", "cli.ts"));
+    expect(launcher).toBe(join(root, "bin", "autobrowse"));
+    expect(launcherOf(join(root, "dist", "app", "cli.js"))).toBeNull();
+
+    const dir = mkdtempSync(join(tmpdir(), "task-shim-"));
+    try {
+      const shim = join(dir, "autobrowse");
+      const cli = { node: process.execPath, args: ["cli.ts"], cwd: dir, launcher };
+      writeFileSync(shim, shimText(cli), { mode: 0o755 });
+      // no node on this PATH but the shim's, and no session: the fast path's own answer, nothing booted
+      const r = spawnSync(shim, ["cmd", '{"cmd":"aria"}', "--port", "1"], {
+        encoding: "utf8",
+        env: { PATH: "/usr/bin:/bin", HOME: dir, TMPDIR: dir },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/^autobrowse cmd .* failed: no explore session on 1:/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("a task run", () => {
   it("Chrome, then Claude; finish ends it; tmux and Chrome close", async () => {

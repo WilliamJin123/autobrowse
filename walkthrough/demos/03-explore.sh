@@ -4,7 +4,7 @@
 # Outside this repo: AB="npx @william_jin/autobrowse" walkthrough/demos/03-explore.sh
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-AB=${AB:-pnpm -s autobrowse}
+AB=${AB:-autobrowse}
 PORT=${PORT:-9093}
 NAME=demo-example-more
 
