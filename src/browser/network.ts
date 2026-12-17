@@ -34,6 +34,12 @@ export const secretName = (name: string): boolean =>
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .some((w) => SECRET_WORDS.has(w));
+/**
+ * A person's government number or birth date: the whole value masked, an object too
+ * (Amazon sends `nationalId: {type: "USA-SSN", value}`, so the inner key says nothing).
+ */
+const PERSON_KEY =
+  /^(national[-_ ]?id.*|.*social[-_ ]?(security|insurance).*|sin([-_ ]?(number|no))?|.*tax[-_ ]?payer[-_ ]?id.*|.*passport[-_ ]?(number|no)|date[-_ ]?of[-_ ]?birth|birth[-_ ]?(date|day)|dob)$/i;
 /** Headers worth keeping on a row; the rest add bytes and no signal. */
 const KEEP_HEADERS =
   /^(content-type|accept|location|x-requested-with|x-fb-friendly-name|x-ig-app-id)$/i;
@@ -135,7 +141,7 @@ export function redactJson(v: unknown, depth = 0): unknown {
         k,
         asSent(k, x)
           ? x
-          : secretName(k) && x !== null && typeof x !== "object"
+          : x !== null && (PERSON_KEY.test(k) || (secretName(k) && typeof x !== "object"))
             ? REDACTED
             : redactJson(x, depth + 1),
       ]),
@@ -157,7 +163,10 @@ export function redactBody(text: string, contentType = ""): unknown {
   if (/x-www-form-urlencoded/i.test(contentType)) {
     const form = new URLSearchParams(t);
     return Object.fromEntries(
-      [...form].map(([k, v]) => [k, asSent(k, v) ? v : secretName(k) ? REDACTED : redactText(v)]),
+      [...form].map(([k, v]) => [
+        k,
+        asSent(k, v) ? v : secretName(k) || PERSON_KEY.test(k) ? REDACTED : redactText(v),
+      ]),
     );
   }
   return redactText(text);

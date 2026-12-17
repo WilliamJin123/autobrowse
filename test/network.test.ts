@@ -57,6 +57,25 @@ describe("redaction", () => {
       expect(secretName(k), k).toBe(false);
   });
 
+  it("masks a government number and a birth date, a nested one too", () => {
+    const body = {
+      nationalId: { country: "USA", type: "USA-SSN", value: "000-00-0000" },
+      dateOfBirth: "2000-01-01",
+      singer: "Ana",
+    };
+    expect(redactBody(JSON.stringify(body), "application/json")).toEqual({
+      nationalId: "<redacted>",
+      dateOfBirth: "<redacted>",
+      singer: "Ana",
+    });
+    expect(
+      redactBody(
+        "socialInsuranceNumber=000000000&city=Waterloo",
+        "application/x-www-form-urlencoded",
+      ),
+    ).toEqual({ socialInsuranceNumber: "<redacted>", city: "Waterloo" });
+  });
+
   it("keeps a short header list, never a credential", () => {
     expect(
       redactHeaders({
