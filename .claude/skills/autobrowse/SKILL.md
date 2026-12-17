@@ -8,7 +8,7 @@ allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/state.sh)
 
 Sites signed in through stored logins, official APIs behind one facade, and a
 browser whose every act is journaled so it can compile into a workflow.
-CLI: `autobrowse <cmd>` from any folder (`bin/autobrowse` linked on PATH; it runs the repo HEAD). Without the link: `pnpm -s autobrowse <cmd>` in the repo.
+CLI: `autobrowse <cmd>` from any folder: the only way to run it, never pnpm. Command not found: link it once, `ln -s <repo>/bin/autobrowse ~/.local/bin/autobrowse`.
 
 Right now:
 !`${CLAUDE_SKILL_DIR}/scripts/state.sh`
