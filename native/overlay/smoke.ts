@@ -31,18 +31,22 @@ function click(x: number, y: number): void {
   else execFileSync(process.env.OVERLAY_CLICK ?? "click", [`${x}`, `${y}`]);
 }
 
-function hostAlive(): boolean {
+/** Pids of every overlay host on the machine. */
+function hosts(): string[] {
   try {
-    if (os === "win32")
-      return execFileSync("tasklist", ["/FI", "IMAGENAME eq overlay-host*"])
-        .toString()
-        .includes("overlay-host");
-    execFileSync("pgrep", ["-f", "overlay-host"]);
-    return true;
+    const out =
+      os === "win32"
+        ? execFileSync("tasklist", ["/FI", "IMAGENAME eq overlay-host*", "/FO", "CSV", "/NH"])
+        : execFileSync("pgrep", ["-f", "overlay-host"]);
+    return os === "win32"
+      ? [...out.toString().matchAll(/^"overlay-host[^"]*","(\d+)"/gm)].map((m) => m[1] ?? "")
+      : out.toString().trim().split("\n");
   } catch {
-    return false;
+    return [];
   }
 }
+// the hub and other sessions run hosts of their own
+const others = new Set(hosts());
 
 function shot(name: string, x: number, y: number, w: number, h: number): void {
   const f = join(out, `${os}-${name}.png`);
@@ -253,9 +257,12 @@ b.onclick=()=>hits.clicks++;
     check(s3.clicks === 2, `that click reaches the page ${JSON.stringify(s3)}`);
   }
 
+  const ours = () => hosts().filter((p) => !others.has(p));
+  const ran = ours().length > 0;
   await o.remove(page);
   await sleep(1500);
-  check(!hostAlive(), "no host process left");
+  const left = ours();
+  check(ran && left.length === 0, `no host process left ${left.join(" ")}`.trim());
 } catch (e) {
   fails.push((e as Error).message);
   console.log(`FAIL ${(e as Error).message}`);
