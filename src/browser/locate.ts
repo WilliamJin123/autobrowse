@@ -47,6 +47,16 @@ function exact(name: string): string {
   return typeof namePattern(name) === "string" ? ", { exact: true }" : "";
 }
 
+/** The name with icon-font glyphs around it (private use): `::before` puts them in the accessible name (t4wotc's "Month"). */
+function iconed(name: string): RegExp {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
+    .join("\\s+");
+  return new RegExp(`^[\\s\\ue000-\\uf8ff]*${words}[\\s\\ue000-\\uf8ff]*$`);
+}
+
 /** A name written `/pattern/flags` matches loosely; anything else is exact. */
 export function namePattern(name: string): string | RegExp {
   const m = name.match(/^\/(.+)\/([a-z]*)$/s);
@@ -68,7 +78,9 @@ export function applyLocator(page: Page, plan: LocatorPlan, frame?: string | nul
       if (!plan.name) return root.getByRole(role);
       const name = namePattern(plan.name);
       return typeof name === "string"
-        ? root.getByRole(role, { name, exact: true })
+        ? root
+            .getByRole(role, { name, exact: true })
+            .or(root.getByRole(role, { name: iconed(name) }))
         : root.getByRole(role, { name });
     }
     case "label": {

@@ -1439,6 +1439,8 @@ async function serve(
   const placeOwn = async (name: string, loc: Locator, value: string, part?: DatePart) => {
     const forms = part ? dateForms(value, part) : { text: value, options: [value] };
     if (!forms) throw new Error(`place: ${name}: the profile's value is not a YYYY-MM-DD date`);
+    // a control that is not there says so, never "no option fits" (t4wotc, 12-17)
+    await loc.waitFor({ state: "attached", timeout: actMs });
     const k = await kindOf(loc, actMs).catch(() => null);
     const hidden = (what: string) => () => {
       throw new Error(`place: ${name}: ${what}`); // never the act's own error: it would name the value

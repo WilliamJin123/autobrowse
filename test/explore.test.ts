@@ -1086,6 +1086,26 @@ describe("explore mode", () => {
       js: "[m.value, d.value, y.value, g.value].join(' ')",
     });
     expect(values.body.result).toBe("April 07 1999 m");
+    // t4wotc (12-17): plain buttons named "Month" + an icon-font glyph, a list of plain divs
+    await send({
+      cmd: "open",
+      url: `data:text/html,${encodeURIComponent(
+        `<style>button i::after{content:"\\e900"}</style>
+         <button id="b" onclick="list.hidden=!list.hidden"><span>Month</span><i></i></button>
+         <div id="list" hidden>${["Month", "Jan", "Apr"].map((v) => `<div onclick="b.firstChild.textContent='${v}';list.hidden=true"> ${v} </div>`).join("")}</div>`,
+      )}`,
+    });
+    const secret = "profile.birthday#month";
+    const none = await send({ cmd: "place", hints: { role: "button", name: "Mont" }, secret });
+    expect(JSON.stringify(none.body)).toContain("no element matches");
+    const glyph = await send({ cmd: "place", hints: { role: "button", name: "Month" }, secret });
+    expect(glyph.body).toMatchObject({ ok: true, secret });
+    const shown = await send({ cmd: "code_eval", js: "b.firstChild.textContent" });
+    expect(shown.body.result).toBe("Apr");
+    await send({
+      cmd: "open",
+      url: `data:text/html,${encodeURIComponent('<label>Mon <select id="short"><option>Jan</option><option>Feb</option></select></label>')}`,
+    });
     // a list with no fitting option: refused, its options named, never the value
     const miss = await send({
       cmd: "place",
