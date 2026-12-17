@@ -20,6 +20,9 @@ describe("redact", () => {
   it("knows secret fields and secret-shaped values", () => {
     expect(looksLikeSecretField({ inputType: "password" })).toBe(true);
     expect(looksLikeSecretField({ name: "API token" })).toBe(true);
+    expect(looksLikeSecretField({ name: "Social security number*" })).toBe(true);
+    expect(looksLikeSecretField({ name: "Social Insurance Number (SIN)" })).toBe(true);
+    expect(looksLikeSecretField({ name: "Business name" })).toBe(false);
     expect(looksLikeSecretField({ name: "Domain name" })).toBe(false);
     expect(looksLikeSecretValue("AKIAIOSFODNN7EXAMPLE")).toBe(true);
     expect(looksLikeSecretValue("ghp_abcdefghijklmnopqrstuvwxyz0123")).toBe(true);
