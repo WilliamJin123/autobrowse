@@ -104,8 +104,10 @@ export async function visitOrigins(context: BrowserContext, origins: string[]): 
   const page = await context.newPage();
   try {
     await page.route("**/*", (r) => r.fulfill({ body: "<html></html>", contentType: "text/html" }));
+    // "load", not "commit": Chromium drops a close sent while the document swaps in, and
+    // page.close() then never returns (4% of closes on Linux; 7 of 200 CI runs, 12-17)
     for (const o of origins.slice(0, MAX_VISITS))
-      await page.goto(o, { waitUntil: "commit", timeout: 10_000 }).catch(() => undefined);
+      await page.goto(o, { waitUntil: "load", timeout: 10_000 }).catch(() => undefined);
   } finally {
     await page.close().catch(() => undefined);
   }
