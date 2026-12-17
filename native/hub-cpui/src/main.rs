@@ -275,7 +275,13 @@ impl Hub {
                     ui.text(s(v, "sub")).muted().truncate();
                 });
                 if let Some(tier) = v.get("tier").and_then(Value::as_str) {
-                    ui.badge(format_args!("Tier {tier}"));
+                    // the grade as its metal, as hub.html shows it
+                    ui.badge(match tier {
+                        "A" => "Gold",
+                        "B" => "Silver",
+                        "C" => "Bronze",
+                        t => t,
+                    });
                 }
                 let loc = v
                     .get("loc")

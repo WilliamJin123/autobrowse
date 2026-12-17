@@ -782,7 +782,7 @@ describe("hub page: explorer (WA-1548)", () => {
       const page = await open({
         careers: careers({
           items: list,
-          columns: [{ k: "tier", l: "Tier", tones: { A: "gold", B: "purple" } }],
+          columns: [{ k: "tier", l: "Grade", tones: { A: "gold", B: "silver", C: "bronze" } }],
         }),
       });
       await page.evaluate(() =>
@@ -823,6 +823,53 @@ describe("hub page: explorer (WA-1548)", () => {
       await browser.close();
       browser = chrome;
     }
+  });
+
+  it("a grade shows as a metal icon, never its letter: row, open row, group head, view tab, filter", async () => {
+    const grades = ["B", "C", "B", "A", "D", undefined];
+    const page = await open({
+      careers: careers({
+        items: items(6).map((x, i) => ({ ...x, tier: grades[i] })),
+        columns: [{ k: "tier", l: "Grade", tones: { A: "gold", B: "silver", C: "bronze" } }],
+      }),
+    });
+    await page.evaluate(() =>
+      localStorage.setItem("hub.disp.careers", JSON.stringify({ group: "tier" })),
+    );
+    await explore(page, "careers");
+    const metal = (sel: string) =>
+      page.$$eval(sel, (els) =>
+        els.map((e) => [
+          e.querySelector<SVGElement>(".metal")?.dataset.m ?? "",
+          e.textContent?.trim(),
+          e.getAttribute("title"),
+        ]),
+      );
+    // groups: best first, an unknown grade as its own word, none last
+    expect(await metal("#xp .qr .qp[data-k=tier]")).toEqual([
+      ["gold", "", "Grade: Gold"],
+      ["silver", "", "Grade: Silver"],
+      ["silver", "", "Grade: Silver"],
+      ["bronze", "", "Grade: Bronze"],
+      ["", "D", "Grade: D"],
+      ["", "", null],
+    ]);
+    expect((await metal("#xp .qsh")).map(([m, t]) => [m, t])).toEqual([
+      ["gold", "Gold1"],
+      ["silver", "Silver2"],
+      ["bronze", "Bronze1"],
+      ["", "D1"],
+      ["", "No grade1"],
+    ]);
+    expect(await metal("#xp .views [data-view^=seed]")).toEqual([
+      ["gold", "1", "Gold. ⌥-click to delete"],
+    ]);
+    await page.click("#xp .views [data-view^=seed]");
+    await page.waitForFunction(() => document.querySelectorAll("#xp .qr").length === 1);
+    expect(await metal("#xp .fbar .fv")).toEqual([["gold", "Gold", null]]);
+    await page.click("#xp .qr");
+    await page.waitForSelector("#xp .xd .metal[data-m=gold]");
+    await page.close();
   });
 
   it("a company logo: on List rows, Board cards and a run's tile; a logo-less row shows its initial", async () => {

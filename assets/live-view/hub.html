@@ -14,12 +14,12 @@
 /* black and white, Linear light and dark (designs/2026-12-04-hub-redesign.md; mockup tokens): purple only marks running and the picked answer */
 :root{color-scheme:light;--accent:#6e56cf;--ok:#1a7f37;--bad:#cf222e;--ink:#0a0a0a;--mute:#6b6b6b;--well:#f4f4f5;--hair:#e8e8e8;--fill:#f4f4f5;--raise:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0/.06);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.12);--wall:#fff;--glass:#fafafa;--blur:none;--frost:#fafafa;--paper:#fff;--bg:var(--paper);--side:#fafafa;--sidebg:#fafafa;--fg:#0a0a0a;--mut:#5c5c5c;--fg2:#5c5c5c;--mid:#c4c4c4;--rowh:#f2f2f2;--rowon:#ececec;--line:#e8e8e8;--needs:var(--well);--needsfg:var(--accent);--needsbtn:rgba(0,0,0,.08);--ring:var(--ink);--brand:var(--ink);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#f2f2f2;--seg:#f4f4f5;--segon:#fff;--mkf:#fff;--mkt:#6e56cf;--drop:color-mix(in srgb,var(--accent) 12%,transparent);--scrim:rgb(0 0 0/.2);--lift:0 12px 40px rgb(0 0 0/.14);--tbar:var(--paper);--tstrip:#eceef1;--ttab:#fff;--card:#fff;--cardhi:#fff;--frame:0 0 0 1px var(--line)}
 :root[data-theme=dark],:root[data-look=dark]{color-scheme:dark;--accent:#9585f5;--ok:#3fb950;--bad:#f85149;--ink:#ededed;--mute:#9a9a9a;--well:#141416;--hair:#1e1e20;--fill:#141416;--raise:0 0 0 1px var(--hair),0 6px 18px -8px rgb(0 0 0/.6);--knob:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.4);--wall:#0b0b0c;--glass:#0f0f10;--frost:#0f0f10;--paper:#0b0b0c;--side:#0f0f10;--sidebg:#0f0f10;--fg:#ededed;--mut:#b4b4b4;--fg2:#c4c4c4;--mid:#4d4d52;--rowh:#161618;--rowon:#1d1d20;--line:#1e1e20;--needs:var(--well);--needsfg:var(--accent);--held:var(--accent);--heldt:var(--well);--btn:transparent;--btnh:#161618;--seg:#141416;--segon:#0b0b0c;--mkf:#0f0f10;--mkt:#9585f5;--card:#0b0b0c;--cardhi:#0b0b0c;--drop:color-mix(in srgb,var(--accent) 14%,transparent);--scrim:rgba(0,0,0,.55);--lift:0 12px 40px rgb(0 0 0/.55);--frame:0 0 0 1px var(--line)}
-/* tier inks (a feed's column tones), 4.5:1 on the card in each look */
-:root{--t-gold:var(--fg);--t-silver:#5b6270;--t-bronze:#94542a;--t-purple:#6a4fd6;--over:var(--accent)}
+/* grade metals (a feed's column tones): four facet shades, lit from the top left; darker in light, so the lit facet holds on white */
+:root{--gold0:#f3d164;--gold1:#e0b02c;--gold2:#b98610;--gold3:#7d5706;--silver0:#c6cfdb;--silver1:#a5b1c1;--silver2:#7d8a9d;--silver3:#535e6f;--bronze0:#ecb288;--bronze1:#d18a58;--bronze2:#a75e2d;--bronze3:#703918;--over:var(--accent)}
 /* the explorer: a solid sheet (Linear), a band per section, status inks */
 :root{--sheet:#fff;--band:#fafafa;--onacc:#fafafa;--qhov:#f5f5f5;--qsel:#e9e9ea;--s-todo:#a3a3a3;--s-run:var(--accent);--s-held:var(--mut)}
 :root[data-theme=dark],:root[data-look=dark]{--tstrip:#121214;--ttab:#1c1c1f;--sheet:#0b0b0c;--band:#0f0f10;--qhov:#151517;--qsel:#222226;--s-todo:#5c5c5c;--s-run:var(--accent);--s-held:var(--mut)}
-:root[data-theme=dark],:root[data-look=dark]{--t-gold:var(--fg);--t-silver:#c1c6cf;--t-bronze:#e3a679;--t-purple:#b2a5ff;--over:var(--accent)}
+:root[data-theme=dark],:root[data-look=dark]{--gold0:#fff0b8;--gold1:#f3cf5b;--gold2:#d9a21b;--gold3:#9a6a08;--silver0:#fff;--silver1:#d9dfe8;--silver2:#a7b1c0;--silver3:#6c7789;--bronze0:#ffdcc0;--bronze1:#e6a374;--bronze2:#c0703a;--bronze3:#83431c;--over:var(--accent)}
 /* a look change crossfades the whole window (MV-29) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 *{box-sizing:border-box}
@@ -629,6 +629,7 @@ html.resizing{user-select:none}
 #xp .fc .fv{min-width:0}
 #xp .fc .fv span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #xp .fc img{width:12px;height:12px;border-radius:3px}
+#xp .fc .metal{width:12px;height:12px}
 #xp .fc .fx{padding:0 7px;color:var(--mute);box-shadow:none}
 #xp .fc .fx .ic{width:12px;height:12px}
 #xp .fbar .fadd{width:28px;height:28px}
@@ -805,7 +806,7 @@ html.resizing{user-select:none}
 /* row meta (hub-cpui B): plain text columns at fixed widths, so rows line up; an empty cell keeps its width */
 .qr .qp{flex:none;display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mute);font-size:12.5px}
 .qr .qp>span{overflow:hidden;text-overflow:ellipsis}
-.qr .qp[data-k=tier]{width:64px;color:var(--fg)}
+.qr .qp[data-k=tier]{min-width:16px;max-width:64px;justify-content:center;color:var(--fg2)}
 .qr .qp[data-k=place]{width:150px}
 .qr .qp[data-k=pay]{width:130px;color:var(--fg2);font-variant-numeric:tabular-nums}
 .qr .qp[data-k=site]{width:110px}
@@ -813,13 +814,14 @@ html.resizing{user-select:none}
 .qr .qp[data-k=other]{width:110px}
 .qr .qp img{flex:none;width:12px;height:12px;border-radius:3px}
 .qr .qx:has(.qp){gap:16px}
-.qr .qp.tn:not(.gold),.xd .tn:not(.gold){color:var(--fg2)}
-/* the tier: its ink in the detail's meta; never a letter (R15) */
-.tn.gold{color:var(--t-gold)}
-.tn.silver{color:var(--t-silver)}
-.tn.bronze{color:var(--t-bronze)}
-.tn.purple{color:var(--t-purple)}
-.tn{font-weight:600;transition:color .2s}
+/* a grade: a metal icon, its shape and its metal both differ (star, cut gem, hexagon); never the letter */
+.metal{flex:none;width:14px;height:14px}
+.metal path{stroke-width:.25;stroke-linejoin:round;transition:fill .2s,stroke .2s}
+.xd .metal{vertical-align:-2.5px;margin-right:5px}
+.metal[data-m=gold]{--m0:var(--gold0);--m1:var(--gold1);--m2:var(--gold2);--m3:var(--gold3)}
+.metal[data-m=silver]{--m0:var(--silver0);--m1:var(--silver1);--m2:var(--silver2);--m3:var(--silver3)}
+.metal[data-m=bronze]{--m0:var(--bronze0);--m1:var(--bronze1);--m2:var(--bronze2);--m3:var(--bronze3)}
+.metal .f0{fill:var(--m0);stroke:var(--m0)}.metal .f1{fill:var(--m1);stroke:var(--m1)}.metal .f2{fill:var(--m2);stroke:var(--m2)}.metal .f3{fill:var(--m3);stroke:var(--m3)}
 /* a due date: a neutral chip; a near or past date turns accent with its word */
 :is(.qr,.xd) .due{flex:none;display:inline-block;padding:2px 7px;border-radius:9px;background:var(--fill);color:var(--fg2);font-size:11px;font-weight:500;white-space:nowrap;transition:background-color .2s,color .2s}
 :is(.qr,.xd) .due.soon{background:var(--heldt);color:var(--held)}
@@ -2496,11 +2498,20 @@ function dueHtml(v, now = Date.now()) {
 }
 /** a feed's extra columns (`columns`: [{k, l, kind?: site | place | pay, tones?}]): up to 4, a key and a label each */
 const colsOf = (f) => (Array.isArray(f?.columns) ? f.columns : []).filter((c) => c && typeof c.k === 'string' && c.k && typeof c.l === 'string').slice(0, 4);
-const TONES = new Set(['gold', 'silver', 'bronze', 'purple']);
+/** a toned value (a grade) shows as its metal: an icon and a word, never the feed's letter */
+const METAL_IC = Object.fromEntries(Object.entries({
+  gold: '<path class="f0" d="M9.94 5.83L15.04 6.21 8 8.5zM3.65 14.49L4.86 9.52 8 8.5zM0.96 6.21L6.06 5.83 8 8.5zM6.06 5.83L8 1.1 8 8.5z"/><path class="f2" d="M8 1.1L9.94 5.83 8 8.5zM11.14 9.52L12.35 14.49 8 8.5zM12.35 14.49L8 11.8 8 8.5zM4.86 9.52L0.96 6.21 8 8.5z"/><path class="f3" d="M15.04 6.21L11.14 9.52 8 8.5zM8 11.8L3.65 14.49 8 8.5z"/>',
+  silver: '<path class="f0" d="M4.2 2.4L11.8 2.4L10.6 6.4L5.4 6.4z"/><path class="f1" d="M4.2 2.4L0.9 6.4L5.4 6.4zM0.9 6.4L5.4 6.4L8 14.4z"/><path class="f2" d="M11.8 2.4L15.1 6.4L10.6 6.4zM5.4 6.4L10.6 6.4L8 14.4z"/><path class="f3" d="M10.6 6.4L15.1 6.4L8 14.4z"/>',
+  bronze: '<path class="f0" d="M2.02 11.45L2.02 4.55L4.45 5.95L4.45 10.05zM2.02 4.55L8 1.1L8 3.9L4.45 5.95z"/><path class="f1" d="M8 3.9L11.55 5.95L11.55 10.05L8 12.1L4.45 10.05L4.45 5.95z"/><path class="f2" d="M8 1.1L13.98 4.55L11.55 5.95L8 3.9zM8 14.9L2.02 11.45L4.45 10.05L8 12.1z"/><path class="f3" d="M13.98 4.55L13.98 11.45L11.55 10.05L11.55 5.95zM13.98 11.45L8 14.9L8 12.1L11.55 10.05z"/>',
+}).map(([m, d]) => [m, `<svg class="metal" data-m="${m}" viewBox="0 0 16 16" aria-hidden="true">${d}</svg>`]));
 // a list value (places): its first, joined whole for the details
 const cellList = (v) => (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim() : '')).filter(Boolean);
 const cellText = (v) => cellList(v).join('; ');
-const toneOf = (c, t) => (c.tones && typeof c.tones === 'object' && TONES.has(c.tones[t]) ? c.tones[t] : '');
+const toneOf = (c, t) => (c.tones && typeof c.tones === 'object' && Object.hasOwn(METAL_IC, c.tones[t]) ? c.tones[t] : '');
+const toneIc = (c, t) => METAL_IC[toneOf(c, t)] ?? '';
+const toneWord = (c, t) => { const m = toneOf(c, t); return m ? m[0].toUpperCase() + m.slice(1) : t; };
+/** a toned column reads best first, in the feed's tone order; any other value after */
+const toneRank = (c, v) => { const i = Object.keys(c.tones ?? {}).indexOf(v); return i < 0 ? 99 : i; };
 /** a site's favicon: the feed's `icons` map, name → a data:image URI (no fetch from the hub) */
 const iconOf = (icons, t) => { const u = icons && typeof icons === 'object' ? icons[t] : null; return typeof u === 'string' && u.startsWith('data:image/') ? u : ''; };
 // Linear's status circles
@@ -2577,8 +2588,7 @@ function detHtml(it, run, cols, f, n) {
     if (!v) return '';
     if (c.kind === 'site') { const u = iconOf(f.icons, v); return `${u ? `<img class="fav" src="${esc(u)}" alt="">` : ''}${esc(v)}`; }
     if (c.kind === 'place') return esc(cellList(it[c.k]).join(' · '));
-    const tone = toneOf(c, v);
-    return tone ? `<span class="tn ${tone}">${esc(v)}</span>` : esc(v);
+    return toneIc(c, v) + esc(toneWord(c, v));
   };
   const d = typeof it.detail === 'string' ? it.detail.trim() : '';
   const tags = (Array.isArray(it.tags) ? it.tags : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 3).map((x) => `<span class="tg">${esc(x.trim())}</span>`).join('');
@@ -2811,7 +2821,7 @@ function itemRows(items, refs, from = 1, cols = [], step = false, f = {}, props 
   const pills = (o) => pc.map((c) => {
     const v = c.kind === 'place' ? cellList(o[c.k])[0] ?? '' : cellText(o[c.k]);
     const k = pk(c), u = c.kind === 'site' && v ? iconOf(f.icons, v) : '';
-    return `<span class="qp" data-k="${k}"${v ? ` title="${esc(c.l)}: ${esc(v)}"` : ''}>${u ? `<img src="${esc(u)}" alt="">` : ''}<span>${esc(!v ? '' : c.tones ? `${c.l} ${v}` : v)}</span></span>`;
+    return `<span class="qp" data-k="${k}"${v ? ` title="${esc(c.l)}: ${esc(toneWord(c, v))}"` : ''}${toneOf(c, v) && ` role="img" aria-label="${esc(c.l)}: ${esc(toneWord(c, v))}"`}>${u ? `<img src="${esc(u)}" alt="">` : ''}${toneIc(c, v) || `<span>${esc(v)}</span>`}</span>`;
   }).join('') + (on.has('due') && anyDue ? `<span class="qp" data-k="due">${Number.isFinite(dueAt(o.due)) ? `<span>Due ${esc(dateFmt.format(dueAt(o.due)))}</span>` : ''}</span>` : '');
   return items.map((raw, i) => {
     const o = itemOf(raw);
@@ -3224,7 +3234,7 @@ function facetsOf(f, cols, secs, conds = []) {
   if (named.length > 1 || named.some(([g]) => g === 'done')) out.push({ k: 'state', l: 'State', vals: named.map(([g, l, rs]) => [g, l, rs.length]), get: (r) => [r.g] });
   for (const c of siteFirst(cols)) {
     const get = (r) => cellList(itemOf(r.raw)[c.k]), m = tally(get);
-    if (m.size) out.push({ k: c.k, l: c.l, c, vals: [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([v, n]) => [v, v, n]), get });
+    if (m.size) out.push({ k: c.k, l: c.l, c, vals: [...m].sort((x, y) => toneRank(c, x[0]) - toneRank(c, y[0]) || y[1] - x[1] || x[0].localeCompare(y[0])).map(([v, n]) => [v, toneWord(c, v), n]), get });
   }
   const dget = (r) => { const w = dueWhen(itemOf(r.raw).due); return w ? [w] : []; }, dm = tally(dget);
   if (dm.size) out.push({ k: 'due', l: 'Due', vals: DUE_W.filter(([w]) => dm.has(w)).map(([w, l]) => [w, l, dm.get(w)]), get: dget });
@@ -3245,14 +3255,14 @@ function condHit(c, r, facets) {
 }
 const condWord = (c, fc) => c.k === 'text' ? `“${c.vs[0]}”` : c.vs.map((v) => fc?.vals.find((x) => x[0] === v)?.[1] ?? (c.k === 'state' && v === 'done' ? 'Finished' : v)).join(', ');
 const opWord = (c) => c.k === 'text' ? 'contains' : c.op === 'not' ? (c.vs.length > 1 ? 'is none of' : 'is not') : c.vs.length > 1 ? 'is any of' : 'is';
-// views: saved per feed; seeded with each column's gold value (Tier A) and Due this week
+// views: saved per feed; seeded with each column's gold value (a gold star) and Due this week
 const viewsKey = (k) => `hub.views.${k}`;
 function viewsOf(k, f) {
   let v = null;
   try { v = JSON.parse(localStorage.getItem(viewsKey(k))); } catch {}
   if (Array.isArray(v)) return v.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string' && Array.isArray(x.conds));
   const out = [];
-  for (const c of colsOf(f)) for (const [val, t] of Object.entries(c.tones ?? {})) if (t === 'gold') out.push({ id: `seed:${c.k}:${val}`, name: `${c.l} ${val}`, conds: [{ k: c.k, op: 'any', vs: [val] }] });
+  for (const c of colsOf(f)) for (const [val, t] of Object.entries(c.tones ?? {})) if (t === 'gold') out.push({ id: `seed:${c.k}:${val}`, name: toneWord(c, val), conds: [{ k: c.k, op: 'any', vs: [val] }] });
   if (Array.isArray(f.items) && f.items.some((it) => dueWhen(itemOf(it).due))) out.push({ id: 'seed:due', name: 'Due this week', conds: [{ k: 'due', op: 'any', vs: ['week'] }] });
   return out;
 }
@@ -3263,8 +3273,10 @@ function fillViews(k, f, rowsAll, fs, facets) {
   const nd = rowsAll.filter((r) => r.g === 'done').length;
   const on = !fs.conds.length ? '' : sameConds(fs.conds, DONE_CONDS) ? 'done' : m ? m.id : 'unsaved';
   const n = (conds) => rowsAll.filter((r) => seenIn(conds, r) && conds.every((c) => condHit(c, r, facets))).length;
-  const list = [['', 'All', n([])], ...vs.map((v) => [v.id, v.name, n(v.conds)]), ['done', 'Finished', nd], ...(on === 'unsaved' ? [['unsaved', 'Unsaved view', n(fs.conds)]] : [])];
-  const h = list.map(([id, l, c]) => `<button type="button" role="radio" data-view="${esc(id)}" aria-checked="${id === on}" tabindex="${id === on ? 0 : -1}"${id && id !== 'unsaved' ? ` title="${esc(id === 'done' ? 'Sent or dropped in the last 14 days' : `${l}. ⌥-click to delete`)}"` : ''}>${esc(l)} <span class="n">${nf.format(c)}</span></button>`).join('');
+  // a view of one metal: its icon is the name
+  const mark = (v) => { const [c] = v.conds; return v.conds.length === 1 && c.op === 'any' && c.vs.length === 1 ? colsOf(f).find((x) => x.k === c.k && toneOf(x, c.vs[0])) : undefined; };
+  const list = [['', 'All', n([])], ...vs.map((v) => { const c = mark(v), t = v.conds[0]?.vs[0]; return [v.id, c ? toneWord(c, t) : v.name, n(v.conds), c ? toneIc(c, t) : '']; }), ['done', 'Finished', nd], ...(on === 'unsaved' ? [['unsaved', 'Unsaved view', n(fs.conds)]] : [])];
+  const h = list.map(([id, l, c, ic]) => `<button type="button" role="radio" data-view="${esc(id)}" aria-checked="${id === on}" tabindex="${id === on ? 0 : -1}"${id && id !== 'unsaved' ? ` title="${esc(id === 'done' ? 'Sent or dropped in the last 14 days' : `${l}. ⌥-click to delete`)}"` : ''}${ic ? ` aria-label="${esc(l)} ${nf.format(c)}"` : ''}>${ic || esc(l)} <span class="n">${nf.format(c)}</span></button>`).join('');
   const box = xpEl.querySelector('.views');
   if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
   show1($('xpsave'), on === 'unsaved');
@@ -3277,7 +3289,7 @@ function fillFbar(f, fs, facets) {
   const bar = xpEl.querySelector('.fbar');
   const chips = fs.conds.map((c, i) => {
     const fc = facets.find((x) => x.k === c.k), name = c.k === 'text' ? 'Text' : fc?.l ?? word(c.k);
-    const imgs = fc?.c?.kind === 'site' ? c.vs.map((v) => iconOf(f.icons, v)).filter(Boolean).map((u) => `<img src="${esc(u)}" alt="">`).join('') : '';
+    const imgs = fc?.c?.kind === 'site' ? c.vs.map((v) => iconOf(f.icons, v)).filter(Boolean).map((u) => `<img src="${esc(u)}" alt="">`).join('') : fc?.c ? c.vs.map((v) => toneIc(fc.c, v)).join('') : '';
     return `<span class="fc"><span class="ff">${esc(name)}</span><button type="button" class="op" data-i="${i}"${c.k === 'text' ? ' disabled' : ` title="Switch to ${c.op === 'not' ? 'is' : 'is not'}"`}>${esc(opWord(c))}</button><button type="button" class="fv" data-i="${i}" data-k="${esc(c.k)}" aria-haspopup="dialog">${imgs}<span>${esc(condWord(c, fc))}</span></button><button type="button" class="fx" data-i="${i}" aria-label="Remove the ${esc(name.toLocaleLowerCase())} filter">${FX_IC}</button></span>`;
   }).join('');
   const h = `${chips}<button type="button" class="nb fadd" aria-label="Add filter" title="Add filter (⌘K)" aria-haspopup="dialog">${FILTER_IC}</button><span class="all">Match all filters</span>`;
@@ -3438,8 +3450,8 @@ function fillXp() {
   else {
     const m = new Map();
     for (const r of rowsAll) if (keepSet.has(r)) { const v = cellList(itemOf(r.raw)[gc.k])[0] ?? ''; if (!m.has(v)) m.set(v, []); m.get(v).push(r); }
-    shownSecs = [...m].sort((x, y) => (x[0] ? 0 : 1) - (y[0] ? 0 : 1) || y[1].length - x[1].length || x[0].localeCompare(y[0]))
-      .map(([v, rs]) => [`v:${v}`, v ? (gc.kind === 'site' || gc.kind === 'place' ? v : `${gc.l} ${v}`) : `No ${gc.l.toLocaleLowerCase()}`, rs]);
+    shownSecs = [...m].sort((x, y) => (x[0] ? 0 : 1) - (y[0] ? 0 : 1) || toneRank(gc, x[0]) - toneRank(gc, y[0]) || y[1].length - x[1].length || x[0].localeCompare(y[0]))
+      .map(([v, rs]) => [`v:${v}`, v ? (gc.kind === 'site' || gc.kind === 'place' || gc.tones ? toneWord(gc, v) : `${gc.l} ${v}`) : `No ${gc.l.toLocaleLowerCase()}`, rs]);
   }
   if (ds.order !== 'queue') { const by2 = orderOf(ds.order, cols); for (const sx of shownSecs) sx[2] = [...sx[2]].sort(by2); }
   const full = shownSecs.filter(([, , rs]) => rs.length);
@@ -3459,7 +3471,7 @@ function fillXp() {
     const on = rs.length > 0, agg = board && g === 'held';
     if (on) { shown += rs.length; for (const r of rs) vis.set(r.k, [r.raw, l, r.n]); }
     // a column's section: the site's mark, else none
-    if (gc) { const u = gc.kind === 'site' ? iconOf(f.icons, g.slice(2)) : '', mh = u ? `<img src="${esc(u)}" alt="">` : ''; const gm = el.querySelector('.qgm'); if (gm.dataset.h !== mh) { gm.dataset.h = mh; gm.innerHTML = mh; } show1(gm, !!mh); }
+    if (gc) { const u = gc.kind === 'site' ? iconOf(f.icons, g.slice(2)) : '', mh = u ? `<img src="${esc(u)}" alt="">` : toneIc(gc, g.slice(2)); const gm = el.querySelector('.qgm'); if (gm.dataset.h !== mh) { gm.dataset.h = mh; gm.innerHTML = mh; } show1(gm, !!mh); }
     txt(el.querySelector('.qgn'), l);
     show1(el.querySelector('.qsh'), !!l);
     txt(el.querySelector('.qshn'), nf.format(rs.length));
@@ -3586,7 +3598,7 @@ function fillFm() {
   const vals = fc ? fc.vals.filter(([, l]) => !q || fc.l.toLocaleLowerCase().includes(q) || l.toLocaleLowerCase().includes(q)) : [];
   const vh = vals.map(([v, l, n]) => {
     const u = fc.c?.kind === 'site' ? iconOf(f.icons, v) : '', on = !!c?.vs.includes(v);
-    return `<button type="button" class="mi" role="option" data-v="${esc(v)}" aria-selected="${on}"><span class="cb">${CHECK}</span>${u ? `<img src="${esc(u)}" alt="">` : ''}<span class="t" dir="auto">${esc(l)}</span><span class="n">${nf.format(n)}</span></button>`;
+    return `<button type="button" class="mi" role="option" data-v="${esc(v)}" aria-selected="${on}"><span class="cb">${CHECK}</span>${u ? `<img src="${esc(u)}" alt="">` : fc.c ? toneIc(fc.c, v) : ''}<span class="t" dir="auto">${esc(l)}</span><span class="n">${nf.format(n)}</span></button>`;
   }).join('') || `<p class="fe">${fc ? 'No value matches' : 'Nothing to filter by'}</p>`;
   const fv = fmEl.querySelector('.fmv');
   if (fv.dataset.h !== vh) { fv.dataset.h = vh; fv.innerHTML = vh; }
