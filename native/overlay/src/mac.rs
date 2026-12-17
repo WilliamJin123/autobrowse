@@ -16,9 +16,9 @@ use objc2_app_kit::{
 };
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 use objc2_core_graphics::{
-    CGRectMakeWithDictionaryRepresentation, CGWindowListCopyWindowInfo, CGWindowListOption,
-    kCGWindowBounds, kCGWindowIsOnscreen, kCGWindowLayer, kCGWindowNumber, kCGWindowOwnerName,
-    kCGWindowOwnerPID,
+    CGEventSource, CGEventSourceStateID, CGEventType, CGRectMakeWithDictionaryRepresentation,
+    CGWindowListCopyWindowInfo, CGWindowListOption, kCGWindowBounds, kCGWindowIsOnscreen,
+    kCGWindowLayer, kCGWindowNumber, kCGWindowOwnerName, kCGWindowOwnerPID,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use raw_window_handle::{
@@ -309,6 +309,8 @@ fn hotkey() {
 pub struct Mac {
     win: Retained<Panel>,
     mtm: MainThreadMarker,
+    /// mouse presses the system had counted at the last tick
+    presses: u32,
 }
 
 /// One CGWindowList row, read into plain values (the CF objects drop with the list).
@@ -365,6 +367,18 @@ fn windows(opt: CGWindowListOption, rel: u32, names: bool) -> Vec<Info> {
             }
         })
         .collect()
+}
+
+/// Mouse presses since login, from the window server's own counters; needs no permission.
+fn presses() -> u32 {
+    [
+        CGEventType::LeftMouseDown,
+        CGEventType::RightMouseDown,
+        CGEventType::OtherMouseDown,
+    ]
+    .into_iter()
+    .map(|t| CGEventSource::counter_for_event_type(CGEventSourceStateID::CombinedSessionState, t))
+    .fold(0, u32::wrapping_add)
 }
 
 impl Mac {
@@ -486,6 +500,11 @@ impl Os for Mac {
         (p.x - f.origin.x, f.origin.y + f.size.height - p.y, down)
     }
 
+    fn pressed(&mut self) -> bool {
+        let n = presses();
+        std::mem::replace(&mut self.presses, n) != n
+    }
+
     fn ignoring(&self) -> bool {
         self.win.ignoresMouseEvents()
     }
@@ -572,7 +591,16 @@ pub fn run() {
             std::process::exit(1)
         }
     };
-    HOST.with(|h| *h.borrow_mut() = Some(Host::new(Mac { win, mtm }, web)));
+    HOST.with(|h| {
+        *h.borrow_mut() = Some(Host::new(
+            Mac {
+                win,
+                mtm,
+                presses: presses(),
+            },
+            web,
+        ))
+    });
     read_stdin(post, || {
         DispatchQueue::main().exec_async(|| std::process::exit(0))
     });

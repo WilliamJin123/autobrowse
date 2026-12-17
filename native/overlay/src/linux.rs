@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::ffi::{CString, c_int, c_uint, c_ulong};
 use std::time::Duration;
 use wry::WebViewBuilderExtUnix;
-use x11::xlib;
+use x11::{xinput2, xlib};
 
 thread_local! {
     static HOST: RefCell<Option<Host<Lin>>> = const { RefCell::new(None) };
@@ -47,6 +47,71 @@ pub struct Lin {
     wm_pid: xlib::Atom,
     placed: Rect,
     ignoring: bool,
+    presses: Option<Presses>,
+}
+
+/// Every mouse press on the screen, whoever grabs it: XInput 2 raw events, on a connection of our own
+/// so GDK's event loop never takes them.
+struct Presses {
+    xd: *mut xlib::Display,
+    opcode: c_int,
+}
+
+impl Presses {
+    fn new() -> Option<Self> {
+        unsafe {
+            let xd = xlib::XOpenDisplay(std::ptr::null());
+            if xd.is_null() {
+                return None;
+            }
+            let (mut opcode, mut ev, mut err) = (0, 0, 0);
+            let (mut major, mut minor) = (2, 1);
+            if xlib::XQueryExtension(
+                xd,
+                c"XInputExtension".as_ptr(),
+                &mut opcode,
+                &mut ev,
+                &mut err,
+            ) == 0
+                || xinput2::XIQueryVersion(xd, &mut major, &mut minor) != c_int::from(xlib::Success)
+            {
+                xlib::XCloseDisplay(xd);
+                return None;
+            }
+            let mut bits = (xinput2::XI_RawButtonPressMask as u32).to_le_bytes();
+            let mut mask = xinput2::XIEventMask {
+                deviceid: xinput2::XIAllMasterDevices,
+                mask_len: bits.len() as c_int,
+                mask: bits.as_mut_ptr(),
+            };
+            xinput2::XISelectEvents(xd, xlib::XDefaultRootWindow(xd), &mut mask, 1);
+            xlib::XFlush(xd);
+            Some(Self { xd, opcode })
+        }
+    }
+
+    /// Takes every press that waits; true when one was a button, not the wheel (4 to 7).
+    fn take(&mut self) -> bool {
+        let mut any = false;
+        unsafe {
+            while xlib::XPending(self.xd) > 0 {
+                let mut e: xlib::XEvent = std::mem::zeroed();
+                xlib::XNextEvent(self.xd, &mut e);
+                if e.get_type() != xlib::GenericEvent {
+                    continue;
+                }
+                let mut c = e.generic_event_cookie;
+                if c.extension != self.opcode || xlib::XGetEventData(self.xd, &mut c) == 0 {
+                    continue;
+                }
+                if c.evtype == xinput2::XI_RawButtonPress {
+                    any |= (1..=3).contains(&(*c.data.cast::<xinput2::XIRawEvent>()).detail);
+                }
+                xlib::XFreeEventData(self.xd, &mut c);
+            }
+        }
+        any
+    }
 }
 
 fn atom(xd: *mut xlib::Display, name: &str) -> xlib::Atom {
@@ -287,6 +352,10 @@ impl Os for Lin {
         )
     }
 
+    fn pressed(&mut self) -> bool {
+        self.presses.as_mut().is_some_and(Presses::take)
+    }
+
     fn ignoring(&self) -> bool {
         self.ignoring
     }
@@ -348,6 +417,7 @@ pub fn run() {
         root,
         placed: Rect::default(),
         ignoring: false,
+        presses: Presses::new(),
     };
     HOST.with(|h| {
         let mut host = Host::new(lin, web);

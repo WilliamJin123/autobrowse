@@ -1324,12 +1324,17 @@ describe("headed overlay, out of the page", () => {
         );
         // opening it leaves the keyboard with the page; a press inside takes it
         expect(h.posts.some((m) => m.key === true)).toBe(false);
+        // a size post can land after the key's
+        let n = h.posts.length;
         await h.view.mouse.click(x + w / 2, y + 50);
-        expect(h.posts.at(-1)?.key).toBe(true);
+        await expect.poll(() => h.posts.slice(n).some((m) => m.key === true)).toBe(true);
         expect(await open()).toBe(true);
+        n = h.posts.length;
         await h.view.keyboard.press("Escape");
         expect(await open()).toBe(false);
-        expect(h.posts.at(-1)).toMatchObject({ key: false, pop: null });
+        await expect
+          .poll(() => h.posts.slice(n).some((m) => m.key === false && m.pop === null))
+          .toBe(true);
         await settled(h.view);
         // the host's word that the page was pressed
         await press();

@@ -47,6 +47,8 @@ pub trait Os {
     fn visible(&self) -> bool;
     /// Cursor in the panel's CSS px, and whether any button is down.
     fn cursor(&self) -> (f64, f64, bool);
+    /// Whether a button went down since the last call: a tap can start and end between two ticks.
+    fn pressed(&mut self) -> bool;
     fn ignoring(&self) -> bool;
     fn ignore(&mut self, on: bool);
     /// Take key (the note box types) or give it back to `pid`'s window.
@@ -141,7 +143,12 @@ fn rect_of(v: &Value) -> Option<Rect> {
     let [x, y, w, h] = v.as_array()?.as_slice() else {
         return None;
     };
-    Some(Rect { x: x.as_f64()?, y: y.as_f64()?, w: w.as_f64()?, h: h.as_f64()? })
+    Some(Rect {
+        x: x.as_f64()?,
+        y: y.as_f64()?,
+        w: w.as_f64()?,
+        h: h.as_f64()?,
+    })
 }
 
 impl<O: Os> Host<O> {
@@ -353,6 +360,8 @@ impl<O: Os> Host<O> {
 
     /// Click-through except over the panel; a held button keeps the current state (a drag).
     fn pointer(&mut self) {
+        // read on every tick: a press seen late would close a popup opened after it
+        let pressed = self.os.pressed();
         if !self.os.visible() {
             return;
         }
@@ -365,7 +374,7 @@ impl<O: Os> Host<O> {
         };
         let inside = over(self.hit) || self.pop.is_some_and(over);
         // a press anywhere else closes the popup; the page still gets it
-        if down && !inside && self.pop.take().is_some() {
+        if (down || pressed) && !inside && self.pop.take().is_some() {
             let _ = self.web.evaluate_script("ui.away()");
         }
         if self.os.ignoring() == inside {

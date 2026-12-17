@@ -352,6 +352,16 @@ impl Os for Win {
         )
     }
 
+    /// The low bit: down since the last call. Another app's call can clear it; `cursor` still sees a held button.
+    fn pressed(&mut self) -> bool {
+        // every key is read, so none keeps an old press
+        [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
+            .iter()
+            .fold(false, |any, k| {
+                any | (unsafe { GetAsyncKeyState(i32::from(k.0)) } & 1 != 0)
+            })
+    }
+
     fn ignoring(&self) -> bool {
         self.ignoring
     }

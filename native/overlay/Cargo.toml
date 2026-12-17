@@ -29,7 +29,7 @@ objc2-core-foundation = { version = "0.3", default-features = false, features = 
   "std", "CFArray", "CFDictionary", "CFNumber", "CFString", "CFCGTypes",
 ] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = [
-  "std", "CGWindow", "CGGeometry", "CGImage",
+  "std", "CGWindow", "CGGeometry", "CGImage", "CGEventSource", "CGEventTypes",
 ] }
 
 [target.'cfg(windows)'.dependencies]
@@ -41,7 +41,7 @@ windows = { version = "0.62", features = [
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 gdkx11 = "0.18"
-x11 = { version = "2.21", features = ["xlib"] }
+x11 = { version = "2.21", features = ["xlib", "xinput"] }
 
 [profile.release]
 opt-level = "s"
