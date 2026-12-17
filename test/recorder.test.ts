@@ -110,6 +110,22 @@ describe("store", () => {
     ]);
     expect(existsSync(join(root, "old", "summary.json"))).toBe(true);
   });
+
+  it("a recording from before the rename loads its `eval` as `code_eval`", async () => {
+    const root = await mkdtemp(join(tmpdir(), "rec-"));
+    const act = { kind: "eval", t: 0, url: "https://a.test/", js: "1" } as never;
+    await saveRecording(root, {
+      name: "old",
+      site: "a",
+      startedAt: "2026-09-19T10:00:00Z",
+      finishedAt: "2026-09-19T10:01:00Z",
+      actions: [act],
+      trace: null,
+      terminal: null,
+      commands: [],
+    });
+    expect((await listRecordings(root))[0]?.actions[0]?.kind).toBe("code_eval");
+  });
 });
 
 describe("recordBrowser", () => {

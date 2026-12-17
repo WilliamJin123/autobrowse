@@ -56,7 +56,7 @@ describe("the bank's code in a 3-D Secure iframe", () => {
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const codeIn = async () =>
-    (await send({ cmd: "eval", hints: FIELD, js: "el => el.value" })).body.result;
+    (await send({ cmd: "code_eval", hints: FIELD, js: "el => el.value" })).body.result;
   const codeUses = async () => (await audit.recent()).filter((u) => u.by.endsWith(".code"));
   const placeCode = (secret = "card.code") => send({ cmd: "place", hints: FIELD, secret });
   /** A fresh checkout, the card on it (the person says yes to the payment), the code field emptied. */

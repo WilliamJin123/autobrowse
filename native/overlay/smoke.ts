@@ -199,6 +199,58 @@ b.onclick=()=>hits.clicks++;
     const s2 = await hits();
     check(s2.clicks === 1, `a click beside the panel reaches the page ${JSON.stringify(s2)}`);
     snap("4-after");
+
+    // a code row opens its script beside the panel; a press on the page closes it and reaches the page
+    await o.end(page, {
+      cmd: "code_eval",
+      what: "Count the buttons",
+      ok: true,
+      ms: 12,
+      note: "",
+      detail: [],
+      script: {
+        title: "Count the buttons",
+        text: "return document.querySelectorAll('button').length",
+        out: "1",
+      },
+    });
+    await sleep(500);
+    /** The script's box, as the panel has it now. */
+    const pop = async () => {
+      const n = events.length;
+      h.send({ t: "js", js: "webkit.messageHandlers.host.postMessage({scr: ui.pop || false})" });
+      for (let i = 0; i < 40 && !events.slice(n).some((e) => "scr" in e); i++) await sleep(50);
+      return events.slice(n).find((e) => "scr" in e)?.scr as number[] | false | undefined;
+    };
+    await press("code");
+    const at = await pop();
+    check(Array.isArray(at), `a code row opens its script ${JSON.stringify(at)}`);
+    snap("5-code");
+    if (at) {
+      // inside: the page gets nothing
+      const n = (await hits()).ptr;
+      click(Math.round(vx + (at[0] ?? 0) + 100), Math.round(vy + (at[1] ?? 0) + 40));
+      await sleep(400);
+      check(
+        (await hits()).ptr === n && Array.isArray(await pop()),
+        "a click in the script stays in it",
+      );
+      // its copy button, the first of the two at the right end
+      if (os === "darwin") {
+        click(
+          Math.round(vx + (at[0] ?? 0) + (at[2] ?? 0) - 44),
+          Math.round(vy + (at[1] ?? 0) + 18),
+        );
+        await sleep(400);
+        const got = execFileSync("pbpaste").toString();
+        check(got.startsWith("return document."), `the copy button copies ${JSON.stringify(got)}`);
+      }
+    }
+    if (bb) click(Math.round(vx + bb.x + bb.width / 2), Math.round(vy + bb.y + bb.height / 2));
+    await sleep(600);
+    const s3 = await hits();
+    check((await pop()) === false, "a click on the page closes the script");
+    check(s3.clicks === 2, `that click reaches the page ${JSON.stringify(s3)}`);
   }
 
   await o.remove(page);

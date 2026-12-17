@@ -12,8 +12,8 @@ const PAGE_TEXT: Record<string, readonly string[]> = {
   text: ["text"],
 };
 /** Commands whose structured answer came from the page or its calls: tagged, not wrapped. */
-// eval/read: short values, tagged; aria/snapshot: a `since` answer holds rows, not one text
-const PAGE_DATA = new Set(["records", "network", "eval", "read", "aria", "snapshot"]);
+// code_eval/read: short values, tagged; aria/snapshot: a `since` answer holds rows, not one text
+const PAGE_DATA = new Set(["records", "network", "code_eval", "read", "aria", "snapshot"]);
 
 export interface Fence {
   nonce: string;

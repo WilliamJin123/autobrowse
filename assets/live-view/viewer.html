@@ -1176,9 +1176,9 @@ const bare = (u) => (!u || u === 'about:blank' ? '' : u.replace(/^https?:\/\/(ww
 const hostOf = (u) => { try { return new URL(u).host || u; } catch { return u; } };
 
 // --- the agent's overlay panel, over the stream ------------------------------------------
-let ovShown = true, ovFollowed = false, ovRect = null, ovKey = false;
+let ovShown = true, ovFollowed = false, ovRect = null, ovPop = null;
 function ovHtml(html) {
-  ovRect = null; ovKey = false;
+  ovRect = ovPop = null;
   if (!html) { ov.srcdoc = ''; ovVisible(); return; }
   ov.onload = () => {
     const d = ov.contentDocument;
@@ -1206,26 +1206,28 @@ function fitOverlay() {
   ov.style.transform = zs() === 1 ? '' : `scale(${zs()})`;
 }
 function ovPointer(x, y) {
-  const r = ovRect;
-  const inside = !!r && x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3];
-  ov.style.pointerEvents = inside || ovKey ? 'auto' : 'none';
+  // the panel's box, and the code popup's beside it
+  const inside = [ovRect, ovPop].some((r) => r && x >= r[0] && y >= r[1] && x <= r[0] + r[2] && y <= r[1] + r[3]);
+  // off it the page takes the press even while the panel has the keyboard: that press takes it back
+  ov.style.pointerEvents = inside ? 'auto' : 'none';
 }
 stage.addEventListener('mousemove', (e) => {
   if (!ovRect || down) return;
   const b = ov.getBoundingClientRect(), s = b.width / (ov.offsetWidth || 1);
   ovPointer((e.clientX - b.left) / s, (e.clientY - b.top) / s);
 });
+// a press on the page closes the code popup
+stage.addEventListener('mousedown', () => { if (ovPop) ovJs('ui.away()'); }, true);
 // the panel's posts (overlay.ts `post`): in a frame it posts to its parent
 window.addEventListener('message', (e) => {
   if (e.source !== ov.contentWindow || !e.data || typeof e.data !== 'object' || !e.data.autobrowseOverlay) return;
   const m = e.data.autobrowseOverlay;
-  if (Array.isArray(m.rect)) ovRect = m.rect;
-  if (m.key === true) { ovKey = true; ov.style.pointerEvents = 'auto'; ov.focus(); }
+  if (Array.isArray(m.rect)) { ovRect = m.rect; ovPop = m.pop || null; }
+  if (m.key === true) { ov.style.pointerEvents = 'auto'; ov.focus(); }
   // the note box let go: the page takes the pointer again outside the panel's box
-  else if (m.key === false) { ovKey = false; ov.style.pointerEvents = 'none'; }
+  else if (m.key === false) { ov.style.pointerEvents = 'none'; if (document.activeElement === ov) focusPage(); }
   tx({ t: 'overlay', m });
 });
-ov.addEventListener('blur', () => { ovKey = false; });
 
 // --- the Claude terminal (designs/2026-12-01-agent-task.md §The terminal in the hub) --------
 // Focus main pane: a dock on the right; a strip pane, a Grid pane or one under 900 px: the strip and a drawer. A pty only while it shows.

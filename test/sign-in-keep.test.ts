@@ -193,7 +193,7 @@ describe("hand sign-in and teach on by default, end to end", () => {
       try {
         await ex.exec({ cmd: "open", url });
         await ex.exec({
-          cmd: "eval",
+          cmd: "code_eval",
           js: byHand([
             type("u", "ada"),
             // spelled backwards: the eval text in the journal must not hold it either

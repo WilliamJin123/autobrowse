@@ -182,7 +182,7 @@ function scrubWalk(w: WalkSpec, x: Scrubber): WalkSpec {
     if (o.kind === "upload" && o.file.from === "literal")
       return { ...o, ...h, goal, file: field(goal, where, "a local file path") } as WalkOp;
     if (o.kind === "select") return { ...o, ...h, goal, value: x.text(o.value, where) } as WalkOp;
-    if (o.kind === "eval") return { ...o, ...h, goal, js: x.text(o.js, where) } as WalkOp;
+    if (o.kind === "code_eval") return { ...o, ...h, goal, js: x.text(o.js, where) } as WalkOp;
     if (o.kind === "download" && o.url)
       return { ...o, ...h, goal, url: x.text(o.url, where) } as WalkOp;
     return { ...o, ...h, goal } as WalkOp;

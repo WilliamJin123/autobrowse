@@ -145,7 +145,7 @@ describe("cut a run into walks", () => {
             {
               before: 8,
               op: {
-                kind: "eval",
+                kind: "code_eval",
                 goal: "click My Computer",
                 js: "(el) => el.click()",
                 irreversible: false,
@@ -175,7 +175,7 @@ describe("cut a run into walks", () => {
     );
     expect(kinds).toEqual([
       "click Assignment 3",
-      "eval",
+      "code_eval",
       "upload",
       "click Submit!",
       "click Yes",
@@ -359,7 +359,7 @@ describe("cut a run into walks", () => {
             {
               after: 6,
               op: {
-                kind: "eval",
+                kind: "code_eval",
                 goal: "read the folders",
                 js: "async () => (await fetch('/api/folders')).json()",
                 irreversible: false,
@@ -375,7 +375,7 @@ describe("cut a run into walks", () => {
       "folders",
     );
     expect(folders.start).toContain("ou=%7Bou%7D");
-    expect(ops(folders)).toEqual([expect.objectContaining({ kind: "eval", as: "folders" })]);
+    expect(ops(folders)).toEqual([expect.objectContaining({ kind: "code_eval", as: "folders" })]);
   });
 
   it("refuses a workflow step that names no part, and an act outside its part", () => {

@@ -118,7 +118,10 @@ describe("explore: once acts and the restore", () => {
     expect((await send({ cmd: "open", url: page, reload: true })).status).toBe(200);
     const got = await restore(plan, (c) => ex.exec(c as Command));
     expect(got).toEqual({ done: ["First name"], stopped: null, lost: [] });
-    const v = await ex.exec({ cmd: "eval", js: "document.getElementById('f').value" } as Command);
+    const v = await ex.exec({
+      cmd: "code_eval",
+      js: "document.getElementById('f').value",
+    } as Command);
     expect(JSON.stringify(v)).toMatch(/William/);
     expect(existsSync(join(dir, "mem", "journal.jsonl"))).toBe(true);
   }, 30_000);

@@ -61,17 +61,17 @@ describe("the panel's Pause and notes steer the agent", () => {
       panel({ note: "  use the second account  " });
       const noted = (await ex
         .exec({ cmd: "url" })
-        .then(() => ex.exec({ cmd: "eval", js: "1 + 1" }))) as { notes?: string[] };
+        .then(() => ex.exec({ cmd: "code_eval", js: "1 + 1" }))) as { notes?: string[] };
       expect(noted.notes).toEqual(["use the second account"]);
       expect(
-        ((await ex.exec({ cmd: "eval", js: "2 + 2" })) as { notes?: string[] }).notes,
+        ((await ex.exec({ cmd: "code_eval", js: "2 + 2" })) as { notes?: string[] }).notes,
       ).toBeUndefined();
 
       // Pause, no change: the held command runs on resume.
       panel({ pause: true });
       await expect.poll(() => ex.paused()).toBe(true);
       expect(await ex.exec({ cmd: "resume" })).toMatchObject({ paused: true, by: "person" });
-      const held = ex.exec({ cmd: "eval", js: "document.title" });
+      const held = ex.exec({ cmd: "code_eval", js: "document.title" });
       expect(await pending(held)).toBe(true);
       panel({ pause: false });
       expect(await held).toMatchObject({ result: expect.any(String) });
@@ -81,7 +81,7 @@ describe("the panel's Pause and notes steer the agent", () => {
       panel({ pause: true });
       await expect.poll(() => ex.paused()).toBe(true);
       const first = ex.exec({ cmd: "click", hints: { role: "button", name: "Go" } });
-      const second = ex.exec({ cmd: "eval", js: "document.title" });
+      const second = ex.exec({ cmd: "code_eval", js: "document.title" });
       expect(await pending(first)).toBe(true);
       await (page as unknown as Page).evaluate("document.getElementById('go').click()");
       // the note is the person's go: no Resume press
@@ -93,7 +93,7 @@ describe("the panel's Pause and notes steer the agent", () => {
       expect(a.steer.changed).toBeTruthy();
       expect(await second).toMatchObject({ ran: false, steer: { acts: 1 } });
       // sent after the resume: runs
-      expect(await ex.exec({ cmd: "eval", js: "document.title" })).toMatchObject({
+      expect(await ex.exec({ cmd: "code_eval", js: "document.title" })).toMatchObject({
         result: "clicked",
       });
       const kinds = (

@@ -22,6 +22,8 @@ macOS, Windows and Linux X11. On Wayland, with no host for the platform, or on L
   Between commands, with a goal set: "thinking".
 - The trace: one row per command or flow step. Each row has the aim, ms and a dim note (a failed act is red; the terminal look adds ✓/✗)
   (where the page went, controls added and gone, state changes, page errors, chars read; for `network`, `proof`, `errors` a count). It never shows a typed value, a query string, a call body or a cookie.
+- A `code_eval` or `code` row shows its `goal`, else its first line of code. Click it (or the busy line while it runs): the script and its answer open beside the panel, with a copy button.
+  Esc, a click on the page or the row again closes it. Text shaped like a secret is masked; a long script or answer is cut, and says so. Give each `code_eval` a `goal`.
 - The act's control locks on in purple before the hands reach it; a ring leaves it while the act runs.
 
 ## The agent's cursor

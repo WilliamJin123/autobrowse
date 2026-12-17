@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Action } from "../recorder/types.js";
+import { type Action, parseSaved } from "../recorder/types.js";
 
 /** An action minus what the journal fills in, per union member. */
 export type Journaled = Action extends infer A
@@ -32,7 +32,7 @@ export function readJournal(file: string): Action[] {
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (!line.trim()) continue;
     try {
-      out.push(JSON.parse(line) as Action);
+      out.push(parseSaved(line) as Action);
     } catch {
       // a line cut by the crash
     }

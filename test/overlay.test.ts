@@ -2,7 +2,13 @@ import { type Browser, chromium, type Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { handsLog } from "../src/browser/film.js";
 import type { Command } from "../src/explore/commands.js";
-import { type Geometry, overlayFor, type Steer, traceRow } from "../src/explore/overlay.js";
+import {
+  type Geometry,
+  overlayFor,
+  type Steer,
+  scriptOf,
+  traceRow,
+} from "../src/explore/overlay.js";
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
 
 const PAGE = `<button onclick="this.textContent='Hit'">Save</button><a href="#x">Docs</a>`;
@@ -1255,6 +1261,128 @@ describe("headed overlay, out of the page", () => {
     expect(body).toBe("1 call, body hidden");
     expect(note("proof", { flags: ["390: scrolls sideways"] })).toBe("1 flag");
     expect(note("errors", { errors: [], total: 4 })).toBe("4 page errors");
+  });
+
+  const JS = "const rows = [...document.querySelectorAll('li')];\nreturn rows.length";
+  const codeRow = (n: Partial<{ goal: string; js: string }> = {}, failed: Error | null = null) =>
+    traceRow({ cmd: "code_eval", js: JS, ...n } as Command, failed, 40, {
+      from: "u",
+      to: "u",
+      answer: { result: { count: 3 } },
+    });
+
+  it("a row that ran code carries it with its answer; secrets masked, a long one cut and said", () => {
+    const r = codeRow({ goal: "Count the rows" });
+    expect(r.what).toBe("Count the rows");
+    expect(r.script).toEqual({ title: "Count the rows", text: JS, out: '{"count":3}' });
+    // no goal: its first line is the row's words
+    expect(codeRow().what).toBe("const rows = [...document.querySelectorAll('li')];");
+    expect(codeRow({}, new Error("rows is not defined")).script?.out).toBe("rows is not defined");
+    const key = `sk-ant-api03-${"a1B2".repeat(12)}`;
+    expect(
+      JSON.stringify(codeRow({ js: `fetch('/x', { headers: { k: '${key}' } })` })),
+    ).not.toContain(key);
+    expect(codeRow({ js: "x;".repeat(10_000) }).script?.text).toMatch(/… 8,000 more characters$/);
+    expect(scriptOf({ cmd: "click", hints: {} } as Command)).toBeNull();
+    expect(traceRow({ cmd: "click", hints: {} } as Command, null, 1).script).toBeUndefined();
+  });
+
+  it("a click on a code row opens its code beside the panel, in each look; Esc, a click elsewhere and the row close it", async () => {
+    const browser = await chromium.launch();
+    try {
+      for (const look of ["island", "panel", "term"] as const) {
+        const h = await webHost(browser);
+        const page = await browser.newPage();
+        const o = overlayFor(true, {
+          prefs: { look, open: true },
+          host: h.factory,
+          geometry: geo(),
+        });
+        await o.set(page, { goal: "count" });
+        await o.end(page, codeRow({ goal: "Count the rows" }));
+        await o.end(page, row);
+        await h.idle();
+        await settled(h.view);
+        const at = await h.view.evaluate<{ x: number; y: number }>(
+          "(() => { const r = [...document.querySelectorAll('[data-a=code]')].find((e) => e.offsetParent).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()",
+        );
+        const press = () => h.view.mouse.click(at.x, at.y);
+        const open = () => h.view.evaluate<boolean>("!!ui.scr");
+        await press();
+        await settled(h.view);
+        expect(await open(), look).toBe(true);
+        expect(await h.view.evaluate("ui.scr.querySelector('.src').textContent")).toBe(JS);
+        expect(await h.view.evaluate("ui.scr.querySelector('.out').textContent")).toBe(
+          '{"count":3}',
+        );
+        // the host hears its box: inside the window, clear of the panel
+        const [x, y, w, t] = (h.posts.at(-1) as { pop: [number, number, number, number] }).pop;
+        const p = h.rects.at(-1) as [number, number, number, number];
+        expect(x >= 0 && y >= 0 && x + w <= 1000 && y + t <= 700, look).toBe(true);
+        expect(x >= p[0] + p[2] || x + w <= p[0] || y >= p[1] + p[3] || y + t <= p[1], look).toBe(
+          true,
+        );
+        // opening it leaves the keyboard with the page; a press inside takes it
+        expect(h.posts.some((m) => m.key === true)).toBe(false);
+        await h.view.mouse.click(x + w / 2, y + 50);
+        expect(h.posts.at(-1)?.key).toBe(true);
+        expect(await open()).toBe(true);
+        await h.view.keyboard.press("Escape");
+        expect(await open()).toBe(false);
+        expect(h.posts.at(-1)).toMatchObject({ key: false, pop: null });
+        await settled(h.view);
+        // the host's word that the page was pressed
+        await press();
+        expect(await open()).toBe(true);
+        await h.view.evaluate("ui.away()");
+        expect(await open()).toBe(false);
+        await settled(h.view);
+        await press();
+        await press();
+        expect(await open()).toBe(false);
+        await h.view.close();
+        await page.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it("the code running now opens too, and gets its answer in place when it ends", async () => {
+    const browser = await chromium.launch();
+    try {
+      const h = await webHost(browser);
+      const page = await browser.newPage();
+      const o = overlayFor(true, { host: h.factory, geometry: geo() });
+      await o.set(page, { goal: "count" });
+      const cmd = { cmd: "code_eval", js: JS, goal: "Count the rows" } as Command;
+      await o.begin(page, "code_eval", scriptOf(cmd));
+      await h.idle();
+      await settled(h.view);
+      expect(await h.view.evaluate("document.querySelector('.isl .l1').textContent")).toBe(
+        "code_evalCount the rows",
+      );
+      await h.view.evaluate("document.querySelector('.isl .l1 [data-a=code]').click()");
+      const out = () => h.view.evaluate("ui.scr && ui.scr.querySelector('.out').textContent");
+      expect(await out()).toBe("Running");
+      // a step inside it: its own words by the cursor, then the line is the code's again
+      const line = () =>
+        h.view.evaluate("document.querySelector('.isl .l1').lastElementChild.textContent");
+      await o.begin(page, "click");
+      await o.flash(page, { text: "Save" }, "click: Save");
+      await h.idle();
+      expect(await line()).toBe("ClickSave");
+      expect(await h.view.evaluate("ui.bubFor")).toBe("click: Save");
+      await o.end(page, codeRow({ goal: "Other", js: "1" }));
+      await h.idle();
+      expect(await line()).toBe("code_evalCount the rows");
+      expect(await out()).toBe("Running");
+      await o.end(page, codeRow({ goal: "Count the rows" }));
+      await h.idle();
+      expect(await out()).toBe('{"count":3}');
+    } finally {
+      await browser.close();
+    }
   });
 
   it("a trace row names the aim, never a typed value or a query", () => {

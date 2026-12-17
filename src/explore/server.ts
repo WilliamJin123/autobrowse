@@ -253,7 +253,7 @@ import {
   StaleMark,
   scrollOf,
 } from "./marks.js";
-import { handColour, type OverlayDeps, overlayFor, traceRow } from "./overlay.js";
+import { handColour, type OverlayDeps, overlayFor, scriptOf, traceRow } from "./overlay.js";
 import { scanScripts } from "./script-scan.js";
 import {
   applyKeep,
@@ -276,7 +276,7 @@ export { journalFileFor, readJournal, tokenFileFor } from "./journal.js";
 const FLOW_MS = 30 * 60_000;
 /** A panel approval waits as long as a phone one (`askOverChannel`). */
 const PANE_ASK_MS = 30 * 60_000;
-/** eval answer chars before compaction (~5k tokens). */
+/** code_eval answer chars before compaction (~5k tokens). */
 const EVAL_LIMIT = 20_000;
 /** Page text read whole before compaction; past this a page is not text. */
 const WHOLE_TEXT = 2_000_000;
@@ -1843,7 +1843,7 @@ async function serve(
     let failed: unknown = null;
     let answer: unknown;
     const from = page.url();
-    await overlay.begin(page, c.cmd);
+    await overlay.begin(page, c.cmd, scriptOf(c));
     try {
       const helped = await helpedSince();
       if (history && LOOKED_AT.has(c.cmd)) lookBefore = await lookAt(page).catch(() => null);
@@ -2194,7 +2194,7 @@ async function serve(
       .find((w) => w !== null);
     if (spend)
       await decide(
-        `eval ${js.slice(0, 80)}`,
+        `code_eval ${js.slice(0, 80)}`,
         `run a script on a page where it can ${spend.replace(/^press /, "press ")}`,
         page.url(),
         wait,
@@ -2235,7 +2235,7 @@ async function serve(
     else if (op.kind === "hover") journalAct(t, (target) => ({ kind: "hover", target }));
     else if (op.kind === "script" && scriptActs(op.js))
       journal({
-        kind: "eval",
+        kind: "code_eval",
         target: pageWide(hints) ? null : toLocatorHints(t.hints),
         js: op.js,
       });
@@ -3167,7 +3167,7 @@ async function serve(
         };
       case "html":
         return html(c);
-      case "eval": {
+      case "code_eval": {
         // A click by script never meets the click's gate.
         await scriptGate(c.js, wait);
         const result: unknown = c.hints
@@ -3176,17 +3176,17 @@ async function serve(
         // A script that clicked or submitted is an act a walk replays; one that only looked is not.
         if (scriptActs(c.js))
           journal({
-            kind: "eval",
+            kind: "code_eval",
             target: c.hints ? toLocatorHints(c.hints) : null,
             js: c.js,
           });
         const shown = typeof result === "string" ? out(result, c.raw) : result;
         const budget = c.limit ?? EVAL_LIMIT;
         if (typeof shown === "string") {
-          const t = fitText(shotsDir, "eval", shown, budget);
+          const t = fitText(shotsDir, "code_eval", shown, budget);
           return { result: t.text, ...(t.whole ? { whole: t.whole } : {}) };
         }
-        // 10 answers of 100k-1.6M tokens were 96% of eval's (WA-1093): TOON, then an even cut.
+        // 10 answers of 100k-1.6M tokens were 96% of code_eval's (WA-1093): TOON, then an even cut.
         const v = compactValue(shown, budget);
         if (v.kind === "json") return { result: v.value };
         const json = out(JSON.stringify(shown), c.raw);
@@ -3194,7 +3194,9 @@ async function serve(
           result: v.text,
           format: "toon",
           ...(v.even
-            ? { whole: { chars: json.length, file: keepWhole(shotsDir, "eval", json, "json") } }
+            ? {
+                whole: { chars: json.length, file: keepWhole(shotsDir, "code_eval", json, "json") },
+              }
             : {}),
         };
       }

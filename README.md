@@ -206,8 +206,8 @@ a row; it is work.
   profile per identity, so two accounts never meet in a chooser.
 - **Explored.** `autobrowse explore <site> [--url u]`: one hidden browser
   stays open on the site and takes commands over loopback, one at a time
-  (`open`, `click`, `fill`, `aria`, `eval`, `pages`/`page` for an OAuth
-  popup, `save`, `close`). It closes itself after 30 idle minutes;
+  (`open`, `click`, `fill`, `aria`, `code_eval`, `pages`/`page` for an
+  OAuth popup, `save`, `close`). It closes itself after 30 idle minutes;
   `--hold` turns that off for long human-in-the-loop work. `aria` dumps
   the page's accessibility tree: every control by role and name, so a
   whole form is mapped in one look instead of one miss per run. `marks`

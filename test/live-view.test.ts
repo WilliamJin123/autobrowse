@@ -21,6 +21,7 @@ import {
   watchRun,
 } from "../src/browser/live-view.js";
 import { isLive } from "../src/browser/session.js";
+import { overlayFor } from "../src/explore/overlay.js";
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
 import { writeHistory } from "./history-fixture.js";
 import { fakeHub, until } from "./hub-fixture.js";
@@ -961,6 +962,62 @@ describe("live view session", () => {
     expect(g).toMatchObject({ pid: 4242, bounds: { x: 0, y: 0 } });
     expect(g && "screen" in g).toBe(false);
     v.ws.close();
+  });
+
+  it("a code row's script opens in the viewer, takes the pointer, and closes on a press on the page", async () => {
+    const lv = await start();
+    await page.setContent(
+      "<body style=margin:0;height:100vh onmousedown='window.hits=(window.hits??0)+1'>",
+    );
+    const o = overlayFor(true, {
+      prefs: { look: "panel" },
+      host: (why) => lv.overlayHost(why),
+      geometry: (p) => lv.geometry(p),
+    });
+    const shell = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    try {
+      const v = await shell.newPage();
+      await v.goto(`http://127.0.0.1:${lv.port}/?k=${lv.token}`);
+      app.emit({ t: "visible", on: true });
+      await v.waitForFunction(() => document.getElementById("cover")?.classList.contains("hide"));
+      await o.set(page, { goal: "count" });
+      await o.end(page, {
+        cmd: "code_eval",
+        what: "Count the rows",
+        ok: true,
+        ms: 4,
+        note: "",
+        detail: [],
+        script: { title: "Count the rows", text: "return 1 + 2", out: "3" },
+      });
+      const ov = v.frameLocator("#ov");
+      const boxOf = async (sel: string) => {
+        const b = await ov.locator(sel).boundingBox();
+        if (!b) throw new Error(`no ${sel}`);
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      };
+      const press = async (p: { x: number; y: number }) => {
+        await v.mouse.move(p.x - 2, p.y);
+        await v.mouse.move(p.x, p.y);
+        await v.mouse.click(p.x, p.y);
+      };
+      const script = ov.locator(".scr");
+      await ov.locator(".row[data-a=code]").waitFor();
+      await press(await boxOf(".row[data-a=code]"));
+      await script.waitFor();
+      // a press in it stays in it
+      await press(await boxOf(".scr .src"));
+      expect(await script.count()).toBe(1);
+      expect(await page.evaluate("window.hits ?? 0")).toBe(0);
+      const c = await v.locator("#c").boundingBox();
+      if (!c) throw new Error("no stage");
+      await press({ x: c.x + c.width - 20, y: c.y + 20 });
+      await expect.poll(() => script.count()).toBe(0);
+      await expect.poll(() => page.evaluate("window.hits ?? 0")).toBe(1);
+    } finally {
+      await o.remove(page);
+      await shell.close();
+    }
   });
 
   it("gives the page the pointer back when the panel's note box lets go", async () => {

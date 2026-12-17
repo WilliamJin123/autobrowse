@@ -62,7 +62,7 @@ describe("type with hints, proof after typing, site notes", () => {
     expect(r.status).toBe(200);
     expect(r.body.journaled).not.toBe(false);
     const text = await send({
-      cmd: "eval",
+      cmd: "code_eval",
       js: "document.querySelector('[contenteditable]').textContent",
     });
     expect(text.body.result).toBe("hi");

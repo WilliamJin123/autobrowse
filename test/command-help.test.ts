@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import { launchArgs } from "../src/desktop/hands.js";
 import { commandDocs, commandHelp, commandSchema } from "../src/explore/commands.js";
 import { siteNotesFor } from "../src/explore/site-notes.js";
@@ -10,8 +11,8 @@ const SKILL = join(import.meta.dirname, "../.claude/skills/autobrowse");
 describe("cmd help", () => {
   it("lists every command the schema takes, with its keys, and how frames are reached", () => {
     const rows = commandHelp().split("\n");
-    for (const o of commandSchema.options) {
-      const cmd = (o as unknown as { shape: { cmd: { value: string } } }).shape.cmd.value;
+    expect(commandDocs()).toHaveLength(commandSchema.options.length);
+    for (const { cmd } of commandDocs()) {
       expect(
         rows.some((r) => r.startsWith(`${cmd}:`) || r.startsWith(`${cmd} `)),
         cmd,
@@ -34,6 +35,11 @@ describe("cmd help", () => {
       expect(line.trim().split(/\s{2,}/).length, line).toBe(3);
   });
 
+  it("a command renamed still takes its old name, and answers the new one", () => {
+    expect(commandSchema.parse({ cmd: "eval", js: "1" })).toEqual({ cmd: "code_eval", js: "1" });
+    expect(commandDocs().map((d) => d.cmd)).not.toContain("eval");
+  });
+
   it("prints one command in full, and refuses a name it lacks", () => {
     const fill = commandHelp("fill");
     expect(fill).toMatch(/^fill: /);
@@ -44,10 +50,15 @@ describe("cmd help", () => {
   });
 
   it("knows every command the skill files name", () => {
-    const known = new Set(commandDocs().map((d) => d.cmd as string));
+    // old names too: a saved flow may still send one
+    const known = new Set(
+      commandSchema.options.flatMap((o) => [
+        ...(((o as unknown as z.ZodObject).shape.cmd as z.ZodType)._zod.values ?? []),
+      ]),
+    );
     for (const f of readdirSync(SKILL).filter((x) => x.endsWith(".md")))
       for (const m of readFileSync(join(SKILL, f), "utf8").matchAll(/"cmd":\s*"(\w+)"/g))
-        expect(known.has(m[1] as string), `${f}: ${m[1]}`).toBe(true);
+        expect(known.has(m[1]), `${f}: ${m[1]}`).toBe(true);
   });
 });
 

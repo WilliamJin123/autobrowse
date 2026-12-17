@@ -29,7 +29,7 @@ import { join } from "node:path";
 import { rowHash } from "credvault";
 import type { CodeCall } from "../browser/code.js";
 import type { PageLook } from "../browser/screens.js";
-import type { Action } from "../recorder/types.js";
+import { type Action, parseSaved } from "../recorder/types.js";
 
 /** How a run ended: the caller said (`done`), a `save` implied it, or the session just stopped. */
 
@@ -310,7 +310,7 @@ function rowsOf(text: string): RunRow[] {
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
     try {
-      out.push(JSON.parse(line) as RunRow);
+      out.push(parseSaved(line) as RunRow);
     } catch {
       // cut by a crash
     }

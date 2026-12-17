@@ -155,15 +155,15 @@ describe("explore mode", () => {
   it("runs page commands one after another, however they arrive", async () => {
     await send({ cmd: "open", url: PAGE });
     const slow = send({
-      cmd: "eval",
+      cmd: "code_eval",
       js: "new Promise(r => setTimeout(() => { window.__order = 'slow'; r('slow') }, 400))",
     });
-    const fast = send({ cmd: "eval", js: "window.__order" });
+    const fast = send({ cmd: "code_eval", js: "window.__order" });
     const [a, b] = await Promise.all([slow, fast]);
     expect(a.body.result).toBe("slow");
     expect(b.body.result).toBe("slow"); // the second waited for the first
     // Session controls do not queue: a pause lands even behind a slow act.
-    const busy = send({ cmd: "eval", js: "new Promise(r => setTimeout(r, 600))" });
+    const busy = send({ cmd: "code_eval", js: "new Promise(r => setTimeout(r, 600))" });
     const t0 = Date.now();
     await send({ cmd: "url" });
     expect(Date.now() - t0).toBeLessThan(400);
@@ -177,11 +177,11 @@ describe("explore mode", () => {
   });
 
   it("compacts a long eval answer: TOON, then an even cut, the whole in a file", async () => {
-    const small = await send({ cmd: "eval", js: "'a b '.repeat(25)" });
+    const small = await send({ cmd: "code_eval", js: "'a b '.repeat(25)" });
     expect(small.body).toEqual({ result: "a b ".repeat(25), page: "data:" });
     // Same-shape rows over the budget as JSON, under it as TOON: nothing left out, no file.
     const rows = await send({
-      cmd: "eval",
+      cmd: "code_eval",
       js: "Array.from({length: 300}, (_, i) => ({id: i, name: 'row ' + i}))",
       limit: 6_000,
     });
@@ -189,17 +189,17 @@ describe("explore mode", () => {
     expect(rows.body.result as string).toMatch(/^\[300\]\{id,name\}:/);
     expect(rows.body.whole).toBeUndefined();
     // Far over: an even cut with each kept row's place, both ends kept, the whole on disk.
-    const big = await send({ cmd: "eval", js: "Array.from({length: 9000}, (_, i) => ({i}))" });
+    const big = await send({ cmd: "code_eval", js: "Array.from({length: 9000}, (_, i) => ({i}))" });
     const text = big.body.result as string;
     expect(text.length).toBeLessThanOrEqual(20_000);
     expect(text).toMatch(/^\[\d+\]\{_i,i\}:\n {2}0,0\n/);
     expect(text).toContain("8999,8999");
     const whole = big.body.whole as { chars: number; file: string };
     expect(JSON.parse(await readFile(whole.file, "utf8"))).toHaveLength(9000);
-    const long = await send({ cmd: "eval", js: "'e f '.repeat(6000)" });
+    const long = await send({ cmd: "code_eval", js: "'e f '.repeat(6000)" });
     expect((long.body.result as string).length).toBeLessThanOrEqual(20_000);
     expect(long.body.result as string).toMatch(/ …\d+ chars… /);
-    const wide = await send({ cmd: "eval", js: "'c d '.repeat(7500)", limit: 40_000 });
+    const wide = await send({ cmd: "code_eval", js: "'c d '.repeat(7500)", limit: 40_000 });
     expect(wide.body).toEqual({ result: "c d ".repeat(7500), page: "data:" });
   });
 
@@ -232,7 +232,7 @@ describe("explore mode", () => {
     });
     expect(placed.body).toMatchObject({ ok: true, secret: "minted" });
     expect(
-      (await send({ cmd: "eval", js: "document.querySelector('#d').value" })).body.result,
+      (await send({ cmd: "code_eval", js: "document.querySelector('#d').value" })).body.result,
     ).toBe("Placed-Value-77");
     const unknown = await send({ cmd: "place", hints: { css: "#d" }, secret: "nope" });
     expect(unknown.status).toBe(500);
@@ -245,7 +245,7 @@ describe("explore mode", () => {
     expect(leak.status).toBe(500);
     expect(leak.body.error).toMatch(/scratch's minted is not typed on .*SIGNUP_ALSO_HOSTS/);
     expect(
-      (await send({ cmd: "eval", js: "document.querySelector('#d').value" })).body.result,
+      (await send({ cmd: "code_eval", js: "document.querySelector('#d').value" })).body.result,
     ).toBe("");
     allowHost = () => true;
     const uses = await audit.recent();
@@ -264,7 +264,9 @@ describe("explore mode", () => {
     const refused = await send(buy);
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({ gate: "payment", reason: "denied" });
-    expect((await send({ cmd: "eval", js: "document.title" })).body.result).not.toBe("clicked");
+    expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).not.toBe(
+      "clicked",
+    );
     // Silence is not a no: it says so, and the next send asks again.
     answer = null;
     expect((await send(buy)).status).toBe(202);
@@ -274,7 +276,7 @@ describe("explore mode", () => {
     answer = true;
     // `?wait=1` holds the request until the answer: one request, the act done on a yes.
     expect((await send(buy, true)).status).toBe(200);
-    expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("clicked");
+    expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("clicked");
     expect(asks).toHaveLength(3); // once per answer (the no, the silence, then the yes); the missing "Purchase" asked nobody
     expect(asks[1]).toMatch(/^start paying on .*: press "Buy now", which spends \(one yes covers/);
     // The yes-and-click is a charge: told with the page it landed on as the receipt.
@@ -293,12 +295,12 @@ describe("explore mode", () => {
     expect((await send({ cmd: "click", hints: { css: "#co" } }, true)).status).toBe(200);
     expect(charges).toHaveLength(1);
     expect((await send({ cmd: "click", hints: { css: "#done" } }, true)).status).toBe(200);
-    expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("ordered");
+    expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("ordered");
     expect(asks).toHaveLength(3);
     expect(charges).toHaveLength(2);
 
     // A popup (an OAuth window) is listed and switched to; closing it returns to the main page.
-    await send({ cmd: "eval", js: 'window.open("about:blank", "pop")' });
+    await send({ cmd: "code_eval", js: 'window.open("about:blank", "pop")' });
     await new Promise((r) => setTimeout(r, 500));
     const pages = (await send({ cmd: "pages" })).body.pages as Array<{ index: number }>;
     expect(pages).toHaveLength(2);
@@ -307,11 +309,11 @@ describe("explore mode", () => {
       { active: false },
       { active: true },
     ]);
-    await send({ cmd: "eval", js: "window.close()" });
+    await send({ cmd: "code_eval", js: "window.close()" });
     await new Promise((r) => setTimeout(r, 300));
     expect((await send({ cmd: "pages" })).body.pages).toMatchObject([{ active: true }]);
     // A tab a command opened and the agent left closes when it goes back to the main page.
-    await send({ cmd: "eval", js: 'window.open("about:blank", "left")' });
+    await send({ cmd: "code_eval", js: 'window.open("about:blank", "left")' });
     await new Promise((r) => setTimeout(r, 500));
     await send({ cmd: "page", index: 1 });
     expect((await send({ cmd: "page", index: "main" })).body).toHaveProperty("closedTabs", 1);
@@ -325,7 +327,7 @@ describe("explore mode", () => {
     // nth picks among matches; css is the explicit last resort
     expect((await send({ cmd: "count", hints: { role: "textbox" } })).body.count).toBe(2);
     expect(
-      (await send({ cmd: "eval", js: "document.querySelector('#p').value" })).body.result,
+      (await send({ cmd: "code_eval", js: "document.querySelector('#p').value" })).body.result,
     ).toBe("hunter2hunter2");
 
     // A minted secret goes to the sink; the journal and the socket never carry it.
@@ -432,7 +434,7 @@ describe("explore mode", () => {
     await send({ cmd: "open", url: `${PAGE}#card` });
     // The site prefilled its login email where the receipt goes.
     await send({
-      cmd: "eval",
+      cmd: "code_eval",
       js: `document.body.insertAdjacentHTML("beforeend", '<label>Email <input type="email" id="em" value="login@site.co"></label>')`,
     });
     answer = true;
@@ -442,11 +444,11 @@ describe("explore mode", () => {
       true,
     );
     expect(number.body).toMatchObject({ ok: true, secret: "card.number", billing: ["email"] });
-    expect((await send({ cmd: "eval", js: "em.value" })).body.result).toBe("card-owner@x.co");
+    expect((await send({ cmd: "code_eval", js: "em.value" })).body.result).toBe("card-owner@x.co");
     expect(asks.at(-1)).toMatch(/^start paying on .*: put main: Visa credit ••4242 on /);
     await send({ cmd: "place", hints: { css: "#p" }, secret: "card@main.cvc" }, true);
     expect(asks.filter((a) => a.includes("put main"))).toHaveLength(1);
-    expect((await send({ cmd: "eval", js: "[d.value, p.value].join(' ')" })).body.result).toBe(
+    expect((await send({ cmd: "code_eval", js: "[d.value, p.value].join(' ')" })).body.result).toBe(
       "4242424242424242 321",
     );
     const other = await send({ cmd: "place", hints: { css: "#p" }, secret: "card@debit.cvc" });
@@ -485,7 +487,8 @@ describe("explore mode", () => {
       "upload licence-front: paper drivers-licence front, png 0 KB; drivers-licence front to this page",
     );
     expect(
-      (await send({ cmd: "eval", js: "[f.files[0].name, f.files[0].size].join(' ')" })).body.result,
+      (await send({ cmd: "code_eval", js: "[f.files[0].name, f.files[0].size].join(' ')" })).body
+        .result,
     ).toBe(`drivers-licence-front.png ${PNG.length}`);
     const asked = asks.length;
     await send({ cmd: "upload", hints: { css: "#f" }, files: ["file:licence-front"] }, true);
@@ -527,7 +530,8 @@ describe("explore mode", () => {
     expect(up.status).toBe(200);
     expect(asks).toHaveLength(asked);
     expect(
-      (await send({ cmd: "eval", js: "[f.files[0].name, f.files[0].type].join(' ')" })).body.result,
+      (await send({ cmd: "code_eval", js: "[f.files[0].name, f.files[0].type].join(' ')" })).body
+        .result,
     ).toBe("resume.md text/markdown");
     const listed = await send({ cmd: "files" });
     expect(listed.body.files).toContainEqual({
@@ -635,15 +639,15 @@ describe("explore mode", () => {
       [null, null],
     ]);
     // The boxes are gone once the picture is taken.
-    const html = (await send({ cmd: "eval", js: "document.body.innerHTML" })).body;
+    const html = (await send({ cmd: "code_eval", js: "document.body.innerHTML" })).body;
     expect(JSON.stringify(html)).not.toMatch(/-layer/);
 
     const second = taken.marks[1] as { n: number };
     await send({ cmd: "click", hints: { mark: second.n } });
-    expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("b");
+    expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("b");
     const card = taken.marks[2] as { n: number };
     await send({ cmd: "click", hints: { mark: card.n } });
-    expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("card");
+    expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("card");
     const { actions } = (await send({ cmd: "journal", last: 2 })).body as {
       actions: Array<{ kind: string; target: Record<string, unknown> }>;
     };
@@ -712,7 +716,7 @@ describe("explore mode", () => {
     const framed = /button "Inner" \[ref=((?:f\d+)?e\d+)\]/.exec(aria)?.[1];
     expect(outer && framed).toBeTruthy();
     await send({ cmd: "click", hints: { ref: outer } });
-    expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("outer");
+    expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("outer");
     const { since } = (await send({ cmd: "aria", since: true })).body as {
       since: { added: string[]; gone: number };
     };
@@ -742,7 +746,7 @@ describe("explore mode", () => {
     const first = (await send({ cmd: "screenshot" })).body as { file: string };
     const same = (await send({ cmd: "screenshot", ifChanged: true })).body;
     expect(same).toMatchObject({ file: first.file, unchanged: true, diff: 0 });
-    await send({ cmd: "eval", js: "document.body.style.background = 'black'" });
+    await send({ cmd: "code_eval", js: "document.body.style.background = 'black'" });
     const moved = (await send({ cmd: "screenshot", ifChanged: true })).body as {
       file: string;
       diff: number;
@@ -803,9 +807,9 @@ describe("explore mode", () => {
       const before = ((await send({ cmd: "journal" })).body as { total: number }).total;
       expect((await send({ cmd: "cut", name: "Bad Name" })).status).toBe(400);
       await send({ cmd: "cut", name: "dropbox" });
-      await send({ cmd: "eval", js: "document.title" });
-      await send({ cmd: "eval", js: "document.querySelector('button').click()" });
-      expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("hit");
+      await send({ cmd: "code_eval", js: "document.title" });
+      await send({ cmd: "code_eval", js: "document.querySelector('button').click()" });
+      expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("hit");
       const got = (await send({ cmd: "download", as: "notes", hints: { text: "Notes" } })).body;
       expect(got).toMatchObject({ as: "notes", bytes: 8, type: "text/plain" });
       expect(await readFile(got.file as string, "utf8")).toBe("the file");
@@ -815,7 +819,7 @@ describe("explore mode", () => {
       };
       expect(actions).toMatchObject([
         { kind: "cut", name: "dropbox" },
-        { kind: "eval", target: null, js: "document.querySelector('button').click()" },
+        { kind: "code_eval", target: null, js: "document.querySelector('button').click()" },
         { kind: "download", target: { text: "Notes" }, href: null, as: "notes" },
       ]);
       expect(((await send({ cmd: "journal" })).body as { total: number }).total).toBe(before + 3);
@@ -884,7 +888,7 @@ describe("explore mode", () => {
         })
       ).status,
     ).toBe(200);
-    const log = (await send({ cmd: "eval", js: "window.log" })).body.result as unknown[][];
+    const log = (await send({ cmd: "code_eval", js: "window.log" })).body.result as unknown[][];
     expect(log[0]).toEqual(["click", 120, 80, 1, false]);
     expect(log.filter((e) => e[0] === "dbl")).toHaveLength(1);
     expect(log).toContainEqual(["click", 60, 50, 1, true]);
@@ -924,7 +928,7 @@ describe("explore mode", () => {
     allowHost = () => false; // the session's hosts refuse; a mailed code lands anyway (William 12-05)
     try {
       expect((await send({ cmd: "place", hints: { css: "#c" }, secret: "code" })).status).toBe(200);
-      const v = (await send({ cmd: "eval", js: "document.getElementById('c').value" })).body;
+      const v = (await send({ cmd: "code_eval", js: "document.getElementById('c').value" })).body;
       expect(v.result).toBe("424242");
       // a code for an address never typed here: still placed (Oracle tenant, address typed on the company site)
       expect(
@@ -1032,7 +1036,7 @@ describe("explore mode", () => {
       const only = taken.marks.find((m) => m.name === "Only") as { n: number };
       await send({ cmd: "click", hints: { role: "button", name: "Redraw" } });
       expect((await send({ cmd: "click", hints: { mark: only.n } })).status).toBe(200);
-      expect((await send({ cmd: "eval", js: "document.title" })).body.result).toBe("only");
+      expect((await send({ cmd: "code_eval", js: "document.title" })).body.result).toBe("only");
     } finally {
       srv.close();
     }
@@ -1078,7 +1082,7 @@ describe("explore mode", () => {
       expect(JSON.stringify(r.body)).not.toMatch(/\[value=(?!<redacted>)|text=(?!<redacted>)|1999/);
     }
     const values = await send({
-      cmd: "eval",
+      cmd: "code_eval",
       js: "[m.value, d.value, y.value, g.value].join(' ')",
     });
     expect(values.body.result).toBe("April 07 1999 m");
@@ -1126,7 +1130,7 @@ describe("pause: a person's hand acts land in the journal", () => {
       await new Promise((r) => setTimeout(r, 800)); // past HAND_GRACE_MS: events now are a person's
       // A person "clicks" and "types": real DOM events, as a hand would raise them.
       await ex.exec({
-        cmd: "eval",
+        cmd: "code_eval",
         js: `document.querySelector('input').focus(); document.querySelector('input').value='x.com'; document.querySelector('input').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('input').dispatchEvent(new Event('change',{bubbles:true})); document.querySelector('button')['cl' + 'ick']();`, // a hand, not the agent's script (which the payment gate reads),
       });
       await new Promise((r) => setTimeout(r, 300));
@@ -1245,7 +1249,7 @@ describe("a session nobody closes", () => {
         closed = true;
       });
       // Four idle times long, no page load.
-      await ex.exec({ cmd: "eval", js: "new Promise(r => setTimeout(r, 1200))" });
+      await ex.exec({ cmd: "code_eval", js: "new Promise(r => setTimeout(r, 1200))" });
       expect(closed).toBe(false);
       await Promise.race([ex.done, new Promise((r) => setTimeout(r, 5_000))]);
       expect(closed).toBe(true);
@@ -1404,7 +1408,7 @@ describe("help without a pause", () => {
       expect(own).not.toHaveProperty("helped");
       // A person types a code and clicks on, after the agent's command has ended.
       await ex.exec({
-        cmd: "eval",
+        cmd: "code_eval",
         js: `setTimeout(() => { const i = document.querySelector('#d'); i.focus(); i.value = '123456'; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); const b = document.querySelector('#co'); b.textContent = 'Verified'; b['cl' + 'ick'](); }, 1200)`,
       });
       await new Promise((r) => setTimeout(r, 2000));

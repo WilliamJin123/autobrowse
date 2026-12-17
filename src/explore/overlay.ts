@@ -17,9 +17,19 @@ import { watchHands } from "../browser/film.js";
 import type { HandEvent } from "../browser/human/index.js";
 import { type Hints, locate } from "../browser/locate.js";
 import { pageScript } from "../browser/page-world.js";
+import { redactText } from "../recorder/redact.js";
 import type { Command } from "./commands.js";
 import { type Box, MARK_COLOURS } from "./marks.js";
 import { type HostEvent, nativeHost, type OverlayHost } from "./overlay-host.js";
+
+/** Code a command ran (`code_eval`, `code`), for the popup a click on its row opens. Secret-shaped strings are masked. */
+export interface TraceScript {
+  /** What it is for, else the command's name. */
+  title: string;
+  text: string;
+  /** What it returned, or its error; null while it runs. */
+  out: string | null;
+}
 
 /** One command as the trace shows it; never a typed value. */
 export interface TraceRow {
@@ -34,6 +44,7 @@ export interface TraceRow {
   note: string;
   /** Shown when the row is opened: target, url, error. */
   detail: string[];
+  script?: TraceScript;
 }
 
 /** What the panel and boxes show; null leaves a part off. */
@@ -49,6 +60,8 @@ export interface OverlayState {
   busy: boolean;
   /** The running command: picks its phase words. */
   cmd: string | null;
+  /** The code now running, and the line that says so: the steps inside it take the line in turn. */
+  live: (TraceScript & { doing: string }) | null;
   /** The bar's right side: seed, pace. */
   meta: string | null;
   trace: TraceRow[];
@@ -73,6 +86,7 @@ const EMPTY: OverlayState = {
   target: null,
   busy: false,
   cmd: null,
+  live: null,
   meta: null,
   trace: [],
   ask: null,
@@ -116,7 +130,8 @@ const PHASES: Record<string, string[]> = {
   key: ["pressing"],
   press: ["pressing"],
   download: ["clicking", "receiving"],
-  code: ["waiting for code", "typing"],
+  code: ["running code"],
+  code_eval: ["running code"],
 };
 /** Seconds per phase word. */
 const PHASE_S = 0.55;
@@ -178,6 +193,10 @@ const ICONS = {
   chevron: "m6 9 6 6 6-6",
   island: "M7 4h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6M5 14h14M5 18h9",
   panel: "M4 5h16v14H4zM4 9h16",
+  right: "m9 6 6 6-6 6",
+  close: "M18 6 6 18M6 6l12 12",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  tick: "M20 6 9 17l-5-5",
 };
 
 /** Prefix each rule's selectors; one rule a string, at-rules as they are. */
@@ -250,6 +269,29 @@ const SHARED_CSS = [
   ".notes{display:grid;gap:1px}",
   ".notes .nt{display:flex;align-items:baseline;gap:6px;overflow-wrap:anywhere}",
   ".notes .nt>:first-child{flex:1;min-width:0}",
+  // A row that ran code opens it: an arrow after its last word.
+  "[data-a=code]{cursor:pointer}",
+  ".chev{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-left:3px;opacity:.55;transition:opacity .15s var(--ease),transform .15s var(--ease)}",
+  ".chev svg{width:12px;height:12px;stroke-width:2}",
+  "[data-a=code]:hover .chev,[data-open] .chev{opacity:1;transform:translateX(2px)}",
+  ".nb{white-space:nowrap}",
+  '.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.92em;font-weight:500}',
+  // The popup: a square dark terminal beside the panel in every look. Code and output scroll apart.
+  `.scr{position:fixed;z-index:5;display:flex;flex-direction:column;overflow:hidden;background:${T.canvas};color:${T.ink};box-shadow:0 0 0 1px rgb(255 255 255/.16),0 16px 40px -12px rgb(0 0 0/.7);font:12px/1.55 ui-monospace,"SF Mono",Menlo,monospace;text-shadow:none;transition:left .42s var(--ease),top .42s var(--ease)}`,
+  ".scr.now{transition:none}",
+  ".scr .hd{flex:none;display:flex;align-items:flex-start;gap:2px;padding:6px 6px 2px 12px}",
+  ".scr .hd b{flex:1;min-width:0;padding:2px 0;font-weight:600;overflow-wrap:anywhere;max-height:5em;overflow-y:auto}",
+  `.scr .ib{flex:none;display:grid;place-items:center;width:24px;height:24px;color:${T.ink3};cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}`,
+  `.scr .ib:hover{background:rgb(255 255 255/.1);color:${T.ink}}`,
+  ".scr .ib svg{width:14px;height:14px}",
+  `.scr pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:${T.ink3} transparent;cursor:text;-webkit-user-select:text;user-select:text}`,
+  ".scr pre.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}",
+  ".scr .src{flex:0 1 auto;min-height:3em;padding:4px 12px 10px}",
+  `.scr .out{flex:0 1 auto;min-height:2.8em;max-height:40%;padding:8px 12px 10px;background:${T.paper};color:${T.ink2}}`,
+  `.scr .out.no{color:${T.bad}}`,
+  `.scr .kw{color:${T.accent}}`,
+  `.scr .st{color:${T.good}}`,
+  `.scr .co{color:${T.ink3}}`,
   "@media (prefers-reduced-motion:reduce){.target,.target::after,.in,.enter,.row.new,.hand .bub.pop,.ripple,.focus,.isl .spin,.isl .dot{animation:none!important}.shim{animation:none!important;background:none!important;color:inherit!important}*{transition:none!important}}",
 ];
 
@@ -323,7 +365,7 @@ const PANEL_CSS = [
   // n, act, what, clock, ms. Newest row first. A failed act is red; no status mark.
   ".rows{grid-template-columns:auto auto minmax(0,1fr) auto auto;scrollbar-color:var(--hair) transparent;padding:1px 0 4px;max-height:280px}",
   ".row{align-items:baseline;padding:1px var(--g);transition:background-color .15s var(--ease)}",
-  ".row:hover{background:var(--fill)}",
+  ".row:hover,.row[data-open]{background:var(--fill)}",
   ".row .n{grid-column:1;color:var(--ink-3);text-align:right}",
   ".row .mk{display:none}",
   // the target leads, the verb follows (William, 11-04)
@@ -394,6 +436,7 @@ const TERM_CSS = [
   // n, clock, act, what, ✓/✗, ms.
   `.rows{grid-template-columns:auto auto auto minmax(0,1fr) auto auto;scrollbar-color:${T.ink3} transparent;padding:1px 0 3px;max-height:220px}`,
   ".row{padding:0 var(--g)}",
+  `.row[data-a]:hover,.row[data-open]{background:${T.paper}}`,
   `.row .n{grid-column:1;color:${T.ink3};text-align:right}`,
   `.row .at{grid-column:2;color:${T.ink3}}`,
   `.row .cmd{grid-column:3;color:${T.accent}}`,
@@ -461,8 +504,10 @@ const ISLAND_CSS = [
   ".isl .more{display:grid;gap:8px;padding:2px 14px 12px}",
   ".isl .goal{font-weight:600;font-size:13.5px;letter-spacing:-.01em;overflow-wrap:anywhere}",
   ".isl .thought{color:rgb(245 245 247/.62);overflow-wrap:anywhere}",
+  ".isl .list .ir{display:grid;grid-column:1/-1;grid-template-columns:subgrid;border-radius:8px;margin:0 -6px;padding:1px 6px;transition:background-color .15s var(--ease)}",
+  ".isl .list .ir[data-a]:hover,.isl .list .ir[data-open]{background:rgb(255 255 255/.08)}",
   ".isl .list{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;row-gap:3px;font-size:12px}",
-  ".isl .list>span{min-width:0;overflow-wrap:anywhere}",
+  ".isl .ir>span{min-width:0;overflow-wrap:anywhere}",
   ".isl .list .c{color:rgb(245 245 247/.45)}",
   ".isl .list .ms{color:rgb(245 245 247/.4);text-align:right;font-variant-numeric:tabular-nums}",
   ".isl .list .no{color:#ff6b5e}",
@@ -528,8 +573,8 @@ export interface Prefs {
 
 /**
  * The panel's document, in the native window's web view (overlay-host.ts): the boxes and the
- * panel, sized to the viewport. Only the panel's rect takes the mouse; it posts that rect and
- * the prefs to the host after each change.
+ * panel, sized to the viewport. Only the panel's rect and the code popup's take the mouse; it
+ * posts both and the prefs to the host after each change.
  */
 export const panelHtml = (
   prefs: Prefs,
@@ -615,6 +660,7 @@ export const panelHtml = (
     ui.iw = w; ui.ih = h;
     isl.style.width = w + 'px';
     isl.style.height = h + 'px';
+    placeScr();
     post();
   };
   new ResizeObserver(fit).observe(iin);
@@ -655,7 +701,7 @@ export const panelHtml = (
     const r = island()
       ? islandRect()
       : (ui.min ? tab : tui).getBoundingClientRect();
-    const m = { rect: [r.x, r.y, r.width, r.height], prefs: ui.prefs(), ...extra };
+    const m = { rect: [r.x, r.y, r.width, r.height], pop: ui.pop || null, prefs: ui.prefs(), ...extra };
     if (ui.answer) { m.answer = ui.answer; ui.answer = null; }
     // in the live view's frame: its parent passes it on (designs/2026-11-25-live-view.md)
     if (window.parent !== window) { try { parent.postMessage({ autobrowseOverlay: m }, '*'); } catch {} return; }
@@ -672,7 +718,8 @@ export const panelHtml = (
     setTimeout(() => say.focus(), 30);
   });
   say.addEventListener('focus', () => { if (!ui.typing) { ui.typing = true; post({ key: true }); } });
-  say.addEventListener('blur', () => { ui.typing = false; post({ key: false }); });
+  // the code popup may still hold it
+  say.addEventListener('blur', () => { ui.typing = false; post({ key: !!ui.scrKey }); });
   say.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { say.blur(); if (ui.say) { ui.say = false; ui.paint(); } }
     if (e.key !== 'Enter' || e.isComposing) return;
@@ -719,6 +766,7 @@ export const panelHtml = (
     st.top = ui.y + 'px';
     st.bottom = 'auto';
     st.right = 'auto';
+    placeScr(true);
   });
   const drop = () => { if (ui.drag) { ui.drag = null; post(); } };
   tui.addEventListener('pointerup', drop);
@@ -758,15 +806,26 @@ export const panelHtml = (
     // the click that ends a drag opens nothing
     ui.dragged = true;
     setTimeout(() => { ui.dragged = false; }, 0);
+    placeScr();
     post();
   };
   document.addEventListener('pointerup', islDrop);
   document.addEventListener('pointercancel', islDrop);
   document.addEventListener('click', (e) => { if (ui.dragged) { ui.dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('click', (e) => {
-    const a = e.target instanceof Element ? e.target.closest('[data-a]') : null;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest('.scr')) return;
+    const a = t && t.closest('[data-a]');
+    // a click anywhere else closes the code popup; the same row's closes it too
+    const was = ui.code;
+    if (was) shut();
     if (!a || !ui.s) return;
     const act = a.getAttribute('data-a');
+    if (act === 'code') {
+      const r = a.dataset.n === 'live' ? ui.s.live && { n: 'live', ok: true, script: ui.s.live } : (ui.rows || []).find((x) => String(x.n) === a.dataset.n);
+      if (r && !(was && String(was.n) === a.dataset.n)) openScr(r);
+      return;
+    }
     // Opening springs the panel out of the tab; folding slides the tab in.
     if (act === 'min') { ui.min = !ui.min; ui.enter = ui.min ? 'tab' : 'tui'; if (ui.min) say.blur(); }
     // Pause shows at once; the session's next draw says whether it holds now or after the act.
@@ -785,6 +844,101 @@ export const panelHtml = (
     else if ((act === 'yes' || act === 'no') && ui.s.ask) { ui.answer = { id: ui.s.ask.id, yes: act === 'yes' }; ui.s.ask = null; }
     ui.paint();
   });
+  // --- the code popup: what a code_eval or code row ran, and what it returned
+  const KW = /(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)|('(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*"|\`(?:[^\`\\\\]|\\\\.)*\`)|\\b(const|let|var|return|await|async|for|of|in|if|else|while|new|function|true|false|null|undefined|try|catch|throw|typeof)\\b/g;
+  const paintCode = (pre, src) => {
+    let i = 0;
+    for (const m of src.matchAll(KW)) { pre.append(src.slice(i, m.index), el('span', m[1] ? 'co' : m[2] ? 'st' : 'kw', m[0])); i = m.index + m[0].length; }
+    pre.append(src.slice(i));
+  };
+  const ib = (d, tip, run) => { const b = el('span', 'ib'); b.append(icon(d)); b.title = tip; b.setAttribute('role', 'button'); b.onclick = () => run(b); return b; };
+  const copy = (b, text) => {
+    const done = () => { b.replaceChildren(icon(ICONS.tick)); setTimeout(() => b.replaceChildren(icon(ICONS.copy)), 1200); };
+    // the native window's document is no secure context: the old way
+    const old = () => { const t = el('textarea', '', null, 'position:fixed;opacity:0;-webkit-user-select:text;user-select:text'); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (ok) done(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, old); else old();
+  };
+  const putOut = () => {
+    const r = ui.code, o = ui.scr.lastChild;
+    o.className = 'out' + (r.ok ? '' : ' no');
+    if (r.script.out == null) o.replaceChildren('Running', el('span', 'dots')); else o.textContent = r.script.out;
+  };
+  // a pane with more below fades at its end
+  const fade = () => { for (const p of ui.scr ? ui.scr.querySelectorAll('pre') : []) p.classList.toggle('more', p.scrollHeight - p.scrollTop - p.clientHeight > 2); };
+  // Beside the panel where there is room, else under or over it; on the panel's own top or bottom line.
+  const placeScr = (now) => {
+    const v = ui.scr;
+    if (!v) return;
+    const p = island() ? islandRect() : tui.getBoundingClientRect(), GAP = 8, EDGE = 12, st = v.style;
+    const right = innerWidth - p.x - p.width - GAP - EDGE, left = p.x - GAP - EDGE, side = Math.max(right, left) >= 280;
+    const below = innerHeight - p.y - p.height - GAP - EDGE, above = p.y - GAP - EDGE;
+    const w = side ? Math.min(520, right >= 280 ? right : left) : Math.min(520, innerWidth - 2 * EDGE);
+    st.width = w + 'px';
+    st.maxHeight = Math.max(120, side ? Math.min(560, innerHeight - 2 * EDGE) : Math.max(below, above)) + 'px';
+    const h = v.offsetHeight, fitIn = (n, size, all) => Math.max(EDGE, Math.min(n, all - size - EDGE));
+    const x = side ? (right >= 280 ? p.x + p.width + GAP : p.x - GAP - w) : fitIn(p.x, w, innerWidth);
+    const y = fitIn(side ? (p.y + p.height / 2 > innerHeight / 2 ? p.y + p.height - h : p.y) : below >= above ? p.y + p.height + GAP : p.y - GAP - h, h, innerHeight);
+    v.classList.toggle('now', !!now);
+    st.left = x + 'px';
+    st.top = y + 'px';
+    ui.pop = [x, y, w, h];
+    fade();
+  };
+  // data-open marks the row whose code shows
+  const markOpen = () => { for (const x of wrap.querySelectorAll('[data-a=code]')) x.toggleAttribute('data-open', !!ui.code && x.dataset.n === String(ui.code.n)); };
+  const openScr = (r) => {
+    ui.code = r;
+    const v = ui.scr = el('div', 'scr now'), hd = el('div', 'hd'), src = el('pre', 'src');
+    paintCode(src, r.script.text);
+    hd.append(el('b', '', r.script.title), ib(ICONS.copy, 'Copy the code', (b) => copy(b, r.script.text)), ib(ICONS.close, 'Close', () => shut()));
+    v.append(hd, src, el('pre', 'out'));
+    v.addEventListener('scroll', fade, true);
+    putOut();
+    wrap.append(v);
+    // a press in it takes the keyboard, for copy and Esc; opening it never does: the page keeps its focus
+    v.addEventListener('pointerdown', () => { ui.scrKey = true; post({ key: true }); });
+    placeScr(true);
+    markOpen();
+    post();
+    if (!still()) v.animate([{ opacity: 0, transform: 'scale(.97)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' });
+  };
+  const shut = () => {
+    const v = ui.scr;
+    if (!v) return;
+    ui.code = ui.scr = ui.pop = null;
+    markOpen();
+    v.style.pointerEvents = 'none';
+    if (still()) v.remove();
+    else v.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], { duration: 150, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).onfinish = () => v.remove();
+    const key = ui.scrKey && !ui.typing;
+    ui.scrKey = false;
+    post(key ? { key: false } : undefined);
+  };
+  // the host saw a press outside both rects
+  ui.away = shut;
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+  // the arrow stays on the last word's line
+  const chevOn = (e) => {
+    const c = el('span', 'chev');
+    c.append(icon(ICONS.right));
+    const t = e.childElementCount ? '' : e.textContent, i = t.lastIndexOf(' ');
+    if (i < 0 || t.length - i > 14) return e.append(c);
+    const b = el('span', 'nb', t.slice(i + 1));
+    b.append(c);
+    e.replaceChildren(t.slice(0, i + 1), b);
+  };
+  /** \`node\` opens the code of \`r\` (a row, or the running command); \`what\` takes the arrow. */
+  const opens = (node, what, n, script) => {
+    node.setAttribute('data-a', 'code');
+    node.dataset.n = n;
+    node.title = 'Show the code';
+    if (ui.code && String(ui.code.n) === String(n)) node.setAttribute('data-open', '');
+    // no goal given: the words are code
+    if (script.title === 'code_eval') what.classList.add('mono');
+    chevOn(what);
+  };
+  // a name with a low line is a command's own: as it is
+  const capv = (w) => w.includes('_') ? w : w.charAt(0).toUpperCase() + w.slice(1);
   // The viewport (the window) changed size: the panel stays in it.
   addEventListener('resize', () => { if (ui.s) ui.paint(); });
   const rowOf = (r) => {
@@ -793,7 +947,8 @@ export const panelHtml = (
     // ✓/✗: the terminal look's column; the panel shows a failure by its colour.
     row.appendChild(el('span', 'mk ' + (r.ok ? 'ok' : 'no'), r.ok ? '✓' : '✗'));
     row.appendChild(el('span', 'cmd', r.cmd));
-    row.appendChild(el('span', 'what', r.what));
+    const what = row.appendChild(el('span', 'what', r.what));
+    if (r.script) opens(row, what, r.n, r.script);
     row.appendChild(el('span', 'at num', r.at));
     row.appendChild(el('span', 'ms num', r.ms < 1000 ? r.ms + ' ms' : (r.ms / 1000).toFixed(1) + ' s'));
     if (r.note) row.appendChild(el('span', 'note' + (r.ok ? '' : ' no'), r.note));
@@ -835,7 +990,7 @@ export const panelHtml = (
       else glyph.appendChild(el('span', g === 'busy' ? 'spin' : g === 'think' ? 'dot' : 'dot off'));
     }
     // line 1: the act under way; between acts, what the agent is doing
-    const k1 = s.ask ? 'ask' : s.held ? 'held:' + s.held.arming : s.doing ? 'd:' + s.doing : s.busy ? 'b:' + s.cmd : s.goal ? 'think' : 'wait';
+    const k1 = s.ask ? 'ask' : s.held ? 'held:' + s.held.arming : s.doing ? (s.live ? 'c:' : 'd:') + s.doing : s.busy ? 'b:' + s.cmd : s.goal ? 'think' : 'wait';
     swap(l1, k1, () => {
       const d = el('span');
       // an ask blocks the agent on the person
@@ -843,8 +998,9 @@ export const panelHtml = (
       else if (s.held) d.textContent = s.held.arming ? 'Pausing after this act' : 'Paused';
       else if (s.doing) {
         const i = s.doing.indexOf(': ');
-        if (i > 0) d.appendChild(el('span', 'verb', s.doing.charAt(0).toUpperCase() + s.doing.slice(1, i)));
-        d.appendChild(el('span', '', i > 0 ? s.doing.slice(i + 2) : s.doing));
+        if (i > 0) d.appendChild(el('span', 'verb', capv(s.doing.slice(0, i))));
+        const w = d.appendChild(el('span', '', i > 0 ? s.doing.slice(i + 2) : s.doing));
+        if (s.live) opens(d, w, 'live', s.live);
       } else if (s.busy) d.append(el('span', 'phase', '', '--d:' + s.ph.n * ${PHASE_S} + 's;--t:-' + since + 's'), el('span', 'dots'));
       else if (s.goal) d.append(el('span', '', 'Thinking'), el('span', 'dots'));
       else d.textContent = 'Waiting for the agent';
@@ -857,7 +1013,7 @@ export const panelHtml = (
       if (pend) { const d = el('span'); d.append(el('span', 'q', 'Queued'), el('span', '', pend.text)); return d; }
       if (!last) return el('span', '', s.goal || 'autobrowse');
       const d = el('span', last.ok ? '' : 'no');
-      d.textContent = (last.ok ? '' : 'Failed: ') + last.cmd.charAt(0).toUpperCase() + last.cmd.slice(1) + ' ' + last.what;
+      d.textContent = (last.ok ? '' : 'Failed: ') + capv(last.cmd) + ' ' + last.what;
       return d;
     });
     ihold.textContent = '';
@@ -912,9 +1068,11 @@ export const panelHtml = (
       swap(mThought, 't:' + (s.thought || ''), () => s.thought ? el('span', '', s.thought) : null);
       mList.textContent = '';
       for (const r of (ui.rows || []).slice(-6).reverse()) {
-        mList.appendChild(el('span', 'c', r.cmd));
-        mList.appendChild(el('span', r.ok ? '' : 'no', r.what));
-        mList.appendChild(el('span', 'ms', r.ms < 1000 ? r.ms + ' ms' : (r.ms / 1000).toFixed(1) + ' s'));
+        const ir = mList.appendChild(el('div', 'ir'));
+        ir.appendChild(el('span', 'c', r.cmd));
+        const what = ir.appendChild(el('span', r.ok ? '' : 'no', r.what));
+        if (r.script) opens(ir, what, r.n, r.script);
+        ir.appendChild(el('span', 'ms', r.ms < 1000 ? r.ms + ' ms' : (r.ms / 1000).toFixed(1) + ' s'));
       }
       mList.style.display = mList.childElementCount ? '' : 'none';
       mBox.textContent = '';
@@ -967,7 +1125,8 @@ export const panelHtml = (
     if (s.doing !== ui.bubFor) {
       ui.bubFor = s.doing;
       clearTimeout(ui.bubT);
-      if (s.doing) {
+      // a script is no act of the hand; the steps inside it are
+      if (s.doing && !(s.live && s.live.doing === s.doing)) {
         const i = s.doing.indexOf(': ');
         bub.textContent = i > 0 ? s.doing.slice(i + 2) : s.doing;
         bub.hidden = false;
@@ -1069,7 +1228,10 @@ export const panelHtml = (
         const line = (k, cls, t) => { const d = el('div'); d.appendChild(el('span', 'k', k)); d.appendChild(el('span', cls, t)); return d; };
         if (s.goal) body.appendChild(line('goal ', 'goal', s.goal));
         if (s.thought) body.appendChild(line('» ', 'thought', s.thought));
-        if (s.doing) body.appendChild(line('$ ', 'doing', s.doing));
+        if (s.doing) {
+          const d = body.appendChild(line('$ ', 'doing', s.doing));
+          if (s.live) opens(d, d.lastChild, 'live', s.live);
+        }
         const live = el('div', 'live');
         if (s.busy) {
           live.appendChild(el('span', 'spin'));
@@ -1112,7 +1274,8 @@ export const panelHtml = (
           const i = s.doing.indexOf(': ');
           const d = el('div', 'doing' + fade('doing'));
           if (i > 0) d.appendChild(el('span', 'verb', s.doing.slice(0, i)));
-          d.appendChild(el('span', '', i > 0 ? s.doing.slice(i + 2) : s.doing));
+          const w = d.appendChild(el('span', '', i > 0 ? s.doing.slice(i + 2) : s.doing));
+          if (s.live) opens(d, w, 'live', s.live);
           body.appendChild(d);
         }
         // The busy line: the hands' phase while a command runs; between commands, the agent's turn.
@@ -1165,6 +1328,7 @@ export const panelHtml = (
       }
       rows.style.display = ui.trace && s.count ? '' : 'none';
     }
+    placeScr();
     post();
     return ui.prefs();
   };
@@ -1308,6 +1472,11 @@ export const panelHtml = (
     if (s.expand && s.expand.n !== ui.expandN) { ui.expandN = s.expand.n; ui.open = s.expand.on; }
     ui.s = s;
     add(list, reset);
+    // the script whose popup is open ended: the same popup, now its row's, with what came back
+    if (ui.code && ui.code.n === 'live' && !s.live) {
+      const r = [...list].reverse().find((x) => x.script && x.script.text === ui.code.script.text);
+      if (r) { ui.code = r; putOut(); markOpen(); placeScr(); } else shut();
+    }
     return ui.paint();
   };
 })()</script></body></html>`;
@@ -1755,6 +1924,7 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
           trace: state.trace,
           busy: state.busy,
           cmd: state.cmd,
+          live: state.live,
           meta: state.meta,
           ask: state.ask,
           held: state.held,
@@ -1809,11 +1979,17 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       state.meta = meta;
     },
     /** A command starts: the busy line runs its phase words. */
-    async begin(page: S, cmd?: string): Promise<void> {
+    async begin(page: S, cmd?: string, script?: TraceScript | null): Promise<void> {
       if (!enabled) return arm(page);
       running++;
       state.busy = true;
       state.cmd = cmd ?? null;
+      // code that starts inside other code is a step of it
+      if (script && !state.live) {
+        const doing = clipLine(`${cmd}: ${scriptLabel(script)}`, 160) ?? "";
+        state.live = { ...script, doing };
+        state.doing = doing;
+      }
       if (drawn) await draw(page);
     },
     /** A command ended: its row joins the trace. */
@@ -1825,8 +2001,9 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       running = Math.max(0, running - 1);
       state.busy = running > 0;
       if (!state.busy) state.cmd = null;
-      // The row holds the act now; the line waits for the next.
-      state.doing = null;
+      if (!state.busy || row.script?.text === state.live?.text) state.live = null;
+      // The row holds the act now; the line waits for the next, or goes back to the code it ran in.
+      state.doing = state.live?.doing ?? null;
       await draw(page);
     },
     /** Before an act: the target flashes (boxes on) and the panel says what is done. */
@@ -2042,6 +2219,45 @@ function osAim(a: Record<string, unknown>): string {
   return op;
 }
 
+/** Characters of code and of output the popup holds. */
+const CODE_SHOWN = 12_000;
+const OUT_SHOWN = 4_000;
+const clipCode = (s: string, n: number) =>
+  s.length > n ? `${s.slice(0, n)}\n… ${(s.length - n).toLocaleString("en")} more characters` : s;
+
+/** A script in one line: its goal, else its first line of code. */
+const scriptLabel = (s: TraceScript): string =>
+  s.title !== "code_eval" ? s.title : (s.text.trim().split("\n")[0] ?? "");
+
+/** The code a command runs; null for one that runs none. Masked, so a secret typed into it never shows. */
+export function scriptOf(c: Command): TraceScript | null {
+  if (c.cmd !== "code_eval" && c.cmd !== "code") return null;
+  const ran = c.cmd === "code" ? c.code : c.js;
+  // a flow's own step says its goal alone
+  if (typeof ran !== "string") return null;
+  const said = c.cmd === "code_eval" ? c.goal : c.as;
+  return {
+    title: said ? redactText(said) : c.cmd,
+    text: clipCode(redactText(ran), CODE_SHOWN),
+    out: null,
+  };
+}
+
+/** What a script answered, as a person reads it: a string as it is, else JSON. */
+function scriptOut(c: Command, failed: unknown, answer: unknown): string {
+  if (failed)
+    return clipCode(
+      redactText(failed instanceof Error ? failed.message : String(failed)),
+      OUT_SHOWN,
+    );
+  const a = (answer ?? {}) as Record<string, unknown>;
+  const { changed: _, url: __, ...rest } = a;
+  const v = c.cmd === "code_eval" ? a.result : rest;
+  if (typeof v === "string") return clipCode(redactText(v), OUT_SHOWN);
+  const flat = JSON.stringify(v) ?? "undefined";
+  return clipCode(redactText(flat.length > 72 ? JSON.stringify(v, null, 2) : flat), OUT_SHOWN);
+}
+
 /** A command as one trace row: what it aimed at, never a typed value. */
 export function traceRow(
   c: Command,
@@ -2067,7 +2283,12 @@ export function traceRow(
                 : c.cmd === "os"
                   ? osAim(f.act as Record<string, unknown>)
                   : String(f.as ?? f.env ?? f.name ?? f.outcome ?? (hints ? hintLabel(hints) : ""));
-  const what = typeof f.goal === "string" && f.goal ? `${f.goal} · ${aim}` : aim;
+  const script = scriptOf(c);
+  const what = script
+    ? scriptLabel(script)
+    : typeof f.goal === "string" && f.goal
+      ? `${f.goal} · ${aim}`
+      : aim;
   const detail = [
     ...(hints ? [`target ${JSON.stringify(hints)}`] : []),
     ...(failed
@@ -2081,5 +2302,6 @@ export function traceRow(
     ms: Math.round(ms),
     note: noteOf(c, failed, seen),
     detail,
+    ...(script ? { script: { ...script, out: scriptOut(c, failed, seen?.answer) } } : {}),
   };
 }

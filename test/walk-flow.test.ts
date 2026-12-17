@@ -832,7 +832,7 @@ describe("records and ai ops in a walk", () => {
 
   describe("eval, download and submit=false", () => {
     const send = (irreversible: boolean): WalkOp => ({
-      kind: "eval",
+      kind: "code_eval",
       goal: "press the hidden Submit",
       js: "document.querySelector('#submit').click()",
       irreversible,
@@ -897,7 +897,7 @@ describe("records and ai ops in a walk", () => {
             match: "Grade (\\d+)",
           },
           {
-            kind: "eval",
+            kind: "code_eval",
             goal: "read my courses",
             js: "async () => (await fetch('/d2l/api/lp/1.43/enrollments/myenrollments/')).json()",
             irreversible: false,

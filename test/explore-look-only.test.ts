@@ -52,7 +52,7 @@ describe("explore --look-only", () => {
     expect(aria).toMatch(/button "Go"/);
     for (const cmd of [
       { cmd: "click", hints: { role: "button", name: "Go" } },
-      { cmd: "eval", js: "document.title='x'" },
+      { cmd: "code_eval", js: "document.title='x'" },
     ]) {
       const r = await send(cmd);
       expect(JSON.stringify(r.body)).toMatch(/refused, this session is look-only/);

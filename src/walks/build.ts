@@ -448,12 +448,12 @@ export function walkFromRuns(inputs: readonly RunInput[], o: BuildOptions): Buil
     });
   const opOf = (a: Action, said: Around | undefined, others: readonly Action[]): WalkOp[] => {
     switch (a.kind) {
-      case "eval": {
+      case "code_eval": {
         const gated = !!said?.irreversible;
         irreversible ||= gated;
         return [
           {
-            kind: "eval",
+            kind: "code_eval",
             goal: a.target ? `script on ${describe(a.target)}` : "script on the page",
             ...(a.target ? { hints: hintsOf(a.target) } : {}),
             js: a.js,

@@ -541,7 +541,7 @@ const USABLE = `(el) => {
 
 async function stateOf(ex: Explorer): Promise<PageState> {
   const { url } = (await ex.exec({ cmd: "url" })) as { url: string };
-  const { result } = (await ex.exec({ cmd: "eval", js: PAGE_STATE })) as {
+  const { result } = (await ex.exec({ cmd: "code_eval", js: PAGE_STATE })) as {
     result: Omit<PageState, "url">;
   };
   return { url, ...result };
@@ -567,7 +567,9 @@ async function usable(ex: Explorer, a: Act, page: Digest): Promise<boolean> {
   const hints = hintsFor(ref);
   const { count } = (await ex.exec({ cmd: "count", hints })) as { count: number };
   if (count <= (hints.nth ?? 0)) return false;
-  const { result } = (await ex.exec({ cmd: "eval", hints, js: USABLE })) as { result: unknown };
+  const { result } = (await ex.exec({ cmd: "code_eval", hints, js: USABLE })) as {
+    result: unknown;
+  };
   return result === true;
 }
 

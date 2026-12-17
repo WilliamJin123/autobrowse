@@ -85,7 +85,7 @@ autobrowse browsers [--json]                   # our browsers: owner, age, MB, i
   same yes applies to `env set|push|pull|rm`, `creds key add`, `site setup --confirm` and a
   flow that mints a key (`"replace":true`).
 - Payment: a billing field or a spending button (Buy, Pay, Subscribe, Add funds, Start trial)
-  texts William; `cmd.sh` holds until he answers (~45 min); a yes runs the act. No `eval` or
+  texts William; `cmd.sh` holds until he answers (~45 min); a yes runs the act. No `code_eval` or
   `type` before or after it. A 3-D Secure code: `place` `card.code` (`cmd help place`).
 - Money acts and `purchase`/`password`/`send` flow gates ask the person too.
 - Files: `--files <set>` on start readies a set; `upload` takes any stored file by name.

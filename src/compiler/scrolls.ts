@@ -9,7 +9,7 @@ import type { Action } from "../recorder/types.js";
 type ScrollAction = Extract<Action, { kind: "scroll" }>;
 
 /** A read sees the page as the scroll left it. */
-const READS = new Set(["read", "records", "code", "keep", "eval", "download"]);
+const READS = new Set(["read", "records", "code", "keep", "code_eval", "download"]);
 /** Each scrolls its control into view itself. */
 const CONTROLS = new Set(["click", "input", "select", "press", "hover", "upload"]);
 /** Never an act a scroll prepares. */

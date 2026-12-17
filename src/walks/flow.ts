@@ -475,7 +475,7 @@ async function walkSpec(
             goal: op.goal,
           },
         );
-      case "eval":
+      case "code_eval":
         gate(op);
         // A value back (an API answer read in the signed-in page): kept under `as`, as text.
         if (op.as) {

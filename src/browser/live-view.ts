@@ -1416,7 +1416,13 @@ export async function startLiveView(
         return;
       case "overlay": {
         // the panel's post: the native host's ipc, minus what only a window needs
-        const { t: _, rect: _r, key: _k, ...rest } = (m.m ?? {}) as Record<string, unknown>;
+        const {
+          t: _,
+          rect: _r,
+          pop: _p,
+          key: _k,
+          ...rest
+        } = (m.m ?? {}) as Record<string, unknown>;
         if (Object.keys(rest).length) for (const fn of ov.fns) fn({ t: "js", ...rest });
         return;
       }

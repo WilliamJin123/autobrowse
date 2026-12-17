@@ -161,14 +161,15 @@ export const walkOpSchema = z.discriminatedUnion("kind", [
    */
   z
     .object({
-      kind: z.literal("eval"),
+      // `eval` until 2026-12-16: an old walk still loads
+      kind: z.literal(["code_eval", "eval"]).transform(() => "code_eval" as const),
       goal: z.string(),
       hints: hintsSchema.optional(),
       js: z.string().min(1),
       irreversible: z.boolean(),
       as: z.string().regex(AS).optional(),
     })
-    .refine((o) => !(o.as && o.hints), "an eval with `as` runs on the page: no hints"),
+    .refine((o) => !(o.as && o.hints), "a code_eval with `as` runs on the page: no hints"),
   /**
    * Choose options by their text in one region (a quiz question): a checkbox
    * that differs is clicked, a radio only turned on, then all are read back.

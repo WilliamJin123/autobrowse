@@ -286,7 +286,7 @@ function formExplorer(after: (c: ExploreCommand, page: FormPage) => void = () =>
           return { aria: FORM };
         case "count":
           return { count: page.gone.has(c.hints.name ?? "") ? 0 : 1 };
-        case "eval":
+        case "code_eval":
           if (c.hints) return { result: !page.disabled.has(c.hints.name ?? "") };
           return { result: { dialogs: page.dialogs, alerts: page.alerts, invalid: page.invalid } };
         case "fill":
@@ -491,7 +491,7 @@ describe("exploreWithAgent batches", () => {
     const r = await exploreWithAgent({ explorer: ex, llm, goal: "apply", maxBatch: 1 });
     expect(acts()).toEqual(["fill First name"]);
     expect(r.steps.map((s) => s.batch)).toEqual([1, 2]);
-    expect(calls.some((c) => c.cmd === "count" || c.cmd === "eval")).toBe(false);
+    expect(calls.some((c) => c.cmd === "count" || c.cmd === "code_eval")).toBe(false);
     expect(llm.requests[0]?.system).toContain("exactly one action");
     expect(llm.requests[0]?.system).not.toContain("Plan several actions");
   });

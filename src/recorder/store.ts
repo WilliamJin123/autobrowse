@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   MANIFEST,
+  parseSaved,
   type Recording,
   type RecordingSummary,
   SUMMARY,
@@ -27,7 +28,7 @@ export async function saveRecording(root: string, rec: Recording): Promise<strin
 
 export async function loadRecording(root: string, name: string): Promise<Recording> {
   const file = join(recordingDir(root, name), MANIFEST);
-  return JSON.parse(await readFile(file, "utf8")) as Recording;
+  return parseSaved(await readFile(file, "utf8")) as Recording;
 }
 
 async function recordingNames(root: string): Promise<string[]> {

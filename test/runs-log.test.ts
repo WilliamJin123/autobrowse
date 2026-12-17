@@ -165,6 +165,23 @@ describe("runLog", () => {
     expect(acts[1]).toMatchObject({ hand: true, look: null });
   });
 
+  it("a run from before the rename reads its `eval` acts and commands as `code_eval`", () => {
+    const file = join(tmp(), "old.jsonl");
+    writeFileSync(
+      file,
+      [
+        { kind: "cmd", cmd: "eval" },
+        { kind: "act", action: { kind: "eval", js: 'x("eval")' } },
+      ]
+        .map((r) => JSON.stringify(r))
+        .join("\n"),
+    );
+    expect(readRun(file)).toEqual([
+      { kind: "cmd", cmd: "code_eval" },
+      { kind: "act", action: { kind: "code_eval", js: 'x("eval")' } },
+    ]);
+  });
+
   it("ends once: a second end and any row after it are ignored", () => {
     const dir = tmp();
     const log = runLog(dir, "scratch", { now: clock() });

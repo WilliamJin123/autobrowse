@@ -203,7 +203,7 @@ describe("teach end to end", () => {
       try {
         await ex.exec({ cmd: "open", url });
         await ex.exec({
-          cmd: "eval",
+          cmd: "code_eval",
           js: byHand([
             type("name", "Ada Lovelace"),
             type("email", "ada@site.test"),
@@ -214,7 +214,10 @@ describe("teach end to end", () => {
           ]),
         });
         await sleep(6_500);
-        await ex.exec({ cmd: "eval", js: byHand(["document.querySelector('button').click();"]) });
+        await ex.exec({
+          cmd: "code_eval",
+          js: byHand(["document.querySelector('button').click();"]),
+        });
         await sleep(2_500);
       } finally {
         await ex.exec({ cmd: "close" }).catch(() => undefined);

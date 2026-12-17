@@ -15,7 +15,7 @@ describe("pageFence", () => {
     });
   });
   it("tags short page values, leaves other commands as they came", () => {
-    expect(fence.answer("eval", { result: 3 }, "https://a.test")).toEqual({
+    expect(fence.answer("code_eval", { result: 3 }, "https://a.test")).toEqual({
       result: 3,
       page: "https://a.test",
     });
@@ -40,7 +40,7 @@ describe("look-only", () => {
       "fill",
       "type",
       "place",
-      "eval",
+      "code_eval",
       "flow",
       "code",
       "keep",

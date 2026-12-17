@@ -129,9 +129,19 @@ pub struct Host<O: Os> {
     right: f64,
     /// Chrome's own frame border (Linux, restored): left, right and bottom alike
     border: f64,
-    /// the panel's rect, CSS px; the only part that takes the mouse
+    /// the panel's rect, CSS px; it and `pop` alone take the mouse
     hit: Rect,
+    /// the code popup's rect, while it is open
+    pop: Option<Rect>,
     ticks: u64,
+}
+
+/// `[x, y, w, h]` as the panel posts it
+fn rect_of(v: &Value) -> Option<Rect> {
+    let [x, y, w, h] = v.as_array()?.as_slice() else {
+        return None;
+    };
+    Some(Rect { x: x.as_f64()?, y: y.as_f64()?, w: w.as_f64()?, h: h.as_f64()? })
 }
 
 impl<O: Os> Host<O> {
@@ -153,6 +163,7 @@ impl<O: Os> Host<O> {
             right: 0.0,
             border: 0.0,
             hit: Rect::default(),
+            pop: None,
             ticks: 0,
         }
     }
@@ -241,12 +252,11 @@ impl<O: Os> Host<O> {
         let Ok(Value::Object(mut o)) = serde_json::from_str::<Value>(body) else {
             return;
         };
-        if let Some(Value::Array(r)) = o.remove("rect")
-            && let [x, y, w, h] = r.as_slice()
-            && let (Some(x), Some(y), Some(w), Some(h)) =
-                (x.as_f64(), y.as_f64(), w.as_f64(), h.as_f64())
-        {
-            self.hit = Rect { x, y, w, h };
+        if let Some(r) = o.remove("rect").as_ref().and_then(rect_of) {
+            self.hit = r;
+        }
+        if let Some(p) = o.remove("pop") {
+            self.pop = rect_of(&p);
         }
         // the note box: focus takes key, blur gives it back; never forwarded
         if let Some(Value::Bool(on)) = o.remove("key") {
@@ -350,9 +360,14 @@ impl<O: Os> Host<O> {
         if down && !self.os.ignoring() {
             return;
         }
-        let h = self.hit;
-        let inside =
-            x >= h.x - 6.0 && x <= h.x + h.w + 6.0 && y >= h.y - 6.0 && y <= h.y + h.h + 6.0;
+        let over = |h: Rect| {
+            x >= h.x - 6.0 && x <= h.x + h.w + 6.0 && y >= h.y - 6.0 && y <= h.y + h.h + 6.0
+        };
+        let inside = over(self.hit) || self.pop.is_some_and(over);
+        // a press anywhere else closes the popup; the page still gets it
+        if down && !inside && self.pop.take().is_some() {
+            let _ = self.web.evaluate_script("ui.away()");
+        }
         if self.os.ignoring() == inside {
             self.os.ignore(!inside);
         }

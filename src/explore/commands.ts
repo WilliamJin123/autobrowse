@@ -103,6 +103,9 @@ const confirm = (words: string) => z.boolean().optional().describe(words);
 const doc = <T extends z.ZodType>(s: T, description: string, example: Record<string, unknown>) =>
   s.meta({ description, examples: [example] });
 
+/** `code_eval` was `eval` until 2026-12-16: the old name still parses, as the new one. */
+const codeEval = z.literal(["code_eval", "eval"]).transform(() => "code_eval" as const);
+
 export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
@@ -485,7 +488,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   ),
   doc(
     z.object({
-      cmd: z.literal("eval"),
+      cmd: codeEval,
       js: z
         .string()
         .describe("an expression; with `hints`, a function of that element (`el => el.className`)"),
@@ -497,9 +500,15 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .optional()
         .describe("answer chars (20,000); the whole goes to a file"),
       hints: optHints("the element `js` gets, run in its frame"),
+      goal: z
+        .string()
+        .optional()
+        .describe(
+          "what the script is for, in a few words; the panel shows it in place of the code",
+        ),
     }),
     "Run script in the page. Last resort: the recording misses it, and the payment gate forbids it near a pay act.",
-    { cmd: "eval", js: "document.title" },
+    { cmd: "code_eval", goal: "read the page title", js: "document.title" },
   ),
   doc(targetSchema.extend({ cmd: z.literal("count") }), "How many controls match the hints.", {
     cmd: "count",
@@ -994,6 +1003,9 @@ const typeOf = (s: z.ZodType): string => {
 };
 const optional = (s: z.ZodType) => s.safeParse(undefined).success;
 
+/** A command's name off its schema; one renamed reads as the name it has now. */
+const cmdName = (s: z.ZodType) => s.parse([...(s._zod.values ?? [])][0]) as Command["cmd"];
+
 /** One command as `cmd help` and `list` read it. */
 export interface CommandDoc {
   cmd: Command["cmd"];
@@ -1008,7 +1020,7 @@ export function commandDocs(): CommandDoc[] {
       | { description?: string; examples?: unknown[] }
       | undefined;
     return {
-      cmd: (cmd as z.ZodLiteral).value as Command["cmd"],
+      cmd: cmdName(cmd as z.ZodType),
       description: meta?.description ?? "",
       example: (meta?.examples?.[0] as Record<string, unknown> | undefined) ?? null,
       keys: Object.entries(rest).map(([name, v]) => ({
@@ -1043,7 +1055,7 @@ export function commandHelp(name?: string): string {
       ),
     ].join("\n");
   if (name) {
-    const d = docs.find((x) => x.cmd === name);
+    const d = docs.find((x) => x.cmd === (name === "eval" ? "code_eval" : name));
     if (!d) throw new Error(`no command "${name}": autobrowse cmd help lists them`);
     const c = d.cmd;
     return [
