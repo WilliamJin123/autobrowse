@@ -377,10 +377,10 @@ describe("a task run", () => {
     mkdirSync(join(r.root, "t1"), { recursive: true });
     finishTask(
       { AUTOBROWSE_TASK_DIR: join(r.root, "t1"), AUTOBROWSE_TASK_RUN: "run4" },
-      '{"status":"failed","why":"no form"}',
+      '{"status":"done","output":"sent"}',
     );
     expect((await runTask(task(), deps)).end).toMatchObject({
-      result: { status: "failed", run: "run4" },
+      result: { status: "done", run: "run4" },
     });
     expect(r.opened).toBe(0);
     const other = rig({ env: { JOB_RUN: "run5" }, script: (r) => r.sessions.clear() });
@@ -388,6 +388,22 @@ describe("a task run", () => {
     mkdirSync(dir, { recursive: true });
     finishTask({ AUTOBROWSE_TASK_DIR: dir, AUTOBROWSE_TASK_RUN: "old" }, '{"status":"done"}');
     expect((await runTask(task(), other.deps)).end).toMatchObject({ kind: "fail" });
+    expect(existsSync(join(dir, "result.json"))).toBe(false);
+  });
+
+  it("a retry of a run that finished failed works again: the old result is dropped", async () => {
+    const { r, deps } = rig({
+      env: { JOB_RUN: "run4", JOB_ATTEMPT: "2" },
+      script: (r) => r.sessions.clear(),
+    });
+    const dir = join(r.root, "t1");
+    mkdirSync(dir, { recursive: true });
+    finishTask(
+      { AUTOBROWSE_TASK_DIR: dir, AUTOBROWSE_TASK_RUN: "run4" },
+      '{"status":"failed","why":"slow page"}',
+    );
+    expect((await runTask(task(), deps)).end).toMatchObject({ kind: "fail" });
+    expect(r.opened).toBe(1);
     expect(existsSync(join(dir, "result.json"))).toBe(false);
   });
 

@@ -41,7 +41,7 @@ William, 12-01: "a task requires a browser and a claude session ... headed sessi
 | cwd | `<artifactsDir>/tasks`, one folder for every task | Claude Code's folder trust prompt (default No) shows once there; the child picks Yes |
 | `autobrowse` | a shim first on the session's PATH runs the child's own CLI; `AUTOBROWSE_TASK_PORT` names the session | the careers install, not the checkout on PATH; Claude's own session id owns no explore session |
 | Budget | the child's timer: at `budget.min` of work it sends Escape and a stop note, 2 min later it ends the session. A `finish` in those 2 min wins. The whole run ends at `timeoutMin − 3` (`budget: timeoutMin`) | Claude Code has no step cap of its own; Escape stops a turn and shuts a dialog first |
-| End | `autobrowse cmd finish` writes `<artifactsDir>/tasks/<id>/result.json` with `JOB_RUN`; the child sees it, ends tmux and Chrome. A retry of the same run that finds it ends with it | one source of truth for the result |
+| End | `autobrowse cmd finish` writes `<artifactsDir>/tasks/<id>/result.json` with `JOB_RUN`; the child sees it, ends tmux and Chrome. A retry of the same run that finds it ends with it, unless it is `failed` (12-17: a retry of a failed run works again) | one source of truth for the result |
 | tmux missing | the child exits 1 with fingerprint `tmux missing` | tmux 3.8 is on this Mac (`/opt/homebrew/bin/tmux`) |
 
 ## The terminal in the hub

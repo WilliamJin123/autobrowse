@@ -436,9 +436,11 @@ export async function runTask(
   for (const s of sweepTmux(tmux, pidAlive))
     d.log(`task ${t.id}: killed ${s}, its task child is gone`);
   const run = d.env.JOB_RUN || null;
-  // this run's own result, written before a crash: it stands
+  // this run's own result, written before a crash: it stands. Never a failed one: every try of a
+  // run has the same id, so a retry would end on it with no browser (12-17: Red Bull, 3 strikes for 1 try)
   const prior = readResult(taskDir);
-  if (prior && run && prior.run === run) return { id, end: { kind: "result", result: prior } };
+  if (prior && run && prior.run === run && prior.status !== "failed")
+    return { id, end: { kind: "result", result: prior } };
   rmSync(resultFile(taskDir), { force: true });
   const mem = await d.memoryStop();
   if (mem) return { id, end: { kind: "glitch", why: `memory: ${mem}` } };
