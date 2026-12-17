@@ -12,7 +12,7 @@ import {
   type SecretBox,
   type Site,
 } from "./flow-api.js";
-import { type Hands, instantHands, pickOption } from "./human/index.js";
+import { type Hands, instantHands, pickForm, pickOption } from "./human/index.js";
 import { type Hints, locate, textOf } from "./locate.js";
 import { backgroundPage } from "./own-tabs.js";
 import { scrollAndSettle } from "./page-scroll.js";
@@ -107,6 +107,14 @@ export async function chooseOption(
   // Asked to choose: a combobox input opens a list too.
   await pickOption(target, value, o, (l) => hands.click(l, o), null);
 }
+
+/** `chooseOption` on a custom list, by the first of several spellings it shows; false when none fits. */
+export const chooseForm = (
+  target: Locator,
+  forms: readonly string[],
+  timeout: number,
+  hands: Hands = instantHands,
+): Promise<boolean> => pickForm(target, forms, { timeout }, (l) => hands.click(l, { timeout }));
 
 /** A secret aimed at a box of another kind: nothing typed. */
 export class WrongSecretBox extends Error {

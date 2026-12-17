@@ -881,6 +881,55 @@ export async function pickOption(
   await tap(page.getByText(text, { exact: true }).locator("visible=true").first());
 }
 
+/**
+ * `pickOption` for a custom list whose spelling is unknown (a month as April, 4, Apr): opens it once,
+ * then looks for every form. A press per form would toggle a list that ignores Escape (t4wotc, 12-17).
+ * By plain text it takes only what the press brought up, never a stray "7" on the page. False: none fits.
+ */
+export async function pickForm(
+  target: Locator,
+  forms: readonly string[],
+  o: ActTimeout,
+  tap: (l: Locator) => Promise<void>,
+): Promise<boolean> {
+  const page = target.page();
+  const press = await pressable(target, o);
+  const byText = (f: string) => page.getByText(f, { exact: true }).locator("visible=true");
+  const counts = () => Promise.all(forms.map((f) => byText(f).count()));
+  let before = await counts();
+  for (let open = 0; open < 2; open++) {
+    await tap(press);
+    let shut = false;
+    for (const end = Date.now() + 2_000; Date.now() < end && !shut; ) {
+      for (const f of forms) {
+        const option = optionNamed(page, f);
+        if (!(await option.isVisible())) continue;
+        await tap(option);
+        return true;
+      }
+      const now = await counts();
+      const i = now.findIndex((n, j) => n > 0 && before[j] === 0);
+      if (i >= 0) {
+        await tap(byText(forms[i] as string).first());
+        return true;
+      }
+      // fewer than before: the list was open and the press shut it
+      shut = now.some((n, j) => n < (before[j] as number));
+      if (shut) before = now;
+      else await page.waitForTimeout(100);
+    }
+    if (shut) continue;
+    for (const f of forms) {
+      const option = optionNamed(page, f);
+      if (!(await wheelToOption(page, option))) continue;
+      await tap(option);
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+
 /** A dropdown takes a value by its option, not by keys. True when it was one. */
 async function chosen(
   target: Locator,

@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
-import { chooseOption } from "../src/browser/flow.js";
+import { chooseForm, chooseOption } from "../src/browser/flow.js";
 import { instantHands } from "../src/browser/human/index.js";
 
 describe("chooseOption", () => {
@@ -41,6 +41,34 @@ describe("chooseOption", () => {
     expect(await page.locator("#name").inputValue()).toBe("Ann");
     await browser.close();
   });
+
+  it("chooseForm: a toggle list of plain divs, spelled its own way, open or not; never a stray text", async () => {
+    const browser = await chromium.launch();
+    const page = await browser.newPage();
+    const row = (v: string) =>
+      `<div onclick="b.firstChild.textContent='${v}'; list.hidden=true">${v}</div>`;
+    const list = (label: string, rows: string[], stray = "") =>
+      page.setContent(`<p>${stray}</p>
+        <button id="b" onclick="list.hidden=!list.hidden"><span>${label}</span> <i>v</i></button>
+        <div id="list" hidden>${rows.map(row).join("")}</div>`);
+    const month = ["April", "4", "04", "Apr"];
+    const b = page.locator("#b");
+    const label = () => b.locator("span").textContent();
+
+    await list("Month", ["Month", "Jan", "Feb", "Mar", "Apr"], "4");
+    expect(await chooseForm(b, month, 2_000)).toBe(true);
+    expect(await label()).toBe("Apr");
+
+    await list("Month", ["Month", "Jan", "Feb", "Mar", "Apr"]);
+    await b.click(); // already open: the press shuts it
+    expect(await chooseForm(b, month, 2_000)).toBe(true);
+    expect(await label()).toBe("Apr");
+
+    await list("Day", ["1", "2"], "7");
+    expect(await chooseForm(b, ["7", "07"], 2_000)).toBe(false);
+    expect(await label()).toBe("Day");
+    await browser.close();
+  }, 30_000);
 
   it("opens a 0x0 combobox by its box and scrolls a long list to the option (Discord's years)", async () => {
     const browser = await chromium.launch();

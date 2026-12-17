@@ -52,6 +52,7 @@ import { extrasOf } from "../browser/extras.js";
 import { handsLog } from "../browser/film.js";
 import {
   type BrowserFlow,
+  chooseForm,
   chooseOption,
   defineFlow,
   type FilePayload,
@@ -1455,15 +1456,9 @@ async function serve(
     }
     if (!part || (k && (k.tag === "input" || k.tag === "textarea") && !k.listy))
       return hands.paste(loc, forms.text, { timeout: actMs });
-    // a custom dropdown: open it and press the option, one form at a time
-    for (const form of forms.options) {
-      const ok = await chooseOption(loc, form, Math.min(actMs, 4_000), hands).then(
-        () => true,
-        () => false,
-      );
-      if (ok) return;
-      await page.keyboard.press("Escape").catch(() => undefined);
-    }
+    // a custom dropdown: opened once, the first form it shows pressed
+    if (await chooseForm(loc, forms.options, actMs, hands).catch(() => false)) return;
+    await page.keyboard.press("Escape").catch(() => undefined);
     hidden("no option in the list fits (tried its name, number and short name)")();
   };
   /** File-and-host pairs a person said yes to this session (papers only). */

@@ -116,7 +116,7 @@ import {
 } from "./flow-steps.js";
 import { backgroundPage } from "./own-tabs.js";
 
-export { chooseOption, closeStrayTabs, openReadTab, seedOf } from "./flow-steps.js";
+export { chooseForm, chooseOption, closeStrayTabs, openReadTab, seedOf } from "./flow-steps.js";
 
 const PERSON_POLL_MS = 2_000;
 
