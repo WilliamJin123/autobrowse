@@ -35,6 +35,27 @@ const pageOf = (u: string | undefined): string => {
     return u ?? "";
   }
 };
+/**
+ * Forms that keep no draft: a later page opened cold has none of page one's fields, and its Submit
+ * sends nothing (12-17: SmartRecruiters, 3 runs). Each gives its first page's address, else null.
+ */
+const NO_DRAFT: ((u: URL) => string | null)[] = [
+  (u) => {
+    if (u.hostname !== "jobs.smartrecruiters.com") return null;
+    const m = /^(\/oneclick-ui\/company\/[^/]+\/publication\/[^/]+)\/./.exec(u.pathname);
+    return m ? `${u.origin}${m[1]}${u.search}` : null;
+  },
+];
+const firstPage = (url: string | undefined): string | null => {
+  if (!url || !URL.canParse(url)) return null;
+  const u = new URL(url);
+  for (const f of NO_DRAFT) {
+    const first = f(u);
+    if (first) return first;
+  }
+  return null;
+};
+
 /** A click or a key may change the screen (a step of a one-URL form): the tail starts after it. */
 const MOVES = new Set<Action["kind"]>(["navigate", "click", "submit", "press"]);
 
@@ -49,6 +70,8 @@ export function restorePlan(acts: readonly Action[]): {
 } {
   const last = acts.at(-1);
   if (!last) return { url: null, cmds: [], lost: [] };
+  const first = firstPage(last.url);
+  if (first) return { url: first, cmds: [], lost: [] };
   const here = pageOf(last.url);
   let i = acts.length;
   while (i > 0) {
@@ -194,8 +217,11 @@ export function handoffText(o: {
 }): string | null {
   if (!o.acts.length && !o.stops.length && !o.once.length) return null;
   const lines = ["## Where the last run stopped", ""];
+  const ran = `This task ran before (${o.acts.length} acts).`;
   lines.push(
-    `This task ran before (${o.acts.length} acts). The browser is open on the page it ended on${o.url ? `: ${o.url}` : ""}. The sign-in cookies are kept. Go on from here; never start over.`,
+    o.url && firstPage(o.acts.at(-1)?.url) === o.url
+      ? `${ran} This site keeps no draft, so the browser is open on the form's first page: ${o.url}. Fill every page again, the files too. The sign-in cookies are kept.`
+      : `${ran} The browser is open on the page it ended on${o.url ? `: ${o.url}` : ""}. The sign-in cookies are kept. Go on from here; never start over.`,
   );
   const stops = o.stops.slice(-3);
   if (stops.length) {

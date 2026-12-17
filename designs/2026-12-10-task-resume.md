@@ -79,3 +79,4 @@ No change. The queue retries the job; the job runs the task with the same resume
 - 2026-12-10, built: the memory dir is `<artifacts>/task-resume/<key>` (a task id may be `resume`). The once journal sits in it (`sends/`), on for `retry: "once"`. A done task clears its journal and stops; its once records stay 30 days. The start mark (MARK_ACT) is gone.
 - 2026-12-10, William: task dirs are kept for good (about 40 KB a run, 2 GB a year). careers compile-flow and portals read old journals; they are the analytics trace. Only resume dirs go after 30 days idle.
 - Gap: a submit by `press Enter`, `code` or `eval` skips the click check. The prompt's once rule covers it.
+- 2026-12-17: the gap above cost 3 runs. SmartRecruiters keeps no draft: a retry opened on `/screening` had no page-one data, and Submit sent nothing. `NO_DRAFT` in `task-resume.ts` names such forms; they reopen on page one with nothing refilled, and the hand-off says fill it all.

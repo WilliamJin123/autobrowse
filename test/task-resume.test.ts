@@ -57,6 +57,21 @@ describe("the restore plan", () => {
   it("an empty journal: nothing to open", () => {
     expect(restorePlan([])).toEqual({ url: null, cmds: [], lost: [] });
   });
+  it("a form that keeps no draft opens on its first page, and the hand-off says fill it all", () => {
+    const first = "https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/0713-a";
+    const q = "?dcr_ci=Acme";
+    const late: Action[] = [
+      { kind: "navigate", t: 0, url: `${first}${q}` },
+      { kind: "input", t: 1, url: `${first}/screening${q}`, target: h("Pay"), value: "30" },
+    ];
+    const p = restorePlan(late);
+    expect(p).toEqual({ url: `${first}${q}`, cmds: [], lost: [] });
+    const text = handoffText({ acts: late, stops: [], once: [], restored: null, url: p.url });
+    expect(text).toContain("Fill every page again");
+    expect(text).not.toContain("never start over");
+    // page one itself resumes as before
+    expect(restorePlan([{ ...late[1], url: `${first}${q}` } as Action]).cmds).toHaveLength(1);
+  });
   it("stops at the first field that fails", async () => {
     const p = restorePlan(acts);
     const r = await restore(p, async (c) => {
