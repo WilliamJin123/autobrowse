@@ -581,7 +581,9 @@ export function handsFor(
     // Playwright's click at that spot: it checks the control is still there and uncovered,
     // finds the pointer already on it, and holds the button for `delay`.
     const delay = drawMs(pace.mouse.hold, random);
-    await target.click({ ...o, ...how, position: { x: aim.x - box.x, y: aim.y - box.y }, delay });
+    const force = !at && (await onLabel(target, box, aim));
+    const position = { x: aim.x - box.x, y: aim.y - box.y };
+    await target.click({ ...o, ...how, position, delay, ...(force ? { force } : {}) });
     // The button came up as the click returned, `delay` after it went down.
     const up = Date.now();
     log(page, { kind: "down", t: up - delay, ...aim });
@@ -767,6 +769,11 @@ export function handsFor(
  */
 const hits = (target: Locator, box: Box, p: Point): Promise<boolean> =>
   pageCall(target, "hands.hits", { box: { x: box.x, y: box.y }, p }).catch(() => true);
+
+/** The spot is covered by the field's own label only: Playwright calls that covered, a person does not. */
+const onLabel = async (target: Locator, box: Box, p: Point): Promise<boolean> =>
+  !(await hits(target, box, p)) &&
+  (await pageCall(target, "hands.onLabel", { box: { x: box.x, y: box.y }, p }).catch(() => false));
 
 /** The page changed a field between finding it and typing into it: nothing was typed. */
 export class FieldSwapped extends Error {

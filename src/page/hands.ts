@@ -52,6 +52,13 @@ export function hits(el: Element, a: { box: Point; p: Point }): boolean {
   return !!hit && (hit === el || el.contains(hit));
 }
 
+/** A press at `p` lands on the field's own label (a floating label over an empty box, UKG): the page sends it to the field. */
+export function onLabel(el: Element, a: { box: Point; p: Point }): boolean {
+  const r = el.getBoundingClientRect();
+  const hit = el.ownerDocument.elementFromPoint(a.p.x - a.box.x + r.x, a.p.y - a.box.y + r.y);
+  return hit?.closest("label")?.control === el;
+}
+
 /** Tag, name, id, autocomplete, form: what a page changes to send a value elsewhere. */
 export const fieldPrint = (el: Element): string => printOf(el);
 

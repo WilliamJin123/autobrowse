@@ -82,6 +82,7 @@ export interface PageFns {
   "hands.fieldPrint": { on: "element"; arg: undefined; result: string };
   "hands.hasFocus": { on: "element"; arg: undefined; result: boolean };
   "hands.hits": { on: "element"; arg: { box: { x: number; y: number }; p: { x: number; y: number } }; result: boolean };
+  "hands.onLabel": { on: "element"; arg: { box: { x: number; y: number }; p: { x: number; y: number } }; result: boolean };
   "hands.pointerDot": { on: "page"; arg: undefined; result: undefined };
   "hands.same": { on: "element"; arg: ElementHandle; result: boolean };
   "hands.scrollsPage": { on: "page"; arg: { x: number; y: number }; result: boolean };
@@ -253,6 +254,7 @@ export const PAGE_FNS: { [K in keyof PageFns]: { main: boolean; src: string } } 
   "hands.fieldPrint": { main: false, src: "(()=>{function fieldPrint(el){let f=el;return[f.tagName,f.name??\"\",f.id,f.autocomplete??\"\",f.form?.action??\"\"].join(\"\\0\")}var fieldPrint2=el=>fieldPrint(el);return fieldPrint2})()" },
   "hands.hasFocus": { main: false, src: "(()=>{function deepActive(doc){let at=doc.activeElement;for(;at?.shadowRoot?.activeElement;)at=at.shadowRoot.activeElement;return at}function holds(el,node){for(let n=node;n;n=n.parentNode??n.host??null)if(n===el)return!0;return!1}var focused=el=>holds(el,deepActive(el.ownerDocument));var hasFocus=el=>focused(el);return hasFocus})()" },
   "hands.hits": { main: false, src: "(()=>{function hits(el,a){let r=el.getBoundingClientRect(),hit=el.ownerDocument.elementFromPoint(a.p.x-a.box.x+r.x,a.p.y-a.box.y+r.y);return!!hit&&(hit===el||el.contains(hit))}return hits})()" },
+  "hands.onLabel": { main: false, src: "(()=>{function onLabel(el,a){let r=el.getBoundingClientRect();return el.ownerDocument.elementFromPoint(a.p.x-a.box.x+r.x,a.p.y-a.box.y+r.y)?.closest(\"label\")?.control===el}return onLabel})()" },
   "hands.pointerDot": { main: false, src: "(()=>{function pointerDot(){let w=window;if(w.__handsDot)return;let put=()=>{let d=document.createElement(\"div\");d.style.cssText=\"position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(232,135,90,.85);box-shadow:0 0 0 2px #fff;left:-20px;top:-20px\",document.documentElement.appendChild(d),addEventListener(\"mousemove\",e=>{d.style.left=`${e.clientX}px`,d.style.top=`${e.clientY}px`},!0),w.__handsDot=d};document.documentElement?put():addEventListener(\"DOMContentLoaded\",put)}return pointerDot})()" },
   "hands.same": { main: false, src: "(()=>{var same=(el,held)=>el===held;return same})()" },
   "hands.scrollsPage": { main: false, src: "(()=>{function scrollsPage(at){let el=document.elementFromPoint(at.x,at.y);if(!el)return!1;let root=document.scrollingElement;for(;el&&el!==root&&el!==document.body;el=el.parentElement){if(el.tagName===\"IFRAME\")return!1;let s=getComputedStyle(el);if(/auto|scroll|overlay/.test(s.overflowY)&&el.scrollHeight>el.clientHeight+1)return!1}return!0}return scrollsPage})()" },
