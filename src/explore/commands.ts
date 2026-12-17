@@ -50,7 +50,12 @@ const hintsSchema = z
           "a ref from the last `aria` (`e12`; `f1e3` = in a frame), in place of the rest. Stale after the page changes: `aria` again",
         ),
     },
-    { error: (i) => (i.code === "unrecognized_keys" ? `hints take ${HINT_KEYS}` : undefined) },
+    {
+      error: (i) =>
+        i.code === "unrecognized_keys"
+          ? `no hint ${(i.keys as string[]).map((k) => `"${k}"`).join(", ")}; hints take ${HINT_KEYS}`
+          : undefined,
+    },
   )
   .describe(
     "the control, by any subset of the hint keys (`autobrowse cmd help hints`). Hints that match 2+ visible controls answer `ambiguous` with `matches`: pick by `ref` or `nth`",
@@ -253,8 +258,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         unit: unitSchema,
         modifiers: modifiersSchema.describe('`["ControlOrMeta"]` zooms a canvas (Figma, Maps)'),
       })
-      .refine((c) => c.dy || c.dx, "dy and dx are 0"),
-    "Wheel the page, human-paced. Answers `moved`, `loaded`, `changed`. Acts scroll to their control themselves: scroll only to read or to load more rows.",
+      .refine((c) => c.dy || c.dx || c.hints, "scroll takes dy or dx, or hints to bring into view"),
+    "Wheel the page, human-paced; `hints` with no `dy` or `dx` brings that control into view. Answers `moved`, `loaded`, `changed`. Acts scroll to their control themselves: scroll only to read or to load more rows.",
     { cmd: "scroll", dy: 1200 },
   ),
   doc(
@@ -517,7 +522,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     targetSchema.extend({
       cmd: z.literal("read"),
-      as: keyName("the output name it is kept under"),
+      as: keyName("the output name it is kept under; none sent = `read1`, `read2`…"),
     }),
     "Read a control's text into the output under `as`. Journaled, so the flow reads it too.",
     { cmd: "read", hints: { testId: "order-number" }, as: "orderNumber" },
@@ -787,7 +792,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .optional()
         .describe("a paused session stays open and answers `{paused:true}`"),
     }),
-    'End the session with no verdict. Use `autobrowse stop <port> achieved|failed "…"` instead.',
+    'End the session with no verdict. Use `autobrowse stop achieved|failed "…"` instead.',
     { cmd: "close" },
   ),
   doc(

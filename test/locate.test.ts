@@ -27,6 +27,12 @@ describe("planLocator", () => {
     });
     expect(planLocator({ tag: "span", text: "Hello" })).toEqual({ by: "text", value: "Hello" });
     expect(planLocator({ tag: "div" })).toBeNull();
+    expect(planLocator({ name: "Country" })).toEqual({ by: "name", value: "Country" });
+    expect(planLocator({ inputType: "password" })).toEqual({
+      by: "css",
+      value: 'input[type="password"]',
+    });
+    expect(planLocator({ tag: "input", inputType: "text" })).toBeNull();
   });
 
   it("renders the same plan as source", () => {

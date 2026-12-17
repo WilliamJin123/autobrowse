@@ -21,7 +21,21 @@ export type LocatorPlan =
   | { by: "label"; value: string }
   | { by: "placeholder"; value: string }
   | { by: "text"; value: string }
-  | { by: "id"; value: string };
+  | { by: "id"; value: string }
+  | { by: "name"; value: string };
+
+/** Controls that take their name from their own words, which `getByLabel` does not read. */
+const NAMED_ROLES = [
+  "button",
+  "link",
+  "menuitem",
+  "tab",
+  "option",
+  "checkbox",
+  "radio",
+  "switch",
+  "heading",
+] as const;
 
 const FIELD_TAGS = new Set(["input", "textarea", "select"]);
 
@@ -35,6 +49,10 @@ export function planLocator(h: Hints): LocatorPlan | null {
   if (h.text) return { by: "text", value: h.text };
   if (h.role) return { by: "role", role: h.role, name: null };
   if (h.id) return { by: "id", value: h.id };
+  if (h.name) return { by: "name", value: h.name };
+  // `text` is every plain input: no hint at all
+  if (h.inputType && h.inputType !== "text")
+    return { by: "css", value: `input[type=${JSON.stringify(h.inputType)}]` };
   return null;
 }
 
@@ -103,6 +121,14 @@ export function applyLocator(page: Page, plan: LocatorPlan, frame?: string | nul
     }
     case "id":
       return root.locator(`#${CSS.escape(plan.value)}`);
+    case "name": {
+      const name = namePattern(plan.value);
+      const o = typeof name === "string" ? { exact: true } : {};
+      return NAMED_ROLES.reduce(
+        (l, role) => l.or(root.getByRole(role, { name, ...o })),
+        root.getByLabel(name, o),
+      );
+    }
   }
 }
 
@@ -149,6 +175,8 @@ export function renderLocator(plan: LocatorPlan, page = "page"): string {
       return `${page}.getByText(${qName(plan.value)}${exact(plan.value)})`;
     case "id":
       return `${page}.locator(${q(`#${plan.value}`)})`;
+    case "name":
+      return `${page}.getByLabel(${qName(plan.value)}${exact(plan.value)})`;
   }
 }
 

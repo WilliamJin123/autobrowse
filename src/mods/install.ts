@@ -27,6 +27,7 @@ import { siteAllowsHost } from "../auth/login.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { checkCompiled } from "../compiler/check.js";
 import { baseSite } from "../runs/log.js";
+import { autobrowseVersion } from "../share/version.js";
 import { walkFlowName } from "../walks/flow.js";
 import { walkSpecSchema } from "../walks/spec.js";
 import { dataLoginSchema, loginProblems } from "./login.js";
@@ -49,14 +50,6 @@ const run = promisify(execFile);
 
 export const sha256 = (buf: Buffer | string): string =>
   createHash("sha256").update(buf).digest("hex");
-
-/** This autobrowse's version, from its package.json. */
-export const autobrowseVersion = (): string =>
-  (
-    JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
-      version: string;
-    }
-  ).version;
 
 /** `1.2.3` ≥ `1.2.0`. */
 function atLeast(version: string, min: string): boolean {

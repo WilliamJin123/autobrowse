@@ -429,20 +429,21 @@ export function registerRecordCommands(
     )
     .option(
       "--port <port>",
-      "the session's loopback port (default: the task's session, else this Claude session's one session)",
-      portArg,
+      "the session's port or its site (default: the task's session, else this Claude session's one session)",
     )
-    .action(async (json: string, rest: string[], o: { port?: number }) => {
+    .action(async (first: string, more: string[], o: { port?: string }) => {
+      const { cmdWords, finishTask } = await import("./task.js");
+      const { parseCmd } = await import("../explore/command-input.js");
+      const { verb: json, rest } = cmdWords(first, more);
       if (json === "help")
         return console.log((await import("../explore/commands.js")).commandHelp(rest[0]));
-      if (json === "finish") {
-        const { finishTask } = await import("./task.js");
-        return console.log(finishTask(process.env, rest.join(" ")).said);
-      }
+      if (json === "finish") return console.log(finishTask(process.env, rest.join(" ")).said);
       const { tokenFileFor } = await import("../explore/server.js");
       const { minePort } = await import("../explore/stop.js");
-      const task = process.env.AUTOBROWSE_TASK_PORT;
-      const port = o.port !== undefined ? o.port : task ? Number(task) : minePort();
+      const named = o.port ?? process.env.AUTOBROWSE_TASK_PORT ?? "";
+      const port = /^\d+$/.test(named)
+        ? portArg(named)
+        : minePort(undefined, undefined, named || undefined);
       const tokenFile = tokenFileFor(port);
       if (!existsSync(tokenFile))
         throw new Error(`no explore session on ${port}: autobrowse explore <site> --background`);
@@ -455,7 +456,7 @@ export function registerRecordCommands(
           : await postCmd(
               port,
               tokenFile,
-              json === "human" ? { cmd: "human", why: rest.join(" ") } : JSON.parse(json),
+              json === "human" ? { cmd: "human", why: rest.join(" ") } : parseCmd(json),
             );
       console.log(res.body);
       if (!res.ok) process.exitCode = 1;
@@ -486,7 +487,7 @@ export function registerRecordCommands(
     });
 
   program
-    .command("stop [port] [outcome] [why...]")
+    .command("stop [port|site] [outcome] [why...]")
     .description(
       'End an explore session: the verdict (achieved|failed "why"), then browser and socket closed. No port: this Claude session\'s one open session',
     )

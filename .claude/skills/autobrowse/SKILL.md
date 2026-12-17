@@ -65,7 +65,7 @@ A long worker call you need later, not now: start it as a job, do other work, co
   Explore LinkedIn only as `linkedin@wren`: reads, under 20 page loads,
   stop on a 429. Never William's own LinkedIn in an explore session.
 - Stop every explore session you start, as soon as it is done
-  (`autobrowse stop <port> achieved|failed "why"`). `autobrowse browsers`
+  (`autobrowse stop achieved|failed "why"`). `autobrowse browsers`
   lists our browsers and sessions (owner, memory, idle, held); `doctor` warns.
 - One sign-in try per site, then report. Repeated tries get accounts
   flagged (Google, X, Reddit).

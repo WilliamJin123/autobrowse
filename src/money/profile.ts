@@ -150,6 +150,9 @@ export function addressField(a: Address | undefined, field: string): string | nu
     case "regionCode":
       return a.regionCode;
     case "postal":
+    case "postalCode":
+    case "postcode":
+    case "zip":
       return a.postal;
     case "country":
       return a.country;

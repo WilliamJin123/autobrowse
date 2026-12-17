@@ -20,29 +20,48 @@ const alive = (pid) => {
   }
 };
 
-/** No --port: the caller's one open session (`minePort` in src/explore/stop.ts). */
+/**
+ * No --port: the caller's one open session; `site`: the one of them on that site
+ * (`minePort` in src/explore/stop.ts).
+ */
 export function minePort(
   me = process.env.CLAUDE_CODE_SESSION_ID,
   dir = join(tmpdir(), "autobrowse"),
   isAlive = alive,
+  site = undefined,
 ) {
   const open = [];
   for (const name of existsSync(dir) ? readdirSync(dir) : []) {
     if (!/^explore-\d+\.json$/.test(name)) continue;
     try {
       const info = JSON.parse(readFileSync(join(dir, name), "utf8"));
-      if (isAlive(info.pid) && (!me || info.session === me)) open.push(info);
+      if (isAlive(info.pid) && (!me || info.session === me) && (!site || info.site === site))
+        open.push(info);
     } catch {
       // half-written or gone
     }
   }
   if (open.length === 1) return open[0].port;
   if (open.length === 0)
-    throw new Error("no explore session of yours is open: start one, or name its port (--port N)");
+    throw new Error(
+      `no explore session of yours is open${site ? ` on "${site}"` : ""}: start one, or name its port (--port N)`,
+    );
   open.sort((a, b) => a.port - b.port);
   throw new Error(
     `${open.length} sessions open: name one\n${open.map((s) => `  --port ${s.port}   # ${s.site}`).join("\n")}`,
   );
+}
+
+/** What was typed, as a command: JSON, or a bare name for one with no keys (`cmd snapshot`). */
+export function parseCmd(text) {
+  if (/^\s*[a-zA-Z_]+\s*$/.test(text)) return { cmd: text.trim() };
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new Error(
+      `not JSON (${err instanceof Error ? err.message : err}). One object in single quotes: autobrowse cmd '{"cmd":"snapshot"}'`,
+    );
+  }
 }
 
 export async function postCmd(port, body) {
@@ -90,28 +109,27 @@ async function main(argv) {
   const at = argv.indexOf("--port");
   const json = at < 0 ? argv[0] : argv.filter((_, i) => i !== at && i !== at + 1)[0];
   if (!json) {
-    console.error("usage: autobrowse cmd '<json>' [--port N]");
+    console.error("usage: autobrowse cmd '<json>' [--port N|site]");
     process.exit(2);
   }
   let port;
   try {
     // in a task: its session (`autobrowse task` sets it)
     const task = process.env.AUTOBROWSE_TASK_PORT;
-    port = at >= 0 ? Number(argv[at + 1]) : task ? Number(task) : minePort();
+    const named = at >= 0 ? (argv[at + 1] ?? "") : (task ?? "");
+    port = /^\d+$/.test(named)
+      ? Number(named)
+      : minePort(undefined, undefined, undefined, named || undefined);
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   }
-  if (!Number.isInteger(port)) {
-    console.error("usage: autobrowse cmd '<json>' [--port N]");
-    process.exit(2);
-  }
   try {
-    const res = await postCmd(port, JSON.parse(json));
+    const res = await postCmd(port, parseCmd(json));
     console.log(res.body);
     if (!res.ok) process.exitCode = 1;
   } catch (err) {
-    console.error(`autobrowse cmd ${json} failed: ${err instanceof Error ? err.message : err}`);
+    console.error(err instanceof Error ? err.message : String(err));
     process.exitCode = 1;
   }
 }

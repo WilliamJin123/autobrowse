@@ -10,7 +10,8 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { cleanStrings } from "../browser/clean-text.js";
 import { codeVersion, skewWatch } from "../explore/code-version.js";
-import { type Command, commandSchema } from "../explore/commands.js";
+import { readCommand } from "../explore/command-input.js";
+import type { Command } from "../explore/commands.js";
 import { type Journaled, readJournal } from "../explore/journal.js";
 import { DEFAULT_IDLE_MINUTES, leaseMs } from "../explore/lease.js";
 import {
@@ -462,7 +463,7 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
       try {
         const raw = JSON.parse(body || "{}") as Record<string, unknown>;
         id = commandId(raw);
-        parsed = commandSchema.parse(raw);
+        parsed = readCommand(raw);
         if (!DESKTOP_COMMANDS.has(parsed.cmd)) throw new Error(refusal(parsed.cmd));
       } catch (err) {
         res.statusCode = 400;

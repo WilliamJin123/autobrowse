@@ -17,6 +17,7 @@ import { summarize } from "../engine/run.js";
 import { expandHome } from "../google/auth.js";
 import { legacyForwards } from "../mail/forwards.js";
 import { ownerKeys } from "../owner.js";
+import { autobrowseVersion } from "../share/version.js";
 import { accent, bad, bold, columns, dim, good, warn } from "../style.js";
 import { DEFAULT_TLDS, domainIdeas } from "../workflows/domain/ideas.js";
 import { type PlanInput, parseInboxSpec } from "../workflows/domain/index.js";
@@ -125,6 +126,12 @@ async function patient<T>(call: PromiseLike<T>, afterMs = 10_000): Promise<T> {
   } finally {
     clearTimeout(note);
   }
+}
+
+// not a program option: commander would take `--version` from the subcommands that have their own
+if (process.argv[2] === "--version" || process.argv[2] === "-V") {
+  console.log(autobrowseVersion());
+  process.exit(0);
 }
 
 const program = new Command("autobrowse")

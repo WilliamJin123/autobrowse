@@ -117,5 +117,6 @@ describe("cmd with no port (bin/explore-cmd.mjs)", () => {
     expect(fastMine("me", dir, alive)).toBe(9091);
     expect(() => fastMine("nobody", dir, alive)).toThrow(/no explore session/);
     expect(() => fastMine("", dir, alive)).toThrow(/--port 9092/);
+    expect(() => fastMine("", dir, alive, "nosuch")).toThrow(/open on "nosuch"/);
   });
 });

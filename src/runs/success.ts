@@ -34,6 +34,8 @@ export type CmdFailure =
 
 export function cmdFailure(error: string | null): CmdFailure {
   const e = error ?? "";
+  // a refused batch carries an example, whose words would name another kind
+  if (/^batch\[\d+\]/.test(e)) return "other";
   if (/^(locator\.\w+: (Timeout|Error: strict mode violation)|ambiguous: )/.test(e))
     return "target-miss";
   if (/Timeout \d+ms exceeded/.test(e)) return "wait-timeout";

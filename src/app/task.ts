@@ -146,6 +146,27 @@ const finishSchema = z
   })
   .strict();
 
+/**
+ * The words after `cmd`, with a task's verbs read in each way agents write them: two words, one
+ * string (`finish {…}`, `human "why"`) or JSON (`{"cmd":"finish",…}`).
+ */
+export function cmdWords(first: string, rest: string[]): { verb: string; rest: string[] } {
+  const one = /^(finish|human|wait|help)\s+(.+)$/s.exec(first.trim());
+  if (one) {
+    const said = (one[2] as string).trim();
+    const bare = /^(["'])(.*)\1$/s.exec(said)?.[2] ?? said;
+    return { verb: one[1] as string, rest: [bare, ...rest] };
+  }
+  if (first.trim().startsWith("{"))
+    try {
+      const { cmd, id: _id, once: _once, ...keys } = JSON.parse(first) as Record<string, unknown>;
+      if (cmd === "finish") return { verb: "finish", rest: [JSON.stringify(keys)] };
+    } catch {
+      // not JSON: the caller says so
+    }
+  return { verb: first, rest };
+}
+
 /** `autobrowse cmd finish '<json>'`: the result file, whole (a temp file, then a rename). */
 export function finishTask(
   env: Record<string, string | undefined>,

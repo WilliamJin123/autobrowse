@@ -2,8 +2,8 @@
  * `autobrowse stop`: the one way an agent ends an explore session (designs/2026-11-05-explore-stop.md).
  * Node builtins only: `bin/autobrowse stop` runs this file alone, ~0.1 s.
  *
- *   autobrowse stop [port] [achieved|failed] [why]   verdict, then close browser and socket
- *   autobrowse stop --hook                           Claude Code's SubagentStop hook (JSON on stdin)
+ *   autobrowse stop [port|site] [achieved|failed] [why]   verdict, then close browser and socket
+ *   autobrowse stop --hook                                Claude Code's SubagentStop hook (JSON on stdin)
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -71,12 +71,14 @@ export function mySessions(
   return me ? sessions.filter((s) => s.session === me) : sessions;
 }
 
-/** No port named: the caller's one open session. */
-export function minePort(me?: string, sessions?: OpenSession[]): number {
-  const mine = mySessions(me, sessions);
+/** No port named: the caller's one open session; `site`: the one of them on that site. */
+export function minePort(me?: string, sessions?: OpenSession[], site?: string): number {
+  const mine = mySessions(me, sessions).filter((s) => !site || s.site === site);
   if (mine.length === 1) return (mine[0] as OpenSession).port;
   if (mine.length === 0)
-    throw new Error("no explore session of yours is open: start one, or name its port (--port N)");
+    throw new Error(
+      `no explore session of yours is open${site ? ` on "${site}"` : ""}: start one, or name its port (--port N)`,
+    );
   throw new Error(
     `${mine.length} sessions open: name one\n${mine.map((s) => `  --port ${s.port}   # ${s.site}`).join("\n")}`,
   );
@@ -257,7 +259,7 @@ export async function closeLeftBy(
 }
 
 const OUTCOMES = new Set(["achieved", "failed"]);
-const USAGE = 'usage: autobrowse stop [port] [achieved|failed] ["why"]';
+const USAGE = 'usage: autobrowse stop [port|site] [achieved|failed] ["why"]';
 
 /** Exit code. `out` gets what a person or an agent reads. */
 export async function stopMain(
@@ -289,6 +291,15 @@ export async function stopMain(
   }
   const args = [...argv];
   let port = /^\d+$/.test(args[0] ?? "") ? Number(args.shift()) : null;
+  if (port === null && args[0] && !OUTCOMES.has(args[0])) {
+    const on = mySessions(deps.session, (deps.sessions ?? openSessions)()).filter(
+      (s) => s.site === args[0],
+    );
+    if (on.length === 1) {
+      port = (on[0] as OpenSession).port;
+      args.shift();
+    }
+  }
   const outcome = args.shift();
   const summary = args.join(" ").trim();
   if (outcome !== undefined && !OUTCOMES.has(outcome)) {

@@ -16,13 +16,13 @@ describe("help", () => {
   it("groups top-level commands in order, short lines, no [options]", () => {
     const p = new Command("autobrowse");
     p.command("doctor").description("What answers now: search keys and more");
-    p.command("zzz <thing>").option("--x").description("Not grouped: kept whole");
+    p.command("zzz <thing>").option("--x").description("Not grouped: the rest is in its own help");
     p.command("run <workflow> <key>").option("--plan <p>").description("Start a run: long text");
     tidyHelp(p);
     const help = p.helpInformation();
     expect(help.indexOf("Do things:")).toBeLessThan(help.indexOf("This machine:"));
     expect(help).toContain("run <workflow> <key>");
     expect(help).not.toContain("[options] <workflow>");
-    expect(help).toMatch(/More:\n {2}zzz <thing> +Not grouped: kept whole/);
+    expect(help).toMatch(/More:\n {2}zzz <thing> +Not grouped\n/);
   });
 });

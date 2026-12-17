@@ -225,9 +225,9 @@ import {
 } from "../workflows/toolkit.js";
 import { originOf, pageFence } from "./boundary.js";
 import { codeVersion, skewWatch } from "./code-version.js";
+import { readCommand } from "./command-input.js";
 import {
   type Command,
-  commandSchema,
   KEEPS_LOAD,
   LOOK_ONLY,
   LOOKED_AT,
@@ -1750,6 +1750,13 @@ async function serve(
         );
     },
   });
+  /** The output name of a `read` sent with none: `read1`, `read2`…, never one the journal holds. */
+  let reads = 0;
+  const freeReadName = (): string => {
+    do reads++;
+    while (actions.some((a) => a.kind === "read" && a.as === `read${reads}`));
+    return `read${reads}`;
+  };
   const journalAct = (t: Target, act: (target: LocatorHints) => Journaled) => {
     const j = act(toLocatorHints(t.hints));
     if (j.kind !== "click") {
@@ -2928,6 +2935,12 @@ async function serve(
         return { url: page.url() };
       }
       case "scroll": {
+        if (!c.dy && !c.dx && c.hints) {
+          // only a look: an act scrolls to its control itself, so no flow needs this
+          await find({ hints: c.hints }).scrollIntoViewIfNeeded({ timeout: actMs });
+          await settle(page);
+          return { url: page.url(), shown: true, scroll: (await scrollOf(page)) ?? null };
+        }
         // the hands aim the pointer (the pane, else the page's content), then wheel or swipe
         const over = c.hints ? find({ hints: c.hints }) : undefined;
         const at = c.at ? await cssPoint(c.at, c.unit) : undefined;
@@ -3451,11 +3464,15 @@ async function serve(
       }
       case "batch": {
         const cmds = c.cmds.map((raw, i) => {
-          const one = commandSchema.safeParse(raw);
-          if (!one.success) throw new Error(`batch[${i}]: ${one.error.message}`);
-          if (UNBATCHABLE.has(one.data.cmd))
-            throw new Error(`batch[${i}]: ${one.data.cmd} cannot be batched`);
-          return one.data;
+          let one: Command;
+          try {
+            one = readCommand(raw, freeReadName);
+          } catch (err) {
+            throw new Error(`batch[${i}] ${err instanceof Error ? err.message : err}`);
+          }
+          if (UNBATCHABLE.has(one.cmd))
+            throw new Error(`batch[${i}]: ${one.cmd} cannot be batched`);
+          return one;
         });
         const before = await rows();
         const done: unknown[] = [];
@@ -3539,7 +3556,7 @@ async function serve(
         const raw = JSON.parse(body || "{}") as Record<string, unknown>;
         id = commandId(raw);
         mark = onceOf(raw);
-        parsed = commandSchema.parse(raw);
+        parsed = readCommand(raw, freeReadName);
       } catch (err) {
         res.statusCode = 400;
         res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));

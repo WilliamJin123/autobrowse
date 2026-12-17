@@ -8,20 +8,34 @@
 import type { Command } from "commander";
 import type { HelpNode } from "../skills-pack.js";
 
-/** Groups in print order; each command with its one line. A command missing here lands in "More" with its own description. */
+/** Groups in print order; each command with its one line. A command missing here lands in "More", by its first clause: give it a line. */
 const GROUPS: [string, [string, string][]][] = [
   [
     "Do things",
     [
-      ["do", "Say what you want; it routes there or builds it"],
+      ["do", "Say what you want; it runs or builds it"],
       ["task", "A queued goal, done by Claude Code in tmux"],
-      ["list", "Find anything it can do, by words (`--json`)"],
+      ["list", "Find anything it can do, by words"],
       ["skills", "The agent skill: list, read, install"],
-      ["workflows", "What this worker can run; a name shows steps, inputs"],
+      ["workflows", "What it can run; a name shows its inputs"],
       ["run", "Start a run from a plan"],
       ["try", "Run a workflow here, no Restate"],
       ["runs", "Runs, newest first"],
       ["status", "Where a run is"],
+      ["job", "Start a handler now, collect it later"],
+      ["calls", "Calls OBS recorded here; notes land in wren"],
+    ],
+  ],
+  [
+    "Drive a browser",
+    [
+      ["explore", "Hold a browser open, drive it by `cmd`"],
+      ["cmd", "One command to it; `cmd help` lists them"],
+      ["stop", "End it, with a verdict"],
+      ["port", "Claim a free session port"],
+      ["hub", "The live view of every session on this Mac"],
+      ["open", "An account's own profile in Chrome, for you"],
+      ["bring-back", "A session moved to Chrome returns to its port"],
     ],
   ],
   [
@@ -38,15 +52,21 @@ const GROUPS: [string, [string, string][]][] = [
     "Sites and the web",
     [
       ["site", "Services in their official API's shape"],
-      ["apply", "Apply to a job posting from your profile and answers"],
+      ["sites", "Supported sites, and what each can do"],
+      ["tools", "Every workflow and leg, by site"],
+      ["facets", "Each search's own sort and filters"],
+      ["limits", "Daily caps and pace, by site and account"],
+      ["connectors", "wren's HubSpot, QuickBooks and Jobber apps"],
+      ["apply", "Apply to a job from your profile"],
       ["login", "Sign in to a site with its stored login"],
       ["signup", "Make an account (password minted and sealed)"],
-      ["known", "Does this address already have an account there?"],
+      ["known", "Is there an account for this address?"],
       ["read", "A page as plain text"],
       ["search", "Web search"],
       ["maps", "Google Maps listings → lead CSV"],
+      ["records", "A list page as rows; kept as a walk"],
       ["people", "LinkedIn people → lead CSV (as Wren)"],
-      ["unsubscribe", "Mailing lists an inbox is on; --yes leaves"],
+      ["unsubscribe", "Leave an inbox's mailing lists"],
     ],
   ],
   [
@@ -55,7 +75,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["domain", "Provision a sending domain end to end"],
       ["redirect", "301 a domain to the main site"],
       ["domains", "Domain ideas with Cloudflare prices"],
-      ["workspace", "Workspace inboxes (add, name, photo, accounts) and the logo"],
+      ["workspace", "Workspace inboxes and the logo"],
       ["warmup", "Copy one Instantly inbox's warmup to others"],
       ["google", "A Google account's profile picture"],
     ],
@@ -63,14 +83,17 @@ const GROUPS: [string, [string, string][]][] = [
   [
     "Accounts and secrets",
     [
-      ["needs", "What only you can give, and the command for each"],
+      ["needs", "What only you can give, and how"],
       ["setup", "Ask once for missing root credentials"],
       ["accounts", "Which address is for what (pays, sends, …)"],
       ["creds", "Site logins: who, what for, how it signs in"],
       ["env", "Secrets in and out of SSM"],
+      ["auth", "Sign-in state, read from disk"],
+      ["authbridge", "Sign-ins sealed in S3, restored anywhere"],
+      ["files", "Files for forms: resume, transcript, IDs"],
       ["access", "What each agent may use"],
       ["mfa", "Passkeys, authenticator seeds, recovery codes"],
-      ["cli-login", "aws, gcloud, wrangler login, answered from the browser"],
+      ["cli-login", "Sign in aws, gcloud or wrangler"],
       ["cloudflare", "Mint and store a Cloudflare API token"],
     ],
   ],
@@ -86,26 +109,42 @@ const GROUPS: [string, [string, string][]][] = [
   [
     "Build and fix flows",
     [
-      ["explore", "Hold a browser open, drive it over loopback"],
       ["agent", "An agent explores toward a goal"],
       ["record", "Record a chore in a headed browser"],
+      ["teach", "Do a chore by hand once; it becomes a walk"],
       ["compile", "Recording → workflow module"],
       ["finish", "A model finishes a compiled workflow"],
       ["repair", "An agent picks up a stopped flow"],
       ["heal", "Fix a failed compiled step, prove it again"],
       ["history", "Explore runs, watched flows, repairs, screens"],
       ["walks", "Flows built from runs that reached a goal"],
+      ["probe", "Prove each site and workflow still works"],
+      ["mods", "Share what it learned about a site"],
+      ["share", "Scrubbed traces sent to Wren: on, off"],
+    ],
+  ],
+  [
+    "Film",
+    [
+      ["film", "Film a scripted terminal and its browsers"],
+      ["film-sheet", "Contact sheets of a video"],
+      ["obs", "Record the screen with OBS"],
+      ["autotrack", "A device's recorded sessions"],
     ],
   ],
   [
     "This machine",
     [
+      ["worker", "Serve the workflows: engine, UI and API"],
+      ["settings", "Settings that are not secrets"],
+      ["traces", "Playwright traces: kept, then swept"],
+      ["trim", "Free disk in closed browser profiles"],
       ["doctor", "What answers right now"],
-      ["stats", "Token spend, agent steps, success rates, evals"],
+      ["stats", "Tokens, agent steps, success, evals"],
       ["fingerprint", "How a browser looks to bot checks"],
-      ["browsers", "Our browsers and explore servers: owner, memory, stop one"],
+      ["browsers", "Our browsers: owner, memory, stop one"],
       ["reap", "Stop browsers whose owner died"],
-      ["load", "Browsers on any profile and memory, for a host scheduler"],
+      ["load", "Browsers and memory, for a scheduler"],
       ["shots", "Screenshots kept in the bucket"],
       ["desktop", "Apps, menus and dialogs outside the browser"],
       ["langfuse", "Langfuse as the trace back end"],
@@ -158,7 +197,7 @@ export function tidyHelp(program: Command): void {
   for (const c of program.commands) {
     const p = placed.get(c.name());
     c.helpGroup(p?.group ?? "More:");
-    if (p) c.summary(p.line);
+    c.summary(p?.line ?? firstClause(c.description()));
   }
   const commands = program.commands as Command[];
   commands.sort((a, b) => rank(a) - rank(b));

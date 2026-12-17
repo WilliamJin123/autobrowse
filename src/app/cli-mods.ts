@@ -10,7 +10,6 @@ import { fileFixes } from "../browser/fixes.js";
 import { fileScreens } from "../browser/screens.js";
 import { expandHome } from "../google/auth.js";
 import {
-  autobrowseVersion,
   checkMod,
   fetchMod,
   installMod,
@@ -21,6 +20,7 @@ import {
 import { dataLoginSchema } from "../mods/login.js";
 import { installedMods } from "../mods/mod.js";
 import { packMod, scrubFrom } from "../mods/pack.js";
+import { autobrowseVersion } from "../share/version.js";
 import { listWalks } from "../walks/spec.js";
 import type { Settings } from "./config.js";
 import { credentialsFor, loginsDirFor, modsDirFor, walksDirFor } from "./services.js";

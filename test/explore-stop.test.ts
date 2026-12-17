@@ -176,6 +176,20 @@ describe("autobrowse stop", () => {
     ]);
   });
 
+  it("takes a site's name in place of its port", async () => {
+    const open = [
+      session(9091, { session: "sess-1", site: "github" }),
+      session(9092, { session: "sess-1", site: "stripe" }),
+    ];
+    const r = await run(["stripe", "achieved"], open);
+    expect(r.sent.map(([port, b]) => [port, b.cmd])).toEqual([
+      [9092, "done"],
+      [9092, "close"],
+    ]);
+    expect(minePort("sess-1", open, "github")).toBe(9091);
+    expect((await run(["nosuch"], open)).code).toBe(2);
+  });
+
   it("with no port and several open, names them and closes none", async () => {
     const r = await run(
       [],

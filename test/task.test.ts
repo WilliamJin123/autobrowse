@@ -320,7 +320,7 @@ describe("the session's own autobrowse", () => {
         env: { PATH: "/usr/bin:/bin", HOME: dir, TMPDIR: dir },
       });
       expect(r.status).toBe(1);
-      expect(r.stderr).toMatch(/^autobrowse cmd .* failed: no explore session on 1:/);
+      expect(r.stderr).toMatch(/^no explore session on 1:/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

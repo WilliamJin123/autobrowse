@@ -7,9 +7,9 @@
 import { createInterface } from "node:readline/promises";
 import type { Command } from "commander";
 import { expandHome } from "../google/auth.js";
-import { autobrowseVersion } from "../mods/install.js";
 import type { Profile } from "../money/profile.js";
 import { portArg } from "../share/ports.js";
+import { autobrowseVersion } from "../share/version.js";
 import { buildWalk } from "../walks/build.js";
 import { DRAFT_OUTCOMES, dropDraft, findDraft, listDrafts } from "../walks/drafts.js";
 import { walkFlowName } from "../walks/flow.js";
