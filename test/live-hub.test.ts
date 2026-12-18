@@ -15,7 +15,7 @@ import {
   resetRenew,
 } from "../src/browser/live-hub.js";
 import { buildAbove, type HostEvent } from "../src/explore/overlay-host.js";
-import { fakeHub, until } from "./hub-fixture.js";
+import { clearStale, fakeHub, until } from "./hub-fixture.js";
 
 const ADD: HubAdd = { id: "s1", site: "example", kind: "explore", lazy: false, pausable: true };
 
@@ -963,6 +963,7 @@ describe("live hub link", () => {
     const link = joinHub(ADD, {
       sock,
       start: async (p) => {
+        clearStale(p);
         const h = fakeHub(p);
         hubs.push(h);
         await h.up;
@@ -978,7 +979,7 @@ describe("live hub link", () => {
     const first = hubs[0];
     if (!first) throw new Error("no hub");
     await until(() => first.got.length >= 3);
-    await first.stop();
+    await first.crash();
     hubs.length = 0;
     await until(() => seen.find((e) => e.t === "exit"));
     expect(link.connected).toBe(false);
@@ -991,6 +992,46 @@ describe("live hub link", () => {
     // calm drops the ask from the replay
     again.send({ t: "calm" });
     await until(() => second.got.some((e) => e.t === "calm"));
+    link.close();
+  });
+
+  it("a hub quit by hand stays closed: runs stay headless until a person opens it (WA-1825)", async () => {
+    const sock = sockIn();
+    const lines: string[] = [];
+    let starts = 0;
+    const link = joinHub(ADD, {
+      sock,
+      log: (l) => lines.push(l),
+      start: async (p) => {
+        starts++;
+        clearStale(p);
+        const h = fakeHub(p);
+        hubs.push(h);
+        await h.up;
+      },
+    });
+    if (!link) throw new Error("no link");
+    expect(await link.ready(true)).toBe(true);
+    const first = hubs[0];
+    if (!first) throw new Error("no hub");
+    // ⌘Q: the hub removes its socket and exits
+    await first.stop();
+    hubs.length = 0;
+    await until(() => !link.connected);
+    expect(await link.ready(true)).toBe(false);
+    expect(starts).toBe(1);
+    expect(lines.some((l) => l.includes("quit by hand"))).toBe(true);
+    // a person opens it: the run joins, and the next quit-free ask may start one again
+    const opened = fakeHub(sock);
+    hubs.push(opened);
+    await opened.up;
+    expect(await link.ready(true)).toBe(true);
+    expect(starts).toBe(1);
+    await opened.crash();
+    hubs.length = 0;
+    await until(() => !link.connected);
+    expect(await link.ready(true)).toBe(true);
+    expect(starts).toBe(2);
     link.close();
   });
 

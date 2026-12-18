@@ -15,6 +15,7 @@ import {
   statSync,
   unlinkSync,
   watch,
+  writeFileSync,
 } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
@@ -163,6 +164,26 @@ function ownFolder(sock: string): string | null {
   }
 }
 
+/**
+ * A person quit the hub (⌘Q removes its socket; a crash leaves it): runs leave the app closed
+ * until a person opens it again (William 12-18, WA-1825).
+ */
+const quitMark = (sock: string) => `${sock}.quit`;
+function markQuit(sock: string): void {
+  try {
+    writeFileSync(quitMark(sock), `${new Date().toISOString()}\n`, { mode: 0o600 });
+  } catch {
+    // the folder is gone: nothing to keep closed
+  }
+}
+function clearQuit(sock: string): void {
+  try {
+    unlinkSync(quitMark(sock));
+  } catch {
+    // none
+  }
+}
+
 /** Starts the hub app; `open`: a person's (`autobrowse hub`): its window shows behind the front app's. */
 async function startApp(sock: string, open = false): Promise<void> {
   const exe = await liveBinary();
@@ -265,6 +286,7 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
   let pid = 0;
   let closed = false;
   let dialing: Promise<boolean> | null = null;
+  let dialingBoot = false;
   let watcher: FSWatcher | null = null;
   let backstop: NodeJS.Timeout | null = null;
   let seekUntil = 0;
@@ -297,6 +319,7 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
       const gone = epoch;
       epoch = [];
       for (const fn of [...always, ...gone]) fn({ t: "exit", code: null });
+      if (!existsSync(path)) markQuit(path);
       if (!closed && add.lazy) watchFor();
     });
     s.on("error", () => undefined);
@@ -314,12 +337,18 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
         return false;
       }
       pid = got.pid;
+      // a hub that answers is open: a person opened it, or a renew restarted it
+      clearQuit(path);
       attach(got.s);
       if (add.lazy && renew) void renew(got).catch((e: Error) => log(`live hub: ${e.message}`));
       return true;
     };
     if (await tryOnce()) return true;
     if (!boot || closed) return false;
+    if (existsSync(quitMark(path))) {
+      log("live hub: quit by hand, so this run stays headless; `autobrowse hub` opens it");
+      return false;
+    }
     try {
       await start(path);
     } catch (e) {
@@ -338,11 +367,15 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
   const ready = (boot: boolean): Promise<boolean> => {
     if (sock) return Promise.resolve(true);
     if (closed) return Promise.resolve(false);
-    dialing ??= connect(boot).finally(() => {
-      dialing = null;
-    });
-    // a lazy dial in flight, then a person asks: start one after it
-    return dialing.then((ok) => (ok || !boot || closed ? ok : ready(true)));
+    // a booting dial answers a boot ask; only a lazy one in flight earns a second, booting try
+    const again = !!dialing && !dialingBoot;
+    if (!dialing) {
+      dialingBoot = boot;
+      dialing = connect(boot).finally(() => {
+        dialing = null;
+      });
+    }
+    return dialing.then((ok) => (ok || !boot || closed || !again ? ok : ready(true)));
   };
 
   /**
@@ -478,6 +511,8 @@ export async function openHub(
   const path = opts.sock ?? hubSocket();
   const no = ownFolder(path);
   if (no) throw new Error(no);
+  // a person's open: runs may start the hub again
+  clearQuit(path);
   const up = await dial(path, () => undefined);
   const stale = !!up && up.build !== want;
   if (up && !(stale && opts.restart)) {

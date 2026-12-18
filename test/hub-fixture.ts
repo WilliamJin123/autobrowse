@@ -1,4 +1,5 @@
 /** A fake live hub on a Unix socket (browser/live-hub's peer), for the hub link and watched runs. */
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import type { HostEvent } from "../src/explore/overlay-host.js";
 
@@ -40,6 +41,14 @@ export function fakeHub(path: string, hello: object = { t: "hello", v: 1, pid: 7
         for (const c of conns) c.destroy();
         server.close(() => ok());
       }),
+    /** A crash: the links drop and the socket file stays (a quit removes it, as close does). */
+    crash: () =>
+      new Promise<void>((ok) => {
+        for (const c of conns) c.destroy();
+        server.close(() => ok());
+        // the same tick as close's unlink: no link sees the path gone
+        writeFileSync(path, "");
+      }),
   };
 }
 
@@ -51,4 +60,9 @@ export async function until<T>(fn: () => T | undefined | false | null, ms = 3000
     if (Date.now() > end) throw new Error("timed out");
     await new Promise((r) => setTimeout(r, 20));
   }
+}
+
+/** Clears a crashed hub's stale socket file before a new fake listens there. */
+export function clearStale(path: string): void {
+  if (existsSync(path)) unlinkSync(path);
 }
