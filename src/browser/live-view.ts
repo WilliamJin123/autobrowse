@@ -1805,9 +1805,10 @@ export function watchRun(
     const fixed = view.fixed ?? (vp ? { w: vp.width, h: vp.height } : null);
     // the run's size is the run's: a view with no fixed size would resize it
     if (!fixed) {
-      // for good: no page event changes it
+      // a window of its own (--window): Watch raises it; the person's ask, so taking the front is fine
       wanted = false;
-      return log(`${view.site}: a run with no viewport cannot be watched`);
+      await main.bringToFront().catch(() => undefined);
+      return log(`${view.site}: a run in its own window: raised it, no live view`);
     }
     const v = await startLiveView(context, {
       ...view,
