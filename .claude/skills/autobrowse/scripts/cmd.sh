@@ -8,7 +8,7 @@
 set -uo pipefail
 if [[ ${1:-} == "{"* ]]; then
   BODY=$1
-  PORT=$(node "$(cd "$(dirname "$0")/../../../.." && pwd)/bin/explore-cmd.mjs" --mine 2>&1) || { printf '{"error":%s}\n' "$(printf '%s' "$PORT" | node -e 'process.stdout.write(JSON.stringify(require("fs").readFileSync(0,"utf8")))')"; exit 1; }
+  PORT=$(node "$(cd -P "$(dirname "$0")/../../../.." && pwd)/bin/explore-cmd.mjs" --mine 2>&1) || { printf '{"error":%s}\n' "$(printf '%s' "$PORT" | node -e 'process.stdout.write(JSON.stringify(require("fs").readFileSync(0,"utf8")))')"; exit 1; }
 else
   PORT=${1:?port}; BODY=${2:?json}
 fi

@@ -2,7 +2,7 @@
 # state.sh → what is live right now: open sessions, journals a dead session left, profiles,
 # the facade's sites and the compiled workflows.
 # Read into the skill at load; never fails, never prints a token, stays under ~2 s.
-ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
+ROOT=$(cd -P "$(dirname "$0")/../../../.." && pwd)  # -P: the skill dir is a symlink
 DIR=${TMPDIR:-/tmp}/autobrowse
 open=""
 for t in "$DIR"/explore-*.token; do

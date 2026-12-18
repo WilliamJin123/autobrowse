@@ -8,7 +8,7 @@ SITE=${1:?site}; URL=${2:-}; PORT=${3:-}
 # a flag where the port goes (start.sh x <url> --headed): no port, the flags start there
 if [[ $PORT == --* ]]; then set -- "$1" "$2" "" "${@:3}"; PORT=""; fi
 [[ -z $PORT || $PORT =~ ^[0-9]+$ ]] || { echo "port must be a number or \"\": $PORT"; exit 1; }
-ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
+ROOT=$(cd -P "$(dirname "$0")/../../../.." && pwd)  # -P: the skill dir is a symlink
 DIR=${TMPDIR:-/tmp}/autobrowse; mkdir -p "$DIR"; chmod 700 "$DIR"
 NAMED=1
 if [ -z "$PORT" ]; then
