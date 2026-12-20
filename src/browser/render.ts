@@ -91,8 +91,10 @@ export async function solveWall(
   for (let n = 0; n < attempts; n++) {
     const got = await solve();
     if (got.solved) return clearChallenge(read, sleep);
-    // No captcha on the page, one the solver can't do, or a person's: another try says the same.
+    // No captcha, one the solver can't do, a person's, a banned IP, DataDome (each miss counts
+    // against the IP): another try says the same.
     if (!got.kind || /needs eyes/.test(got.reason) || got.code === "person") break;
+    if (got.code === "banned" || got.vendor === "datadome") break;
   }
   return page;
 }

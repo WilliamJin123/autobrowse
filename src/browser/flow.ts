@@ -806,6 +806,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               }
               // Nothing there, a picture with no eyes, a person's captcha: another try would say the same.
               if (got.solved || !got.kind || got.code === "person") break;
+              // A banned IP needs a new one; DataDome counts each miss against the IP.
+              if (got.code === "banned" || got.vendor === "datadome") break;
               if (!eyes && got.kind !== "checkbox") break;
             }
             return got;

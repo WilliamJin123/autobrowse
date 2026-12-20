@@ -138,7 +138,7 @@ describe("captcha", () => {
     });
   });
 
-  it("DataDome's slider is found and left to a person; the eyes never look", async () => {
+  it("DataDome's slider is found and needs no eyes: the eyes never look", async () => {
     let looked = 0;
     const eyes: Eyes = {
       look: async () => {
@@ -148,13 +148,42 @@ describe("captcha", () => {
     };
     const page = pageShowing("captcha-delivery.com/captcha");
     expect(await findCaptcha(page)).toEqual({ kind: "slider", vendor: "datadome" });
-    expect(await solveCaptcha(page, { hands, eyes })).toMatchObject({
-      solved: false,
-      kind: "slider",
-      vendor: "datadome",
-      code: "person",
-    });
+    // no eyes is no reason to stop: it is solved from its own frame (this fake has none: unsolved)
+    const got = await solveCaptcha(page, { hands });
+    expect(got).toMatchObject({ solved: false, kind: "slider", vendor: "datadome" });
+    expect(got).not.toMatchObject({ code: "no-eyes" });
+    await solveCaptcha(page, { hands, eyes });
     expect(looked).toBe(0);
+  });
+
+  it("DataDome's ban page (t=bv) is banned: a new IP, no drag", async () => {
+    let drags = 0;
+    const ban = "https://geo.captcha-delivery.com/captcha/?initialCid=x&cid=y&t=bv&referer=z";
+    const loc = (sel: string) => ({
+      first: () => ({
+        isVisible: async () => sel.includes("captcha-delivery.com/captcha"),
+        contentFrame: () => ({ locator: () => ({}) }),
+      }),
+    });
+    const page = {
+      locator: loc,
+      frames: () => [
+        { url: () => "https://jobs.example.com/apply", locator: loc },
+        { url: () => ban, locator: loc },
+      ],
+      waitForTimeout: async () => undefined,
+    } as unknown as Page;
+    const slider = {
+      slide: async () => {
+        drags++;
+      },
+    } as unknown as Hands;
+    expect(await solveCaptcha(page, { hands: slider })).toMatchObject({
+      solved: false,
+      vendor: "datadome",
+      code: "banned",
+    });
+    expect(drags).toBe(0);
   });
 
   it("a slider whose handle hides after the drag (a Retry, a fresh puzzle) is not solved", async () => {

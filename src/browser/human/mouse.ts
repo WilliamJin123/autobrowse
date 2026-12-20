@@ -230,3 +230,86 @@ export function driftPoint(
     y: clamp(from.y + drawNormal(60, random), 5, view.height - 5),
   };
 }
+
+/** How a thumb slides a handle (a slider captcha). Fixed, not paced: the checks score real time. */
+export interface SlideStyle {
+  /** The run out to just past the end, ms. */
+  out: [number, number];
+  /** How far past it goes before coming back, px. */
+  past: [number, number];
+  /** The stop out there, ms. */
+  turn: [number, number];
+  /** The way back onto the end, ms. */
+  back: [number, number];
+  /** The rest before letting go, ms. */
+  settle: [number, number];
+  /** Gaps between mouse events, ms: a 50–100 Hz mouse, never a metronome. */
+  gap: [number, number];
+  /** The wrist's arc off the line, px (spread), and its tremor, px. */
+  arc: number;
+  tremor: number;
+}
+
+/** 0.8–2 s in all, as a person slides one (DataDome's check times press to release). */
+export const SLIDE: SlideStyle = {
+  out: [550, 1_150],
+  past: [2, 8],
+  turn: [50, 170],
+  back: [150, 360],
+  settle: [80, 240],
+  gap: [9, 21],
+  arc: 1.6,
+  tremor: 0.45,
+};
+
+/**
+ * A pressed handle carried `dx` px right from `from`: a quick start and a long ease out (the
+ * speed peaks early), a few px past the end, a stop, back onto it; the y wanders a px or two on
+ * a wrist's arc and never sits still. Ends on `from.x + dx`; the last step holds the settle.
+ */
+export function slidePath(
+  from: Point,
+  dx: number,
+  random: Random,
+  s: SlideStyle = SLIDE,
+): PathStep[] {
+  const shake = tremor(s.tremor, random);
+  const arc = drawNormal(s.arc, random);
+  const drift = drawNormal(s.arc * 0.6, random);
+  // y: an arc that peaks mid run, a slow drift that stays, the tremor on top
+  const yAt = (t: number) => from.y + arc * Math.sin(Math.PI * Math.min(1, t)) + drift * t;
+  const at: (Point & { ms: number })[] = [];
+  let ms = 0;
+  const leg = (x0: number, x1: number, dur: number, t0: number, t1: number, warp: number) => {
+    const start = ms;
+    while (ms < start + dur) {
+      ms = Math.min(start + dur, ms + drawMs(s.gap, random));
+      const u = (ms - start) / dur;
+      const w = shake(ms);
+      at.push({
+        x: x0 + (x1 - x0) * ease(u ** warp) + (u < 1 ? w.x * 0.5 : 0),
+        y: yAt(t0 + (t1 - t0) * u) + w.y,
+        ms,
+      });
+    }
+  };
+  const past = dx > 30 ? drawLog(s.past, random) : 0;
+  const tip = from.x + dx + past;
+  // warp under 1: the speed peaks early, then a long ease out
+  leg(from.x, tip, drawLog(s.out, random), 0, 1, 0.7);
+  if (past) {
+    const turn = ms + drawMs(s.turn, random);
+    while (ms < turn) {
+      ms = Math.min(turn, ms + drawMs([s.gap[0] * 2, s.gap[1] * 3], random));
+      const w = shake(ms);
+      at.push({ x: tip + w.x * 0.4, y: yAt(1) + w.y, ms });
+    }
+    leg(tip, from.x + dx, drawLog(s.back, random), 1, 1.08, 1);
+  }
+  const settle = drawMs(s.settle, random);
+  return at.map((p, i) => ({
+    x: p.x,
+    y: p.y,
+    after: i + 1 < at.length ? (at[i + 1]?.ms ?? p.ms) - p.ms : settle,
+  }));
+}

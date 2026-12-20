@@ -11,12 +11,13 @@
  *             its outline") have no squares: the eyes give points to click
  *             or a drag, or say skip for a fresh task
  *   text      a picture of letters beside a box: the eyes read, the hands type
- *   slider    a puzzle piece to drag into its gap: the eyes say how far
+ *   slider    a puzzle piece to drag into its gap: the eyes say how far.
+ *             DataDome's ("Verification Required", a captcha-delivery.com
+ *             frame) needs no eyes: its canvases are read (`gap.ts`) and the
+ *             handle slides as a thumb does (`Hands.slide`). Two drags a
+ *             solve; its ban page (`t=bv`) is `banned`: a new IP, not a solve
  *   hold      "press and hold" (HUMAN, on Microsoft's signup): the button is
  *             held down until the challenge lets go
- *
- * DataDome's slider ("Verification Required", a captcha-delivery.com frame)
- * is found and named, never solved: it is a person's (code `person`).
  *
  * The eyes are any model that can see (`Eyes`): the picture is the captcha
  * box alone, cut from the page in memory, never written to disk. Without
@@ -25,12 +26,14 @@
  * most others match); the first is the lead and breaks ties. Each look is
  * kept on the outcome (`looks`) for the solve record.
  *
- * This folder imports nothing from autobrowse but the hands: Playwright's
- * types and `../human`.
+ * This folder imports nothing from autobrowse but the hands and the page
+ * world: Playwright's types, `../human` and `../page-world`.
  */
 import type { FrameLocator, Locator, Page } from "playwright";
 import { takeShot } from "../capture.js";
 import type { Hands } from "../human/index.js";
+import { pageCall } from "../page-world.js";
+import { findGap, HANDLE, handleTravel, type Pixels } from "./gap.js";
 
 export type CaptchaKind = "checkbox" | "grid" | "text" | "slider" | "hold";
 export type CaptchaVendor =
@@ -68,9 +71,10 @@ export interface Look {
 
 /**
  * Why a solve failed, for code to branch on: `none` nothing found, `no-eyes` a picture with no
- * model that sees, `person` a captcha left to a person (DataDome), `off` 0 attempts.
+ * model that sees, `person` a captcha left to a person, `banned` a block on the IP (DataDome's
+ * `t=bv`: a new IP is needed, not another solve), `off` 0 attempts.
  */
-export type CaptchaFail = "none" | "no-eyes" | "person" | "unsolved" | "off";
+export type CaptchaFail = "none" | "no-eyes" | "person" | "banned" | "unsolved" | "off";
 
 export type CaptchaOutcome = (
   | { solved: true; kind: CaptchaKind; vendor: CaptchaVendor; rounds: number }
@@ -148,7 +152,17 @@ const GENERIC = {
 const DATADOME = {
   frame: 'iframe[src*="captcha-delivery.com/captcha"]',
   url: /captcha-delivery\.com\/captcha/,
+  ban: /[?&]t=bv(&|$)/,
+  root: "#captcha__element",
+  handle: ".sliderContainer .slider",
+  retry: ".retryLink",
 };
+/** Drags on DataDome in one solve: each wrong one counts against the IP. */
+const DATADOME_DRAGS = 2;
+
+/** DataDome's ban page is showing: its frame says `t=bv`. */
+const dataDomeBan = (page: Page): boolean =>
+  page.frames().some((f) => DATADOME.url.test(f.url()) && DATADOME.ban.test(f.url()));
 
 /** HUMAN's press-and-hold button, by its label or its words (its frames nest two deep). */
 const HOLD =
@@ -221,7 +235,9 @@ async function vendorFrame(page: Page, iframe: string, url: RegExp): Promise<Ins
       .catch(() => false);
     if (seen) return f;
   }
-  return null;
+  // the challenge as the whole page (DataDome's captcha URL opened on its own)
+  const main = page.mainFrame?.();
+  return main && url.test(main.url()) ? main : null;
 }
 
 /** The inside of a vendor's iframe, wherever on the page it sits. */
@@ -267,6 +283,7 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
   const settle = o.settleMs ?? 8_000;
   const eyes = o.eyes ? ([] as Eyes[]).concat(o.eyes) : [];
   let last: Captcha | null = null;
+  let drags = 0;
   for (let round = 1; round <= rounds; round++) {
     let now = await findCaptcha(page);
     if (!now) {
@@ -284,15 +301,21 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
       if (!now) return { solved: true, ...last, rounds: round - 1 };
     }
     last = now;
-    // DataDome scores the drag itself; 12-12..12-15 every machine try failed and drew fresh puzzles.
-    if (now.vendor === "datadome")
+    if (now.vendor === "datadome" && dataDomeBan(page))
       return {
         solved: false,
         ...now,
-        reason: "DataDome's slider is a person's: slide it in the window",
-        code: "person",
+        reason: "DataDome blocked this IP (t=bv): it needs a new IP, not another solve",
+        code: "banned",
       };
-    if (now.kind !== "checkbox" && now.kind !== "hold" && !eyes.length)
+    if (now.vendor === "datadome" && drags++ >= DATADOME_DRAGS)
+      return {
+        solved: false,
+        ...now,
+        reason: `DataDome's slider still there after ${DATADOME_DRAGS} drags`,
+        code: "unsolved",
+      };
+    if (now.kind !== "checkbox" && now.kind !== "hold" && now.vendor !== "datadome" && !eyes.length)
       return {
         solved: false,
         ...now,
@@ -313,7 +336,9 @@ async function solveRounds(page: Page, o: SolveOptions, looks: Look[]): Promise<
               ? await pickSquares(page, now.vendor, o.hands, panel, settle)
               : now.kind === "text"
                 ? await readLetters(page, o.hands, panel)
-                : await slide(page, o.hands, panel, settle);
+                : now.vendor === "datadome"
+                  ? await dataDome(page, o.hands, settle)
+                  : await slide(page, o.hands, panel, settle);
     } catch (err) {
       // A model that cannot see, a part that moved: the person's, with the reason.
       const why = err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err);
@@ -718,6 +743,76 @@ async function slide(page: Page, hands: Hands, panel: Panel, settleMs: number): 
   // The next round looks again; solved only once the captcha stays gone.
   await page.waitForTimeout(settleMs / 4);
   return "again";
+}
+
+/** A canvas's pixels as `gap.ts` reads them. */
+const pixels = (c: { width: number; height: number; rgba: string }): Pixels => ({
+  width: c.width,
+  height: c.height,
+  data: Buffer.from(c.rgba, "base64"),
+});
+
+/**
+ * DataDome's slider, from its own frame. `simple`: the handle goes onto the target box at the
+ * end. `puzzle`: the gap is found in the canvases (`findGap`), and the handle travels what
+ * moves the piece there. Then /captcha/check's mark: success is solved (the page then reloads
+ * to its content and the frame goes; a challenge opened as the whole page stays); an error or
+ * no mark is another round, a fresh puzzle. A slider already marked is never dragged again.
+ */
+async function dataDome(page: Page, hands: Hands, settleMs: number): Promise<Step> {
+  const frame = await inside(page, DATADOME.frame, DATADOME.url);
+  const root = frame.locator(DATADOME.root).first();
+  const read = () => pageCall(root, "captcha.dataDomeState", undefined, T);
+  // the canvases draw after the frame loads: wait for the piece
+  let st = await read();
+  for (let t = 0; st.mode === "puzzle" && !(st.bg && st.piece) && t < settleMs; t += 400) {
+    await page.waitForTimeout(400);
+    st = await read();
+  }
+  if (st.result === "success") return "ticked";
+  if (st.result === "error") {
+    await page.waitForTimeout(settleMs / 2);
+    return "again";
+  }
+  if (st.retry) {
+    // 60 s untouched: DataDome swaps the slider for a Retry link that loads a fresh puzzle
+    await hands.click(frame.locator(DATADOME.retry).first(), T);
+    await page.waitForTimeout(settleMs / 2);
+    return "again";
+  }
+  let travel: number;
+  if (st.mode === "simple") travel = (st.target ?? st.width - HANDLE + 5) + Math.random() * 2;
+  else {
+    const gap = st.bg && st.piece ? findGap(pixels(st.bg), pixels(st.piece)) : null;
+    if (!gap) return "gave-up";
+    travel = handleTravel(gap.x * st.scale, st.width);
+  }
+  const handle = frame.locator(DATADOME.handle).first();
+  const grip = await handle.boundingBox(T);
+  if (!grip) return "gave-up";
+  await hands.think(page);
+  // page px per frame px: the handle is HANDLE px wide in its frame
+  await hands.slide(handle, travel * (grip.width / HANDLE), T);
+  const until = Date.now() + settleMs;
+  let result: "success" | "error" | null = null;
+  while (Date.now() < until && !result) {
+    await page.waitForTimeout(300);
+    result = await read()
+      .then((s) => s.result)
+      .catch(() => null);
+    if (!(await vendorFrame(page, DATADOME.frame, DATADOME.url))) return "ticked";
+  }
+  if (result !== "success") {
+    // DataDome draws a fresh puzzle (or its ban page) after a miss
+    await page.waitForTimeout(settleMs / 2);
+    return "again";
+  }
+  // passed: the page reloads to its content once DataDome sets its cookie
+  for (let t = 0; t < settleMs * 2; t += 500) {
+    if (!(await vendorFrame(page, DATADOME.frame, DATADOME.url))) break;
+    await page.waitForTimeout(500);
+  }
+  return "ticked";
 }
 
 /**

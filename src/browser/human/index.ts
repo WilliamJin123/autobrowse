@@ -20,6 +20,8 @@
  *   press  one key, held down like a key is
  *   paste  a value that arrives whole, as autofill or a password manager
  *          puts it: the field clicked, a beat, the text in at once
+ *   slide  a slider's handle pressed and carried right: a quick start, a long
+ *          ease out, a little past and back, 0.8–2 s whatever the pace
  *
  * The details live beside this file (typing.ts, mouse.ts, scroll.ts, draw.ts) as
  * pure plans with no page in them; this file only plays them. Every click
@@ -48,14 +50,15 @@ import {
   mousePath,
   type Point,
   restAt,
+  slidePath,
   wanderPath,
 } from "./mouse.js";
 import { type ScrollDevice, type ScrollStyle, scrollPlan } from "./scroll.js";
 import { BACKSPACE, type TypingStyle, typingPlan } from "./typing.js";
 
 export { drawMs, freshSeed, seeded } from "./draw.js";
-export type { MouseStyle, PathStep } from "./mouse.js";
-export { aimPoint, mousePath, restAt, tremor, wanderPath } from "./mouse.js";
+export type { MouseStyle, PathStep, SlideStyle } from "./mouse.js";
+export { aimPoint, mousePath, restAt, SLIDE, slidePath, tremor, wanderPath } from "./mouse.js";
 export type { ScrollDevice, ScrollPlanOptions, ScrollStyle, WheelStep } from "./scroll.js";
 export { scrollPlan } from "./scroll.js";
 export type { Keystroke, TypingStyle } from "./typing.js";
@@ -296,6 +299,11 @@ export interface Hands {
   /** Press at `from`, carry to `to`, let go: points inside the control from its top-left (a slider, a captcha piece). */
   drag(target: Locator, from: Point, to: Point, o: ActTimeout): Promise<void>;
   /**
+   * Press a slider's handle and carry it `by` px right, as a thumb does (`slidePath`): a quick
+   * start, a long ease out, a little past and back, the y never still. Unpaced: 0.8–2 s.
+   */
+  slide(handle: Locator, by: number, o: ActTimeout): Promise<void>;
+  /**
    * Move the page down by about `dy` px (up when negative): a feed read, flick by flick or
    * swipe by swipe. `over`: the pane to scroll (a dialog's list), the pointer onto it first.
    */
@@ -363,6 +371,15 @@ export const instantHands: Hands = {
     await mouse.move(box.x + from.x, box.y + from.y);
     await mouse.down();
     await mouse.move(box.x + to.x, box.y + to.y, { steps: 12 });
+    await mouse.up();
+  },
+  async slide(handle, by, o) {
+    const { mouse } = handle.page();
+    const box = await boxOf(handle, o);
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await mouse.move(at.x, at.y);
+    await mouse.down();
+    await mouse.move(at.x + by, at.y, { steps: 20 });
     await mouse.up();
   },
   async scroll(page, dy, o) {
@@ -656,6 +673,23 @@ export function handsFor(
       await rest(page, pace.mouse.hover, pace, random, log);
       await page.mouse.up();
       log(page, { kind: "up", t: Date.now(), ...end });
+    },
+    async slide(handle, by, o) {
+      const page = handle.page();
+      const pace = paceAt(page);
+      const box = await boxOf(handle, o);
+      // pressed off centre, inside the handle, never the same pixel twice
+      const start = aimPoint(box, random);
+      await glide(page, start, Math.min(box.width, box.height), pace, random, log);
+      await rest(page, pace.mouse.hover, pace, random, log);
+      await page.mouse.down();
+      log(page, { kind: "down", t: Date.now(), ...start });
+      await rest(page, pace.mouse.hold, pace, random, log);
+      const path = slidePath(pointers.get(page) ?? start, by, random);
+      await play(page, path, pace, log);
+      await page.mouse.up();
+      const end = path.at(-1) ?? start;
+      log(page, { kind: "up", t: Date.now(), x: end.x, y: end.y });
     },
     async scroll(page, dy, so) {
       const pace = paceAt(page);

@@ -2015,11 +2015,13 @@ async function serve(
       ? `${TO_PERSON} (no model that sees: only checkboxes solve)`
       : code === "person"
         ? `${TO_PERSON} (this captcha is never solved by machine)`
-        : left
-          ? widget
-            ? '{"cmd":"captcha"} before you submit'
-            : '{"cmd":"captcha"}'
-          : TO_PERSON;
+        : code === "banned"
+          ? "the site's anti-bot blocked this IP: a new IP (another egress), not another solve"
+          : left
+            ? widget
+              ? '{"cmd":"captcha"} before you submit'
+              : '{"cmd":"captcha"}'
+            : TO_PERSON;
   /**
    * One solve, counted against the page. The flow note replays it only when it worked.
    * Answers the outcome with `wallStill` (ticked, the wall's words stay), `triesLeft` and `next`.
