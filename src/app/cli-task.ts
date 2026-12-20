@@ -225,6 +225,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
         "../browser/browsers.js"
       );
       const { skillDir } = await import("../skills-pack.js");
+      const egress = (await import("./services-browser.js")).egressFor(settings);
       const artifacts = expandHome(settings.artifactsDir);
       const { id, end } = await runTask(readFileSync(0, "utf8"), {
         env,
@@ -249,6 +250,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
         },
         open: ({ site, task, memDir }) => openBrowser(w, site, task, memDir, tmuxBin),
         busy: (err) => profileBusyOf(err) !== null,
+        moved: (site, since) => egress.movedSince(site, since),
         onStop(fn) {
           for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
             process.once(sig, () => {

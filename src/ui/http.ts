@@ -44,6 +44,10 @@ export type ErrorCode =
   | "flow_broken"
   /** Our guard stopped an act before a secret could reach the wrong place (a swapped field, a foreign host, a box of another kind). */
   | "guard_stopped"
+  /** The site blocked this machine's line; escalation moved it to a proxy exit: retry (`browser/egress`). */
+  | "ip_blocked"
+  /** A run behind a proxy exit used its byte cap: a person's, never retried on the proxy. */
+  | "proxy_cap"
   /** A command failed for a reason its message says (no element matched, no such name). */
   | "failed"
   | AccessCode;

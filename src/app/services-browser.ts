@@ -2,10 +2,11 @@
 import { join } from "node:path";
 import { type Look, lookForAccount, RESET_FORMS } from "../auth/exists.js";
 import { credentialFor, SITE_LOGINS } from "../auth/index.js";
+import { fileStore } from "../browser/blocks.js";
 import type { Eyes } from "../browser/captcha/index.js";
 import { eyesOf } from "../browser/captcha/llm-eyes.js";
 import { exitAfterBrowsers } from "../browser/close-on-signal.js";
-import { egressOf } from "../browser/egress.js";
+import { type Egress, egressOf } from "../browser/egress.js";
 import { filmSizeOf } from "../browser/film.js";
 import { flowRunner } from "../browser/flow.js";
 import { resetMailProbe } from "../browser/flows/reset-mail-probe.js";
@@ -31,7 +32,7 @@ import { type Display, displayOf, headed } from "./display.js";
 import { bridgeFor } from "./services-authbridge.js";
 import { gmailFor } from "./services-reach.js";
 import { loginFor } from "./services-signin.js";
-import { credentialsFor, llmCallsDirFor } from "./services-state.js";
+import { credentialsFor, llmCallsDirFor, stateDirFor } from "./services-state.js";
 
 /**
  * The profile a site's browser work belongs in: its own, or — when its
@@ -101,14 +102,24 @@ export async function lookForSiteAccount(o: {
   });
 }
 
+/**
+ * Where browsers leave from (`browser/egress`). Exits are named in the env (`EGRESS_SITES`,
+ * `EGRESS_<NAME>`, `EGRESS_ESCALATE`); hot sites and the day counters in `egress.json`,
+ * shared by every process here.
+ */
+export function egressFor(settings: Settings): Egress {
+  return egressOf((n) => process.env[n], {
+    signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
+    state: fileStore(join(stateDirFor(settings), "egress.json")),
+  });
+}
+
 export function browserOptions(
   settings: Settings,
   display: Display = displayOf(settings),
 ): BrowserOptions {
   const store = credentialsFor(settings);
-  const egress = egressOf((n) => process.env[n], {
-    signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
-  });
+  const egress = egressFor(settings);
   const signIns = bridgeFor(settings, egress);
   let unarmed: ReturnType<typeof credentialsFor> | undefined;
   return {

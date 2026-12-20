@@ -68,6 +68,7 @@ import { awsFor, boot, ownerFromArgv } from "./owner.js";
 import {
   credentialsFor,
   domainDepsFor,
+  egressFor,
   envStoreFor,
   envVersions,
   identitiesFor,
@@ -867,6 +868,7 @@ registerReachCommands(
   spentKeysFor(settings),
   expandHome(settings.profilesDir),
   keysDepFor(settings),
+  () => egressFor(settings),
 );
 registerShotsCommands(program, settings);
 registerApplyCommand(program, settings);
@@ -1008,6 +1010,8 @@ const browsers = program
       ),
     );
     for (const w of warnings(v)) console.log(warn(w));
+    // exits, escalation, hot sites and GB today (`browser/egress`)
+    for (const line of egressFor(settings).describe()) console.log(dim(`egress ${line}`));
     const { reserves } = await import("../browser/reserve.js");
     for (const [profile, r] of Object.entries(reserves()))
       console.log(warn(`${profile} reserved from the desk until ${r.until} (${r.by}: ${r.why})`));

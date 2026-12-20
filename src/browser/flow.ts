@@ -14,7 +14,7 @@
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "playwright";
+import type { Locator, Page, Response } from "playwright";
 import { resumeDir, statsDirOf } from "../deps/stats.js";
 // Explore's panel; moves to browser/ once its open peer edit lands.
 import type { Command } from "../explore/commands.js";
@@ -27,6 +27,7 @@ import { shareOff, shareTrace } from "../share/share.js";
 import { failureShape, firstTraceOfShape } from "../shots/traces.js";
 import { currentCall, currentReach, markBanned, markReached, markSubmitted } from "./attempt.js";
 import { banHit } from "./ban-signals.js";
+import { blockOfCaptcha } from "./blocks.js";
 import { type CaptchaOutcome, solveCaptcha } from "./captcha/index.js";
 import { takeShot } from "./capture.js";
 import { cardMask } from "./card-mask.js";
@@ -62,12 +63,15 @@ import {
   AccessRefused,
   type Artifacts,
   type BrowserOptions,
+  blockOn,
   bodyText,
   type FailureRecord,
+  IpBlocked,
   isLive,
   looksLikeWall,
   NeedsHuman,
   openSession,
+  ProxyCapped,
   pageHtml,
   type Session,
 } from "./session.js";
@@ -571,6 +575,10 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 async () => (await session.newIp?.()) ?? false,
                 (got) => (got ? "ok" : "failed"),
               ),
+            ...(session.blocked
+              ? { blocked: (code: string) => session.blocked?.(code) ?? null }
+              : {}),
+            ...(session.capped ? { capped: () => session.capped?.() ?? false } : {}),
             codeStore: (scope) =>
               call && runner.codeStores ? runner.codeStores(call, scope) : null,
             human(reason) {
@@ -813,6 +821,11 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             return got;
           }
           async function openPage(asked: string, o: OpenOptions): Promise<void> {
+            // past the proxy byte cap a page loads with no scripts: the run stops here
+            if (session.capped?.())
+              throw new ProxyCapped(
+                `${flow.site}/${flow.name}: the run used its proxy byte cap (EGRESS_${(session.exit ?? "").toUpperCase()}_MB_RUN)`,
+              );
             active = session.page;
             firstOpen ??= asked;
             // The first open of a resumed try goes where the last try stopped, on the same site.
@@ -825,10 +838,32 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               (samePage(session.page.url(), url) ||
                 (url !== asked && keptUrl(session.page.url(), null) === keptUrl(url, null)));
             keepPage = false;
-            if (!stay) await settle(session.page, url);
+            // the main frame's last document answer: a 403 is a block (`browser/blocks`)
+            let status = 0;
+            const onDoc = (r: Response) => {
+              if (r.request().isNavigationRequest() && r.frame() === session.page.mainFrame())
+                status = r.status();
+            };
+            if (!stay) {
+              session.context.on("response", onDoc);
+              try {
+                await settle(session.page, url);
+              } finally {
+                session.context.off("response", onDoc);
+              }
+            }
             if (OFFLINE_PAGE.test(session.page.url()))
               throw new Error(`net::ERR_INTERNET_DISCONNECTED opening ${url}`);
             if (o.allowWall) return;
+            /** A block seen: noted; a retry through the exit throws, a person's goes on as before. */
+            const moved = (code: string | null) => {
+              const said = code ? session.blocked?.(code) : null;
+              if (said?.next.startsWith("retry"))
+                throw new IpBlocked(`${flow.site}: blocked (${code}); ${said.next}`, said.code);
+            };
+            // a captcha wall goes to the solver first; its outcome decides below
+            if (session.blocked)
+              moved(await blockOn(session.page, status, { captchaFirst: !!runner.captcha }));
             // Twice: a security page asks for the password again right after a sign-in.
             for (let attempt = 1; ; attempt++) {
               const wall = await looksLikeWall(session.page);
@@ -843,6 +878,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 const got = await fp.captcha();
                 // The detector saw none: the word is the page's content (a story about captchas), not a wall.
                 if (!got.solved && got.kind === null) return;
+                if (session.blocked) moved(blockOfCaptcha(got, 0));
                 if (got.solved) {
                   // A checkbox wall lets the page through on its own (Cloudflare reloads it).
                   await session.page
@@ -966,6 +1002,11 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               throw caught;
             }
             let err = caught;
+            // past the proxy byte cap every request failed: that is why it stopped
+            if (session.capped?.() && !(err instanceof ProxyCapped))
+              err = new ProxyCapped(
+                `${flow.site}/${flow.name}: the run used its proxy byte cap (EGRESS_${(session.exit ?? "").toUpperCase()}_MB_RUN)`,
+              );
             // The account's own limit on the page: the whole account holds, not one bucket (U8).
             if (!(err instanceof AccessRefused) && !(err instanceof NeedsHuman && err.person)) {
               const text = await active.innerText("body", { timeout: 2_000 }).then(

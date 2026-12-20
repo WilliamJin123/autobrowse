@@ -15,12 +15,13 @@ import type { BrowserState, SignInSaver } from "../authbridge/snapshot.js";
 import { type HttpClient, safeUrls } from "../clients/http.js";
 import { expandHome } from "../google/auth.js";
 import { REAL_BROWSER_ENV, relayShim } from "./background-launch.js";
+import { blockOfPage } from "./blocks.js";
 import { assertProfileFree } from "./browsers.js";
 import { type ChromeLaunch, chromeFlags } from "./chrome-launch.js";
 import { closeOnSignal, PLAYWRIGHT_SIGNALS_OFF } from "./close-on-signal.js";
 import { type Dialogs, watchDialogs } from "./dialogs.js";
 import { boundRequests } from "./driver-memory.js";
-import type { Egress, Exit } from "./egress.js";
+import type { BlockAnswer, Egress, Exit } from "./egress.js";
 import {
   type ChromeBuild,
   deviceOf,
@@ -37,6 +38,7 @@ import {
   refusalOf,
   runsTesting,
 } from "./engines.js";
+import { type ExitMeter, meterExit } from "./exit-meter.js";
 import { type FilmOptions, filmContext, filmGeometry } from "./film.js";
 import {
   type Fingerprint,
@@ -129,6 +131,29 @@ export class NeedsHuman extends Error {
     super(safeUrls(reason));
     this.wall = wall;
     this.name = "NeedsHuman";
+  }
+}
+
+/**
+ * The site blocked this machine's line and escalation moved it to a proxy exit
+ * (`browser/egress`): retry, and the next launch goes through the exit. A NeedsHuman for
+ * callers that know no better.
+ */
+export class IpBlocked extends NeedsHuman {
+  /** The block (`browser/blocks`): `datadome-ban`, `http-403`, … */
+  readonly code: string;
+  constructor(reason: string, code: string) {
+    super(reason, "captcha");
+    this.code = code;
+    this.name = "IpBlocked";
+  }
+}
+
+/** A run behind a proxy exit used its byte cap (`EGRESS_<NAME>_MB_RUN`): a person's, never retried. */
+export class ProxyCapped extends NeedsHuman {
+  constructor(reason: string) {
+    super(reason);
+    this.name = "ProxyCapped";
   }
 }
 
@@ -305,6 +330,12 @@ export interface Session {
   filmed?: boolean;
   /** A new IP from the profile's exit, when it rotates (`browser/egress`); false otherwise. */
   newIp?: () => Promise<boolean>;
+  /** The exit this session launched through (`browser/egress`); absent: the machine's line. */
+  exit?: string;
+  /** A block seen here, noted for escalation: what comes next. Null: escalation does not apply. */
+  blocked?: (code: string) => BlockAnswer | null;
+  /** Behind an exit: the run used its byte cap, and every request is refused. */
+  capped?: () => boolean;
   /**
    * Off the screen or back on it (WA-1214): a headed window on this Mac, for a read no
    * person takes over. Absent where there is no window to hide (headless, a film, another OS,
@@ -404,16 +435,18 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
         `BROWSER_ENGINE=${engine}: cannot read ${site}'s passkeys (${err.message}); use chrome`,
       );
     })) ?? [];
-  const exit = opts.tier === "local" ? (opts.egress?.exitFor(profile) ?? null) : null;
+  const planned = opts.tier === "local" ? (opts.egress?.exitFor(profile) ?? null) : null;
   const refused = refusalOf(engine, {
     tier: opts.tier,
     window: opts.headless === false,
     film: !!opts.film,
-    proxied: !!exit,
+    proxied: !!planned,
     passkeys: stored.length,
     ...(opts.fenced ? { fenced: opts.fenceHops ?? "blank" } : {}),
   });
   if (refused) throw new Error(refused);
+  // this launch's port and zone; counts the launch
+  const exit = planned ? ((await opts.egress?.launch(profile)) ?? null) : null;
   let context: BrowserContext;
   let browser: Browser | null = null;
   let profileDir = "";
@@ -523,6 +556,22 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       );
   }
   boundRequests(context);
+  const egress = local ? opts.egress : undefined;
+  let meter: ExitMeter | null = null;
+  if (exit && egress) {
+    const name = exit.name;
+    meter = await meterExit(context, {
+      lean: exit.lean,
+      runCapBytes: exit.runCapBytes,
+      spent: (bytes) => egress.spent(name, bytes),
+      onCap: () => {
+        egress.blocked(profile, name, "proxy-cap");
+        console.error(
+          `autobrowse: ${profile} used its ${Math.round(exit.runCapBytes / 1_048_576)} MB through ${name}; every request is refused now`,
+        );
+      },
+    });
+  }
   // after the guard: a replay answers first, a fault before both
   if (opts.har?.replay) await replayHar(context, opts.har.replay);
   if (opts.faults?.length) await injectFaults(context, opts.faults);
@@ -607,7 +656,13 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
     ...(hide ? { offscreen: hide } : {}),
     ...(view ? { live: view } : {}),
     ...(local ? { engine } : {}),
-    ...(local && opts.egress ? { newIp: () => (opts.egress as Egress).newIp(profile) } : {}),
+    ...(egress ? { newIp: () => egress.newIp(profile) } : {}),
+    ...(exit ? { exit: exit.name } : {}),
+    // off unless escalation is set up: no page is read for blocks
+    ...(egress?.escalation
+      ? { blocked: (code: string) => egress.blocked(profile, exit?.name ?? null, code) }
+      : {}),
+    ...(meter ? { capped: (meter as ExitMeter).capped } : {}),
     async close() {
       if (closing) return;
       closing = true;
@@ -616,6 +671,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       guard?.stop();
       focus?.release();
       await unmark?.();
+      await meter?.stop();
       // Before the pages go: each pane's last frame holds until now.
       await film?.stop();
       // An attached app keeps its windows; only what we launched or rented closes.
@@ -1044,6 +1100,22 @@ export async function looksLikeWall(page: Page): Promise<Wall | null> {
   if (/accounts\.google\.com\/|signin\.aws\.amazon\.com\/|\/(login|sign-?in)(\/|\?|#|$)/i.test(url))
     return { kind: "login", detail: `login page: ${url}`, by: "url" };
   return wallOf(url, await bodyText(page, 4000));
+}
+
+/** The block the page shows (`browser/blocks`), or null; `status` is its main document's. */
+export async function blockOn(
+  page: Page,
+  status?: number,
+  o: { captchaFirst?: boolean } = {},
+): Promise<string | null> {
+  const text = await bodyText(page, 4000);
+  return blockOfPage({
+    ...o,
+    ...(status ? { status } : {}),
+    text,
+    frames: page.frames().map((f) => f.url()),
+    wall: wallOf(page.url(), text)?.kind ?? null,
+  });
 }
 
 /** The wall a URL and page text show, if any; `looksLikeWall` over a page, this over what a flow already read. */

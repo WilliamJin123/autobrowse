@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import type { Command } from "commander";
 import type { EnvStore } from "credvault";
 import { SITE_LOGINS } from "../auth/sites.js";
-import { egressOf } from "../browser/egress.js";
+import { type Egress, egressOf } from "../browser/egress.js";
 import { FILM_NEEDS, missingNeeds } from "../browser/film.js";
 import type { Person, Profile } from "../browser/flows/linkedin-reach.js";
 import { envSource, ringCount, type SpentKeys } from "../reach/key-ring.js";
@@ -49,15 +49,20 @@ export function registerReachCommands(
   spent: SpentKeys,
   profilesDir: string,
   keys?: KeysDep,
+  /** The machine's egress, hot sites and day counters included (`services-browser` egressFor). */
+  egress?: () => Egress,
 ): void {
   const env = reachEnv(store);
   const source = keys?.source ?? envSource(env);
   /** Which profiles leave through which exit (`browser/egress`), or the config error. */
   const egressLine = () => {
     try {
-      const lines = egressOf((n) => process.env[n], {
-        signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
-      }).describe();
+      const lines = (
+        egress?.() ??
+        egressOf((n) => process.env[n], {
+          signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
+        })
+      ).describe();
       return lines.length ? lines.join(" · ") : dim("desk (every profile on this machine's line)");
     } catch (err) {
       return warn((err as Error).message);

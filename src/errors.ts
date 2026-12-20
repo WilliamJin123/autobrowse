@@ -15,7 +15,7 @@ import { RungBroke } from "./browser/ladder.js";
 import { BrowserNotReady, OwnTabsFull } from "./browser/launch-hygiene.js";
 import { PoolFull } from "./browser/profile-pool.js";
 import { MAY_HAVE_GONE_THROUGH } from "./browser/profile-wait.js";
-import { AccessRefused, NeedsHuman } from "./browser/session.js";
+import { AccessRefused, IpBlocked, NeedsHuman, ProxyCapped } from "./browser/session.js";
 import { HttpError } from "./clients/http.js";
 import { GateOpen } from "./engine/effects.js";
 import { PaymentGate } from "./gates/payment.js";
@@ -54,6 +54,9 @@ const HINT: Partial<Record<ErrorCode, string>> = {
   flow_broken: "the flow failed on the page: read its artifacts, then `autobrowse repair`",
   upstream_error: "the site answered an error: read `message`; a 5xx may pass on a retry",
   needs_person: "a person must act on the page: say what the step is and wait",
+  ip_blocked:
+    "the site blocked this machine's line: retry; the next launch goes through the proxy exit",
+  proxy_cap: "the run used its proxy byte cap: a person looks; do not retry on the proxy",
   gate_refused: "a person said no or has not answered: never work around it",
   guard_stopped:
     "a guard stopped the act before a secret could go to the wrong place: read the failure record; the flow or Hands needs a fix, not a repair of the site steps",
@@ -78,6 +81,7 @@ const HINT: Partial<Record<ErrorCode, string>> = {
 };
 
 const RETRYABLE = new Set<ErrorCode>([
+  "ip_blocked",
   "rate_limited",
   "unavailable",
   "profile_busy",
@@ -104,6 +108,8 @@ const CODE_STATUS: Partial<Record<ErrorCode, number>> = {
   rate_limited: 429,
   upstream_broken: 502,
   needs_person: 409,
+  ip_blocked: 503,
+  proxy_cap: 409,
   gate_refused: 403,
   profile_busy: 409,
   tabs_full: 409,
@@ -138,6 +144,8 @@ function codeOf(err: unknown): { code: ErrorCode; status?: number; retryAfter?: 
       ...(err.retryAfter !== undefined ? { retryAfter: err.retryAfter } : {}),
     };
   if (err instanceof AccessRefused) return { code: err.code };
+  if (err instanceof IpBlocked) return { code: "ip_blocked" };
+  if (err instanceof ProxyCapped) return { code: "proxy_cap" };
   if (err instanceof NeedsHuman)
     return {
       code: err.wall === "captcha" ? "platform_blocked" : err.wall ? "need_login" : "needs_person",
@@ -209,6 +217,7 @@ export function exitCodeOf(e: Pick<ErrorContract, "code" | "status" | "outcome">
     case "unavailable":
     case "browser_down":
       return 69;
+    case "ip_blocked":
     case "rate_limited":
     case "conflict":
     case "profile_busy":
@@ -220,6 +229,7 @@ export function exitCodeOf(e: Pick<ErrorContract, "code" | "status" | "outcome">
     case "forbidden":
     case "gate_refused":
     case "needs_person":
+    case "proxy_cap":
     case "url_refused":
       return 77;
     case "not_configured":

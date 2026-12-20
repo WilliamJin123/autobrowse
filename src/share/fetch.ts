@@ -62,3 +62,30 @@ export function fetchWithLookup(lookup: LookupFunction): typeof fetch {
     return fetch(input, { ...init, dispatcher: await made } as unknown as RequestInit);
   };
 }
+
+/**
+ * One GET through an HTTP proxy (`browser/egress`: the exit's own zone), undici loaded then.
+ * `login` is the proxy's Basic login, if any.
+ */
+export async function fetchViaProxy(
+  proxy: string,
+  url: string,
+  o: { login?: { username: string; password: string }; timeoutMs: number },
+): Promise<Response> {
+  const { ProxyAgent, fetch: viaProxy } = await import("undici");
+  const token = o.login
+    ? `Basic ${Buffer.from(`${o.login.username}:${o.login.password}`).toString("base64")}`
+    : undefined;
+  const agent = new ProxyAgent({ uri: proxy, ...(token ? { token } : {}) });
+  try {
+    const res = await viaProxy(url, {
+      dispatcher: agent,
+      signal: AbortSignal.timeout(o.timeoutMs),
+    });
+    // read before the agent closes
+    const body = await res.arrayBuffer();
+    return new Response(body, { status: res.status, headers: res.headers as unknown as Headers });
+  } finally {
+    await agent.close().catch(() => undefined);
+  }
+}

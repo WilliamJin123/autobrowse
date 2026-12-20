@@ -69,6 +69,10 @@ autobrowse browsers [--json]                   # our browsers: owner, age, MB, i
 - The first answer on a known site adds `tools` (its workflows; try `flow` before hand work)
   and `siteNotes` (its quirks). Follow the notes.
 - `captcha:{seen, next}`: do `next`. `wall`: sign in as above.
+- `blocked:{code, next}`: the site blocked this line. `next` "retry: …" means stop: in a task,
+  `finish` failed with why "blocked" (the task retries through the proxy, no strike); else end
+  the session and start it again. `next` "person: …" goes to a person. Never retry it yourself.
+  Code `proxy_cap`: the run used its proxy bytes; stop and tell a person.
 - `notes`: a person's panel note; do it unless it breaks a rule. Wait for one with
   `autobrowse cmd wait` in the background, then end the turn. Never poll.
 - `helped`: acts a person did in the headed window; never redo them. After their Pause your

@@ -574,6 +574,26 @@ autobrowse desktop                        # the Mac outside the browser: apps, m
 `pnpm test:live` runs the calls that cost money (Backboard, the configured
 LLM) when `.env` has the keys; skipped otherwise.
 
+### Egress
+
+Each local browser leaves on the Mac's own line (`desk`) unless an exit is set
+(`designs/2026-10-04-egress.md`). `EGRESS_<NAME>=http://user:pass@host:port`
+is an exit; `EGRESS_SITES=web:mobile,x@wren:isp` maps sites or profiles to it
+by hand. Options per exit: `_TZ`, `_ROTATE`, `_GAP`, `_STICKY=10000-10999`
+(a new sticky port, so a new IP, per launch), `_MB_RUN` (50), `_GB_DAY` (1),
+`_LAUNCHES_DAY` (5), `_LEAN` (on: no images, media or fonts, captcha hosts
+excepted).
+
+Escalation (`designs/2026-12-20-proxy-escalation.md`) is off unless
+`EGRESS_ESCALATE=<name>` names an exit whose URL is set. A block on the home
+line (DataDome's ban or slider, Cloudflare's block page, a 403 or 429, a bot
+wall) marks the site hot for `EGRESS_HOT_HOURS` (6). The run ends retryable
+(`ip_blocked`; a task ends as a glitch), and the retry launches through the
+exit. A block behind the exit, a full day or run cap, or 5 launches in a day
+go to a person. A hand map wins; a site we sign in to never escalates.
+`autobrowse doctor` and `autobrowse browsers` show hot sites and GB today;
+the counters live in `egress.json` beside the credentials file.
+
 ### Containers
 
 ```sh

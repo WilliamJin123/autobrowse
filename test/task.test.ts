@@ -357,6 +357,37 @@ describe("a task run", () => {
     );
   });
 
+  it("a site that blocked the home line and moved to a proxy exit ends as a glitch: a retry, no strike", async () => {
+    const finish = (status: string) => (r: Rig) => {
+      if (r.now === 30_000)
+        finishTask(
+          { AUTOBROWSE_TASK_DIR: join(r.root, "t1"), AUTOBROWSE_TASK_RUN: "run1" },
+          `{"status":"${status}","why":"blocked"}`,
+        );
+    };
+    const seen: Array<[string, number]> = [];
+    const moved = (site: string, since: number) => {
+      seen.push([site, since]);
+      return "blocked on this machine's line (http-403); the next launch goes through resi";
+    };
+    const failed = rig({ env: { JOB_RUN: "run1" }, script: finish("failed") });
+    const { end } = await runTask(task(), { ...failed.deps, site: "acme", moved });
+    expect(end).toEqual({
+      kind: "glitch",
+      why: "blocked on this machine's line (http-403); the next launch goes through resi",
+    });
+    expect(seen).toEqual([["acme", 0]]);
+    expect(exitOf(end, "t1").code).toBe(75);
+    // done stands; no move: the agent's own end
+    const done = rig({ env: { JOB_RUN: "run1" }, script: finish("done") });
+    expect((await runTask(task(), { ...done.deps, moved })).end.kind).toBe("result");
+    const plain = rig({ env: { JOB_RUN: "run1" }, script: finish("failed") });
+    expect((await runTask(task(), { ...plain.deps, moved: () => null })).end).toMatchObject({
+      kind: "result",
+      result: { status: "failed" },
+    });
+  });
+
   it("a retry under the same resume key: a new task id, the last stop in the prompt; done clears it", async () => {
     const finishWith = (id: string, json: string) => (r: Rig) => {
       if (r.now === 20_000) finishTask({ AUTOBROWSE_TASK_DIR: join(r.root, id) }, json);

@@ -424,6 +424,11 @@ export interface TaskDeps {
   log(line: string): void;
   /** Poll step; 1 s. */
   pollMs?: number;
+  /**
+   * `site` blocked this machine's line since `since` and its next launch goes through a proxy
+   * exit (`browser/egress`): the words. The run ends as a glitch: a retry, no strike.
+   */
+  moved?(site: string, since: number): string | null;
 }
 
 const TRUST = "Yes, I trust this folder";
@@ -494,6 +499,7 @@ export async function runTask(
   const acts = journalOf(memDir);
   const stops = readStops(memDir);
   let browser: TaskBrowser;
+  const began = d.now();
   try {
     browser = await d.open({ site, task: t, taskDir, memDir });
   } catch (err) {
@@ -517,7 +523,11 @@ export async function runTask(
     }
   };
   d.onStop?.(cleanup);
-  const out = await drive();
+  const driven = await drive();
+  // blocked on desk, moved to a proxy exit: the retry launches there (one proxy try per run)
+  const done = driven.end.kind === "result" && driven.end.result.status === "done";
+  const moved = driven.end.kind === "glitch" || done ? null : (d.moved?.(site, began) ?? null);
+  const out = moved ? { id, end: { kind: "glitch", why: moved } as TaskEnd } : driven;
   // the next run's hand-off: how this one ended; a done task leaves nothing to resume
   const end = out.end;
   if (end.kind !== "glitch")

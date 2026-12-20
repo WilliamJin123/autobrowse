@@ -147,6 +147,14 @@ export interface FlowPage {
    * once the line has the new address. False on the machine's own line.
    */
   newIp(): Promise<boolean>;
+  /**
+   * A block this page shows (`browser/blocks` codes), noted for escalation (`browser/egress`):
+   * `next` says retry (the next launch goes through the exit) or person. Null or absent:
+   * escalation is off or does not apply here.
+   */
+  blocked?(code: string): { code: string; next: string } | null;
+  /** Behind a proxy exit: the run used its byte cap, and every request is refused. */
+  capped?(): boolean;
   /** Stop here and ask a person. */
   human(reason: string): never;
   /**

@@ -37,6 +37,7 @@ import { credentialFor } from "../auth/login.js";
 import { codeAddress, type SecretValues } from "../auth/signup.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { articleText } from "../browser/article.js";
+import { blockOfCaptcha } from "../browser/blocks.js";
 import { type CaptchaOutcome, failCode } from "../browser/captcha/index.js";
 import { takeShot } from "../browser/capture.js";
 import { cardMask, cardShown } from "../browser/card-mask.js";
@@ -102,9 +103,11 @@ import { lookAt, type PageLook, urlShape } from "../browser/screens.js";
 import { holdsSecret, secret } from "../browser/secrets.js";
 import {
   type BrowserOptions,
+  blockOn,
   bodyText,
   looksLikeWall,
   NeedsHuman,
+  ProxyCapped,
   type Wall,
 } from "../browser/session.js";
 import { memoryDir, readMemory, recall, rememberCalls } from "../browser/site-memory.js";
@@ -2116,6 +2119,27 @@ async function serve(
       next: captchaNext(left, null, seen === "widget"),
     };
   };
+  /**
+   * A block the page or its captcha shows, noted for escalation (`browser/egress`): the
+   * answer's `blocked` ({code, next}); nothing when there is none or escalation is off.
+   */
+  const blockedAt = async (status = 0, captcha?: unknown) => {
+    if (!fp.blocked) return {};
+    const c = captcha as
+      | { solved?: unknown; vendor?: string | null; code?: string; triesLeft?: number }
+      | undefined;
+    const code =
+      (c && typeof c.solved === "boolean"
+        ? blockOfCaptcha(
+            { solved: c.solved, vendor: c.vendor ?? null, code: c.code ?? null },
+            c.triesLeft ?? 0,
+          )
+        : null) ??
+      // a captcha not tried yet is the agent's next step (`next`), not a block
+      (await blockOn(page, status, { captchaFirst: true }).catch(() => null));
+    const said = code ? fp.blocked(code) : null;
+    return said ? { blocked: said } : {};
+  };
   const looked = async (c: Command, wait: boolean) => {
     if (!LOOKS.has(c.cmd)) return { answer: await act(c, wait), rows: null };
     const before = await rows();
@@ -2628,6 +2652,11 @@ async function serve(
           ? `the session moved to a Chrome window: \`autobrowse bring-back ${port}\` brings it back, or stop it`
           : "the session moved to a window: stop it, the person finishes there",
       );
+    // past the proxy byte cap every request is refused: the session is a person's now
+    if (fp.capped?.() && given.cmd !== "close")
+      throw new ProxyCapped(
+        "the session used its proxy byte cap: a person's (it is not tried on the proxy again)",
+      );
     page = fp.page;
     // A mark from the last picture, or a ref from the last aria, acts and journals as the control's own hints.
     const h = "hints" in given ? given.hints : undefined;
@@ -2705,8 +2734,15 @@ async function serve(
         // A captcha wall: solved here once (a checkbox by a human click, a picture by the eyes); unsolved, it comes back.
         if (opts.allowHosts && !urlAllowed(c.url, opts.allowHosts)) throw outsideSession(c.url);
         // start.sh <site> <url> loaded it; a second load is a flash on a film. Later opens always load (a reopen re-reads a page).
-        if (!c.reload && asLoaded && samePage(page.url(), c.url))
-          return { url: page.url(), stayed: true, ...(await wallAndCaptcha()) };
+        if (!c.reload && asLoaded && samePage(page.url(), c.url)) {
+          const here = await wallAndCaptcha();
+          return {
+            url: page.url(),
+            stayed: true,
+            ...here,
+            ...(await blockedAt(0, here.captcha)),
+          };
+        }
         // the main frame's last document answer: a 404 or 401 page reads like any other
         let status = 0;
         const onDoc = (r: Response) => {
@@ -2735,6 +2771,7 @@ async function serve(
           ...(status >= 400 ? { status } : {}),
           ...(closedTabs ? { closedTabs } : {}),
           ...after,
+          ...(await blockedAt(status, after.captcha)),
         };
       }
       case "click": {
@@ -3092,8 +3129,13 @@ async function serve(
         return { url: page.url() };
       case "reload": {
         // no journal row: a recording replays the steps, not the looks between them
-        await page.reload({ waitUntil: "domcontentloaded" });
-        return { url: page.url(), ...(await wallAndCaptcha()) };
+        const reloaded = await page.reload({ waitUntil: "domcontentloaded" });
+        const after = await wallAndCaptcha();
+        return {
+          url: page.url(),
+          ...after,
+          ...(await blockedAt(reloaded?.status() ?? 0, after.captcha)),
+        };
       }
       case "errors": {
         const errors = pageErrors.log.slice(-(c.last ?? 30));
@@ -3407,8 +3449,10 @@ async function serve(
           next: `place {"secret":"${name}.code"} into the code box`,
         };
       }
-      case "captcha":
-        return (await solveHere()).answer;
+      case "captcha": {
+        const { answer } = await solveHere();
+        return { ...answer, ...(await blockedAt(0, answer)) };
+      }
       case "note":
         journal({ kind: "note", text: c.text });
         return { ok: true };

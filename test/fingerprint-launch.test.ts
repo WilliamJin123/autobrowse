@@ -84,14 +84,25 @@ const opts = (o: Partial<BrowserOptions> = {}): BrowserOptions => ({
 });
 const PROXY = { server: "http://isp.example:8080" };
 /** One exit for the profiles starting with `site`, saying `timezone` when given. */
-const egressFor = (site: string, timezone?: string): Egress => ({
-  exitFor: (profile) =>
+const egressFor = (site: string, timezone?: string): Egress => {
+  const exitFor = (profile: string) =>
     profile.startsWith(site)
       ? { name: "isp", proxy: PROXY, rotates: false, ...(timezone ? { timezone } : {}) }
-      : null,
-  newIp: async () => false,
-  describe: () => [],
-});
+      : null;
+  return {
+    escalation: null,
+    exitFor,
+    launch: async (profile) => {
+      const e = exitFor(profile);
+      return e ? { ...e, lean: false, runCapBytes: 0 } : null;
+    },
+    blocked: () => null,
+    spent: () => undefined,
+    movedSince: () => null,
+    newIp: async () => false,
+    describe: () => [],
+  };
+};
 
 async function launchOf(site: string, o: Partial<BrowserOptions>): Promise<Launch> {
   const { openSession } = await import("../src/browser/session.js");

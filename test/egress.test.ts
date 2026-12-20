@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { memoryStore } from "../src/browser/blocks.js";
 import { egressOf, proxyOf } from "../src/browser/egress.js";
 
 const SIGNS_IN = new Set(["x", "linkedin", "google"]);
@@ -148,5 +149,165 @@ describe("new IP", () => {
       }) as unknown as typeof fetch,
     });
     expect(await thrown.newIp("web")).toBe(false);
+  });
+});
+
+describe("escalation (designs/2026-12-20-proxy-escalation.md)", () => {
+  const RESI = {
+    EGRESS_RESI: "http://u:p@gw.example:10001",
+    EGRESS_RESI_TZ: "America/New_York",
+    EGRESS_RESI_STICKY: "10000-10002",
+  };
+  const ON = { ...RESI, EGRESS_ESCALATE: "resi" };
+  const clock = (t0 = new Date(2026, 11, 20, 9).getTime()) => {
+    const c = { t: t0, now: () => c.t };
+    return c;
+  };
+  const setup = (env: Record<string, string>, c = clock()) => {
+    const state = memoryStore(c.now);
+    return { e: of(env, { now: c.now, state }), state, c };
+  };
+
+  it("does nothing unless EGRESS_ESCALATE names an exit whose URL is set", async () => {
+    for (const env of [RESI, { EGRESS_ESCALATE: "resi" }, { ...RESI, EGRESS_ESCALATE: "desk" }]) {
+      const { e, state } = setup(env);
+      expect(e.escalation).toBeNull();
+      expect(e.blocked("acme", null, "http-403")).toBeNull();
+      expect(e.exitFor("acme")).toBeNull();
+      expect(await e.launch("acme")).toBeNull();
+      expect(state.read().hot).toEqual({});
+    }
+    expect(of({ EGRESS_ESCALATE: "resi" }).describe()).toEqual([
+      "escalate: off (EGRESS_RESI unset)",
+    ]);
+  });
+
+  it("a block on desk makes the site hot: the next launch goes through the exit", () => {
+    const { e } = setup(ON);
+    expect(e.escalation).toBe("resi");
+    expect(e.exitFor("acme")).toBeNull();
+    expect(e.blocked("acme@me", null, "datadome-ban")).toEqual({
+      code: "datadome-ban",
+      next: "retry: the next launch goes through resi",
+    });
+    expect(e.exitFor("acme")?.name).toBe("resi");
+    expect(e.exitFor("acme@other")?.name).toBe("resi");
+    expect(e.exitFor("other")).toBeNull();
+    expect(e.movedSince("acme", 0)).toMatch(/goes through resi/);
+    const lines = e.describe().join(" ");
+    expect(lines).toMatch(/escalate → resi \(0\.00\/1\.00 GB today, sticky 10000-10002\)/);
+    expect(lines).toMatch(/acme hot \(datadome-ban, 6h left\) → resi/);
+    expect(lines).not.toMatch(/gw\.example|:p@/);
+  });
+
+  it("a site we sign in to never escalates; a hand map wins", () => {
+    const { e } = setup({ ...ON, EGRESS_SITES: "acme:desk,beta:resi" });
+    expect(e.blocked("linkedin", null, "http-403")).toBeNull();
+    expect(e.exitFor("linkedin")).toBeNull();
+    expect(e.blocked("acme", null, "http-403")).toBeNull();
+    expect(e.exitFor("acme")).toBeNull();
+    // mapped by hand: no note, today's way
+    expect(e.blocked("beta", "resi", "http-403")).toBeNull();
+    expect(e.exitFor("beta")?.name).toBe("resi");
+  });
+
+  it("one proxy try: a block behind the exit is a person's, and the site goes home", () => {
+    const { e } = setup(ON);
+    e.blocked("acme", null, "http-403");
+    expect(e.blocked("acme", "resi", "http-403")?.next).toMatch(/^person: acme blocks resi too/);
+    expect(e.exitFor("acme")).toBeNull();
+    expect(e.movedSince("acme", 0)).toBeNull();
+  });
+
+  it("marks expire after EGRESS_HOT_HOURS", () => {
+    const { e, c } = setup({ ...ON, EGRESS_HOT_HOURS: "2" });
+    e.blocked("acme", null, "http-429");
+    c.t += 2 * 3_600_000 - 1;
+    expect(e.exitFor("acme")?.name).toBe("resi");
+    c.t += 1;
+    expect(e.exitFor("acme")).toBeNull();
+    expect(e.describe().join(" ")).not.toMatch(/acme hot/);
+  });
+
+  it("sticky ports advance per launch and wrap; the TZ set wins over a lookup", async () => {
+    const { e } = setup({ ...ON, EGRESS_RESI_LAUNCHES_DAY: "9" });
+    e.blocked("acme", null, "http-403");
+    const ports: string[] = [];
+    for (let i = 0; i < 4; i++) ports.push((await e.launch("acme"))?.proxy.server ?? "");
+    expect(ports).toEqual([
+      "http://gw.example:10000",
+      "http://gw.example:10001",
+      "http://gw.example:10002",
+      "http://gw.example:10000",
+    ]);
+    expect(await e.launch("acme")).toMatchObject({
+      name: "resi",
+      timezone: "America/New_York",
+      proxy: { username: "u", password: "p" },
+      lean: true,
+      runCapBytes: 50 * 1024 * 1024,
+      escalated: true,
+    });
+  });
+
+  it("no TZ: the zone comes from a lookup through the exit, once per sticky session", async () => {
+    const { EGRESS_RESI_TZ: _tz, ...noTz } = ON;
+    const asked: string[] = [];
+    const e = of(
+      { ...noTz, EGRESS_RESI_LAUNCHES_DAY: "9" },
+      {
+        state: memoryStore(),
+        lookup: async (p) => {
+          asked.push(p.server);
+          return { timezone: "America/Chicago" };
+        },
+      },
+    );
+    e.blocked("acme", null, "http-403");
+    expect((await e.launch("acme"))?.timezone).toBe("America/Chicago");
+    for (let i = 0; i < 3; i++) await e.launch("acme");
+    expect(asked).toEqual([
+      "http://gw.example:10000",
+      "http://gw.example:10001",
+      "http://gw.example:10002",
+    ]);
+    const bad = of(noTz, { state: memoryStore(), lookup: async () => ({ timezone: "Mars/Base" }) });
+    bad.blocked("acme", null, "http-403");
+    expect((await bad.launch("acme"))?.timezone).toBeUndefined();
+  });
+
+  it("the day cap sends the site home and blocks to a person; a new day starts at 0", () => {
+    const { e, c } = setup({ ...ON, EGRESS_RESI_GB_DAY: "0.5" });
+    e.blocked("acme", null, "http-403");
+    e.spent("resi", 0.5 * 1024 ** 3 - 1);
+    expect(e.exitFor("acme")?.name).toBe("resi");
+    e.spent("resi", 1);
+    expect(e.exitFor("acme")).toBeNull();
+    expect(e.blocked("acme", null, "http-403")?.next).toBe(
+      "person: resi is at its 0.50 GB cap today",
+    );
+    c.t += 86_400_000;
+    expect(e.blocked("acme", null, "http-403")?.next).toMatch(/^retry/);
+  });
+
+  it("the 6th launch for a site in a day goes home", async () => {
+    const { e } = setup(ON);
+    e.blocked("acme", null, "http-403");
+    for (let i = 0; i < 5; i++) expect((await e.launch("acme"))?.name).toBe("resi");
+    expect(e.exitFor("acme")).toBeNull();
+    expect(await e.launch("acme")).toBeNull();
+    expect(e.blocked("acme", null, "http-403")?.next).toBe(
+      "person: acme had 5 launches through resi today",
+    );
+    // another site has its own count
+    e.blocked("beta", null, "http-403");
+    expect((await e.launch("beta"))?.name).toBe("resi");
+  });
+
+  it("refuses limits it cannot read", () => {
+    expect(() => of({ ...ON, EGRESS_RESI_STICKY: "10999-10000" })).toThrow(/_STICKY: a port range/);
+    expect(() => of({ ...ON, EGRESS_RESI_MB_RUN: "-1" })).toThrow(/_MB_RUN: a number/);
+    expect(() => of({ ...ON, EGRESS_HOT_HOURS: "x" })).toThrow(/EGRESS_HOT_HOURS/);
+    expect(() => of({ ...ON, EGRESS_ESCALATE: "re-si" })).toThrow(/EGRESS_ESCALATE/);
   });
 });

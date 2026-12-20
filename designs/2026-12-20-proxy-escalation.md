@@ -21,6 +21,9 @@ Extends `2026-10-04-egress.md`. William, 12-20: "build B", and it "should obviou
 - `EGRESS_ESCALATE=<exit>`: the exit blocked sites move to. Unset: escalation off.
 - That exit is a normal `EGRESS_<NAME>` URL. `EGRESS_<NAME>_STICKY=<port range>`, for example `10000-10999`: a provider whose sticky sessions are per port (DataImpulse). Each launch takes the next port, so a run keeps one IP and the next run gets a new one. Without it the URL is used as is.
 - `EGRESS_<NAME>_GB_DAY` (default 1): the daily cap.
+- `EGRESS_<NAME>_MB_RUN` (default 50): one run's cap. Past it, every request is refused, the run stops with code `proxy_cap`, and the block goes to a person. One runaway page must not eat the day cap.
+- `EGRESS_<NAME>_LAUNCHES_DAY` (default 5): proxied launches per site per day. Past it, `exitFor` returns home and blocks go to a person. A retry loop cannot burn bandwidth on a site the proxy cannot pass.
+- `EGRESS_<NAME>_LEAN` (default on; `0` off): images, media and fonts stay off the line.
 - `EGRESS_HOT_HOURS` (default 6): how long a site stays escalated after its last block. A clean run behind the exit does not shorten it; a block behind the exit too goes to a person.
 - An explicit `EGRESS_SITES` entry beats escalation (a hand map is a decision).
 
@@ -56,4 +59,9 @@ From signals autobrowse already names, recorded per (site, exit):
 
 ## Decision log
 
+- 2026-12-20, William: harder cost gates. A per-run byte cap (`_MB_RUN`, 50), a per-site launch cap (`_LAUNCHES_DAY`, 5), one proxy try per run (a block behind the exit goes to a person, never back to the proxy). The day and launch counters live in one state file (`egress.json`) under a lock dir with an atomic rename: several processes run at once. Bytes are wire bytes (`encodedDataLength`).
+- 2026-12-20, build: lean blocking is our own CDP `Fetch` client per page, by resource type, with captcha hosts let through. A Playwright route turns the HTTP cache off; `Network.setBlockedURLs` matches by URL only, lets navigations by, and also starved a cross-site frame's pictures in a probe. Bytes of cross-site frames (captchas) are not counted.
+- 2026-12-20, build: the hand map stays as today (no block note). Any proxied launch (hand map or escalation) gets the sticky port, the meter and the run cap; only escalation reads the day and launch caps.
+- 2026-12-20, build: an `autobrowse task` whose site moved ends as a glitch (exit 75, no strike), so wren's retry relaunches through the exit. The runner throws `IpBlocked` (code `ip_blocked`, retryable).
+- 2026-12-20, build, left out: language from the exit's country (a CDP locale override risks a mismatch between `navigator.languages`, Accept-Language and Intl; a US exit and this Mac's English agree already); "unless the flow needs them" for an upload page (no flow asks yet; `_LEAN=0` turns it off per exit).
 - 2026-12-20: option B of four (A fixed map, B escalate on block, C proxy every signed-out site, D provider pool). B pays only for blocks and learns per site; C wastes bandwidth on sites that never block; D is overkill at one provider. William: build B, gated on a proxy being set up.
