@@ -656,3 +656,94 @@ export function feeds(name = "typical", h = "running") {
       };
   }
 }
+
+// helper browsers (designs/2026-12-20-hub-helper-nesting.md): the harness's `rows=<key>`. A row's `url` is its live view's
+// number (null: not watched), `min` its age in minutes; `end`: ids the app ends after the first paint (`gone`), `wait` ms after.
+// job:0 and job:2 are typical queue items (their company and logo); a helper shares its job's ref and shows its own page's icon.
+const MAIL = svg(
+  `<rect width="16" height="16" rx="3" fill="#0a64d6"/><path d="M3 5h10v6H3z" fill="#fff"/><path d="M3 5l5 4 5-4" fill="none" stroke="#0a64d6"/>`,
+);
+const run = (id, site, ref, min, url, state, o = {}) => ({
+  id,
+  kind: "run",
+  site,
+  url,
+  min,
+  pausable: true,
+  ...(ref ? { job: { name: "CareersAgentTask", ref } } : {}),
+  state: { agent: true, ...state },
+  ...o,
+});
+const PARENT = run("run:1", "taleo@northwind", "job:0", 6, 1, {
+  title: "Contact details · Northwind Careers",
+});
+const OTHER = run("run:2", "greenhouse@contoso", "job:2", 3, 2, {
+  flow: {
+    name: "apply-greenhouse",
+    label: "Apply on Greenhouse",
+    type: "flow",
+    step: 4,
+    of: 9,
+    at: "Work history",
+  },
+});
+const OUTLOOK = run("run:3", "outlook@uw", "job:0", 1, 3, {
+  title: "Reading the code",
+  icon: MAIL,
+});
+const GMAIL = run("run:4", "gmail@main", "job:0", 0.5, 4, { title: "Waiting for the mail" });
+export const HELPERS = {
+  // one browser per job: exactly the rows as before
+  one: { rows: [PARENT, OTHER] },
+  helper: { rows: [PARENT, OUTLOOK, OTHER] },
+  two: { rows: [PARENT, OUTLOOK, GMAIL, OTHER] },
+  // the helper closed: the parent says "Done: outlook@uw" for 4 s
+  done: { rows: [PARENT, OUTLOOK, OTHER], end: ["run:3"], wait: 300 },
+  // the parent ended while its helper is live: the helper goes to the top level, "Leftover"
+  orphan: { rows: [PARENT, OUTLOOK, OTHER], end: ["run:1"], wait: 3400 },
+  // opened by hand: no job ref, its own top-level row
+  noref: {
+    rows: [
+      PARENT,
+      run(
+        "run:5",
+        "outlook@uw",
+        null,
+        2,
+        5,
+        { title: "Inbox · Outlook", icon: MAIL },
+        { pausable: false },
+      ),
+      OTHER,
+    ],
+  },
+  // break-ui: a long site and step, a helper that needs you, one not watched, a parent that needs you
+  worst: {
+    rows: [
+      run(
+        "run:1",
+        "taleo@northwind-international-holdings",
+        "job:0",
+        42,
+        1,
+        { title: "Contact details" },
+        { needs: "Pick the start date the posting asks for" },
+      ),
+      run("run:3", "outlook@university-of-waterloo-graduate-studies", "job:0", 9, 3, {
+        title: "Reading the verification code from the newest message in the Junk Email folder",
+        icon: MAIL,
+      }),
+      run(
+        "run:4",
+        "gmail@main",
+        "job:0",
+        4,
+        4,
+        { title: "Sign in" },
+        { needs: "Approve the sign-in on your phone" },
+      ),
+      run("run:6", "メール@仕事", "job:0", 1, null, {}, { lazy: true, state: {} }),
+      OTHER,
+    ],
+  },
+};

@@ -171,6 +171,20 @@ button:focus-visible,.row:focus-visible{outline:2px solid var(--ring);outline-of
 .row .tab .ti.has{background:transparent;box-shadow:none}
 .row .tab .ti.has .lt{display:none}
 .row .tab .tl{min-width:0;overflow-wrap:anywhere}
+/* a job's helper browsers (designs/2026-12-20-hub-helper-nesting.md): the tab line's marker column and text edge; site, then its step */
+.row .kids{grid-column:1/-1;display:flex;flex-direction:column;gap:1px;margin:6px -4px 0}
+.row .kids:empty{display:none}
+.row .tabs:not(:empty)+.kids{margin-top:1px}
+.row .kid .tl{display:flex;gap:6px;min-width:0;white-space:nowrap;overflow-wrap:normal}
+.row .kid .kidn{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:var(--fg2)}
+.row .kid .kidx{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.row .kid.on .kidx{color:var(--mut)}
+.row .kid.needs .kidx{color:var(--held);white-space:normal;overflow-wrap:anywhere}
+.row .kid.needs .tl{align-items:start}
+.row .kid .ti img{filter:none;opacity:1}
+.row .kid .ti .dot{position:absolute;right:-2px;bottom:-2px;width:6px;height:6px;box-shadow:0 0 0 1.5px var(--rowbg);transition:box-shadow .2s,background-color .2s}
+.row .kid .ti .dot:is(.work,.idle){opacity:1;background:var(--ok)}
+.row .kid .ti .dot.work{animation-name:breathe-badge}
 .row .tab.more .ti{background:none;box-shadow:none}
 .row .tab.more{font-weight:500}
 .sh .nn{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:8px;background:var(--needs);color:var(--needsfg);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -493,8 +507,8 @@ html.resizing{user-select:none}
 .sizing.snap #side :is(#sideclip,#sidein){transition:transform .12s cubic-bezier(.16,1,.3,1)}
 /* compact rows: one line; a needs-you reason stays */
 #list .row .step{transition:opacity .1s}
-.compacting .row :is(.step,.tabs){opacity:0}
-.compact #list .row :is(.step,.tabs){display:none}
+.compacting .row :is(.step,.tabs,.kids){opacity:0}
+.compact #list .row :is(.step,.tabs,.kids){display:none}
 /* Queues (WA-1548): a Finder-style tree. A folder per topic, a compact row per feed; folder and feed share one marker column and one text edge, depth by weight. State is a capsule on the right, never a dot */
 #list>.q{position:relative;margin-top:10px}
 .q [hidden]{display:none}
@@ -1209,7 +1223,7 @@ try { const v = JSON.parse(store.get('hub.topics', 'null')); if (Array.isArray(v
 const seenTopic = (t) => !showTopics || showTopics.has(t);
 const seen = (id) => { const r = rows.get(id); return !!r && seenTopic(topicOf(r)); };
 /** live runs the filter hides */
-const hiddenRuns = () => [...rows.keys()].filter((id) => !rows.get(id).ended && !seen(id)).length;
+const hiddenRuns = () => [...rows.keys()].filter((id) => !rows.get(id).ended && !seen(id) && !nest.hide.has(id)).length;
 /** every topic on the hub, plus the shown ones; Other last */
 function topics() {
   const s = new Set([...rows.values()].map(topicOf));
@@ -2087,12 +2101,58 @@ function secOf(r) {
   if (groupBy === 'topic') return `p:${topicName(topicOf(r))}`;
   return stateSec(r);
 }
+// --- helpers (designs/2026-12-20-hub-helper-nesting.md): a job's later browsers nest under its oldest live one ---
+/** helper id → its parent's id, kept once nested: a helper whose parent ended is a leftover, never a new parent */
+const kidOf = new Map();
+/** parent → its helpers, oldest first; hide: rows off the top level; left: helpers whose parent ended */
+let nest = { kids: new Map(), hide: new Set(), left: new Set() };
+/** parent id → { text, until }: the step it shows a moment after a helper closed */
+const kidDone = new Map();
+const KID_DONE_MS = 4000;
+function nestRows() {
+  const by = new Map(), alive = (id) => { const r = rows.get(id); return !!r && !r.ended; };
+  for (const id of order) {
+    const ref = rows.get(id)?.job?.ref;
+    if (typeof ref !== 'string' || !ref) continue;
+    if (!by.has(ref)) by.set(ref, []);
+    by.get(ref).push(id);
+  }
+  const kids = new Map(), hide = new Set(), left = new Set();
+  for (const ids of by.values()) {
+    const fresh = [];
+    for (const id of ids) {
+      const p = kidOf.get(id);
+      // a closed helper: its parent's step says so, the row never comes back
+      if (p !== undefined && rows.get(id).ended) { hide.add(id); continue; }
+      if (p !== undefined && !alive(p)) { left.add(id); continue; }
+      if (alive(id)) fresh.push(id);
+    }
+    fresh.sort((a, b) => sinceOf(rows.get(a)) - sinceOf(rows.get(b)) || order.indexOf(a) - order.indexOf(b));
+    const [p, ...rest] = fresh;
+    if (!rest.length) continue;
+    kids.set(p, rest);
+    for (const k of rest) { kidOf.set(k, p); hide.add(k); }
+  }
+  for (const id of kidOf.keys()) if (!rows.has(id)) kidOf.delete(id);
+  // a helper that left a live parent: "Done: <site>" on the parent for a moment (the word first: the step column is narrow)
+  for (const [p, was] of nest.kids) {
+    if (!alive(p)) continue;
+    for (const k of was) {
+      if (kids.get(p)?.includes(k) || left.has(k)) continue;
+      kidDone.set(p, { text: `Done: ${rows.get(k)?.site || 'helper'}`, until: Date.now() + KID_DONE_MS });
+      setTimeout(soon, KID_DONE_MS + 20);
+    }
+  }
+  nest = { kids, hide, left };
+  return nest;
+}
 /** groups in list order, each with its rows; in Task and Account, needs-you rows first and ended rows last */
 function groupList() {
   const m = new Map(groupBy === 'state' ? SECS.map(([k, l]) => [k, { k, label: l, ids: [] }]) : []);
+  const { hide } = nestRows();
   for (const id of order) {
     const r = rows.get(id);
-    if (!r || !seen(id)) continue;
+    if (!r || !seen(id) || hide.has(id)) continue;
     const k = secOf(r);
     if (!m.has(k)) m.set(k, { k, label: k.slice(2), ids: [] });
     m.get(k).ids.push(id);
@@ -2136,12 +2196,13 @@ function enter(id) { const r = rows.get(id); if (enterOf(r) === 'Bring back') ac
 function rowEl(id) {
   const el = document.createElement('li');
   el.className = 'row'; el.dataset.k = id; el.dataset.id = id; el.tabIndex = 0; el.draggable = true;
-  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><span class="t"></span><div class="acts"></div><div class="step" dir="auto"></div><div class="tabs"></div>';
+  el.innerHTML = '<div class="ico"><span class="lt"></span><img alt=""><span class="dot"></span></div><div class="site" dir="auto"></div><span class="t"></span><div class="acts"></div><div class="step" dir="auto"></div><div class="tabs"></div><div class="kids"></div>';
   const img = el.querySelector('img');
   img.addEventListener('load', () => el.querySelector('.ico').classList.add('has'));
   img.addEventListener('error', () => el.querySelector('.ico').classList.remove('has'));
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
+    if (b?.dataset.kid) { show(b.dataset.kid, e.metaKey || e.shiftKey); return; }
     if (b?.dataset.more) { if (allTabs.has(id)) allTabs.delete(id); else allTabs.add(id); renderRows(); return; }
     if (b?.dataset.tab) { show(id); app({ t: 'tab', id, tab: Number(b.dataset.tab) }); return; }
     if (b?.dataset.a) act(id, b.dataset.a, b.dataset); else show(id, e.metaKey || e.shiftKey);
@@ -2187,22 +2248,23 @@ function fillRow(el, r, onIds) {
   el.classList.toggle('on', onIds.has(r.id) && hubOn);
   cls(el.querySelector('.ico .dot'), `dot ${dot}`);
   txt(el.querySelector('.lt'), letterOf(r.site));
-  const img = el.querySelector('img'), src = tileIcon(r);
+  const left = nest.left.has(r.id), img = el.querySelector('img'), src = left ? (typeof r.state?.icon === 'string' ? r.state.icon : '') : tileIcon(r);
   if (!src) { el.querySelector('.ico').classList.remove('has'); img.removeAttribute('src'); }
   else if (img.getAttribute('src') !== src) img.src = src;
   const it = typeof r.job?.ref === 'string' ? byRef.get(r.job.ref) : null, co = companyOf(r);
-  txt(el.querySelector('.site'), co || r.site || 'session');
+  // a leftover helper is named by its own site: its job's name stays with the job
+  txt(el.querySelector('.site'), (left ? '' : co) || r.site || 'session');
   const since = Number(r.since) > 0 && !r.ended ? Number(r.since) : 0, t = el.querySelector('.t');
   if (t.dataset.since !== String(since || '')) { if (since) t.dataset.since = since; else delete t.dataset.since; }
   txt(t, since ? ago(since) : '');
-  // the step: a reason it needs you, a flow's step, a scheduled job's next tick, else the state, else the page
-  const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null, at = flowAt(r);
-  const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null, next = job && Date.parse(job.next) > 0 ? Date.parse(job.next) : 0;
+  const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null;
   const pace = hasHands(r) && paceOk(r.state?.pace) && snapPace(r.state.pace) !== 1 ? `${paceName(snapPace(r.state.pace))} · ` : '';
-  const step = r.needs && !r.ended ? `Needs you: ${r.needs}` : r.torn ? 'Own window' : at || (job && next ? `${job.name} · next ${until(next)}` : '')
-    || (word !== 'Running' && word !== 'Not watched' ? word : '') || r.state?.title || kindWord(r, f);
+  const done = kidDone.get(r.id), doneOn = !!done && done.until > Date.now() && !r.ended;
+  if (done && !doneOn) kidDone.delete(r.id);
+  const step = (left ? 'Leftover · ' : '') + (doneOn && !(r.needs && !r.ended) ? done.text : stepOf(r, word));
   swapText(el.querySelector('.step'), pace + step);
   attr(el, 'title', [co ? `${co}${typeof it.sub === 'string' && it.sub ? ` · ${it.sub}` : ''}` : '', r.site, `${word} · ${kindWord(r, f)}`, step].filter(Boolean).join('\n'));
+  fillKids(el.querySelector('.kids'), r.ended ? [] : nest.kids.get(r.id) ?? [], onIds);
   const tl = !r.ended && !r.moved && Array.isArray(r.state?.tabs) && r.state.tabs.length > 1 ? r.state.tabs : [];
   fillTabs(el.querySelector('.tabs'), tl, Array.isArray(r.state?.icons) ? r.state.icons : [], r.site, r.id);
   const acts = el.querySelector('.acts');
@@ -2223,6 +2285,51 @@ function fillRow(el, r, onIds) {
     if (spFor === r.id && menuOpen()) { menuAt = acts.querySelector('.sp') ?? menuAt; menuAt.setAttribute('aria-expanded', 'true'); }
   }
   if (spFor === r.id) syncSpeed();
+}
+/** a row's step: a reason it needs you, a flow's step, a scheduled job's next tick, else the state, else the page */
+function stepOf(r, word = stateOf(r)[1]) {
+  const f = r.state?.flow && !r.ended && typeof r.state.flow.name === 'string' ? r.state.flow : null, at = flowAt(r);
+  const job = r.job && typeof r.job.name === 'string' && r.job.name.trim() ? r.job : null, next = job && Date.parse(job.next) > 0 ? Date.parse(job.next) : 0;
+  return r.needs && !r.ended ? `Needs you: ${r.needs}` : r.torn ? 'Own window' : at || (job && next ? `${job.name} · next ${until(next)}` : '')
+    || (word !== 'Running' && word !== 'Not watched' ? word : '') || r.state?.title || kindWord(r, f);
+}
+/** a parent's helper lines, oldest first, keyed by row id: in and out as tab lines do (fade, the rows below slide) */
+function fillKids(box, ids, onIds) {
+  const have = new Map([...box.children].filter((b) => !b.classList.contains('gone')).map((b) => [b.dataset.kid, b]));
+  const keep = new Set(ids);
+  for (const [k, b] of have) {
+    if (keep.has(k)) continue;
+    b.classList.add('gone');
+    setTimeout(() => flipRows(() => b.remove(), 200), 100);
+  }
+  ids.forEach((id, i) => {
+    const r = rows.get(id);
+    let b = have.get(id);
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button'; b.className = 'tab kid in'; b.dataset.kid = id;
+      b.innerHTML = '<span class="ti"><span class="lt"></span><img alt=""><span class="dot"></span></span><span class="tl"><span class="kidn" dir="auto"></span><span class="kidx" dir="auto"></span></span>';
+      const img = b.querySelector('img');
+      img.addEventListener('load', () => b.querySelector('.ti').classList.add('has'));
+      img.addEventListener('error', () => b.querySelector('.ti').classList.remove('has'));
+      requestAnimationFrame(() => b.classList.remove('in'));
+    }
+    const live = [...box.children].filter((x) => !x.classList.contains('gone'));
+    if (live[i] !== b) box.insertBefore(b, live[i] ?? null);
+    // no Watch button on a helper line: its state is the word
+    const [dot, word] = stateOf(r), step = word === 'Not watched' ? word : stepOf(r, word);
+    b.classList.toggle('on', onIds.has(id) && hubOn);
+    b.classList.toggle('needs', !!r.needs);
+    cls(b.querySelector('.dot'), `dot ${dot}`);
+    txt(b.querySelector('.lt'), letterOf(r.site));
+    txt(b.querySelector('.kidn'), r.site || 'session');
+    swapText(b.querySelector('.kidx'), step);
+    attr(b, 'title', [r.site, `${word} · ${kindWord(r, null)}`, step].filter(Boolean).join('\n'));
+    // its own page's icon: the job's logo is the parent's
+    const img = b.querySelector('img'), src = typeof r.state?.icon === 'string' ? r.state.icon : '';
+    if (!src) { b.querySelector('.ti').classList.remove('has'); img.removeAttribute('src'); }
+    else if (img.getAttribute('src') !== src) img.src = src;
+  });
 }
 /** tab order, but a popup right after its opener (depth first); a popup whose opener closed stays put */
 function tabOrder(tabs) {
@@ -2471,7 +2578,8 @@ const nameOf = (f, k) => (typeof f.label === 'string' && f.label.trim() ? f.labe
 const itemOf = (it) => (it && typeof it === 'object' ? it : { title: String(it) });
 const linkOf = (it) => (typeof it.url === 'string' && /^https?:\/\//i.test(it.url) ? it.url : '');
 /** job ref → the live run that took it (the run's `JOB_REF`) */
-const runRefs = () => new Map([...rows.values()].filter((r) => !r.ended && typeof r.job?.ref === 'string').map((r) => [r.job.ref, r]));
+/** queue item id → the run that took it: the job's parent row, never a helper */
+const runRefs = () => new Map([...rows.values()].filter((r) => !r.ended && typeof r.job?.ref === 'string' && !nest.hide.has(r.id)).map((r) => [r.job.ref, r]));
 const sinceOf = (r) => (Number(r?.since) > 0 ? Number(r.since) : 0);
 /** a flow's place: "Step 3 of 7 · Contact details", else its words; '' with none */
 function flowAt(r) {

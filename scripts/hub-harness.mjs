@@ -2,7 +2,8 @@
 // The hub page outside the app, for shots and checks (ui-design step 5): serves assets/live-view, stubs the app's ipc,
 // feeds synthetic data (test/fixtures/hub-feeds.mjs). Each state is a URL:
 //   /?f=<real|typical|empty|one|many|long|partial|stale|nohost|bad|none>&host=<running|idle|busy|paused|stopped>&rec=<off|on|err|clip|none>
-//     &rows=<none|mix>&hostw=<n>&theme=<dark|light>&side=<full|rail|hidden>&do=<css>|<css>
+//     &rows=<none|mix|many|one|helper|two|done|orphan|noref|worst>&hostw=<n>&theme=<dark|light>&side=<full|rail|hidden>&do=<css>|<css>
+// rows=one…worst: a job's helper browsers (HELPERS in the fixture file).
 // `rows=mix`: one explore running, one flow at 2×, one paused, two not watched; each live view is /stub (`view=real`: the real viewer.html, its session state `vk`, default typical).
 // `hostw`: n more host writes, a new `updatedAt` and load each (the load line). `do`: clicks in order, 350 ms apart
 // (hover and drag states: your own Playwright lines). window.__sent holds what the page sent the app;
@@ -19,7 +20,7 @@ import { homedir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
-import { feeds } from "../test/fixtures/hub-feeds.mjs";
+import { feeds, HELPERS } from "../test/fixtures/hub-feeds.mjs";
 import { TOASTS, VIEWS } from "../test/fixtures/viewer-states.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,7 +57,8 @@ const STUB = `<script>
     const base = { on: false, every: 5, width: 1280, fps: 30, dir: '~/Movies/Autobrowse Live', last: null, frames: 0, error: null, roll: null, clip: null, clipFps: 30, clipMax: 5, clipFrames: 0, clipFile: null };
     const recs = { off: base, on: { ...base, on: true, last: Date.now() - 2000, frames: 412 }, err: { ...base, on: true, last: Date.now() - 4000, frames: 37, roll: 'ffmpeg is not installed (brew install ffmpeg). The frames are kept.' }, clip: { ...base, clip: Date.now() - 12_000, clipFrames: 360, clipFile: '/Users/x/Movies/Autobrowse Live/Clip 2026-12-11 14.02.10.mp4' }, none: undefined };
     const at = Date.now() - 4 * 60_000, live = (n) => location.origin + (q.get('view') === 'real' ? '/viewer.html?k=' + (q.get('vk') ?? 'typical') + '&n=' : '/stub?n=') + n;
-    const rows = q.get('rows') === 'mix' ? [
+    const help = __HELPERS__[q.get('rows')];
+    const rows = help ? help.rows.map(({ min, ...r }) => ({ ...r, url: r.url == null ? null : live(r.url), since: Date.now() - min * 60_000 })) : q.get('rows') === 'mix' ? [
       { id: 'run:1', kind: 'explore', site: 'jobs.example.com', url: live(1), pausable: true, since: at, job: { ref: 'job:1' }, state: { agent: true } },
       { id: 'run:2', kind: 'flow', site: 'careers.example.org', url: live(2), pausable: true, since: at, job: { ref: 'job:2' }, state: { agent: true, pace: 2, flow: { name: 'apply-workday', label: 'Apply on Workday', type: 'flow', step: 3, of: 7, at: 'Contact details' } } },
       { id: 'run:3', kind: 'explore', site: 'portal.example.net', url: live(3), pausable: true, since: at, state: { agent: true, held: true } },
@@ -77,6 +79,7 @@ const STUB = `<script>
     }
     // the last write is the fixture's own load
     if (hw && feeds.host) window.hub.recv({ t: 'feeds', feeds: { host: { ...feeds.host, updatedAt: new Date(Date.now() + (hw + 1) * 1000).toISOString() } } });
+    if (help?.end) { await new Promise((r) => setTimeout(r, 400)); for (const id of help.end) window.hub.recv({ t: 'gone', id }); await new Promise((r) => setTimeout(r, help.wait ?? 0)); }
     for (const sel of (q.get('do') || '').split('|').filter(Boolean)) {
       await new Promise((r) => setTimeout(r, 350));
       document.querySelector(sel)?.click();
@@ -158,7 +161,12 @@ const server = createServer((req, res) => {
   const p = u.pathname === "/" ? "hub.html" : normalize(u.pathname).replace(/^(\.\.[/\\])+/, "");
   try {
     let body = readFileSync(join(dir, p));
-    if (p === "hub.html") body = String(body).replace("<head>", `<head>\n${STUB}`);
+    if (p === "hub.html")
+      body = String(body).replace(
+        "<head>",
+        () =>
+          `<head>\n${STUB.replace("__HELPERS__", JSON.stringify(HELPERS).replace(/</g, "\\u003c"))}`,
+      );
     res.writeHead(200, { "content-type": TYPES[extname(p)] ?? "application/octet-stream" });
     res.end(body);
   } catch {
