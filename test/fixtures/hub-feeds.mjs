@@ -232,6 +232,32 @@ const ANS = [
   ["Expected graduation date", "April 2028"],
   ["Preferred programming languages", "Python, TypeScript, Java"],
 ];
+// an OA's prompt and solution, as the done log keeps them (careers queue-feed: step rows uncut)
+const OA_Q =
+  "Divergence Monitor: Implement PriceDivergenceMonitor class (C++20). Constructor takes threshold. RegisterPair(stockOne, stockTwo) monitors correlated pairs; UpdatePrice(stock, price) reports every registered pair whose prices now differ by more than the threshold, in registration order.";
+const OA_CODE = [
+  "// PriceDivergenceMonitor.h",
+  "#ifndef PRICE_DIVERGENCE_MONITOR_H",
+  "#define PRICE_DIVERGENCE_MONITOR_H",
+  "",
+  "#include <string>",
+  "#include <unordered_map>",
+  "#include <vector>",
+  "",
+  "class PriceDivergenceMonitor {",
+  " public:",
+  "  explicit PriceDivergenceMonitor(int threshold) : threshold_(threshold) {}",
+  "  void RegisterPair(const std::string& a, const std::string& b) { pairs_.emplace_back(a, b); }",
+  "  std::vector<std::pair<std::string, std::string>> UpdatePrice(const std::string& stock, int price);",
+  "",
+  " private:",
+  "  int threshold_;",
+  "  std::unordered_map<std::string, int> price_;",
+  "  std::vector<std::pair<std::string, std::string>> pairs_;",
+  "};",
+  "",
+  "#endif",
+].join("\n");
 const doneJob = (i, o = {}) => ({
   id: `done:${i}@${iso(60 * (7 + i * 37))}`,
   title: CO[(i + 5) % CO.length],
@@ -582,7 +608,18 @@ export function feeds(name = "typical", h = "running") {
             ],
           },
         ),
-        "careers-mail": mail(3),
+        // an assessment done: the via and its note on one line, its code answer as a block (Wolverine 12-20)
+        "careers-mail": {
+          ...mail(3),
+          vias: { assessment: "Assessment done" },
+          done: [
+            doneJob(2, {
+              via: "assessment",
+              detail: "Assessment completed 100/100. Waiting on review.",
+              answers: [[OA_Q, OA_CODE]],
+            }),
+          ],
+        },
         "careers-answers": answers(EDGES.length, EDGES),
       };
     case "bad":

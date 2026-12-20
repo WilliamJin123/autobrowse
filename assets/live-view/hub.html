@@ -781,7 +781,7 @@ html.resizing{user-select:none}
 .qr .qs{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg2)}
 .qr .ql{grid-area:l;min-width:0;max-width:340px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mute);font-size:12.5px}
 .qr .ql:empty{display:none}
-.qr .ql .qh+.qd::before{content:" · ";color:var(--mut)}
+.qr .ql .qh+.qd::before,.qr .ql .qd+.qd::before{content:" · ";color:var(--mut)}
 .qr .qh{color:var(--mute)}
 /* a hold that waits on you (hold.you): accent and the warn mark, same as its open detail; any other hold stays grey */
 .qr .qh.you{color:var(--fg2)}
@@ -969,14 +969,20 @@ html.resizing{user-select:none}
 .xd .nr{margin:0;color:var(--mut)}
 .xd dd{margin:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .xd .dt{margin:0;color:var(--fg2);white-space:pre-line;overflow-wrap:anywhere}
-/* a done job's answers (wren designs/2026-12-02-queue-feed.md §8): question over answer, one edge */
+/* a done job's answers (wren designs/2026-12-02-queue-feed.md §8): question over answer, one edge; collapsed by default */
 .xd .da{width:100%;max-width:640px;margin:0}
-.xd .da h4{margin:0 0 6px;font:inherit;color:var(--mut)}
-.xd .da h4 span{margin-left:6px;font-variant-numeric:tabular-nums}
-.xd .da ol{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.xd .da li{display:grid;gap:1px;min-width:0}
+.xd .da summary{margin:0 0 0;font:inherit;color:var(--mut);cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.xd .da summary::-webkit-details-marker{display:none}
+.xd .da summary .ic{width:12px;height:12px;flex:none;transition:transform .15s}
+.xd .da[open] summary .ic{transform:rotate(180deg)}
+.xd .da summary span{font-variant-numeric:tabular-nums}
+.xd .da ol{display:grid;gap:8px;margin:6px 0 0;padding:0;list-style:none}
+.xd .da li{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;min-width:0}
 .xd .da .q{color:var(--mut);overflow-wrap:anywhere}
 .xd .da .a{color:var(--fg);overflow-wrap:anywhere}
+.xd .da .q,.xd .da .a{white-space:pre-wrap}
+/* a code answer (an assessment's solution): mono block, wraps, shown whole (the fold is the opt-in) */
+.xd .da pre.a{margin:12px 0 0;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--fg) 5%,transparent);color:var(--fg2);font:400 12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .xd .qa{width:100%;max-width:640px;margin:0;gap:12px;justify-items:stretch}
 .xd .qa .qaf{width:100%}
 .xd .qa .qac{flex-direction:column;flex-wrap:nowrap;gap:2px;max-width:none;counter-reset:o}
@@ -2712,6 +2718,8 @@ function detHtml(it, run, cols, f, n) {
     + (d ? `<p class="dt" dir="auto">${esc(d)}</p>` : '')
     + (acts ? `<div class="acts">${acts}</div>` : '');
 }
+/** code, not prose: 3+ lines and a third of them end like code or open with a comment, directive or indent */
+const isCode = (a) => { const ls = String(a).split('\n').filter((l) => l.trim()); return ls.length >= 3 && ls.filter((l) => /[;{}:)\]]\s*$|^\s*(#|\/\/|\/\*|\s{2,}|\t)/.test(l)).length * 3 >= ls.length; };
 /** a done job's body: when and how it went out, its site and résumé, the answers it gave, the posting */
 function doneDet(it, cols, f) {
   const at = Date.parse(it.at), ob = openBtn(it, f);
@@ -2720,7 +2728,7 @@ function doneDet(it, cols, f) {
   const qa = (Array.isArray(it.answers) ? it.answers : []).filter((x) => Array.isArray(x) && x.length === 2);
   return `<p class="ln"><b>${esc(viaWord(it, f))}${Number.isFinite(at) ? ` ${esc(clock(at))}` : ''}</b>${typeof it.run === 'string' && it.run ? `<span>Run ${esc(it.run)}</span>` : ''}</p>`
     + (kv.length ? `<dl>${kv.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd dir="auto">${v}</dd></div>`).join('')}</dl>` : '')
-    + (qa.length ? `<div class="da"><h4>Answers<span>${nf.format(qa.length)}</span></h4><ol>${qa.map(([q, a]) => `<li><span class="q" dir="auto">${esc(String(q))}</span><span class="a" dir="auto">${esc(String(a))}</span></li>`).join('')}</ol></div>` : '')
+    + (qa.length ? `<details class="da"><summary>${icon('caret')}Answers<span>${nf.format(qa.length)}</span></summary><ol>${qa.map(([q, a]) => `<li><span class="q" dir="auto">${esc(String(q))}</span>${isCode(a) ? `<pre class="a">${esc(String(a))}</pre>` : `<span class="a" dir="auto">${esc(String(a))}</span>`}</li>`).join('')}</ol></details>` : '')
     + (!kv.length && !qa.length && !(typeof it.run === 'string' && it.run) ? '<p class="nr">No run, résumé or answers recorded</p>' : '')
     + (ob ? `<div class="acts">${ob}</div>` : '');
 }
