@@ -241,6 +241,19 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   ),
   doc(
     z.object({
+      cmd: z.literal("paste"),
+      text: z.string().min(1).max(100_000).describe("the text to paste"),
+      hints: optHints("the control to click first; absent = whatever has focus"),
+    }),
+    "Paste text in one act, as a person's Cmd+V: a paste event, then one insert. The clipboard is not touched. Only for routine long text where `type` is slow: a mail body, a doc, a long form answer. Never on a test, a sign-in or sign-up page, or a page with a captcha: they flag pasted text as a bot, and paste refuses there. A plain field: `fill`.",
+    {
+      cmd: "paste",
+      hints: { role: "textbox", name: "Message body" },
+      text: "Hi Blake,\n\nThank you.",
+    },
+  ),
+  doc(
+    z.object({
       cmd: z.literal("key"),
       key: z.string().describe("a key or a combo (`Escape`, `Meta+a`)"),
     }),
@@ -832,6 +845,7 @@ export const LOOKS = new Set<Command["cmd"]>([
   "press",
   "hover",
   "type",
+  "paste",
   "key",
 ]);
 /**
@@ -907,6 +921,7 @@ export const LOOKED_AT = new Set<Command["cmd"]>([
   "hover",
   "read",
   "type",
+  "paste",
   "keep",
   "captcha",
 ]);
@@ -922,6 +937,7 @@ export const ONE_TARGET = new Set<Command["cmd"]>([
   "hover",
   "read",
   "type",
+  "paste",
   "keep",
 ]);
 /** Acts that type into a control that may sit in a frame still loading (a bank's challenge opens a moment after the pay click). */

@@ -2203,7 +2203,9 @@ function noteOf(c: Command, failed: unknown, seen: TraceSeen | undefined): strin
       : null,
     c.cmd === "network" && "body" in a ? "1 call, body hidden" : null,
     typeof a.aria === "string" ? `${a.aria.split("\n").length} lines` : null,
-    c.cmd === "type" || c.cmd === "fill" || c.cmd === "place" ? "typed, value hidden" : null,
+    c.cmd === "type" || c.cmd === "fill" || c.cmd === "place" || c.cmd === "paste"
+      ? "typed, value hidden"
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -2272,7 +2274,7 @@ export function traceRow(
       ? shortUrl(String(f.url))
       : c.cmd === "place"
         ? `${String(f.secret)} → ${hints ? hintLabel(hints) : "focus"}`
-        : c.cmd === "type"
+        : c.cmd === "type" || c.cmd === "paste"
           ? `${String(f.text ?? "").length} chars`
           : c.cmd === "key" || c.cmd === "press"
             ? String(f.key)

@@ -88,6 +88,11 @@ autobrowse browsers [--json]                   # our browsers: owner, age, MB, i
   texts William; `cmd.sh` holds until he answers (~45 min); a yes runs the act. No `code_eval` or
   `type` before or after it. A 3-D Secure code: `place` `card.code` (`cmd help place`).
 - Money acts and `purchase`/`password`/`send` flow gates ask the person too.
+- Paste (`paste`) is for routine long text only: a mail body, a doc, notes, a long form
+  answer, where `type` is slow. Anti-bot checks read paste events and fast input. Never paste
+  on a test or proctored page, a sign-in or sign-up form, or a page with a captcha. Never use
+  it to get past a site's typing check. Paste refuses on tests, sign-ins and captcha pages;
+  anywhere else that rule is yours to keep. A plain field: `fill`. The rest: `type`.
 - Files: `--files <set>` on start readies a set; `upload` takes any stored file by name.
   A `paper` (an ID) asks William once per file and host.
 

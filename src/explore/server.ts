@@ -113,6 +113,7 @@ import type { SendJournal } from "../sites/send-journal.js";
 import { actKind, refusedFields, tabWaiter } from "./act-outcome.js";
 import { checkFill, checkSelect, kindOf } from "./control-kind.js";
 import { ONCE_CLICK, onceEnd, onceStart } from "./once.js";
+import { pasteInto, pasteRefusal } from "./paste.js";
 import { pageChange, steering } from "./steer.js";
 import { AmbiguousTarget, oneTarget } from "./target-matches.js";
 import { commandId, onceOf, SENT_KEEP, withRepeat } from "./wire.js";
@@ -2659,7 +2660,13 @@ async function serve(
         "goal" in c && c.goal ? String(c.goal) : undefined,
       );
     if (c.cmd !== "open" && !KEEPS_LOAD.has(c.cmd)) asLoaded = false;
-    if (c.cmd === "fill" || c.cmd === "place" || c.cmd === "select" || c.cmd === "type")
+    if (
+      c.cmd === "fill" ||
+      c.cmd === "place" ||
+      c.cmd === "select" ||
+      c.cmd === "type" ||
+      c.cmd === "paste"
+    )
       typedOnPage = true;
     switch (c.cmd) {
       case "window": {
@@ -2924,6 +2931,49 @@ async function serve(
           redacted: secret,
         }));
         return { ok: true };
+      }
+      case "paste": {
+        // refused where anti-bot checks watch: a test, a sign-in, a captcha (paste.ts)
+        const [wall, frame] = await Promise.all([
+          looksLikeWall(page).catch(() => null),
+          captchaInView(page).catch(() => null),
+        ]);
+        const refused = pasteRefusal({
+          url: page.url(),
+          preset: Boolean(opts.initScripts?.length),
+          wall,
+          captcha:
+            wall?.kind === "captcha" || Boolean(frame) || captchaTries.has(pageKey(page.url())),
+        });
+        if (refused) throw new Error(refused);
+        if (c.hints) {
+          const t = c as Target;
+          await gate("fill", t, wait);
+          await hands.think(page);
+          await hands.click(find(t), { timeout: actMs });
+          await settle(page);
+          journalAct(t, (target) => ({ kind: "click", target }));
+        }
+        const into = lastClick;
+        const by = await pasteInto(page, into ? find(into) : page.locator(":root"), c.text);
+        await settle(page);
+        noteAddress(c.text);
+        if (!into)
+          return {
+            ok: true,
+            by,
+            journaled: false,
+            note: "pasted into a focus no clicked control holds: the recording lacks it",
+          };
+        const secret =
+          looksLikeSecretField(toLocatorHints(into.hints)) || looksLikeSecretValue(c.text);
+        journalAct(into, (target) => ({
+          kind: "input",
+          target,
+          value: secret ? REDACTED : c.text,
+          redacted: secret,
+        }));
+        return { ok: true, by };
       }
       case "key": {
         // Enter or Space presses whatever has focus: judged as a click on it.

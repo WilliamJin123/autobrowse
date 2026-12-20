@@ -134,6 +134,32 @@ export function holdsFocus(e: Element): boolean {
   return e === at || e.contains(at);
 }
 
+/**
+ * Paste `t` into what has focus in `e`'s document (src/explore/paste.ts): a paste event,
+ * then the browser's own insert if no handler took it. "frame": the caller inserts by keys.
+ */
+export function paste(e: Element, t: string): "editor" | "insert" | "frame" | "none" | "secret" {
+  let doc = e.ownerDocument;
+  let el = doc.activeElement as HTMLElement | null;
+  // same-origin frames: down to the focused control
+  while (el instanceof HTMLIFrameElement && el.contentDocument) {
+    doc = el.contentDocument;
+    el = doc.activeElement as HTMLElement | null;
+  }
+  if (el instanceof HTMLIFrameElement) return "frame";
+  if (!el || el === doc.body) return "none";
+  if (
+    el instanceof HTMLInputElement &&
+    (el.type === "password" || el.autocomplete === "one-time-code")
+  )
+    return "secret";
+  const data = new DataTransfer();
+  data.setData("text/plain", t);
+  const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+  if (!el.dispatchEvent(ev)) return "editor";
+  return doc.execCommand("insertText", false, t) ? "insert" : "frame";
+}
+
 /** The page's text no longer holds `text`. */
 export function textGone(text: string): boolean {
   return !document.body?.innerText.includes(text);
