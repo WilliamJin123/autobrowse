@@ -180,6 +180,18 @@ describe("signup", () => {
 });
 
 describe("loginSecrets", () => {
+  it("the previous password, for a forced change page's current box", async () => {
+    const store = memoryCredentials();
+    await store.put("saashr", {
+      username: "me@uni.example",
+      password: "new-pw",
+      previousPassword: "temp-pw",
+    });
+    const l = loginSecrets(store, ["saashr"]);
+    expect(await l.secrets("saashr.previousPassword")).toBe("temp-pw");
+    expect(await l.secrets("saashr.password")).toBe("new-pw");
+  });
+
   it("another site's stored login, placed on any host", async () => {
     const store = memoryCredentials();
     await store.put("instagram", { username: "wren", password: "ig-pw" });
