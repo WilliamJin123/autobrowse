@@ -111,12 +111,12 @@ export type TaskEnd =
   /** Anything else: 1 and a strike; `fingerprint` groups it in the DLQ, so no ids in it. */
   | { kind: "fail"; fingerprint: string; why: string };
 
-/** The exit code and the last lines; `wren:result` is the very last on a known end. */
+/** The exit code and the last lines; `job:result` is the very last on a known end. */
 export function exitOf(end: TaskEnd, id: string | null): { code: number; lines: string[] } {
   if (end.kind === "glitch")
-    return { code: EXIT_GLITCH, lines: [end.why, `wren:retry-after ${RETRY_AFTER_S}`] };
+    return { code: EXIT_GLITCH, lines: [end.why, `job:retry-after ${RETRY_AFTER_S}`] };
   if (end.kind === "fail")
-    return { code: 1, lines: [end.why, `wren:fingerprint ${end.fingerprint}`] };
+    return { code: 1, lines: [end.why, `job:fingerprint ${end.fingerprint}`] };
   const { run: _run, ...r } = end.result;
   let line = JSON.stringify({ id, ...r });
   if (line.length > OUTPUT_MAX + 500)
@@ -125,7 +125,7 @@ export function exitOf(end: TaskEnd, id: string | null): { code: number; lines: 
       ...r,
       output: { cut: true, text: JSON.stringify(r.output).slice(0, OUTPUT_MAX) },
     });
-  return { code: 0, lines: [`wren:result ${line}`] };
+  return { code: 0, lines: [`job:result ${line}`] };
 }
 
 export const resultFile = (taskDir: string): string => join(taskDir, "result.json");

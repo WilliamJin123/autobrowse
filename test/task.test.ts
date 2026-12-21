@@ -70,7 +70,7 @@ describe("the task (zod)", () => {
 });
 
 describe("the exit table", () => {
-  it("known ends exit 0 with wren:result last", () => {
+  it("known ends exit 0 with job:result last", () => {
     for (const status of ["done", "failed", "needs-human", "budget"] as const) {
       const { code, lines } = exitOf(
         { kind: "result", result: { status, output: { title: "x" }, run: "r1" } },
@@ -78,21 +78,21 @@ describe("the exit table", () => {
       );
       expect(code).toBe(0);
       const last = lines.at(-1) as string;
-      expect(last.startsWith("wren:result ")).toBe(true);
-      const got = JSON.parse(last.slice("wren:result ".length));
+      expect(last.startsWith("job:result ")).toBe(true);
+      const got = JSON.parse(last.slice("job:result ".length));
       expect(got).toEqual({ id: "t1", status, output: { title: "x" } });
     }
   });
   it("a glitch exits 75 with a retry-after; any other failure 1 with a fingerprint", () => {
     expect(exitOf({ kind: "glitch", why: "profile busy: x" }, "t1")).toEqual({
       code: 75,
-      lines: ["profile busy: x", "wren:retry-after 120"],
+      lines: ["profile busy: x", "job:retry-after 120"],
     });
     expect(
       exitOf({ kind: "fail", fingerprint: "tmux missing", why: "brew install tmux" }, "t1"),
     ).toEqual({
       code: 1,
-      lines: ["brew install tmux", "wren:fingerprint tmux missing"],
+      lines: ["brew install tmux", "job:fingerprint tmux missing"],
     });
   });
   it("cuts a long output under the host's tail", () => {

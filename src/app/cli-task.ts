@@ -186,7 +186,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
   program
     .command("task")
     .description(
-      "One goal (JSON on stdin) done by a Claude Code session in tmux (task-<id>) on a live-view browser; the last line is wren:result",
+      "One goal (JSON on stdin) done by a Claude Code session in tmux (task-<id>) on a live-view browser; the last line is job:result",
     )
     .option("--site <site>", "the site profile (default: JOB_KEY, else scratch-<id>)")
     .option(
