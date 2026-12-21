@@ -6,7 +6,7 @@ area: Workflows
 replaces: [2026-10-24-shared-library-on-by-default]
 replaced_by: []
 covers: [src/workflows/registry.ts]
-verified: HEAD
+verified: 3cd7235c
 sources: [designs/2026-10-24-shared-library.md]
 ---
 ## Problem

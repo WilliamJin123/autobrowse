@@ -19,7 +19,7 @@ A route or flow breaks between calls; the first caller should not be the one who
 
 - `ProbeRow { at, kind: site|workflow, name, state, ms, why }`, `ProbeState` — `src/runs/probes.ts:26`; `stateOfCode` (error code → state) — `:39`; `siteProbeRow` — `:57`; `workflowProbeRow` — `:77`
 - `recordProbes`, `readProbes` — `:114`, `:127`; `latestProbes` (newest per name, last ready) — `:148`; `probeDue` (week since the newest row) — `:164`; `probeLines` — `:170`
-- `reproofPlanned` (a broken registry flow opens one issue) — `src/workflows/registry.ts:387`; `CheckRow.code` — `src/sites/facade.ts:391`
+- `reproofPlanned` (a broken registry flow opens one issue) — `src/workflows/registry.ts:99`; `CheckRow.code` — `src/sites/facade.ts:391`
 - `runProbe`, `probeOnTimer` (every 6 h, runs when due) — `src/app/services-state.ts:368`, `:336`; `probesDirFor` — `:516`; desk — `src/app/desk.ts:117`
 
 ## Connected to
