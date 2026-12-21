@@ -40,7 +40,7 @@ vi.mock("@aws-sdk/client-s3", () => {
 });
 
 const ROLE = "arn:aws:iam::000000000000:role/autobrowse-owners";
-const INGRESS = { RESTATE_INGRESS_URL: "http://127.0.0.1:8080" };
+const INGRESS = { DURABLE_DOOR_URL: "http://127.0.0.1:4780" };
 
 function ownersDir(files: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "owners-adv-"));
@@ -199,7 +199,7 @@ describe("an owner's env", () => {
       "CREDENTIALS_SHARED",
       "UI_TOKEN",
       "UI_HOST",
-      "RESTATE_INGRESS_URL",
+      "DURABLE_DOOR_URL",
       "RUNNER_FILE",
       "LINQ_API_KEY",
       "TWILIO_AUTH_TOKEN",

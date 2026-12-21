@@ -56,7 +56,7 @@ function setup(start: object[] = []) {
   };
   const facade = { list: async () => [] } as unknown as SiteFacade;
   const h = (
-    sitesService(facade, undefined, undefined, undefined, { keys: admin }) as unknown as {
+    sitesService(facade, undefined, undefined, { keys: admin }) as unknown as {
       service: Record<string, (...a: never) => Promise<unknown>>;
     }
   ).service;

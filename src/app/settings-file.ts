@@ -50,6 +50,8 @@ const RETIRED = new Set([
   "restateBoxIdentityKey",
   // wren's door, gone 12-20 (designs/2026-12-21-runs-on-durable-door.md)
   "deskDoorUrl",
+  "restateIngressUrl",
+  "restateAuthToken",
   // v2 mail sources: read once by `accounts migrate-mail`
   FORWARDS_SETTING,
 ]);

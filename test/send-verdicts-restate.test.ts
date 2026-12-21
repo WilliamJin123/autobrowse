@@ -32,7 +32,7 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "send-verdicts-"));
   journal = fileSendJournal(join(dir, "sends"));
   env = await startTestRunner([
-    sitesService(scratchFacade(join(dir, "started")), NAME, undefined, null, {
+    sitesService(scratchFacade(join(dir, "started")), NAME, undefined, {
       journal,
       // Short, so a verify read does not wait half a minute.
       verifyWaitMs: 200,

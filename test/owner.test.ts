@@ -160,7 +160,7 @@ describe("enterOwner", () => {
     ANTHROPIC_API_KEY: "op-model",
     EXA_API_KEY: "op-exa",
     LANGFUSE_SECRET_KEY: "op-lf",
-    RESTATE_AUTH_TOKEN: "op-restate",
+    DURABLE_TOKEN_FILE: "/op/door-token",
     UI_PORT: "9080",
     CLOUDFLARE_API_TOKEN: "op-cf",
     GOOGLE_SERVICE_ACCOUNT: "/op/sa.json",
@@ -188,7 +188,7 @@ describe("enterOwner", () => {
       "ANTHROPIC_API_KEY",
       "EXA_API_KEY",
       "LANGFUSE_SECRET_KEY",
-      "RESTATE_AUTH_TOKEN",
+      "DURABLE_TOKEN_FILE",
     ])
       expect(env[k], k).toBe(operator()[k as keyof ReturnType<typeof operator>]);
     // Accounts go: settings, prefixes, anything shaped like a secret, the operator's file.
@@ -225,7 +225,7 @@ describe("enterOwner", () => {
       "AUTOBROWSE_OWNER_ROLE_ARN=sk-owner-secret",
       "CREDENTIALS_FILE=sk-owner-secret",
       "OWNERS_DIR=sk-owner-secret",
-      "RESTATE_AUTH_TOKEN=sk-owner-secret",
+      "DURABLE_TOKEN_FILE=sk-owner-secret",
     ]) {
       const dir = ownersDir({ acme: `${line}\n` });
       const env: NodeJS.ProcessEnv = { AUTOBROWSE_OWNER: "acme", OWNERS_DIR: dir };
@@ -251,7 +251,7 @@ describe("an owner's settings", () => {
   it("puts every file under the owner's directory, fixed", () => {
     const dir = ownersDir();
     const s = loadSettings({
-      RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
+      DURABLE_DOOR_URL: "http://127.0.0.1:4780",
       AUTOBROWSE_OWNER: "acme",
       OWNERS_DIR: dir,
     });
@@ -265,7 +265,7 @@ describe("an owner's settings", () => {
     expect(s.envFile).toBe(join(home, ".env"));
     expect(() =>
       loadSettings({
-        RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
+        DURABLE_DOOR_URL: "http://127.0.0.1:4780",
         AUTOBROWSE_OWNER: "acme",
         OWNERS_DIR: dir,
         CREDENTIALS_FILE: "/elsewhere.json",
@@ -286,7 +286,7 @@ describe("an owner's settings", () => {
 
   it("keeps its own memory, and its phone reads only the database it names", () => {
     const base = {
-      RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
+      DURABLE_DOOR_URL: "http://127.0.0.1:4780",
       AUTOBROWSE_OWNER: "acme",
       OWNERS_DIR: ownersDir(),
     };
@@ -294,7 +294,7 @@ describe("an owner's settings", () => {
     expect(loadSettings({ ...base, BACKBOARD_ASSISTANT: "acme-mem" }).backboardAssistant).toBe(
       "acme-mem",
     );
-    expect(loadSettings({ RESTATE_INGRESS_URL: "http://127.0.0.1:8080" }).backboardAssistant).toBe(
+    expect(loadSettings({ DURABLE_DOOR_URL: "http://127.0.0.1:4780" }).backboardAssistant).toBe(
       "autobrowse",
     );
     expect(() => loadSettings({ ...base, PHONE_NUMBER: "+15550000000" })).toThrow(
@@ -304,7 +304,7 @@ describe("an owner's settings", () => {
 
   it("never signs up with, or reads codes from, the operator's lines", () => {
     const lines = {
-      RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
+      DURABLE_DOOR_URL: "http://127.0.0.1:4780",
       TWILIO_ACCOUNT_SID: "AC0",
       TWILIO_AUTH_TOKEN: "t",
       TWILIO_NUMBER: "+15550000001",
@@ -332,7 +332,7 @@ describe("an owner's settings", () => {
 
   it("has no cards: the wallet is the operator's", async () => {
     const s = loadSettings({
-      RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
+      DURABLE_DOOR_URL: "http://127.0.0.1:4780",
       AUTOBROWSE_OWNER: "acme",
       OWNERS_DIR: ownersDir(),
     });
@@ -343,7 +343,7 @@ describe("an owner's settings", () => {
 
   it("ships shots to S3 under its own prefix, never to an unfenced store", () => {
     const base = {
-      RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
+      DURABLE_DOOR_URL: "http://127.0.0.1:4780",
       AUTOBROWSE_OWNER: "acme",
       OWNERS_DIR: ownersDir(),
       AUTOBROWSE_OWNER_ROLE_ARN: ROLE,
@@ -371,7 +371,7 @@ describe("an owner's worker", () => {
     const log = pino({ level: "silent" });
     const names = async (env: Record<string, string>) =>
       (
-        await buildApp(loadSettings({ RESTATE_INGRESS_URL: "http://127.0.0.1:8080", ...env }), log)
+        await buildApp(loadSettings({ DURABLE_DOOR_URL: "http://127.0.0.1:4780", ...env }), log)
       ).services
         .map((s) => s.name)
         .sort();

@@ -128,8 +128,6 @@ export const MACHINE_LOCAL = new Set([
   "BROWSER_HEADLESS",
   "HEADED_VIEW",
   "SENTRY_ENVIRONMENT",
-  // Each machine's own Restate (this Mac's runner, the box's): the box's token is wren's here.
-  "RESTATE_AUTH_TOKEN",
 ]);
 
 export function registerEnvCommands(program: Command, settings: Settings, deps: EnvCliDeps): void {

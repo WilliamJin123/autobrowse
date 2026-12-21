@@ -89,7 +89,7 @@ beforeAll(async () => {
     headless: true,
   } as BrowserOptions;
   env = await startTestRunner([
-    sitesService(facade, NAME, undefined, null, {
+    sitesService(facade, NAME, undefined, {
       wait: { boundMs: 8_000, pausesMs: [1_000] },
     }),
   ]);

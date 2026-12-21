@@ -397,7 +397,6 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
         sites,
         named(SITES_SERVICE, settings.owner),
         fileSiteCalls(siteCallsDirFor(settings)),
-        null,
         {
           wait: { log: (msg, extra) => log.info(extra ?? {}, msg) },
           journal: sendJournalFor(settings),

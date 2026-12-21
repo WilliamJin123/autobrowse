@@ -23,6 +23,15 @@ import { SITES_SERVICE, type SitesService } from "../sites/service.js";
 import { COMPILED_OBJECT, compiledKey, HAND_WRITTEN } from "../workflows/compiled.js";
 import type { Settings } from "./config.js";
 
+/** One try at a call that answers at once (a send, a peek); a stalled door holds it no longer. */
+export const DOOR_TRY_MS = 10_000;
+/** A keyed send tries again till this long has passed: the door takes it when it wakes. */
+export const DOOR_SEND_MS = 120_000;
+
+const timedOut = (e: unknown) =>
+  e instanceof Error &&
+  (e.name === "TimeoutError" || e.name === "AbortError" || /aborted|timeout/i.test(e.message));
+
 /** The local runner's 404 for a service no worker has registered in the file yet. */
 const UNKNOWN = { unknownHint: "start the desk or `autobrowse worker` once" };
 
@@ -66,6 +75,9 @@ export function doorOf(s: DoorSettings): Door | null {
 export const databaseUrlOf = (s: DoorSettings): string => durableKey(s, "DURABLE_DATABASE_URL");
 
 export interface IngressOptions {
+  /** One try's limit and the send's whole limit, ms; `DOOR_TRY_MS`, `DOOR_SEND_MS` when absent. */
+  tryMs?: number;
+  sendMs?: number;
   /** durable's door: every call goes there. Null: the runner's file. */
   door: Door | null;
   /** Whose worker to call: every object and service name carries it. */
@@ -93,6 +105,8 @@ export function ingress(opts: IngressOptions) {
     return local;
   };
   const base = door?.url ?? RUNNER_URL;
+  const tryMs = opts.tryMs ?? DOOR_TRY_MS;
+  const sendMs = opts.sendMs ?? DOOR_SEND_MS;
   const owner = opts.owner ?? operator();
   const compiled = { name: named(COMPILED_OBJECT.name, owner) };
   return {
@@ -130,13 +144,27 @@ export function ingress(opts: IngressOptions) {
         >;
         const send = client[handler];
         if (!send) throw new Error(`job: no handler ${handler}`);
-        return send(
-          input,
-          clients.rpc.sendOpts({
-            idempotencyKey: o.key,
-            ...(o.delayMs ? { delay: o.delayMs } : {}),
-          }),
-        );
+        // Keyed: a try the door saw before it stalled and the next one are one job.
+        const until = Date.now() + sendMs;
+        for (;;) {
+          try {
+            return await send(
+              input,
+              clients.rpc.sendOpts({
+                idempotencyKey: o.key,
+                timeout: tryMs,
+                ...(o.delayMs ? { delay: o.delayMs } : {}),
+              }),
+            );
+          } catch (e) {
+            if (!timedOut(e) || Date.now() + tryMs > until)
+              throw timedOut(e)
+                ? new Error(
+                    `job: the door at ${base} did not take ${service}/${handler} in ${sendMs / 1000} s. It may take it when it wakes; the same command again is the same job (key ${o.key})`,
+                  )
+                : e;
+          }
+        }
       },
       result: async (id: string): Promise<unknown> =>
         via().conn.result({ invocationId: id, status: "Accepted", attachable: true }),
@@ -144,7 +172,15 @@ export function ingress(opts: IngressOptions) {
       output: async (
         id: string,
       ): Promise<{ done: false } | { done: true; status: number; body: string }> => {
-        const r = await via().fetch(`${base}/restate/invocation/${encodeURIComponent(id)}/output`);
+        const r = await via()
+          .fetch(`${base}/restate/invocation/${encodeURIComponent(id)}/output`, {
+            signal: AbortSignal.timeout(tryMs),
+          })
+          .catch((e: unknown) => {
+            throw timedOut(e)
+              ? new Error(`job: the door at ${base} did not answer in ${tryMs / 1000} s`)
+              : e;
+          });
         if (r.status === 470) return { done: false };
         return { done: true, status: r.status, body: await r.text() };
       },

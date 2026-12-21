@@ -71,6 +71,34 @@ describe("runtime door", () => {
     ]);
   });
 
+  it("a stalled door: the send tries again with its key till the door takes it, then gives up", async () => {
+    // Holds the first `hang` requests unanswered, as a door under SIGSTOP does.
+    let hang = 2;
+    const idems: Array<string | undefined> = [];
+    const server = createServer((req, res) => {
+      idems.push(req.headers["idempotency-key"] as string | undefined);
+      req.resume();
+      if (hang-- > 0) return;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ invocationId: "inv_late", status: "Accepted" }));
+    });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    servers.push({ close: () => server.closeAllConnections() });
+    servers.push(server);
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const door = doorOf({ runtime: "door", durableDoorUrl: url, durableTokenFile: tokenFile() });
+    const api = ingress({ door, runner: "/never/opened.sqlite", tryMs: 100, sendMs: 2_000 });
+    expect((await api.job.send("sites", "caps", {}, { key: "k2" })).invocationId).toBe("inv_late");
+    expect(idems).toEqual(["k2", "k2", "k2"]);
+
+    hang = Number.POSITIVE_INFINITY;
+    const short = ingress({ door, runner: "/never/opened.sqlite", tryMs: 100, sendMs: 300 });
+    await expect(short.job.send("sites", "caps", {}, { key: "k3" })).rejects.toThrow(
+      /did not take sites\/caps in 0.3 s.*same job \(key k3\)/,
+    );
+    await expect(short.job.output("inv_late")).rejects.toThrow(/did not answer in 0.1 s/);
+  });
+
   it("upkeep: one schedule per pass, each on service Upkeep", () => {
     expect(upkeepSchedules().map((s) => [s.name, s.service, s.handler])).toEqual([
       ["autobrowse-disk", "Upkeep", "disk"],

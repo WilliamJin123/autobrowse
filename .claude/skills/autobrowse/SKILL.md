@@ -25,6 +25,7 @@ Right now:
 | Drive a desktop app (`os`) | [desktop.md](desktop.md) |
 | Make an account, sign in, type a secret without seeing it | [signup.md](signup.md), then explore.md |
 | Apply to jobs (Greenhouse, Ashby, Lever, Workday, iCIMS, Oracle) from a resume and facts | [job-apply.md](job-apply.md) |
+| Online assessments: HackerRank, CoderPad, Codility, Criteria Corp, SHL — editor interaction, proctoring, Q&A logging | [assessments.md](assessments.md) |
 | The terminal panel over a headed page, toggles, recording a run as video | [overlay.md](overlay.md) |
 | Credentials, which account does what, keys and env, what William owes | [accounts.md](accounts.md) |
 
@@ -33,8 +34,8 @@ again after a context summary. Every command: `README.md` (Run, Site APIs). Find
 Changing autobrowse's code: `map/CLAUDE.md`.
 
 A long worker call you need later, not now: start it as a job, do other work, collect.
-- Services: `sites` (site APIs, the box), `desk` (the same on this Mac's home IP), `do` (one verb, handler `run`), `browser` (compiled flows by name). Handlers of `sites`/`desk`: `call` (`{site, method, path, input}`), `status`, `watch`, `caps`, `keys`; all in `src/sites/service.ts`.
-- `autobrowse job start desk call '{"site":"…","method":"GET","path":"/…","input":{}}' --by <your id> --why "…"` prints `{id}` at once. `--delay <s>` starts it later; `--key` makes a new job of the same call.
+- Jobs run on durable's door on this Mac. Services: `sites` (site APIs), `do` (one verb, handler `run`), `browser` (compiled flows by name). Handlers of `sites`: `call` (`{site, method, path, input}`), `status`, `caps`, `keys`; all in `src/sites/service.ts`. `durable jobs pause autobrowse "why"` holds them all.
+- `autobrowse job start sites call '{"site":"…","method":"GET","path":"/…","input":{}}' --by <your id> --why "…"` prints `{id}` at once. `--delay <s>` starts it later; `--key` makes a new job of the same call.
 - `job wait <id...> --timeout <s>` prints each result as it lands, `{done:false}` at the timeout (the job runs on); exit 1 if one failed. `job peek <id>` never waits. `job list` shows the ledger (`~/.config/autobrowse/jobs.jsonl`).
 - The same call twice is one job. A write through a job is still a write: the same yes rules apply.
 

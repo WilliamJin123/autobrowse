@@ -36,7 +36,7 @@ function build(
   opts: { wait?: { boundMs: number; pausesMs: number[] }; gapMs?: Record<string, number> } = {},
 ) {
   const facade = scratchFacade(join(dir, "started"));
-  const svc = sitesService(facade, "sites_verdicts", undefined, null, {
+  const svc = sitesService(facade, "sites_verdicts", undefined, {
     journal,
     verifyWaitMs: WAIT,
     ...(opts.wait ? { wait: opts.wait } : {}),
@@ -229,7 +229,7 @@ describe("a keyed write answers a verdict", () => {
       markSubmitted();
       throw new Error("socket hang up");
     };
-    const svc = sitesService(bare, "sites_bare", undefined, null, {
+    const svc = sitesService(bare, "sites_bare", undefined, {
       journal,
       verifyWaitMs: WAIT,
     }) as unknown as { service: Record<string, (ctx: never, req: unknown) => Promise<unknown>> };
@@ -322,7 +322,7 @@ describe("before the submit step", () => {
         return facade.call(...args);
       },
     };
-    const svc = sitesService(flaky, "sites_flaky", undefined, null, {
+    const svc = sitesService(flaky, "sites_flaky", undefined, {
       journal,
       verifyWaitMs: WAIT,
       wait: { boundMs: 60_000, pausesMs: [1] },
@@ -626,7 +626,7 @@ describe("when to ask again (WA-1012)", () => {
     return f;
   }
   const serve = (f: SiteFacade) => {
-    const svc = sitesService(f, "sites_next", undefined, null, {
+    const svc = sitesService(f, "sites_next", undefined, {
       journal,
       verifyWaitMs: WAIT,
     }) as unknown as { service: Record<string, (ctx: never, req: unknown) => Promise<unknown>> };

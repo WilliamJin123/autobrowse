@@ -1,8 +1,8 @@
 /**
- * The run ledgers to wren's lake (wren designs/2026-10-11-lake.md, "autobrowse ledgers"): each
- * month file of `calls/`, `flows/` and `engine/` goes gzipped to the track bucket as
- * `ledgers/<kind>/<file>.gz`, and again whenever it grew. The bodies ledger stays here: it holds
- * inputs and answers. A line half written when read is dropped by the lake and lands next time.
+ * The run ledgers' copy off this Mac (first made for wren's lake, retired 12-20): each month file
+ * of `calls/`, `flows/` and `engine/` goes gzipped to the track bucket as `ledgers/<kind>/<file>.gz`,
+ * and again when it grew (the disk pass, once a day). The bodies ledger stays here: it holds
+ * inputs and answers. A line half written when read lands whole next time.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";

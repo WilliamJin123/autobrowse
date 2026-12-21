@@ -49,9 +49,6 @@ const schema = z.object({
   signInHoldsFile: z.string().min(1).default("~/.config/autobrowse/sign-in-holds.json"),
   /** Saved default plans, one `<workflow>.json` each: the operator's values for workflows that name no one (designs/2026-10-24-operator-defaults.md). */
   plansDir: z.string().min(1).default("~/.config/autobrowse/plans"),
-  /** wren's door (its Restate-shaped ingress): the desk's services, wren's own, watcher sinks. */
-  restateIngressUrl: z.string().url().default("http://localhost:8080"),
-  restateAuthToken: z.string().min(1).optional(),
   /** Cloudflare: registrar of record and DNS for every fleet domain. */
   cloudflareApiToken: z.string().min(1).optional(),
   cloudflareAccountId: z.string().min(1).optional(),
@@ -441,8 +438,6 @@ export const ENV_KEYS = {
   needsDoneFile: "NEEDS_DONE_FILE",
   signInHoldsFile: "SIGN_IN_HOLDS_FILE",
   plansDir: "PLANS_DIR",
-  restateIngressUrl: "RESTATE_INGRESS_URL",
-  restateAuthToken: "RESTATE_AUTH_TOKEN",
   cloudflareApiToken: "CLOUDFLARE_API_TOKEN",
   cloudflareAccountId: "CLOUDFLARE_ACCOUNT_ID",
   googleServiceAccount: "GOOGLE_SERVICE_ACCOUNT",

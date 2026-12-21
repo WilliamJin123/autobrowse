@@ -11,7 +11,6 @@
  * id the real call carries (`armId`).
  * A token the platform refuses (`refused.ts`) queues its re-make here, once per incident:
  * `renew` for that name alone, one-way. `sites/revoke` ends a grant and queues the same.
- * With watchers (none hosts them since wren left, 12-21), `watch` leases a tab watcher, `unwatch` ends one, `watches` lists them.
  * A busy browser profile is waited for, durably, never a failure (`browser/profile-wait`); a
  * write that fails says whether it was sent: `not sent: …` before its submit step, `…; may have
  * gone through` after it.
@@ -32,7 +31,6 @@ import {
   type ProfileWait,
   waitForProfile,
 } from "../browser/profile-wait.js";
-import type { Watchers } from "../browser/watchers.js";
 import { HttpError, lastingRefusal } from "../clients/http.js";
 import type { RunObject } from "../engine/object.js";
 import type { AnyWorkflow } from "../engine/workflow.js";
@@ -381,7 +379,6 @@ export function sitesService(
   facade: SiteFacade,
   name: string = SITES_SERVICE,
   calls?: SiteCalls,
-  watchers?: Watchers | null,
   o: {
     /** How a call waits for a busy browser profile; the defaults when absent. */
     wait?: ProfileWait;
@@ -411,10 +408,6 @@ export function sitesService(
         throw new restate.TerminalError(err.message, { errorCode: err.status });
       throw err;
     }
-  };
-  const watching = () => {
-    if (!watchers) throw new restate.TerminalError("no watchers here", { errorCode: 501 });
-    return watchers;
   };
   /** A route with nothing declared: an unclear end of its write stays `unknown`. */
   const bare: SendSpec = { irreversible: true, parse: (_path, input) => input };
@@ -688,28 +681,6 @@ export function sitesService(
   return restate.service({
     name,
     handlers: {
-      /** Lease (or renew) a tab watcher: `{site, account?, sink: {path, body}, until}`. */
-      watch: async (ctx: restate.Context, raw: unknown) => {
-        const w = watching();
-        return ctx.run("watch", async () => {
-          try {
-            return await w.lease(raw);
-          } catch (err) {
-            if (err instanceof z.ZodError || /no watch spec/.test((err as Error).message))
-              throw new restate.TerminalError((err as Error).message, { errorCode: 400 });
-            throw err;
-          }
-        });
-      },
-      unwatch: async (ctx: restate.Context, raw: unknown) => {
-        const { id } = parse(z.object({ id: z.string().min(1) }), raw);
-        const w = watching();
-        return ctx.run("unwatch", () => w.unwatch(id));
-      },
-      watches: async (ctx: restate.Context) => {
-        const w = watching();
-        return ctx.run("watches", () => w.states());
-      },
       status: async (ctx: restate.Context, raw: unknown) => {
         const { site: which } = parse(site, raw);
         const step = `sites status ${which}`;

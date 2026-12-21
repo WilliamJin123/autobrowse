@@ -251,7 +251,7 @@ export function profileTrimFor(settings: Settings, o: { dry?: boolean } = {}) {
   });
 }
 
-/** The operator's run ledgers to the track bucket, for wren's lake (`runs/ledger-ship.ts`); null elsewhere. */
+/** The operator's run ledgers to the track bucket, their one copy off this Mac (`runs/ledger-ship.ts`); null elsewhere. */
 function ledgerShipperFor(settings: Settings): (() => Promise<string[]>) | null {
   const dir = statsDir();
   if (!dir || !settings.trackBucket || !isDefaultOwner(settings.owner)) return null;
@@ -262,8 +262,8 @@ function ledgerShipperFor(settings: Settings): (() => Promise<string[]>) | null 
 
 /**
  * This disk's upkeep, one pass: traces copied then swept, shots shipped then old dumps cleared;
- * once a day (this process's memory), closed profiles trimmed and, on a Mac, Chrome for Testing
- * updated. One pass at a time: a pass while one runs ends at once. `ship` is for a stop: the shots now.
+ * once a day (this process's memory), closed profiles trimmed, the ledgers copied off the Mac and,
+ * on a Mac, Chrome for Testing updated. One pass at a time: a pass while one runs ends at once. `ship` is for a stop: the shots now.
  */
 export function diskUpkeep(
   settings: Settings,
@@ -289,6 +289,8 @@ export function diskUpkeep(
   const ledgers = ledgerShipperFor(settings);
   let trimmedAt = 0;
   let chromeAt = 0;
+  // Daily: a big ledger sits in Deep Archive, so each re-upload pays an early delete.
+  let ledgersAt = 0;
   let busy = false;
   const pass = async (): Promise<void> => {
     if (busy) return;
@@ -318,12 +320,14 @@ export function diskUpkeep(
           })
           .catch((e) => log.warn(err(e), "chrome for testing"));
       }
-      if (ledgers)
+      if (ledgers && Date.now() - ledgersAt >= 86_400_000) {
+        ledgersAt = Date.now();
         await ledgers()
           .then((shipped) => {
             if (shipped.length) log.info({ shipped }, "ledgers");
           })
           .catch((e) => log.warn(err(e), "ledgers"));
+      }
       if (keep)
         await (async () => {
           const r = await keep.backup();
