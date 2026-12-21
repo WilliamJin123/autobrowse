@@ -27,5 +27,3 @@ autobrowse site call linkedin GET "/company/<handle>/jobs?max=50"      # open ro
 LinkedIn reads run as the account the accounts policy names for research.
 A day's cap refused (429) means stop for the day, not retry.
 `POST /in/<vanity>/connect` and `/message` send: never without William's yes.
-
-Into wren: `wren email import-people <file> --format linkedin --niche <niche>`.
