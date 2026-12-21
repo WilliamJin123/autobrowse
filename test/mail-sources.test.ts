@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Message, typedInMemory } from "../src/auth/codes.js";
 import { emailCode, emailLink, emailMail, mailSources } from "../src/mail/email.js";
 import { MailMiss, mailbox } from "../src/mail/mailbox.js";
-import { codeOf, pickCode, pickLink, wordsOf } from "../src/mail/match.js";
+import { codeOf, mailedPassword, pickCode, pickLink, wordsOf } from "../src/mail/match.js";
 import { mailDiff, migrateMail } from "../src/mail/migrate.js";
 import { raceSources } from "../src/mail/race.js";
 import { defaultMail, mailSpecs, parseSpec, sourceOf, specName } from "../src/mail/registry.js";
@@ -363,5 +363,35 @@ describe("migrate-mail", () => {
     expect(lines).toContain("w@dead.example: (default) → (none)");
     expect(lines).toContain("jin@gmail.example: (default) → gmail-api");
     expect(lines.filter((l) => l.startsWith("warning:"))).toHaveLength(2);
+  });
+});
+
+describe("mailedPassword", () => {
+  const ukg = mail({
+    at: plus(60),
+    from: "donotreply@saashr.example",
+    subject: "Your password has been reset",
+    text: "Hi William Jin,  Your account password for Acme Labs has been reset to 4a)Q:7Zp.  Please login to your account.",
+  });
+  it("takes the password a reset mail holds, drops the sentence's period", () => {
+    expect(mailedPassword([ukg], { since: T0, match: ["acme"] })?.password).toBe("4a)Q:7Zp");
+  });
+  it("skips a mail without the company's word, one before the window, a link-only reset", () => {
+    const link = mail({
+      at: plus(90),
+      subject: "Reset your password",
+      text: "Click this link to reset your password https://acme.example/reset/x",
+    });
+    expect(mailedPassword([ukg], { since: T0, match: ["globex"] })).toBeNull();
+    expect(mailedPassword([ukg], { since: plus(3600), match: ["acme"] })).toBeNull();
+    expect(mailedPassword([link], { since: T0 })).toBeNull();
+  });
+  it("reads a temporary password line", () => {
+    const tmp = mail({
+      at: plus(30),
+      subject: "Password reset",
+      text: "Your temporary password: Zx9-kk2Q\nIt expires in 24 hours.",
+    });
+    expect(mailedPassword([tmp], { since: T0 })?.password).toBe("Zx9-kk2Q");
   });
 });

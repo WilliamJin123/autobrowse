@@ -20,6 +20,7 @@ import {
   withoutIdentity,
 } from "../auth/identities.js";
 import type { MailRow } from "../mail/mailbox.js";
+import { mailedPassword } from "../mail/match.js";
 import type { GmailState } from "../mail/migrate.js";
 import type { SourceResult } from "../mail/race.js";
 import { mailSpecs, parseSpec, specName } from "../mail/registry.js";
@@ -48,6 +49,8 @@ export interface AccountsCliDeps {
   link?: (address: string, o: LinkWait) => Promise<string>;
   /** Every source read once: the mail after `since`, and each source's result. */
   mail?: (address: string, since: Date) => Promise<{ mails: MailRow[]; sources: SourceResult[] }>;
+  /** The armed store: a mailed password onto the site's credential, the old one kept as previous. */
+  savePassword?: (site: string, password: string) => Promise<void>;
   /** The pre-v2 inputs `migrate-mail` reads: the raw accounts file and the old forwards. */
   legacy?: { records: () => Promise<unknown[]>; forwards: () => string };
 }
@@ -410,6 +413,49 @@ export function registerAccountsCommands(program: Command, deps: () => AccountsC
           })
           .catch(missed);
         printFound(address, "link", link, o.json);
+      },
+    );
+  accounts
+    .command("mailed-password <address>")
+    .description(
+      "Wait for a reset mail that holds the new password itself (no link: UKG), and store it on --site's credential. Prints `stored`, never the password",
+    )
+    .requiredOption("--site <cred>", "the credential it belongs to (saashr, ultipro@acme)")
+    .option("--since <iso>", "only mail after this; default 5 minutes ago")
+    .option("--match <words>", "only mail that names one of these (the company), comma-separated")
+    .option("--timeout <s>", "give up after this many seconds", "180")
+    .option("--json", "{address, site, stored, from, subject}, or {stored: false, miss}")
+    .action(
+      async (
+        address: string,
+        o: { site: string; since?: string; match?: string; timeout: string; json?: boolean },
+      ) => {
+        const d = deps();
+        if (!d.mail || !d.savePassword) throw new Error("no mail reader or store here");
+        const since = sinceOf(o.since);
+        const ask = { since, ...(o.match ? { match: wordList(o.match) } : {}) };
+        const end = Date.now() + Number(o.timeout) * 1000;
+        for (;;) {
+          const got = mailedPassword((await d.mail(address, since)).mails, ask);
+          if (got) {
+            await d.savePassword(o.site, got.password);
+            const { from, subject } = got.mail;
+            console.log(
+              o.json
+                ? JSON.stringify({ address, site: o.site, stored: true, from, subject })
+                : `${o.site}: stored the password from ${from} "${subject}"`,
+            );
+            return;
+          }
+          if (Date.now() >= end) {
+            const miss = `no reset mail with a password for ${address} in ${o.timeout} s`;
+            console.error(miss);
+            if (o.json) console.log(JSON.stringify({ address, site: o.site, stored: false, miss }));
+            process.exitCode = 1;
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 10_000)); // a web inbox read takes ~14 s
+        }
       },
     );
   accounts

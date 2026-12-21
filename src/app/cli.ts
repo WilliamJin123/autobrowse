@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Command } from "commander";
 import { envNameKey } from "../auth/keys.js";
+import { fileSignInHolds, liftHolds } from "../auth/login.js";
 import { cloudflare } from "../clients/cloudflare.js";
 import { httpClient } from "../clients/http.js";
 import type { GateName } from "../engine/effects.js";
@@ -1121,6 +1122,17 @@ registerAccountsCommands(program, () => ({
   link: async (address, o) => (await import("./services.js")).mailboxFor(settings).link(address, o),
   mail: async (address, since) =>
     (await import("./services.js")).mailboxFor(settings).mail(address, { since }),
+  savePassword: async (site, password) => {
+    const store = credentialsFor(settings);
+    const cred = await store.get(site);
+    if (!cred) throw new Error(`no credential stored for ${site}`);
+    await store.put(site, {
+      ...cred,
+      password,
+      ...(cred.password ? { previousPassword: cred.password } : {}),
+    });
+    liftHolds(fileSignInHolds(expandHome(settings.signInHoldsFile)), site, cred);
+  },
   legacy: {
     // raw: the store's parse keeps no field it does not know
     records: () =>

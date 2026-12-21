@@ -259,6 +259,26 @@ export function pickLink(
   return null;
 }
 
+// a reset mail that carries the new password, not a link (UKG saashr 12-21: "has been reset to X.  Please login")
+const MAILED_PASSWORD =
+  /(?:(?:has been|was) reset to|(?:temporary|new) password(?: is)?\s*:?)\s+(\S+)/i;
+
+/** The password a reset mail holds itself: newest reset mail in the window with a word. Its last "." is the sentence's. */
+export function mailedPassword(
+  mails: readonly Message[],
+  ask: Pick<LinkAsk, "since" | "match" | "skewMs">,
+): { password: string; mail: Message } | null {
+  const skew = ask.skewMs ?? SKEW_MS;
+  const words = wordsOf(ask.match);
+  for (const m of ordered(mails)) {
+    if (!inWindow(m, ask.since, skew) || !RESET_MAIL.test(m.subject) || !hasWord(m, words))
+      continue;
+    const got = MAILED_PASSWORD.exec(m.text)?.[1]?.replace(/\.$/, "");
+    if (got) return { password: got, mail: m };
+  }
+  return null;
+}
+
 /** Verify mails in the window the words, the host or the spent file turned away, for the miss. */
 export function unmatchedVerifyMails(mails: readonly Message[], ask: LinkAsk): string[] {
   const skew = ask.skewMs ?? SKEW_MS;
