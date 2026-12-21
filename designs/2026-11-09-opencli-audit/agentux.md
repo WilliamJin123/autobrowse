@@ -1,6 +1,6 @@
 # OpenCLI vs autobrowse: agentux (2026-11-09, WA-1251)
 
-**Scope note:** the `--json` count is `grep '"--json'` over `src/app` (14 hits). The 230 is `.command("` hits over the same dir. OpenCLI = `~/…/dl-opencli/repo` (relative paths below). autobrowse = `/Users/williamjin/Documents/wren_automation/autobrowse`.
+**Scope note:** the `--json` count is `grep '"--json'` over `src/app` (14 hits). The 230 is `.command("` hits over the same dir. OpenCLI = `~/…/dl-opencli/repo` (relative paths below). autobrowse = `/Users/williamjin/Documents/autobrowse`.
 
 ## 1. Table
 

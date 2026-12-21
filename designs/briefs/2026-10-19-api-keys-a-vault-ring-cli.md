@@ -82,7 +82,7 @@ Do not run `--apply` against prod. Run the dry run once against the real store a
 
 ## Rules
 
-- Worktree: `git -C /Users/williamjin/Documents/wren_automation/autobrowse worktree add ~/worktrees/autobrowse-keys -b wa-sos-2-keys main`, `pnpm install`, then the link above.
+- Worktree: `git -C /Users/williamjin/Documents/autobrowse worktree add ~/worktrees/autobrowse-keys -b wa-sos-2-keys main`, `pnpm install`, then the link above.
 - While building: `pnpm exec vitest run <file>` for one test file. Hand-off: `pnpm -s gates` once (it takes the machine lock).
 - Never print a key value, read or source an env file, or run a command whose text contains ".env". The repo is public: no client names, amounts or lead data.
 - Commit only your paths: `git commit -q -F <msgfile> -- <paths>`, with the planner's trailers. No push.

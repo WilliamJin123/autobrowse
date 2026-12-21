@@ -1,6 +1,6 @@
 # OpenCLI vs autobrowse: stealth (2026-11-09, WA-1251)
 
-**Paths.** `O:` = `<opencli repo>/`. `A:` = `/Users/williamjin/Documents/wren_automation/autobrowse/`. Both repos were read only, and nothing was run.
+**Paths.** `O:` = `<opencli repo>/`. `A:` = `/Users/williamjin/Documents/autobrowse/`. Both repos were read only, and nothing was run.
 
 ## 1. Table
 

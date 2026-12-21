@@ -2,7 +2,7 @@
 
 WA-1251, 2026-11-09. Read-only audit of OpenCLI 2.0.3 against autobrowse.
 
-**Facet audit: code quality, interfaces, adapter contracts and types.** I read OpenCLI only (no code run). All paths below are relative to the two roots: OC is the OpenCLI repo, AB is `/Users/williamjin/Documents/wren_automation/autobrowse`.
+**Facet audit: code quality, interfaces, adapter contracts and types.** I read OpenCLI only (no code run). All paths below are relative to the two roots: OC is the OpenCLI repo, AB is `/Users/williamjin/Documents/autobrowse`.
 
 | Sub-point | OpenCLI | autobrowse | Better | Upgrade for autobrowse | Size |
 |---|---|---|---|---|---|

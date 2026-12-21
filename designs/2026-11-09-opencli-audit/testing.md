@@ -1,6 +1,6 @@
 # OpenCLI vs autobrowse: testing (2026-11-09, WA-1251)
 
-**Facet: testing, quality gates and evals.** OpenCLI paths are under `.../scratchpad/dl-opencli/repo/`, abbreviated `O:`. autobrowse paths are under `/Users/williamjin/Documents/wren_automation/autobrowse/`, abbreviated `A:`. "Better" says which side is stronger.
+**Facet: testing, quality gates and evals.** OpenCLI paths are under `.../scratchpad/dl-opencli/repo/`, abbreviated `O:`. autobrowse paths are under `/Users/williamjin/Documents/autobrowse/`, abbreviated `A:`. "Better" says which side is stronger.
 
 ## 1. Table
 

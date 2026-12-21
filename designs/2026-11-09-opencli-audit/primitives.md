@@ -1,6 +1,6 @@
 # OpenCLI vs autobrowse: primitives (2026-11-09, WA-1251)
 
-**Paths.** `OC` = `/private/tmp/claude-502/-Users-williamjin-Documents-wren-automation/4a1ac867-f400-4e4e-8260-28b643c58561/scratchpad/dl-opencli/repo/src`. `AB` = `/Users/williamjin/Documents/wren_automation/autobrowse/src`. `bt` = `OC/commands/browser.ts`, `bp` = `OC/browser/base-page.ts`, `ss` = `AB/explore/server.ts`.
+**Paths.** `OC` = `/private/tmp/claude-502/-Users-williamjin-Documents-wren-automation/4a1ac867-f400-4e4e-8260-28b643c58561/scratchpad/dl-opencli/repo/src`. `AB` = `/Users/williamjin/Documents/autobrowse/src`. `bt` = `OC/commands/browser.ts`, `bp` = `OC/browser/base-page.ts`, `ss` = `AB/explore/server.ts`.
 
 Where the table says "none", I grepped `AB/` for `on("dialog"`, `waitForEvent("download")` and `acceptDownloads` and found no hit. That means no hit in the code I searched, not that I read every file.
 

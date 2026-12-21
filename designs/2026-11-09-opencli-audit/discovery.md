@@ -1,6 +1,6 @@
 # OpenCLI vs autobrowse: discovery (2026-11-09, WA-1251)
 
-**Facet: reading strategies and data discovery.** OpenCLI paths are relative to `.../dl-opencli/repo`. autobrowse paths are relative to `/Users/williamjin/Documents/wren_automation/autobrowse`. "O" is OpenCLI, "A" is autobrowse.
+**Facet: reading strategies and data discovery.** OpenCLI paths are relative to `.../dl-opencli/repo`. autobrowse paths are relative to `/Users/williamjin/Documents/autobrowse`. "O" is OpenCLI, "A" is autobrowse.
 
 ## 1. Table
 
