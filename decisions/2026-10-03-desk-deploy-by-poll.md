@@ -6,7 +6,7 @@ area: Runtime and jobs
 replaces: []
 replaced_by: []
 covers: [deploy/desk/update.mjs]
-verified: b16131a
+verified: f1b9bd42
 sources: [designs/2026-10-03-desk-deploy.md]
 ---
 ## Problem
