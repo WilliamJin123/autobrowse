@@ -11,19 +11,24 @@
 # node has Full Disk Access (System Settings → Privacy & Security; the path
 # this prints). Until then it exits "Operation not permitted" and retries.
 set -euo pipefail
-LABEL="com.wrenautomation.autobrowse-desk"
+LABEL="dev.williamjin.autobrowse-desk"
+# The labels before 12-21: stopped, their plists removed.
+OLD_LABEL="com.wrenautomation.autobrowse-desk"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DEPLOY_LABEL="$LABEL-deploy"
 DEPLOY_PLIST="$HOME/Library/LaunchAgents/$DEPLOY_LABEL.plist"
-TUNNEL_LABEL="$LABEL-tunnel"
+TUNNEL_LABEL="$OLD_LABEL-tunnel"
 TUNNEL_PLIST="$HOME/Library/LaunchAgents/$TUNNEL_LABEL.plist"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DOMAIN="gui/$(id -u)"
 launchctl bootout "$DOMAIN/$DEPLOY_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$TUNNEL_LABEL" 2>/dev/null || true
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+launchctl bootout "$DOMAIN/$OLD_LABEL-deploy" 2>/dev/null || true
+launchctl bootout "$DOMAIN/$OLD_LABEL" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$OLD_LABEL.plist" "$HOME/Library/LaunchAgents/$OLD_LABEL-deploy.plist"
 # bootout returns before the worker exits; bootstrap fails (5: I/O error) until it has.
-for _ in $(seq 30); do launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || break; sleep 1; done
+for _ in $(seq 30); do launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || launchctl print "$DOMAIN/$OLD_LABEL" >/dev/null 2>&1 || break; sleep 1; done
 if [ "${1:-}" = "remove" ]; then
   rm -f "$PLIST" "$DEPLOY_PLIST" "$TUNNEL_PLIST"
   echo "desk removed"

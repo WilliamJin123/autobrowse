@@ -32,7 +32,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const LABEL = "com.wrenautomation.autobrowse-desk";
+// The old label until install.sh runs again (renamed 12-21): restart whichever is loaded.
+const LABELS = ["dev.williamjin.autobrowse-desk", "com.wrenautomation.autobrowse-desk"];
 const STATE = join(homedir(), ".config/autobrowse/desk-deploy.json");
 const DESK_LOG = join(homedir(), "Library/Logs/autobrowse-desk.log");
 const SHIPPED = ["src", "package.json", "pnpm-lock.yaml"];
@@ -172,7 +173,15 @@ async function main() {
     }
   })();
   say(`${short(state.deployed ?? "unknown")} -> ${short(head)}: restarting the desk`);
-  sh("launchctl", ["kickstart", "-k", `gui/${process.getuid()}/${LABEL}`]);
+  const loaded = (l) => {
+    try {
+      return Boolean(sh("launchctl", ["print", `gui/${process.getuid()}/${l}`]));
+    } catch {
+      return false;
+    }
+  };
+  const label = LABELS.find(loaded) ?? LABELS[0];
+  sh("launchctl", ["kickstart", "-k", `gui/${process.getuid()}/${label}`]);
   // Written before the wait: a commit that will not boot is reported once, not retried every minute.
   writeState({ ...readState(), deployed: head, held: null });
   const until = Date.now() + UP_WITHIN_MS;
