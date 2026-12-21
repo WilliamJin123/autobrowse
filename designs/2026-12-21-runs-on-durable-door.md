@@ -81,5 +81,5 @@ Steady state before: `hn-search door-proof-1` returned rows; careers runs landed
 After each stall the work finished once: all 5 invocations `done`, attempt 1, 0 failures. No run ran twice.
 
 Found:
-- A stalled door (alive, not answering) holds a CLI call with no limit. A dead door fails at once (connection refused). Fix: a per-call `timeout` on the clients' send options. Logged in WA-1838.5.
+- A stalled door (alive, not answering) held a CLI call with no limit. A dead door fails at once (connection refused). Fixed 12-21: `job start` tries for 10 s each time, again with the same key for up to 2 min (the door takes it when it wakes, one job), then fails and names the key; `job peek` stops at 10 s (`DOOR_TRY_MS`, `DOOR_SEND_MS` in `src/app/client.ts`). A long call (`run`, `status`) still waits by design and says so after 10 s (`patient`).
 - careers-scan runs show `paused` (exit 1) from 12:24, before the test. That is careers' own failure rule, not this change.
