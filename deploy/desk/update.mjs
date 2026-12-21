@@ -13,11 +13,6 @@
  * - No pull: commits are made in this checkout. A push from elsewhere ships
  *   on the next pull here.
  *
- * - The desk's own wren checkout (`../wren-desk`, a worktree of wren) moves to
- *   origin/main, fetched at most every 5 minutes. The desk runs `wren` there
- *   (`wrenCheckout`), never in the main `wren` checkout where sessions edit.
- *   Its `bin/wren` installs and rebuilds itself on the next call.
- *
  * Plain node, no tsx: launchd's node has the Full Disk Access ~/Documents needs.
  * State: ~/.config/autobrowse/desk-deploy.json. Log: ~/Library/Logs/autobrowse-desk-deploy.log.
  */
@@ -103,36 +98,11 @@ function upSince(from) {
   }
 }
 
-const WREN_DESK = join(REPO, "../wren-desk");
-const WREN_FETCH_MS = 5 * 60_000;
-
-/** `../wren-desk` to origin/main; quiet when there is none or nothing moved. Never fails the deploy. */
-function syncWren(state) {
-  if (!existsSync(join(WREN_DESK, ".git"))) return state;
-  if (state.wrenFetched && Date.now() - state.wrenFetched < WREN_FETCH_MS) return state;
-  const git = (args) =>
-    execFileSync("git", ["-C", WREN_DESK, ...args], { encoding: "utf8" }).trim();
-  try {
-    git(["fetch", "-q", "origin", "main"]);
-    const at = git(["rev-parse", "HEAD"]);
-    const main = git(["rev-parse", "origin/main"]);
-    if (at !== main) {
-      git(["checkout", "-q", "--detach", main]);
-      say(`wren-desk ${short(at)} -> ${short(main)}`);
-    }
-  } catch (err) {
-    say(`wren-desk sync failed: ${err instanceof Error ? err.message.split("\n")[0] : err}`);
-  }
-  const next = { ...state, wrenFetched: Date.now() };
-  writeState(next);
-  return next;
-}
-
 const METERED = join(homedir(), ".config/metered/metered.sh");
 
 /**
  * The same rule as src/app/metered.ts: on a metered network a restart (Chrome, the watcher tabs)
- * and the wren-desk fetch wait for wifi. The script decides; no script, no hold.
+ * waits for wifi. The script decides; no script, no hold.
  */
 function metered() {
   if (!existsSync(METERED)) return false;
@@ -152,7 +122,7 @@ function metered() {
 async function main() {
   if (metered()) {
     if (!readState().metered) {
-      say("metered network: deploys and the wren-desk fetch wait for wifi");
+      say("metered network: deploys wait for wifi");
       writeState({ ...readState(), metered: true });
     }
     return;
@@ -161,7 +131,6 @@ async function main() {
     say("unmetered: deploys resume");
     writeState({ ...readState(), metered: false });
   }
-  syncWren(readState());
   if (sh("git", ["symbolic-ref", "--short", "HEAD"]) !== "main") return;
   const head = sh("git", ["rev-parse", "HEAD"]);
   const state = readState();

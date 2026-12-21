@@ -23,12 +23,12 @@ Filming is a session option, so every runner films with no change (`AUTOBROWSE_F
 - `filmTape` — `src/film/director.ts:38`: ttyd in headless Chrome as the `term` pane; `wait` counts only output after the last key (`showsAnew`, `:149`); writes `take.json`
 - Contact sheets (WA-1348): after each mp4, `contactSheet` tiles the first frame and each scene change (ffmpeg `select=gt(scene,SHEET_SCENE)`, `tile=4x4`) into `<pane>-sheet-NN.png`, listed in the pane's `sheets`; a failed sheet never fails the take. `autobrowse film-sheet <video>` makes them for any video
 - Needs: `FILM_NEEDS` (ffmpeg, ttyd), checked at start and in `doctor`
-- Screen films (WA-1406): OBS over obs-websocket — `src/film/obs.ts`: `obsStart`, `obsStop` (moves the file to `--out`), `obsStatus`; `obsLogin` reads OBS's websocket config (`OBS_WEBSOCKET_URL`/`_PASSWORD` win); opens OBS when closed; the client comes from the vendor door `src/calls/obs.ts` (`newObs`)
+- Screen films (WA-1406): OBS over obs-websocket — `src/film/obs.ts`: `obsStart`, `obsStop` (moves the file to `--out`), `obsStatus`; `obsLogin` reads OBS's websocket config (`OBS_WEBSOCKET_URL`/`_PASSWORD` win); opens OBS when closed; the client comes from the vendor door `src/film/obs-socket.ts` (`newObs`)
 
 ## Connected to
 
 - **joins:** [[session]], [[human-hands]], [[flow]] (trace screenshots), [[settings]] (`AUTOBROWSE_FILM`, `AUTOBROWSE_FILM_SIZE`)
-- **looks-like-but-is-not:** the recorder (`src/recorder/`, a person's session for compiling); OBS calls (`src/calls/`)
+- **looks-like-but-is-not:** the recorder (`src/recorder/`, a person's session for compiling)
 
 ## If you change this
 

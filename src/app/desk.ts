@@ -5,9 +5,7 @@
  * Lean on purpose: no UI, no idle stop, no evaluator; the box stays the worker.
  * Calls come from wren's door (api.wrenautomation.com): the desk pulls them, so it needs no
  * inbound port and calls wait in Postgres while the Mac sleeps.
- * It also serves `claude`: questions to Claude Code on this Mac, read only (`src/claude/`),
- * and for Wren `studio`: renders the Videos page asks for, and new recordings picked up every
- * minute (`src/studio/`); and `calls`: William's calls recorded by OBS (`src/calls/`).
+ * It also serves `claude`: questions to Claude Code on this Mac, read only (`src/claude/`).
  * It also serves the engine (run objects, `sites`, `browser`, `do`) on the local runner's file, when
  * no worker dispatches it (designs/2026-11-16-local-runner.md); `do` has no doer here (503).
  * launchd keeps it up: `deploy/desk/`.
@@ -16,17 +14,12 @@ import { resolve } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import pino from "pino";
 import { logPressureOnTimer } from "../browser/memory-pressure-log.js";
-import { obsBooth } from "../calls/obs.js";
-import { Recorder } from "../calls/recorder.js";
-import { callsService, macBanner, watchCalls } from "../calls/service.js";
-import { OBS_CREDENTIAL } from "../calls/setup.js";
 import { CLAUDE_SERVICE, claudeService } from "../claude/service.js";
 import { expandHome } from "../google/auth.js";
-import { isDefaultOwner, named } from "../owner.js";
+import { named } from "../owner.js";
 import { fileSiteCalls } from "../runs/calls.js";
 import { startRunner } from "../runtime/index.js";
 import { DESK_SERVICE, sitesService } from "../sites/index.js";
-import { studioService, watchRecordings, wrenCheckout, wrenIn } from "../studio/service.js";
 import { COMPILED_DIR } from "../workflows/roots.js";
 import { proveCompiled } from "./backend.js";
 import { atDoor } from "./client.js";
@@ -34,7 +27,6 @@ import { doorHttp, pullFromDoor } from "./door-pull.js";
 import { boot } from "./owner.js";
 import {
   buildApp,
-  credentialsFor,
   keepDiskOnTimer,
   keepSharedOnTimer,
   keyAdminFor,
@@ -83,23 +75,7 @@ const desk = sitesService(
 );
 // Claude Code reads the workspace holding this checkout (wren's `Ask`).
 const claude = claudeService(resolve(".."), named(CLAUDE_SERVICE, settings.owner));
-// Wren's video editor: its prod, its recordings; never another owner's desk.
-const wren = isDefaultOwner(settings.owner) ? wrenIn(wrenCheckout(resolve(".."))) : null;
-// William's calls, recorded by OBS on this Mac (wren designs/2026-10-16-call-recording.md).
-const recorder = wren
-  ? new Recorder({
-      booth: obsBooth(async () => {
-        const cred = await credentialsFor(settings).get(OBS_CREDENTIAL);
-        if (!cred?.password) throw new Error("no OBS password: autobrowse calls setup");
-        return cred.password;
-      }),
-      wren,
-      log: (msg) => log.info({ calls: msg }, "calls"),
-      notify: macBanner,
-    })
-  : null;
-const services =
-  wren && recorder ? [desk, claude, studioService(wren), callsService(recorder)] : [desk, claude];
+const services = [desk, claude];
 // calls come only from wren's door (Restate retired 11-09, wren WA-1217): no inbound port
 if (!settings.deskDoorUrl || !settings.deskDoorToken)
   throw new Error("desk needs DESK_DOOR_URL and DESK_DOOR_TOKEN: wren's door is its only source");
@@ -117,8 +93,6 @@ const pull = await pullFromDoor({
   local: { ingress: runner.ingress, atDoor: (name) => atDoor(name, settings.owner) },
   log: (msg, extra) => log.warn(extra ?? {}, msg),
 });
-if (wren) watchRecordings(wren, (msg) => log.info({ watch: msg }, "recordings"));
-if (recorder) watchCalls(recorder, (msg) => log.warn({ calls: msg }, "calls"));
 watchers?.start();
 keepDiskOnTimer(settings, log);
 sendSharedOnTimer(log);

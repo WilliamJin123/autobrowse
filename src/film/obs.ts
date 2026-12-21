@@ -8,7 +8,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/pr
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
-import { newObs, type Obs } from "../calls/obs.js";
+import { newObs, type Obs } from "./obs-socket.js";
 
 const run = promisify(execFile);
 

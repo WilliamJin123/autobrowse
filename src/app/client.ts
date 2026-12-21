@@ -4,7 +4,6 @@
  * runs on the local runner's file (designs/2026-11-16-local-runner.md).
  */
 import * as clients from "@restatedev/restate-sdk-clients";
-import { CALLS_SERVICE } from "../calls/service.js";
 import { CLAUDE_SERVICE } from "../claude/service.js";
 import { BROWSER_SERVICE, type BrowserService } from "../engine/browser-service.js";
 import type { RunObject } from "../engine/object.js";
@@ -20,11 +19,10 @@ import {
   sqliteStore,
 } from "../runtime/index.js";
 import { DESK_SERVICE, SITES_SERVICE, type SitesService } from "../sites/service.js";
-import { STUDIO_SERVICE } from "../studio/service.js";
 import { COMPILED_OBJECT, compiledKey, HAND_WRITTEN } from "../workflows/compiled.js";
 
 /** Served by the desk through wren's door. */
-export const DOOR_SERVICES = [DESK_SERVICE, CLAUDE_SERVICE, STUDIO_SERVICE, CALLS_SERVICE] as const;
+export const DOOR_SERVICES = [DESK_SERVICE, CLAUDE_SERVICE] as const;
 
 /** A full name (`desk_acme`) the door serves; false: the local runner's. */
 export const atDoor = (name: string, owner: string): boolean =>
