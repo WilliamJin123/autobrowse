@@ -122,7 +122,7 @@ describe("needs", () => {
     ]);
     expect(rows.find((r) => r.id === "inbox-w")?.after).toBe("login-google-w");
   });
-  it("sender mailboxes: one login row each, kept apart by domain; no inbox row (wren reads them)", () => {
+  it("sender mailboxes: one login row each, kept apart by domain; no inbox row", () => {
     const rows = accountNeeds(
       ctx(
         {},

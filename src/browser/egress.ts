@@ -205,7 +205,7 @@ function onPort(proxy: BrowserProxy, port: number): BrowserProxy {
 /** ipinfo through the proxy: the exit's own zone. Socks5 is left out (no undici agent for it). */
 async function ipinfoZone(proxy: BrowserProxy): Promise<{ timezone?: string } | null> {
   if (proxy.server.startsWith("socks5:")) return null;
-  const { fetchViaProxy } = await import("../share/fetch.js");
+  const { fetchViaProxy } = await import("../reach/fetch.js");
   try {
     const res = await fetchViaProxy(proxy.server, "https://ipinfo.io/json", {
       ...(proxy.username !== undefined

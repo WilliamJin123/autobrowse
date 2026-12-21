@@ -16,14 +16,7 @@ export const planSchema = z.object({
     .array(inboxSchema)
     .default([])
     .describe("Inboxes to make on it; none = buy and DNS only (a site, not a sender)"),
-  niches: z
-    .union([z.literal("all"), z.array(z.string().min(1)).min(1)])
-    .default("all")
-    .describe("wren niches the inboxes may serve"),
-  signatureHtml: z
-    .string()
-    .default("")
-    .describe("Signature HTML for Gmail send-as; wren carries its own in the roster"),
+  signatureHtml: z.string().default("").describe("Signature HTML for Gmail send-as"),
   photoUrl: z
     .string()
     .url()
@@ -42,7 +35,6 @@ export const planSchema = z.object({
     .email()
     .optional()
     .describe("An Instantly inbox whose warmup and sending settings each new inbox copies"),
-  handoff: z.boolean().default(true).describe("Hand the inboxes to wren: roster + loops"),
   /** Plan every step, do nothing irreversible; stops before the first one. */
   dryRun: z.boolean().default(false),
 });

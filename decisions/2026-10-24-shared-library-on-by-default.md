@@ -1,11 +1,11 @@
 ---
 title: "Shared flow library with on-device PII scrubbing, opt-out"
-status: current
+status: replaced
 date: 2026-10-24
 area: Workflows
 replaces: []
-replaced_by: []
-covers: [src/share/share.ts, src/share/scrub.ts]
+replaced_by: [2026-12-21-no-shared-library]
+covers: []
 verified: b16131a
 sources: [designs/2026-10-24-shared-library.md]
 ---

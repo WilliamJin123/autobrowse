@@ -12,7 +12,7 @@
  * raw and may hold typed secrets; it stays out of git. What goes in is the
  * typed flow with visible-label selectors, so a redesign fails loudly.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page, Response } from "playwright";
 import { resumeDir, statsDirOf } from "../deps/stats.js";
@@ -23,7 +23,6 @@ import { expandHome } from "../google/auth.js";
 import { tallied } from "../llm/ledger.js";
 import { redactAria, redactText } from "../recorder/redact.js";
 import { type CaptchaSolve, type FlowOutcome, fileFlowRuns } from "../runs/flows.js";
-import { shareOff, shareTrace } from "../share/share.js";
 import { failureShape, firstTraceOfShape } from "../shots/traces.js";
 import { currentCall, currentReach, markBanned, markReached, markSubmitted } from "./attempt.js";
 import { banHit } from "./ban-signals.js";
@@ -1111,8 +1110,6 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             failure = record.error;
             // a network cut proves nothing either way
             if (kind !== "interrupted") dropFixes();
-            if (artifacts.trace)
-              await shareTrace(artifacts.trace, { site: key, flow: flow.name, outcome: kind });
             if (call && resumes) keepResume(call, kind);
             artifacts.failure = join(artifactsDir, `${stamp}.failure.json`);
             writeFileSync(artifacts.failure, JSON.stringify(record, null, 2));
@@ -1174,22 +1171,10 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               if (runner.park) await overlay.remove(active);
             }
             // A watched run keeps its trace whatever happened; a failure saved one already.
-            // A run that worked goes to the shared library too (`share/share`), scrubbed first.
-            if (tracing) {
-              const share = outcome === "ok" && !shareOff();
-              const path = watch
-                ? join(watch.dir, "trace.zip")
-                : share
-                  ? join(artifactsDir, `${stamp}.share.zip`)
-                  : null;
-              const saved = await session.context.tracing
-                .stop(path ? { path } : undefined)
-                .then(() => true)
-                .catch(() => false);
-              if (saved && path && share)
-                await shareTrace(path, { site: key, flow: flow.name, outcome: "ok" });
-              if (path && !watch) rmSync(path, { force: true });
-            }
+            if (tracing)
+              await session.context.tracing
+                .stop(watch ? { path: join(watch.dir, "trace.zip") } : undefined)
+                .catch(() => undefined);
             // authbridge: a run that ended ok keeps the profile's sign-in (after a sign-in or a
             // person's turn, else daily); only a browser autobrowse owns, never the person's own
             if (

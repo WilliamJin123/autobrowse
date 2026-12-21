@@ -9,10 +9,10 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { claimPort, releasePort } from "../app/ports.js";
 import type { RunEvent } from "../engine/events.js";
 import type { ExploreCommand, Explorer } from "../explore/server.js";
 import type { Llm } from "../llm/types.js";
-import { claimPort, releasePort } from "../share/ports.js";
 import { type AgentResult, exploreWithAgent, type StepRecord } from "./explorer.js";
 import type { StepLedger } from "./ledger.js";
 
@@ -109,7 +109,7 @@ export interface SessionsOptions {
       hosts?: { url: string | null; domains: readonly string[] };
     },
   ): Promise<Explorer>;
-  /** First loopback port; each live session claims the next free one (`share/ports`). */
+  /** First loopback port; each live session claims the next free one (`app/ports`). */
   basePort?: number;
   /** Where port claims live; tests pass their own. */
   portsDir?: string;

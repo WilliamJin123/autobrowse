@@ -36,7 +36,6 @@ export default defineConfig({
     env: {
       AUTOBROWSE_STATS: "off",
       AUTOBROWSE_RESUME: "off",
-      AUTOBROWSE_SHARE: "off",
       // learned Chrome fingerprints: never the person's file
       AUTOBROWSE_FINGERPRINTS: join(tmpdir(), "autobrowse-test-fingerprints.json"),
       PLANS_DIR: join(tmpdir(), "autobrowse-test-plans"),

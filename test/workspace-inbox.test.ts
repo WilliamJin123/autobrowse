@@ -70,7 +70,7 @@ describe("workspace-inbox workflow", () => {
       "accounts save",
     ]);
     expect(accounts()).toEqual([{ address: ADDRESS, at: "google", for: ["sends"] }]);
-    for (const s of ["warmup", "roster", "loops", "subscribe", "confirm"] as const)
+    for (const s of ["warmup", "subscribe", "confirm"] as const)
       expect(out.results[s]?.status).toBe("skipped");
   });
 
@@ -109,14 +109,6 @@ describe("workspace-inbox workflow", () => {
     expect(calls).toEqual([]);
   });
 
-  it("handoff puts it on the roster and starts its loops", async () => {
-    const { deps, calls } = await setup();
-    const out = await run(deps, plan({ handoff: true }));
-    expect(out.status).toBe("done");
-    expect(calls).toContain("roster write");
-    expect(calls).toContain(`loops ${ADDRESS}`);
-  });
-
   it("dry run stops before making the user", async () => {
     const { deps, calls } = await setup();
     const out = await run(deps, plan({ dryRun: true }));
@@ -131,7 +123,6 @@ describe("workspace-inbox workflow", () => {
       inboxes: [{ local: "will", givenName: "Will", familyName: "Jin" }],
       buy: false,
       warmup: false,
-      handoff: false,
     });
   });
 });

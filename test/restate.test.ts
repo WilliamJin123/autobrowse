@@ -25,7 +25,7 @@ import { type Deps as UndoDeps, workflow as undoDemo } from "./undo-demo.js";
 const deps = fakeDeps();
 const host = fakeHost();
 /** A second owner on the same Restate (designs/2026-09-30-owner-keys.md): no wren of its own. */
-const acmeDeps = fakeDeps({ wren: null });
+const acmeDeps = fakeDeps();
 const acmeHost = { ...fakeHost(), owner: "acme" };
 /** A catalog a test can add to while Restate is up: what a compile does on disk. */
 const shelf = new Map<string, CompiledWorkflow>();
@@ -105,7 +105,6 @@ describe("domain run object", () => {
     );
     expect(finished.gate).toBeNull();
     expect(finished.outcome?.results.buy?.detail).toBe("bought for $10.44");
-    expect(finished.outcome?.results.loops?.status).toBe("done");
     await notified(host, "fresh.test: done");
     expect(deps.calls).toContain("buy fresh.test");
     const rows = await until(
@@ -115,7 +114,7 @@ describe("domain run object", () => {
     expect(rows.find((x) => x.key === domain)).toMatchObject({ workflow: "domain", gate: null });
     expect(
       host.events.filter((e) => e.type === "step").map((e) => (e as { step: string }).step),
-    ).toContain("loops");
+    ).toContain("buy");
   });
 
   it("pause holds the next step; play runs on", async () => {
@@ -381,12 +380,10 @@ describe("two owners on one Restate", () => {
     // The default owner has no run under that key.
     expect(await object(domain).status()).toMatchObject({ plan: null, gate: null, outcome: null });
     await acme.approve({ name: "purchase" });
-    const done = await until(
+    await until(
       () => acme.status(),
       (s) => s.outcome?.status === "done",
     );
-    expect(done.outcome?.results.roster?.detail).toMatch(/no wren for this owner/);
-    expect(done.outcome?.results.loops?.status).toBe("skipped");
     expect(acmeDeps.calls).toContain(`buy ${domain}`);
     expect(deps.calls).not.toContain(`buy ${domain}`);
     await notified(acmeHost, `${domain}: done`);

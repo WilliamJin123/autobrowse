@@ -11,7 +11,7 @@ import type { Hints } from "../browser/locate.js";
 import { INTERACTIVE_COMMANDS } from "../deps/shell.js";
 import { paymentGate } from "../gates/payment.js";
 import type { Action, LocatorHints, Recording } from "../recorder/types.js";
-import type { Known } from "../share/scrub.js";
+import type { Known } from "./lint.js";
 import {
   type DesktopOutlineOp,
   HINT_TEXTS,

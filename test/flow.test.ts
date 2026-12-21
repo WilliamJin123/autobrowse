@@ -51,10 +51,6 @@ describe("runFlow", () => {
       "warmup will@wren-new.test",
       "consent hello@wren-new.test",
       "warmup hello@wren-new.test",
-      "roster write",
-      "redeploy",
-      "loops will@wren-new.test",
-      "loops hello@wren-new.test",
     ]);
     const dns = deps.cloudflare.records.map((r) => `${r.type} ${r.name} ${r.content}`);
     expect(dns).toEqual([
@@ -64,8 +60,6 @@ describe("runFlow", () => {
       "TXT _dmarc v=DMARC1; p=none; rua=mailto:dmarc@fleet.test",
       "TXT google._domainkey v=DKIM1; k=rsa; p=abc",
     ]);
-    expect(deps.rosterText()).toContain('address = "will@wren-new.test"');
-    expect(deps.rosterText()).toContain('address = "old@fleet.test"');
     expect(JSON.stringify(out.memo)).not.toMatch(/password/);
   });
 
@@ -134,7 +128,7 @@ describe("runFlow", () => {
     );
     const deps = fakeDeps({ cloudflare });
     const { fx } = fakeEffects();
-    const out = await runFlow(fx, deps, plan({ dryRun: true, handoff: false }));
+    const out = await runFlow(fx, deps, plan({ dryRun: true }));
     expect(out.status).toBe("planned");
     expect(out.results.buy?.status).toBe("skipped");
     expect(out.results["mail-dns"]?.detail).toContain("TXT _dmarc kept");
@@ -151,7 +145,7 @@ describe("runFlow", () => {
     const like = { warmup: { limit: 25, reply_rate: 35 }, daily_limit: 30, sending_gap: 1 };
     instantly?.kept.set("ref@fleet.test", like);
     const { fx } = fakeEffects();
-    const out = await runFlow(fx, deps, plan({ warmupLike: "ref@fleet.test", handoff: false }));
+    const out = await runFlow(fx, deps, plan({ warmupLike: "ref@fleet.test" }));
     expect(out.status).toBe("done");
     expect(out.results.warmup?.detail).toMatch(/settings as ref@fleet.test$/);
     expect(instantly?.kept.get("hello@wren-new.test")).toEqual(like);
@@ -358,19 +352,13 @@ describe("runFlow", () => {
     expect(deps.calls.filter((c) => c.startsWith("photo"))).toHaveLength(1);
   });
 
-  it("honours no-handoff and no-warmup", async () => {
+  it("honours no-warmup", async () => {
     const deps = fakeDeps({ cloudflare: fakeCloudflare({ registered: true, zone: "z1" }) });
     const { fx } = fakeEffects();
-    const out = await runFlow(fx, deps, plan({ warmup: false, handoff: false }));
+    const out = await runFlow(fx, deps, plan({ warmup: false }));
     expect(out.status).toBe("done");
     expect(out.results.warmup?.status).toBe("skipped");
-    expect(out.results.roster?.status).toBe("skipped");
-    expect(out.results.loops?.status).toBe("skipped");
-    expect(
-      deps.calls.some(
-        (c) => c.startsWith("warmup") || c.startsWith("loops") || c === "roster write",
-      ),
-    ).toBe(false);
+    expect(deps.calls.some((c) => c.startsWith("warmup"))).toBe(false);
   });
 });
 

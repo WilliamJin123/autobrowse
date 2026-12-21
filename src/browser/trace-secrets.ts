@@ -16,10 +16,32 @@
 import { readFile, rename, stat, utimes, writeFile } from "node:fs/promises";
 import { constants, inflateRawSync } from "node:zlib";
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from "fflate";
-import { escapeRe, forms, type Json } from "../share/scrub.js";
 import { heldSecrets, MATCH_MIN } from "./secrets.js";
 
 export const SECRET_MARK = "<secret>";
+
+export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+
+export function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Each way a value shows in a trace: raw, URL-encoded, form-encoded, JSON- and HTML-escaped. */
+export function forms(value: string): string[] {
+  const out = new Set([
+    value,
+    encodeURIComponent(value),
+    encodeURIComponent(value).replace(/%20/g, "+"),
+    JSON.stringify(value).slice(1, -1),
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/ /g, "&nbsp;"),
+  ]);
+  return [...out];
+}
 
 export interface SecretScrub {
   /** Secret values found in the trace's own fields. */

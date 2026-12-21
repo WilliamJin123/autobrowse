@@ -196,8 +196,6 @@ export function fakeDeps(
   const photos = new Set<string>();
   const domains = new Map<string, boolean>();
   const calls: string[] = [];
-  let roster =
-    '# roster\n[[senders]]\naddress = "old@fleet.test"\ndisplay_name = "Old"\nniches = "all"\n';
   const bought = new Set<string>();
   const cloudflare = over.cloudflare ?? fakeCloudflare();
   const creds = new Map<string, Credential>();
@@ -214,7 +212,6 @@ export function fakeDeps(
     /** How many calls throw it; default every call until cleared. */
     failCheckTimes: number;
     calls: string[];
-    rosterText: () => string;
     /** Inboxes Google already shows a picture for. */
     photos: Set<string>;
     browser: ReturnType<typeof fakeBrowser>;
@@ -223,7 +220,6 @@ export function fakeDeps(
     photos,
     failCheckWith: null,
     failCheckTimes: Number.POSITIVE_INFINITY,
-    rosterText: () => roster,
     cloudflare: {
       ...cloudflare,
       register: async (d) => {
@@ -275,27 +271,6 @@ export function fakeDeps(
       async send() {},
       async recent() {
         return [];
-      },
-    },
-    roster: {
-      async read() {
-        return roster;
-      },
-      async write(t) {
-        calls.push("roster write");
-        roster = t;
-      },
-    },
-    wren: {
-      async redeploy() {
-        calls.push("redeploy");
-      },
-      async deployState() {
-        return "success" as const;
-      },
-      async startLoops(a) {
-        calls.push(`loops ${a}`);
-        return { send: true, inbox: true };
       },
     },
     browser,

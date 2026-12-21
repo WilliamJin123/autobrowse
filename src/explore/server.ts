@@ -124,6 +124,7 @@ import { commandId, onceOf, SENT_KEEP, withRepeat } from "./wire.js";
 export { type PageChange, pageChange } from "./steer.js";
 export { commandId, withRepeat } from "./wire.js";
 
+import { releasePort } from "../app/ports.js";
 import { scrollAndSettle } from "../browser/page-scroll.js";
 import { pageCall, pageRunData, pageRunDataOn, pageWait } from "../browser/page-world.js";
 import { windowBounds, windowPlace } from "../browser/window-bounds.js";
@@ -212,7 +213,6 @@ import type { Action, LocatorHints, Recording } from "../recorder/types.js";
 import { type Capture, captureFor } from "../runs/capture.js";
 import { type CaptchaRow, machine, type RunLog, type RunOutcome, runLog } from "../runs/log.js";
 import { missCause, targetOf } from "../runs/success.js";
-import { releasePort } from "../share/ports.js";
 import { accountIn, compiledDeps, platformOf } from "../workflows/compiled-deps.js";
 import { loginName, loginWorkflows, PAGE_LOGIN } from "../workflows/logins.js";
 import {

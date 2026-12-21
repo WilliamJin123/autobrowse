@@ -11,9 +11,6 @@ import { dynadot } from "../clients/dynadot.js";
 import { type HttpClient, httpClient, safeUrl } from "../clients/http.js";
 import { inboxInsiders } from "../clients/inbox-insiders.js";
 import { type InstantlyClient, instantly } from "../clients/instantly.js";
-import { ssmTextStore } from "../clients/roster.js";
-import { wrenClient } from "../clients/wren.js";
-import { isDefaultOwner } from "../owner.js";
 import { accountEnv, type SiteFacade } from "../sites/index.js";
 import type { BootstrapDeps } from "../workflows/bootstrap/index.js";
 import type { DomainDeps } from "../workflows/domain/index.js";
@@ -109,20 +106,6 @@ export function inboxFleetDepsFor(
     // Three AWS clients (ACM, CloudFront, Route 53) load at the first domain call.
     aws: later(async () => (await import("../clients/aws-domain.js")).awsDomain(awsFor(settings))),
     credentials: credentialsFor(settings),
-    mailboxes: {
-      async merge(rows) {
-        const store = ssmTextStore({ param: settings.mailboxesSsmParam, aws: awsFor(settings) });
-        // Only a missing parameter starts empty; any other failed read must not drop the rows there.
-        const held = await store.read().then(
-          (text) => JSON.parse(text) as Record<string, unknown>,
-          (err: { name?: string }) => {
-            if (err.name === "ParameterNotFound") return {};
-            throw err;
-          },
-        );
-        await store.write(JSON.stringify({ ...held, ...rows }));
-      },
-    },
     probe: publicProbe(),
   };
 }
@@ -202,17 +185,6 @@ export function domainDepsFor(
     ),
     google: lazy(() => googleAdminFor(settings, http)),
     gmail: gmailFor(settings, http),
-    roster: lazy(() => ssmTextStore({ param: settings.rosterSsmParam, aws: awsFor(settings) })),
-    // The handoff to wren is Wren's own; another owner's roster is written and left there.
-    wren: isDefaultOwner(settings.owner)
-      ? wrenClient({
-          ingressUrl: settings.restateIngressUrl,
-          authToken: settings.restateAuthToken ?? null,
-          githubToken: settings.githubToken ?? null,
-          repo: settings.wrenRepo,
-          http,
-        })
-      : null,
     browser,
     credentials: credentialsFor(settings),
     download: async (url) => {

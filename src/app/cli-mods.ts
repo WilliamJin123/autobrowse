@@ -20,10 +20,10 @@ import {
 import { dataLoginSchema } from "../mods/login.js";
 import { installedMods } from "../mods/mod.js";
 import { packMod, scrubFrom } from "../mods/pack.js";
-import { autobrowseVersion } from "../share/version.js";
 import { listWalks } from "../walks/spec.js";
 import type { Settings } from "./config.js";
 import { credentialsFor, loginsDirFor, modsDirFor, walksDirFor } from "./services.js";
+import { autobrowseVersion } from "./version.js";
 
 async function yes(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) return false;

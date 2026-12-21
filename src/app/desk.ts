@@ -28,13 +28,10 @@ import { boot } from "./owner.js";
 import {
   buildApp,
   keepDiskOnTimer,
-  keepSharedOnTimer,
   keyAdminFor,
   probeOnTimer,
   probesDirFor,
   sendJournalFor,
-  sendSharedOnTimer,
-  shareKnownFor,
   siteCallsDirFor,
   upstreamOnTimer,
   watchersFor,
@@ -95,18 +92,15 @@ const pull = await pullFromDoor({
 });
 watchers?.start();
 keepDiskOnTimer(settings, log);
-sendSharedOnTimer(log);
 upstreamOnTimer(log);
 // what holds memory, each minute under pressure (11-09 incident)
 logPressureOnTimer((e) => log.warn({ err: String(e) }, "memory pressure log"));
-keepSharedOnTimer(log);
 probeOnTimer(log, {
   dir: probesDirFor(settings),
   root: COMPILED_DIR,
   sites: app.sites,
   prove: (name, plan) => proveCompiled(app.catalog, app.browser, name, plan),
 });
-await shareKnownFor(settings);
 // A stalled event loop starves every Restate stream on it: calls arrive past their 60 s token
 // and connections die (2026-10-16). Log any stall over 2 s, so the next one is proven.
 const loopDelay = monitorEventLoopDelay({ resolution: 50 });

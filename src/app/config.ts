@@ -74,10 +74,6 @@ const schema = z.object({
   appOrigin: z.string().url().optional(),
   /** The LinkedIn Pages the operator admins: `handle=id,handle=id` (or a bare id); the first is the default. */
   linkedinPages: z.string().trim().min(1).optional(),
-  /** Where wren reads its roster. */
-  rosterSsmParam: z.string().min(1).default("/wren/prod/senders_config"),
-  /** Where wren reads the SMTP and IMAP logins of mailboxes it sends through. */
-  mailboxesSsmParam: z.string().min(1).default("/wren/prod/mailboxes"),
   awsRegion: z.string().min(1).default("us-east-1"),
   /** Who gets approval requests and completion notes, and the fleet inbox they come from. */
   notifyTo: z.string().email().optional(),
@@ -86,9 +82,6 @@ const schema = z.object({
   receiptsTo: z.string().email().optional(),
   /** DMARC aggregate reports go here. */
   dmarcRua: z.string().email().optional(),
-  /** GitHub token that may dispatch wren's deploy workflow (roster reload). */
-  githubToken: z.string().min(1).optional(),
-  wrenRepo: z.string().min(1).default("wrenautomation/wren"),
   /** Browser tier: a local Chromium with a persistent profile, Browserbase, or a running browser/Electron app by its CDP endpoint. */
   browser: z.enum(["local", "browserbase", "cdp"]).default("local"),
   browserbaseApiKey: z.string().min(1).optional(),
@@ -458,15 +451,11 @@ export const ENV_KEYS = {
   tiktokRedirectUrl: "TIKTOK_REDIRECT_URL",
   appOrigin: "APP_ORIGIN",
   linkedinPages: "LINKEDIN_PAGES",
-  rosterSsmParam: "ROSTER_SSM_PARAM",
-  mailboxesSsmParam: "MAILBOXES_SSM_PARAM",
   awsRegion: "AWS_REGION",
   notifyTo: "NOTIFY_TO",
   notifyFrom: "NOTIFY_FROM",
   receiptsTo: "RECEIPTS_TO",
   dmarcRua: "DMARC_RUA",
-  githubToken: "GITHUB_TOKEN",
-  wrenRepo: "WREN_REPO",
   browser: "BROWSER",
   browserbaseApiKey: "BROWSERBASE_API_KEY",
   browserbaseProjectId: "BROWSERBASE_PROJECT_ID",
@@ -698,9 +687,6 @@ function ownerLayout(settings: Settings, env: NodeJS.ProcessEnv): Settings {
   return {
     ...settings,
     ...paths,
-    rosterSsmParam: env[ENV_KEYS.rosterSsmParam] || `/autobrowse/owners/${settings.owner}/roster`,
-    mailboxesSsmParam:
-      env[ENV_KEYS.mailboxesSsmParam] || `/autobrowse/owners/${settings.owner}/mailboxes`,
     // Memory is kept per owner; the operator's assistant is its own.
     backboardAssistant:
       env[ENV_KEYS.backboardAssistant] || `${settings.backboardAssistant}-${settings.owner}`,

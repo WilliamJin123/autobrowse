@@ -52,7 +52,7 @@ says what would run.
 - Custom thumbnail, Shorts included: `site call youtube POST /studio/thumbnail` with `{"videoId","file":"<path|url>"}`. Runs in Studio as the channel's account; refuses another channel.
 - Both take `"dry":true`: fill everything, never press Post/Save (Studio undoes the staged image). Run dry first.
 
-## wren's connector apps
+## The connector apps
 
 The OAuth clients a business connects its HubSpot, QuickBooks or Jobber
 through. Made once (2026-10-09); these keep their keys current.
@@ -60,10 +60,7 @@ through. Made once (2026-10-09); these keep their keys current.
 ```sh
 autobrowse connectors keys <hubspot|quickbooks|quickbooks-dev|jobber> --check  # matches the store? keeps nothing
 autobrowse connectors keys jobber      # read id + secret off the console into the store
-autobrowse connectors prod             # merge into /wren/prod/env-2 as WREN_CONNECTOR_*
 autobrowse connectors hubspot-upload   # redeploy assets/connectors/hubspot (scopes, redirect)
 ```
 
-- `prod` reaches wren on its next cold start or deploy. It never touches
-  `/wren/prod/env`; wren's `push-secrets.sh` must not overwrite env-2 either.
 - Marketplace listings and app reviews are publishing: William's yes first.

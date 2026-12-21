@@ -8,6 +8,7 @@ import { appendFileSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "no
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
+import { releasePort } from "../app/ports.js";
 import { cleanStrings } from "../browser/clean-text.js";
 import { codeVersion, skewWatch } from "../explore/code-version.js";
 import { readCommand } from "../explore/command-input.js";
@@ -28,7 +29,6 @@ import { type Approver, PaymentGate, PendingApprovals, paymentGate } from "../ga
 import { looksLikeSecretValue, redactText } from "../recorder/redact.js";
 import { saveRecording } from "../recorder/store.js";
 import type { Action, Recording } from "../recorder/types.js";
-import { releasePort } from "../share/ports.js";
 import { desktopAnswer } from "./answer.js";
 import { desktopHands } from "./hands.js";
 import { localDesktop } from "./mac.js";

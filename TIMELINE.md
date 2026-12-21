@@ -42,6 +42,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Raw CDP document scripts on Chrome: passkeys work; no trace there](decisions/2026-12-02-no-patchright-document-hooks.md)
 - **2026-12-02** Page code sat inline in Node files: ~120 calls in 52 files. No DOM lib, so 15 files held hand-written DOM shims and casts. A closure or Node import compiled, then threw `ReferenceError` in the page. tsx `keepNames` added `__name(...)` the page lacks. DOM helpers were copied per file; a fix (82e5c4e, focus in a shadow root) reached one copy.
   → [Page code as its own DOM-typed project, one snippet per call](decisions/2026-12-02-page-code-own-project.md)
+- **2026-12-20** A fixed site map (`EGRESS_SITES`) cannot react: SmartRecruiters' DataDome blocked the home IP and 9 runs died before env changed. Residential bytes cost $1-8/GB.
+  → [Proxy escalation: a site that blocks the home line moves to a proxy exit](decisions/2026-12-20-escalate-blocked-sites.md)
 
 ## Hub
 
@@ -195,7 +197,9 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-10-24** Compiled workflows carried the operator's handles, emails and names as code defaults, so they shipped in the npm package.
   → [Operator config in a plan file, never in compiled code](decisions/2026-10-24-plan-file-holds-operator-values.md)
 - **2026-10-24** Every install learns flows and fixes alone. A shared library needs traces and flows from many machines without their personal data.
-  → [Shared flow library with on-device PII scrubbing, opt-out](decisions/2026-10-24-shared-library-on-by-default.md)
+  → [Shared flow library with on-device PII scrubbing, opt-out](decisions/2026-10-24-shared-library-on-by-default.md) (replaced)
+  - **2026-12-21** replaces: The shared library sent scrubbed traces and proven flows to Wren's ingest (share.wrenautomation.com). Wren retired on 2026-12-20: the ingest, Presidio pass and gate had no home.
+    → [No shared library: traces stay on the machine; the registry is filled by hand](decisions/2026-12-21-no-shared-library.md)
 - **2026-11-02** Inputs were untyped strings, and a file input was a local path: dead on a server and for other users.
   → [Typed workflow inputs (zod); files as content-addressed S3 refs](decisions/2026-11-02-file-inputs-as-s3-refs.md)
 - **2026-12-05** The apply flows for Greenhouse, Ashby and Lever lived in the private careers repo, tied to its database, mail and one person's answers. A public post (12-05) tells readers to install autobrowse and apply with their own agent.

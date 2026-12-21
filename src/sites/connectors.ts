@@ -1,8 +1,8 @@
 /**
- * wren's connector apps (HubSpot, QuickBooks, Jobber): the OAuth clients a
- * business consents to so wren reads its CRM. No API of their own here; each
+ * The connector apps (HubSpot, QuickBooks, Jobber): the OAuth clients a
+ * business consents to so we read its CRM. No API of their own here; each
  * setup step reads one app's client id and secret off its developer console
- * (`connectors keys <app>`), and `connectors prod` hands them to wren.
+ * (`connectors keys <app>`).
  */
 import { CONNECTOR_KEYS } from "../browser/flows/connector-keys.js";
 import { operator } from "../owner.js";

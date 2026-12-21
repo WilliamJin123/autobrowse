@@ -5,8 +5,8 @@
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { publicDnsFetch } from "../reach/fetch.js";
 import { openDatabase } from "../runtime/index.js";
-import { shareFetch } from "../share/fetch.js";
 
 export type SuggestKind = "history" | "site" | "search";
 
@@ -89,7 +89,7 @@ const urlLike = (q: string) => !/\s/.test(q) && (/[/:]/.test(q) || /\.[a-z]{2,}/
 
 export function addressSuggest(o: AddressSuggestOptions): AddressSuggest {
   const now = o.now ?? Date.now;
-  const fetchFn = o.fetch ?? shareFetch;
+  const fetchFn = o.fetch ?? publicDnsFetch;
   let visits: Visit[] = [];
   let readAt = Number.NEGATIVE_INFINITY;
 

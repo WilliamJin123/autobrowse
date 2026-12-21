@@ -31,7 +31,7 @@ import { displayOf, headed } from "./display.js";
 const ENGINE_FLAG = "--engine <engine>";
 const ENGINE_HELP = `browser build for this session: ${ENGINES.join(", ")} (default: BROWSER_ENGINE)`;
 
-import { portArg } from "../share/ports.js";
+import { portArg } from "./ports.js";
 import { browserOptions, COMPILED_DIR, llmFor } from "./services.js";
 
 /** The Claude Code session this CLI runs under, if any: who an explore session answers to. */
@@ -206,11 +206,11 @@ export function registerRecordCommands(
         const port =
           o.port ??
           (await (
-            await import("../share/ports.js")
+            await import("./ports.js")
           ).claimPort({
             skip: (p) => existsSync(journalFileFor(recordings, site, `port-${p}`)),
           }));
-        if (!picked) refuseClaimed(port, await import("../share/ports.js"));
+        if (!picked) refuseClaimed(port, await import("./ports.js"));
         const tokenFile = tokenFileFor(port);
         // by memory, not by count: a 16 GB Mac and a 64 GB box each get what they can hold
         if (!o.force && !existsSync(tokenFile)) {
@@ -312,7 +312,7 @@ export function registerRecordCommands(
     // the child takes the picked port by name; this pid's claim covers it until it listens
     if (picked) argv.push("--port", String(port));
     const fd = openSync(log, "w");
-    const { CLAIM_ENV } = await import("../share/ports.js");
+    const { CLAIM_ENV } = await import("./ports.js");
     const child = spawn(
       process.execPath,
       [...process.execArgv, process.argv[1] as string, ...argv],
@@ -475,7 +475,7 @@ export function registerRecordCommands(
     .option("--site <site>", "the session's site, or desktop:<name>")
     .option("--for <pid>", "the claim lapses when this pid ends (default: the caller)")
     .action(async (o: { site?: string; for?: string }) => {
-      const { claimPort } = await import("../share/ports.js");
+      const { claimPort } = await import("./ports.js");
       const { sessionJournalFor } = await import("../explore/journal.js");
       const recordings = expandHome(settings.recordingsDir);
       const site = o.site;
@@ -1246,7 +1246,7 @@ async function runAgent(settings: Settings, r: AgentRun): Promise<{ achieved: bo
   const llm = llmFor(settings);
   if (!llm) throw new Error("the agent needs a model: set LLM_PROVIDER and its key");
   const { tokenFileFor } = await import("../explore/server.js");
-  const port = r.port ?? (await (await import("../share/ports.js")).claimPort());
+  const port = r.port ?? (await (await import("./ports.js")).claimPort());
   // The token goes to its file, never the terminal: `autobrowse cmd` reads it from there.
   const ex = await explorerOpener(settings, undefined, r.headed ? headed : undefined)(
     r.site,

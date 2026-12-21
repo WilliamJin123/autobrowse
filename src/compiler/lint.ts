@@ -1,6 +1,6 @@
 /**
  * Personal data in a compiled workflow: the one rule behind `compile`'s
- * report, a `finish` round, the registry gate and the repo's own test
+ * report, a `finish` round and the repo's own test
  * (designs/2026-10-24-operator-defaults.md). Two passes: the shapes
  * `redactPii` masks (an address, a phone number, a home folder, an IP, a
  * long id, a secret), and the values known to this recording (the account's
@@ -8,10 +8,13 @@
  * never the value.
  */
 import { personalKinds } from "../recorder/redact.js";
-import type { Known } from "../share/scrub.js";
 import type { DesktopOutlineOp, Outline, OutlineOp } from "./outline.js";
 
-export type { Known };
+/** A value the run knows is personal, and the mark it becomes (`typed`, `email`). */
+export interface Known {
+  value: string;
+  kind: string;
+}
 
 export interface LintHit {
   file: string;

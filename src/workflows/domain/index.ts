@@ -1,6 +1,6 @@
 /**
  * One new sending domain, end to end: bought, on DNS, in Workspace, with
- * inboxes, signed, warming, on wren's roster, loops running. See
+ * inboxes, signed, warming. See
  * designs/2026-09-19-domain-flow.md.
  */
 import { defineWorkflow } from "../../engine/workflow.js";
@@ -10,7 +10,7 @@ import * as s from "./steps.js";
 
 export const domainWorkflow = defineWorkflow<DomainDeps, s.DomainMemo>()({
   name: "domain",
-  description: "Buy a domain, set up DNS, Workspace, inboxes, warmup; hand to wren",
+  description: "Buy a domain, set up DNS, Workspace, inboxes, warmup",
   plan: planSchema,
   steps: [
     s.check,
@@ -29,8 +29,6 @@ export const domainWorkflow = defineWorkflow<DomainDeps, s.DomainMemo>()({
       s.authenticator,
       s.photo,
       s.warmup,
-      s.roster,
-      s.loops,
     ].map(s.withInboxes),
   ],
   emptyMemo: () => ({}),

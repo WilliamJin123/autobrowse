@@ -26,11 +26,10 @@ import {
 import { KEYCHAIN, keychainOf, WALLET_KEYCHAIN } from "../src/auth/keep.js";
 import { makeRunObject } from "../src/engine/object.js";
 import { runsRegistryFor } from "../src/engine/registry.js";
-import { runFlow } from "../src/engine/run.js";
 import { awsConfig, named, ownerKeys, s3Aws } from "../src/owner.js";
 import { makeCompiledRunObject } from "../src/workflows/compiled.js";
-import { domainWorkflow, parsePlan } from "../src/workflows/domain/index.js";
-import { fakeBrowser, fakeDeps, fakeEffects, fakeHost, scriptedAnswers } from "./fakes.js";
+import { domainWorkflow } from "../src/workflows/domain/index.js";
+import { fakeBrowser, fakeDeps, fakeHost } from "./fakes.js";
 
 const ROLE = "arn:aws:iam::000000000000:role/autobrowse-owners";
 
@@ -264,7 +263,6 @@ describe("an owner's settings", () => {
     expect(s.profilesDir).toBe(join(home, "profiles"));
     expect(s.recordingsDir).toBe(join(home, "recordings"));
     expect(s.envFile).toBe(join(home, ".env"));
-    expect(s.rosterSsmParam).toBe("/autobrowse/owners/acme/roster");
     expect(() =>
       loadSettings({
         RESTATE_INGRESS_URL: "http://127.0.0.1:8080",
@@ -369,23 +367,6 @@ describe("ownerFromArgv", () => {
 });
 
 describe("an owner's worker", () => {
-  it("writes the owner's roster and leaves it there: no wren redeploy, no loops", async () => {
-    const deps = fakeDeps({ wren: null });
-    const { fx } = fakeEffects();
-    const { answer } = scriptedAnswers({ purchase: [{}] });
-    const plan = parsePlan({
-      domain: "acme-new.test",
-      inboxes: [{ local: "sam", givenName: "Sam", familyName: "Lee" }],
-      signatureHtml: "<b>S</b>",
-    });
-    const out = await runFlow(fx, domainWorkflow, deps, plan, answer);
-    expect(out.status).toBe("done");
-    expect(out.results.roster?.detail).toBe("added sam@acme-new.test; no wren for this owner");
-    expect(out.results.loops?.status).toBe("skipped");
-    expect(deps.calls).toContain("roster write");
-    expect(deps.calls.filter((c) => c === "redeploy" || c.startsWith("loops"))).toEqual([]);
-  });
-
   it("names every Restate service and object for its owner", async () => {
     const log = pino({ level: "silent" });
     const names = async (env: Record<string, string>) =>

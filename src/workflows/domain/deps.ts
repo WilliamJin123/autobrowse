@@ -4,17 +4,12 @@ import type { FlowRunner } from "../../browser/flow.js";
 import type { CloudflareClient } from "../../clients/cloudflare.js";
 import type { GoogleAdminClient } from "../../clients/google-admin.js";
 import type { InstantlyClient } from "../../clients/instantly.js";
-import type { RosterStore } from "../../clients/roster.js";
-import type { WrenClient } from "../../clients/wren.js";
 import type { GmailUserClient } from "../../google/gmail.js";
 
 export interface DomainDeps {
   cloudflare: CloudflareClient;
   google: GoogleAdminClient;
   gmail: GmailUserClient;
-  roster: RosterStore;
-  /** Wren's own orchestrator; null for any other owner, whose roster is written and left there. */
-  wren: WrenClient | null;
   browser: FlowRunner;
   /**
    * Where each inbox's sign-in lives, as `google@<email>`: the password,

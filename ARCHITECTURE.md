@@ -51,7 +51,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **CQ-5 LLM boundaries** LLM only for first-sight screen classification, closed set [screens](decisions/2026-09-27-screens-determinism.md). Code bounds each agent action batch [batches](decisions/2026-10-20-code-ends-agent-batches.md); LLM-written extractors run in a [sandbox with no egress](how-it-works/sandboxed-extractors.md) [extractors](decisions/2026-10-05-ai-written-extractors-in-sandbox.md).
 - **CQ-6 Crash recovery** A started-but-unfinished act halts the run until the agent answers `ran` or `redo` ([act journal](how-it-works/act-journal.md)) [one system](decisions/2026-10-29-one-workflow-system.md). Keyed writes persist their verdict in a send journal [send verdicts](decisions/2026-10-16-send-verdicts.md).
 - **CQ-7 Typed I/O** zod schemas inferred from the recording; files passed as S3 refs [file refs](decisions/2026-11-02-file-inputs-as-s3-refs.md). Operator values in a plan file [plan file](decisions/2026-10-24-plan-file-holds-operator-values.md).
-- **CQ-8 Portability** Mods on npm [mods](decisions/2026-10-04-mods-on-npm.md); flows and scrubbed traces to a shared library [library](decisions/2026-10-24-shared-library-on-by-default.md). `plan.account` resolves an account by key or role to its profile [roles](decisions/2026-10-02-account-roles.md), [account](decisions/2026-11-04-account-names-the-profile.md).
+- **CQ-8 Portability** Mods on npm [mods](decisions/2026-10-04-mods-on-npm.md); flows copy between installs through a private registry; no trace leaves the machine [registry](decisions/2026-12-21-no-shared-library.md). `plan.account` resolves an account by key or role to its profile [roles](decisions/2026-10-02-account-roles.md), [account](decisions/2026-11-04-account-names-the-profile.md).
 - **CQ-9 Health** Compile and heal both end in a proof run [compile](decisions/2026-09-22-compile-to-typed-module.md). Success rate per source ledger [success](decisions/2026-10-09-success-from-each-ledger.md).
 
 ## Trust
@@ -156,5 +156,6 @@ Every choice as problem → card: [TIMELINE.md](TIMELINE.md).
 
 - 2026-09-21 [Desktop automation as a session leg via System Events](decisions/2026-09-21-desktop-leg-over-system-events.md) → 2026-11-16 [agent-desktop as the desktop engine behind a shared Scene port](decisions/2026-11-16-desktop-sessions-on-agent-desktop.md) (current)
 - 2026-10-05 [Per-site sign-in code or form spec](decisions/2026-10-05-sign-in-code-per-site.md) → 2026-11-26 [Sign-ins as typed branching walk data; heal adds a branch](decisions/2026-11-26-sign-ins-as-branching-walks.md) (current)
+- 2026-10-24 [Shared flow library with on-device PII scrubbing, opt-out](decisions/2026-10-24-shared-library-on-by-default.md) → 2026-12-21 [No shared library: traces stay on the machine; the registry is filled by hand](decisions/2026-12-21-no-shared-library.md) (current)
 
 <!-- /timeline -->

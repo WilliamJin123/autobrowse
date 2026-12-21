@@ -57,7 +57,6 @@ import { fileSpent, type SpentKeys } from "../reach/key-ring.js";
 import { loadRecording } from "../recorder/store.js";
 import type { Recording } from "../recorder/types.js";
 import { type EngineRunsView, engineRunsView } from "../runs/engine.js";
-import { shareFlow } from "../share/share.js";
 import { fileCaps } from "../sites/caps.js";
 import { type SiteFacade, sitesFor } from "../sites/index.js";
 import { fileLimits } from "../sites/limits.js";
@@ -69,7 +68,7 @@ import { checkExpect, readExpect, seedExpect, writeExpect } from "../workflows/e
 import { withLegs, workflowCatalog } from "../workflows/legs.js";
 import { filePlans, type PlanStore, withDefaults } from "../workflows/plans.js";
 import type { Proof } from "../workflows/proof.js";
-import { isProven, proofLine, proveWorkflow, writeProof } from "../workflows/proof.js";
+import { proofLine, proveWorkflow, writeProof } from "../workflows/proof.js";
 import { linkOnce, SHIPPED_DIR, shippedRoots } from "../workflows/roots.js";
 import type { Ingress } from "./client.js";
 import type { Settings } from "./config.js";
@@ -203,7 +202,6 @@ export async function proveCompiled(
     } else if (proof.output) await writeExpect(found.dir, seedExpect(proof.output, proof.at));
   }
   await writeProof(found.dir, proof);
-  if (isProven(proof)) await shareFlow(found.dir, proof, plan);
   return proof;
 }
 

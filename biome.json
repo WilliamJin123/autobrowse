@@ -53,7 +53,7 @@
         "!src/runtime/index.ts",
         "!src/app/sentry.ts",
         "!src/browser/session.ts",
-        "!src/share/fetch.ts",
+        "!src/reach/fetch.ts",
         "!src/film/obs-socket.ts",
         "!src/mail/imap.ts",
         "!src/mail/session.ts"
@@ -68,7 +68,7 @@
                   "@restatedev/restate-sdk-clients": "One door per vendor: import src/app/client.ts.",
                   "@sentry/node": "One door per vendor: import src/app/sentry.ts.",
                   "patchright": "One door per vendor: import src/browser/session.ts.",
-                  "undici": "One door per vendor: import src/share/fetch.ts.",
+                  "undici": "One door per vendor: import src/reach/fetch.ts.",
                   "obs-websocket-js": "One door per vendor: import src/film/obs-socket.ts.",
                   "imapflow": "One door per vendor: import src/mail/imap.ts and src/mail/session.ts."
                 }

@@ -133,7 +133,7 @@ async function openBrowser(
   memDir: string,
   tmuxBin: string | null,
 ): Promise<TaskBrowser> {
-  const { claimPort } = await import("../share/ports.js");
+  const { claimPort } = await import("./ports.js");
   const { tokenFileFor } = await import("../explore/server.js");
   const { fileSendJournal } = await import("../sites/send-journal.js");
   const port = await claimPort();

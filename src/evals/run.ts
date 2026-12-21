@@ -8,8 +8,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "nod
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { RunJson } from "../agent/run-json.js";
+import { anyPort } from "../app/ports.js";
 import type { Llm } from "../llm/types.js";
-import { anyPort } from "../share/ports.js";
 import { type EvalResult, type EvalTask, scoreRun } from "./suite.js";
 
 export const EVAL_RUNS_DIR = join(homedir(), "Library", "Caches", "autobrowse", "evals");

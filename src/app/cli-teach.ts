@@ -8,8 +8,6 @@ import { createInterface } from "node:readline/promises";
 import type { Command } from "commander";
 import { expandHome } from "../google/auth.js";
 import type { Profile } from "../money/profile.js";
-import { portArg } from "../share/ports.js";
-import { autobrowseVersion } from "../share/version.js";
 import { buildWalk } from "../walks/build.js";
 import { DRAFT_OUTCOMES, dropDraft, findDraft, listDrafts } from "../walks/drafts.js";
 import { walkFlowName } from "../walks/flow.js";
@@ -18,7 +16,9 @@ import { guessLine, packInto, review } from "../walks/teach.js";
 import { explorerOpener } from "./backend.js";
 import type { Settings } from "./config.js";
 import { headed } from "./display.js";
+import { portArg } from "./ports.js";
 import { profilesForPlace, runsDirFor, walksDirFor } from "./services.js";
+import { autobrowseVersion } from "./version.js";
 
 export function registerTeachCommand(program: Command, settings: Settings): void {
   program

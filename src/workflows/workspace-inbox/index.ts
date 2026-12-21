@@ -3,8 +3,7 @@
  * use: the user made (or kept), its password and authenticator in the
  * credential store so its profile signs itself in, signature and picture,
  * a Gmail consent token kept under its address, and its row in the
- * accounts list. Optionally on wren's roster with warmup, and given some
- * mail of its own. The steps are the domain and inbox-activity workflows'
+ * accounts list. Optionally warming, and given some mail of its own. The steps are the domain and inbox-activity workflows'
  * own, run on a one-inbox plan. See designs/2026-10-03-workspace-inbox.md.
  */
 import { z } from "zod";
@@ -40,13 +39,8 @@ export const workspaceInboxPlanSchema = z.object({
     .array(z.string().min(1))
     .default(["sends"])
     .describe("Its row in the accounts list: what it is for (sends, signup, ...)"),
-  niches: domainPlanSchema.shape.niches,
   warmup: z.boolean().default(false).describe("Enrol it in Instantly warmup"),
   warmupLike: domainPlanSchema.shape.warmupLike,
-  handoff: z
-    .boolean()
-    .default(false)
-    .describe("Hand it to wren: roster + loops (it starts sending)"),
   activity: z
     .boolean()
     .default(false)
@@ -81,13 +75,11 @@ export function asDomainPlan(plan: WorkspaceInboxPlan): DomainPlan {
   return domainPlanSchema.parse({
     domain,
     inboxes: [{ local, givenName: plan.givenName, familyName: plan.familyName }],
-    niches: plan.niches,
     signatureHtml: plan.signatureHtml,
     ...(plan.photoUrl ? { photoUrl: plan.photoUrl } : {}),
     buy: false,
     warmup: plan.warmup,
     ...(plan.warmupLike ? { warmupLike: plan.warmupLike } : {}),
-    handoff: plan.handoff,
     dryRun: plan.dryRun,
   });
 }
@@ -164,13 +156,12 @@ const account: Step<"account"> = {
   },
 };
 
-const noHandoff = (p: WorkspaceInboxPlan) => (p.handoff ? null : "handoff=false");
 const noActivity = (p: WorkspaceInboxPlan) => (p.activity ? null : "activity=false");
 
 export const workspaceInboxWorkflow = defineWorkflow<WorkspaceInboxDeps, WorkspaceInboxMemo>()({
   name: "workspace-inbox",
   description:
-    "One Workspace inbox, ready: user, password + authenticator stored, signature, photo, Gmail consent, accounts row; optional warmup, roster, newsletters",
+    "One Workspace inbox, ready: user, password + authenticator stored, signature, photo, Gmail consent, accounts row; optional warmup, newsletters",
   plan: workspaceInboxPlanSchema,
   steps: [
     domainReady,
@@ -181,8 +172,6 @@ export const workspaceInboxWorkflow = defineWorkflow<WorkspaceInboxDeps, Workspa
     consent,
     account,
     onPlan(d.warmup, asDomainPlan),
-    onPlan(d.roster, asDomainPlan, noHandoff),
-    onPlan(d.loops, asDomainPlan, noHandoff),
     onPlan(subscribe, asActivityPlan, noActivity),
     onPlan(confirm, asActivityPlan, noActivity),
   ],

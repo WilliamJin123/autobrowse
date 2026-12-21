@@ -9,6 +9,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { chromium, type Page } from "playwright";
+import { anyPort } from "../app/ports.js";
 import { closeOnSignal, PLAYWRIGHT_SIGNALS_OFF } from "../browser/close-on-signal.js";
 import {
   assertNeeds,
@@ -21,7 +22,6 @@ import {
 import { FILM_PACE, handsFor } from "../browser/human/index.js";
 import { pageCall, pageWait } from "../browser/page-world.js";
 import { holdsSecret } from "../browser/secrets.js";
-import { anyPort } from "../share/ports.js";
 import type { Tape, TapeStep } from "./tape.js";
 
 /** Terminal colours a viewer reads at 1x on a phone. */

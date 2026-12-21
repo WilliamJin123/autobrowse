@@ -1,7 +1,6 @@
 /**
  * Metered networks (designs/2026-10-26-metered-desk.md): on the iPhone hotspot the desk keeps
- * serving calls and holds its bulk work (trace and shot ships, shared-library sends and pulls,
- * presidio, re-proofs) until wifi. `~/.config/metered/metered.sh` is the one source of truth;
+ * serving calls and holds its bulk work (trace and shot ships, re-proofs) until wifi. `~/.config/metered/metered.sh` is the one source of truth;
  * no script, no hold.
  */
 import { execFile } from "node:child_process";

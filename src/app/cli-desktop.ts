@@ -7,8 +7,8 @@ import { localDesktop, rootHelper, rootSetupCommands } from "../desktop/mac.js";
 import { snapText } from "../desktop/types.js";
 import { DEFAULT_IDLE_MINUTES } from "../explore/lease.js";
 import { expandHome } from "../google/auth.js";
-import { portArg } from "../share/ports.js";
 import type { Settings } from "./config.js";
+import { portArg } from "./ports.js";
 
 export function registerDesktopCommands(
   program: Command,
@@ -88,13 +88,13 @@ export function registerDesktopCommands(
         const port =
           o.port ??
           (await (
-            await import("../share/ports.js")
+            await import("./ports.js")
           ).claimPort({
             skip: (p) => existsSync(desktopJournalFor(recordingsDir, name, p)),
           }));
         if (!picked) {
           const { refuseClaimed } = await import("./cli-record.js");
-          refuseClaimed(port, await import("../share/ports.js"));
+          refuseClaimed(port, await import("./ports.js"));
         }
         const tokenFile = tokenFileFor(port);
         const { openSessions } = await import("../explore/stop.js");

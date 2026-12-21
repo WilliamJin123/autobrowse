@@ -24,7 +24,7 @@ One rule set in one module, checked at each place a URL leaves the process. The 
 ## Shape
 
 - Ranges and `refusedAddress` — `src/reach/net-guard.ts`; `checkUrl` (resolves names); `landedOk` (after a browser navigation); `followChecked` (manual redirects); `guardedLookup` (connect time); `netRules` (settings, once per process)
-- Ladder: plain rung = global fetch + guarded undici `Agent` (`fetchWithLookup`, `src/share/fetch.ts`), `redirect: "manual"`; impersonate rung = impit with `followRedirects: false` — `src/reach/ladder.ts` (`realRungs`)
+- Ladder: plain rung = global fetch + guarded undici `Agent` (`fetchWithLookup`, `src/reach/fetch.ts`), `redirect: "manual"`; impersonate rung = impit with `followRedirects: false` — `src/reach/ladder.ts` (`realRungs`)
 - Browser: `settle` — `src/browser/flow-steps.ts` (every `fp.open`, explore `open`, read tabs); renderer — `src/browser/render.ts`; watchers — `src/browser/watchers.ts`; recorder start URL — `src/recorder/browser.ts`
 - Flows rethrow `NetRefused` unwrapped (no repair) — `src/browser/flow.ts`
 - Error contract — `src/errors.ts` (`codeOf`), `src/ui/http.ts` (`ErrorCode`)

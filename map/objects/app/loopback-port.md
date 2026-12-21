@@ -4,7 +4,7 @@ cluster: app
 universe: live
 status: verified
 verified: 2026-11-27 @ HEAD
-entity: src/share/ports.ts
+entity: src/app/ports.ts
 ---
 
 # Loopback port
@@ -21,7 +21,7 @@ The 127.0.0.1 port an explore, desktop or agent session listens on. One picker f
 
 ## Shape
 
-- `claimPort`, `releasePort`, `claimHolder`, `claimedByOther`, `portFree`, `anyPort` — `src/share/ports.ts`; `refuseClaimed` — `src/app/cli-record.ts`
+- `claimPort`, `releasePort`, `claimHolder`, `claimedByOther`, `portFree`, `anyPort` — `src/app/ports.ts`; `refuseClaimed` — `src/app/cli-record.ts`
 - explore and `port` (start.sh) — `src/app/cli-record.ts`; desktop — `src/app/cli-desktop.ts`; agent sessions from 9100 — `src/agent/sessions.ts`
 - own-session lookup — `mySessions`, `minePort` in `src/explore/stop.ts`; the fast `cmd` copy in `bin/explore-cmd.mjs`
 - journals — `journalFileFor`, `desktopJournalFor`, `sessionJournalFor` in `src/explore/journal.ts`

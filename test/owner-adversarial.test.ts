@@ -145,7 +145,6 @@ describe("once per process", () => {
       return { env: { ...process.env }, settings: m.loadSettings() };
     });
     expect(seen.settings.cloudflareApiToken).toBe("acme-cf");
-    expect(seen.settings.githubToken).toBeUndefined();
     expect(seen.settings.credentialsFile).toBe(join(dir, "acme", "credentials.json"));
     expect(seen.env.AUTOBROWSE_CRED_GITHUB).toBeUndefined();
     expect(seen.env.FROM_THE_FILE).toBeUndefined();
@@ -256,7 +255,6 @@ describe("an owner's env", () => {
       GOOGLE_ADMIN_USER: "op@op.com",
       PHONE_NUMBER: "+15550000000",
       BACKBOARD_ASSISTANT: "op",
-      ROSTER_SSM_PARAM: "/op",
       BROWSER_CDP_URL: "http://127.0.0.1:9222",
       OWN_BROWSER: "1",
       CODES_INBOX: "op@op.com",

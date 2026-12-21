@@ -435,11 +435,11 @@ a row; it is work.
 
 - **Domain** (`designs/2026-09-19-domain-flow.md`): check → buy → zone →
   Workspace → verify → mail DNS → DKIM → inboxes → signatures →
-  authenticator → photo → warmup (Instantly API) → roster → loops. Gated at the
+  authenticator → photo → warmup (Instantly API). Gated at the
   purchase. Each inbox is credential + profile `google@<email>`.
 - **Workspace inbox** (`designs/2026-10-03-workspace-inbox.md`): one inbox on
   a domain already in Workspace. User, password and authenticator stored,
-  signature, photo, Gmail consent token, accounts row. Warmup, roster and
+  signature, photo, Gmail consent token, accounts row. Warmup and
   newsletters are opt-in. Reuses the domain and inbox-activity steps.
 - **Inbox fleet** (`designs/2026-10-03-inbox-fleet.md`): cold-email domains
   bought at Dynadot, three mailboxes each from Inbox Insiders (full control,
@@ -491,7 +491,7 @@ autobrowse workspace inbox name will@a.com will jin        # fix a Workspace inb
 autobrowse workspace inbox photo will@a.com pfp.png        # a Workspace inbox's picture, no sign-in (admin API; still, 96 px)
 autobrowse run bootstrap cloudflare --plan '{"provider":"cloudflare"}'   # mints CLOUDFLARE_ACCOUNT_ID + API token into .env (--plan: JSON, a file, or -)
 # map a page by hand or by model: one open browser, one command at a time (token printed at start)
-autobrowse explore cloudflare --url https://dash.cloudflare.com/profile/api-tokens --background   # no --port: the first free from 9090, claimed (src/share/ports.ts)
+autobrowse explore cloudflare --url https://dash.cloudflare.com/profile/api-tokens --background   # no --port: the first free from 9090, claimed (src/app/ports.ts)
 autobrowse cmd '{"cmd":"aria","hints":{"css":"main"}}'   # no --port: your one open session
 autobrowse agent google "open Personal info and report the display name" --save google-name   # model explores, journal → recording
 autobrowse repair ~/.config/autobrowse/artifacts/google-x-2026-….failure.json   # agent picks up where a flow stopped
@@ -708,8 +708,7 @@ autobrowse site setup discord invite          # the bot joins your server (chann
 autobrowse site call discord POST "/channels/<id>/webhooks" --body '{"name":"intake","keep":"LANDER_DISCORD_WEBHOOK"}'  # URL kept, never printed
 autobrowse site call discord PUT "/guilds/<id>/layout"   # #ops, #intake, #meetings under one category, a webhook each; idempotent
 autobrowse site call discord PATCH "/guilds/<id>" --body '{"icon":"../lander/public/brand/wren-pfp.png"}'  # server icon
-autobrowse connectors keys jobber             # wren's HubSpot/QuickBooks/Jobber app keys off their consoles
-autobrowse connectors prod                    # … into wren's /wren/prod/env-2 as WREN_CONNECTOR_*
+autobrowse connectors keys jobber             # the HubSpot/QuickBooks/Jobber app keys off their consoles
 autobrowse langfuse wire                      # derives the three OTEL names from them
 autobrowse langfuse check                     # the door opens
 autobrowse langfuse recent --minutes 30       # the spans that actually landed
@@ -721,8 +720,8 @@ the sink changes.
 
 ## Coupling to `wren`
 
-Thin: writes the roster to SSM, dispatches wren's deploy, calls its ingress
-to start loops. No imports in either direction.
+Wren retired on 2026-12-20. One tie is left: the desk pulls calls from
+wren's door (`src/app/door-pull.ts`), and that door is gone.
 
 ## OAuth sign-in
 
@@ -1060,28 +1059,12 @@ input type from the schema. Setup steps are the collectable part: a step is
 a recorded flow on the developer console or an OAuth consent, and `setup`
 runs it into whichever sink you pass (the `.env`, SSM, your vault).
 
-## Shared traces (on by default)
+## Flow registry
 
-Each run's trace is scrubbed on your machine and sent to Wren, to make flows
-better for everyone. The scrub removes screenshots, typed values, passwords,
-cookies, headers, response bodies and query values, and masks names, emails,
-phones and addresses in page text. Personal profiles and secret flows are
-never sent. `autobrowse share status` shows what is on and queued.
-Stop with `autobrowse share off`, `AUTOBROWSE_SHARE=off` or `DO_NOT_TRACK=1`.
-Skip one site with `autobrowse share exclude <site>`.
-
-A compiled workflow whose proof passes is shared the same way: its source
-and step lines, scrubbed, without what it read. Wren checks each one and
-puts the good ones in the private registry,
-[WilliamJin123/autobrowse-flows](https://github.com/WilliamJin123/autobrowse-flows).
-Install one with `autobrowse workflows add <name>`.
-
-Wren side (needs `SHARE_ADMIN_TOKEN`): the desk runs Presidio over the
-inbox every hour, then the static check. `autobrowse share review` lists
-flows that wait for a yes; `share approve <id>` merges one into the
-registry; `share refuse <id> <why>`. A registry flow with a `.plan.json`
-beside it is re-proven each night; a failure opens a registry issue.
-Design: `designs/2026-10-24-shared-library.md`.
+[WilliamJin123/autobrowse-flows](https://github.com/WilliamJin123/autobrowse-flows)
+(private) holds compiled flows to copy between installs. Install one with
+`autobrowse workflows add <name>`. A flow with a `.plan.json` beside it is
+re-proven each week; a registry flow that fails opens a registry issue.
 
 ## License
 

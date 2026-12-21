@@ -209,9 +209,8 @@ const withFields = (path: string, fields: string) =>
   `${TIKTOK_ORIGIN}${path}?fields=${encodeURIComponent(fields)}`;
 
 /**
- * The Wren app's one registered redirect: wren's portal callback, since the app is shared with the
- * portal's TikTok connect (2026-10-15, the stale wrenautomation.com/oauth/callback was removed for
- * review). The consent walker answers it in the browser, so the portal never sees the code.
+ * The app's one registered redirect (https: TikTok refuses localhost). The consent walker
+ * answers it in the browser, so the host serves nothing and never sees the code.
  */
 export const TIKTOK_REDIRECT = { env: "TIKTOK_REDIRECT_URL" } as const;
 

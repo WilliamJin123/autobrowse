@@ -16,7 +16,7 @@
  */
 
 import type { Render, RenderedPage } from "../browser/render.js";
-import { fetchWithLookup } from "../share/fetch.js";
+import { fetchWithLookup } from "./fetch.js";
 import { htmlText, looksLikeJsShell } from "./html.js";
 import { checkUrl, followChecked, guardedLookup, NetRefused } from "./net-guard.js";
 import { CookieJar, type Solver, type Step, solverAt, solverPath } from "./solver.js";

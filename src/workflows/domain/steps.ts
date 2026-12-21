@@ -18,7 +18,6 @@ import { googleOauthConsent } from "../../browser/flows/oauth-consent.js";
 import { NeedsHuman } from "../../browser/session.js";
 import type { DnsRecord, DomainQuote } from "../../clients/cloudflare.js";
 import { HttpError } from "../../clients/http.js";
-import { appendEntries } from "../../clients/roster.js";
 import type { Effects } from "../../engine/effects.js";
 import { done, rejected, type StepDef, skipped } from "../../engine/workflow.js";
 import type { DomainDeps } from "./deps.js";
@@ -35,7 +34,6 @@ export interface DomainMemo {
   dkim?: DkimRecord;
   /** The DKIM TXT was already live: nothing for Google's resolvers to wait for. */
   dkimLive?: boolean;
-  rosterAdded?: string[];
   /** Free look-alikes when the asked-for domain is taken: what `pick` offers. */
   options?: DomainQuote[];
   /** The one a person picked from `options`: the run's domain from then on. */
@@ -412,7 +410,7 @@ const NO_INSTANTLY_KEY =
   "no INSTANTLY_API_KEY: make one in Instantly (Settings → Integrations → API Keys, scopes accounts:all), keep it with `autobrowse creds key add instantly@<label> --clipboard`, then approve";
 
 /**
- * Warmup in Instantly (warmup only; sends go through wren). Instantly's
+ * Warmup in Instantly (warmup only). Instantly's
  * OAuth session API gives Google's consent URL; the inbox's own profile
  * consents; Instantly reports the account; warmup goes on. No Instantly
  * login and no dashboard.
@@ -473,57 +471,6 @@ export const warmup: Step<"warmup"> = {
         await fx.run(`warmup settings ${email}`, () => instantly.setSettings(email, settings));
       }
       outcomes.push(`settings as ${like}`);
-    }
-    return done(outcomes.join(", "));
-  },
-};
-
-export const roster: Step<"roster"> = {
-  name: "roster",
-  irreversible: true,
-  harmless: (plan) => !plan.handoff,
-  async run({ fx, deps, plan, memo }) {
-    if (!plan.handoff) return skipped("handoff=false");
-    const entries = plan.inboxes.map((i) => ({
-      address: inboxAddress(plan, i),
-      displayName: `${i.givenName} ${i.familyName}`,
-      niches: plan.niches,
-    }));
-    const added = await fx.run("roster append", async () => {
-      const current = await deps.roster.read();
-      const next = appendEntries(current, entries);
-      if (next.added.length > 0) await deps.roster.write(next.text);
-      return next.added;
-    });
-    memo.rosterAdded = added;
-    if (added.length === 0) return done("all inboxes already on the roster");
-    const wren = deps.wren;
-    if (!wren) return done(`added ${added.join(", ")}; no wren for this owner`);
-    const since = await fx.now();
-    await fx.run("wren redeploy", () => wren.redeploy());
-    const deployed = await pollUntil(fx, "wren deploy", 15 * 60_000, async () => {
-      const state = await wren.deployState(since);
-      if (state === "failed") throw new Error("wren deploy failed; see its Actions tab");
-      return state === "success";
-    });
-    if (!deployed) throw new Error("wren did not finish deploying in 15 minutes");
-    return done(`added ${added.join(", ")}; wren redeployed`);
-  },
-};
-
-export const loops: Step<"loops"> = {
-  name: "loops",
-  irreversible: true,
-  harmless: (plan) => !plan.handoff,
-  async run({ fx, deps, plan }) {
-    if (!plan.handoff) return skipped("handoff=false");
-    const wren = deps.wren;
-    if (!wren) return skipped("no wren for this owner");
-    const outcomes: string[] = [];
-    for (const inbox of plan.inboxes) {
-      const email = inboxAddress(plan, inbox);
-      const o = await fx.run(`loops ${email}`, () => wren.startLoops(email));
-      outcomes.push(`${email} send=${o.send} inbox=${o.inbox}`);
     }
     return done(outcomes.join(", "));
   },

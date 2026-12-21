@@ -15,7 +15,7 @@ import {
   portArg,
   portFree,
   releasePort,
-} from "../src/share/ports.js";
+} from "../src/app/ports.js";
 
 const fresh = () => mkdtempSync(join(tmpdir(), "ports-"));
 const free = async () => true;

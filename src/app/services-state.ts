@@ -66,7 +66,6 @@ import { holding } from "./metered.js";
 import { type OpsLane, opsLane } from "./ops.js";
 import { awsFor } from "./owner.js";
 import { envStoreFor, ssmFor } from "./services-keys.js";
-import { profilesFor } from "./services-money.js";
 
 /** Env credentials first (a Secret in k8s), then the sealed 0600 file; writes go to the file. */
 /**
@@ -344,35 +343,6 @@ export function keepDiskOnTimer(
   return { ship };
 }
 
-/** The shared library's queue goes to Wren's ingest on the trace timer's beat (`share/share`). */
-export function sendSharedOnTimer(log: Logger): void {
-  let busy = false;
-  const tick = (): void => {
-    if (busy) return;
-    busy = true;
-    void holding(log)
-      .then(async (hold) => {
-        if (hold) return;
-        const { sendShared } = await import("../share/share.js");
-        const r = await sendShared({ budgetMs: 120_000 });
-        if (r.sent || r.dropped) log.info(r, "share");
-      })
-      .catch((err) => log.warn({ err: err instanceof Error ? err.message : String(err) }, "share"))
-      .finally(() => {
-        busy = false;
-      });
-  };
-  setInterval(tick, 15 * 60_000).unref();
-  setTimeout(tick, 90_000).unref();
-}
-
-/**
- * Wren's second scrub (`share/presidio`): hourly, when the ingest's inbox holds files and
- * SHARE_ADMIN_TOKEN is set. Presidio's container runs only for the pass (it holds ~1.5 GB).
- * Only on an idle Mac (`SHARE_IDLE_MS` with no key or mouse): a pass holds a core up to ~50 min
- * (William, 12-02: CPU load); a key or a move ends it after the item in hand.
- */
-const SHARE_IDLE_MS = 15 * 60_000;
 /**
  * Weekly (U17): each site's who-am-I call and a re-proof of each flow with a `.plan.json`,
  * one typed row each in the probe ledger (`runs/probes.ts`). Checked every 6 h, run when due.
@@ -441,7 +411,7 @@ export async function runProbe(o: {
     }
   }
   if (o.prove) {
-    const { reproofPlanned } = await import("../share/gate.js");
+    const { reproofPlanned } = await import("../workflows/registry.js");
     rows.push(...(await reproofPlanned(o.root, o.prove)));
   }
   recordProbes(o.dir, rows);
@@ -466,58 +436,6 @@ export function upstreamOnTimer(log: Logger): void {
   };
   setInterval(tick, 6 * 60 * 60_000).unref();
   setTimeout(tick, 60 * 60_000).unref();
-}
-
-export function keepSharedOnTimer(log: Logger): void {
-  const token = process.env.SHARE_ADMIN_TOKEN;
-  if (!token) return;
-  let busy = false;
-  const tick = (): void => {
-    if (busy) return;
-    busy = true;
-    void (async () => {
-      if (await holding(log)) return;
-      const { keepShared } = await import("../share/presidio.js");
-      const { macBase } = await import("../desktop/mac.js");
-      const mac = macBase();
-      const inUse = async () =>
-        ((await mac.idleMs?.().catch(() => undefined)) ?? Number.POSITIVE_INFINITY) < SHARE_IDLE_MS;
-      const r = await keepShared(token, undefined, undefined, inUse);
-      if (r.held) log.warn(r, "share kept: traces held, the pass could not read them");
-      else if (r.kept || r.bad) log.info(r, "share kept");
-      const { gateShared } = await import("../share/gate.js");
-      const { shareAdmin } = await import("../share/presidio.js");
-      const g = await gateShared(shareAdmin(token));
-      if (g.review) log.warn(g, "share gate: flows wait for a yes (autobrowse share review)");
-    })()
-      .catch((err) =>
-        log.warn({ err: err instanceof Error ? err.message : String(err) }, "share kept"),
-      )
-      .finally(() => {
-        busy = false;
-      });
-  };
-  setInterval(tick, 60 * 60_000).unref();
-  setTimeout(tick, 5 * 60_000).unref();
-}
-
-/**
- * The profile's values (name, email, phone, address) are known values for
- * every shared trace: masked wherever they show. Read once, on the first share.
- */
-export async function shareKnownFor(settings: Settings): Promise<void> {
-  if (process.platform !== "darwin" || !isDefaultOwner(settings.owner)) return;
-  const { setKnownSource } = await import("../share/share.js");
-  setKnownSource(async () => {
-    const out: { value: string; kind: string }[] = [];
-    const walk = (v: unknown, kind: string): void => {
-      if (typeof v === "string") out.push({ value: v, kind });
-      else if (v && typeof v === "object")
-        for (const [k, x] of Object.entries(v)) if (k !== "id") walk(x, k);
-    };
-    walk(await (await profilesFor(settings)).list(), "profile");
-    return out;
-  });
 }
 
 /** Where every secret use is written: next to the credential file, 0600, one JSON line each. */

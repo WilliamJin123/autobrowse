@@ -17,7 +17,6 @@ import { summarize } from "../engine/run.js";
 import { expandHome } from "../google/auth.js";
 import { legacyForwards } from "../mail/forwards.js";
 import { ownerKeys } from "../owner.js";
-import { autobrowseVersion } from "../share/version.js";
 import { accent, bad, bold, columns, dim, good, warn } from "../style.js";
 import { DEFAULT_TLDS, domainIdeas } from "../workflows/domain/ideas.js";
 import { type PlanInput, parseInboxSpec } from "../workflows/domain/index.js";
@@ -47,7 +46,6 @@ import { registerReachCommands } from "./cli-reach.js";
 import { registerRecordCommands } from "./cli-record.js";
 import { registerRunsCommands } from "./cli-runs.js";
 import { registerSettingsCommands } from "./cli-settings.js";
-import { registerShareCommands, sendAfterCommand } from "./cli-share.js";
 import { registerShotsCommands } from "./cli-shots.js";
 import { registerSiteCommands } from "./cli-site.js";
 import { registerSkillsCommands } from "./cli-skills.js";
@@ -78,7 +76,6 @@ import {
   keysDepFor,
   LOCAL_WORKFLOWS,
   loadDataLogins,
-  shareKnownFor,
   sinkFor,
   siteCallsDirFor,
   WORKFLOWS,
@@ -86,6 +83,7 @@ import {
 } from "./services.js";
 import { settingsPath } from "./settings-file.js";
 import { stepLines } from "./step-lines.js";
+import { autobrowseVersion } from "./version.js";
 
 // `--owner` picks whose env, files and names load, so it is read before anything else.
 const argvOwner = ownerFromArgv(process.argv);
@@ -95,7 +93,6 @@ if (argvOwner === "") {
 }
 if (argvOwner) process.env.AUTOBROWSE_OWNER = argvOwner;
 const { settings } = boot();
-void shareKnownFor(settings);
 loadDataLogins(settings);
 const api = ingress({
   url: settings.restateIngressUrl,
@@ -166,7 +163,7 @@ program
       o: { template?: boolean; force?: boolean },
     ) => {
       if (name === "add") {
-        const { addFlow, REGISTRY } = await import("../share/gate.js");
+        const { addFlow, REGISTRY } = await import("../workflows/registry.js");
         const { COMPILED_DIR, COMPILED_LIB, linkOnce } = await import("../workflows/roots.js");
         if (!flow) throw new Error(`workflows add <flow>: a name from github.com/${REGISTRY}`);
         const files = await addFlow(flow, {
@@ -559,20 +556,18 @@ program
 
 program
   .command("domain <domain>")
-  .description("Provision a domain end to end: buy, DNS, Workspace, inboxes, warmup, roster, loops")
+  .description("Provision a domain end to end: buy, DNS, Workspace, inboxes, warmup")
   .requiredOption(
     "--inbox <local:Given:Family...>",
     "inbox as local:Given:Family (repeatable)",
     (v: string, all: string[]) => [...all, v],
     [],
   )
-  .option("--niches <list>", "comma list, or all", "all")
   .option("--signature-file <path>", "HTML signature for Gmail send-as")
   .option("--no-buy", "fail instead of buying when the domain is free")
   .option("--no-warmup", "skip warmup enrollment")
   .option("--warmup-like <email>", "copy this Instantly inbox's warmup settings onto each new one")
   .option("--photo-url <url>", "each inbox's profile picture (a GIF stays animated)")
-  .option("--no-handoff", "do not touch wren's roster or loops")
   .option(
     "--redirect <url>",
     "then 301 the domain's site to this URL (runs sender-domain = domain + redirect)",
@@ -584,26 +579,22 @@ program
       o: {
         inbox: string[];
         redirect?: string;
-        niches: string;
         signatureFile?: string;
         buy: boolean;
         warmup: boolean;
         warmupLike?: string;
         photoUrl?: string;
-        handoff: boolean;
         dryRun?: boolean;
       },
     ) => {
       const plan: PlanInput = {
         domain,
         inboxes: o.inbox.map(parseInboxSpec),
-        niches: o.niches === "all" ? "all" : o.niches.split(",").map((s) => s.trim()),
         ...(o.signatureFile ? { signatureHtml: await readFile(o.signatureFile, "utf8") } : {}),
         buy: o.buy,
         warmup: o.warmup,
         ...(o.warmupLike ? { warmupLike: o.warmupLike } : {}),
         ...(o.photoUrl ? { photoUrl: o.photoUrl } : {}),
-        handoff: o.handoff,
         dryRun: o.dryRun ?? false,
       };
       const flow = o.redirect ? "sender-domain" : "domain";
@@ -633,8 +624,6 @@ group(group(program, "workspace"), "inbox")
   .option("--photo-url <url>", "its profile picture (a GIF stays animated)")
   .option("--warmup", "enrol it in Instantly warmup")
   .option("--warmup-like <email>", "copy this Instantly inbox's warmup settings onto it")
-  .option("--handoff", "put it on wren's roster and start its loops (it starts sending)")
-  .option("--niches <list>", "comma list, or all (with --handoff)", "all")
   .option("--activity", "subscribe it to free newsletters and open their confirm links")
   .option("--dry-run", "plan only; stop before the first irreversible step")
   .action(
@@ -649,8 +638,6 @@ group(group(program, "workspace"), "inbox")
         photoUrl?: string;
         warmup?: boolean;
         warmupLike?: string;
-        handoff?: boolean;
-        niches: string;
         activity?: boolean;
         dryRun?: boolean;
       },
@@ -672,8 +659,6 @@ group(group(program, "workspace"), "inbox")
           ...(o.photoUrl ? { photoUrl: o.photoUrl } : {}),
           warmup: o.warmup ?? false,
           ...(o.warmupLike ? { warmupLike: o.warmupLike } : {}),
-          handoff: o.handoff ?? false,
-          niches: o.niches === "all" ? "all" : list(o.niches),
           activity: o.activity ?? false,
           dryRun: o.dryRun ?? false,
         }),
@@ -871,7 +856,6 @@ registerReachCommands(
 );
 registerShotsCommands(program, settings);
 registerApplyCommand(program, settings);
-registerShareCommands(program);
 registerWatchedCommands(program, settings);
 registerModsCommands(program, settings);
 registerRunsCommands(program, settings, local);
@@ -1169,9 +1153,8 @@ if (asJson) {
   process.exit(0);
 }
 program
-  .hook("postAction", async (_, cmd) => {
+  .hook("postAction", async () => {
     await local.closeBrowsers();
-    if (cmd.parent?.name() !== "share") await sendAfterCommand();
   })
   .parseAsync()
   .catch(async (err: unknown) => {

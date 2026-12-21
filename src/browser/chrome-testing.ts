@@ -10,7 +10,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import { promisify } from "node:util";
-import { shareFetch } from "../share/fetch.js";
+import { publicDnsFetch } from "../reach/fetch.js";
 import { TESTING_DIR, testingBinaryIn, testingVersions } from "./engines.js";
 
 const run = promisify(execFile);
@@ -53,7 +53,7 @@ const psAll = async () => (await run("ps", ["-axo", "command="], { maxBuffer: 1 
 export async function updateChrome(o: UpdateDeps = {}): Promise<ChromeUpdate> {
   const dir = o.dir ?? TESTING_DIR;
   const arch = o.arch ?? process.arch;
-  const get = o.fetch ?? shareFetch;
+  const get = o.fetch ?? publicDnsFetch;
   const res = await get(KNOWN_GOOD);
   if (!res.ok) throw new Error(`chrome for testing: ${KNOWN_GOOD} answered ${res.status}`);
   const stable = ((await res.json()) as KnownGood).channels.Stable;
