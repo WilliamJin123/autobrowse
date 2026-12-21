@@ -115,3 +115,4 @@ Each design doc, with its cards or the reason it has none.
 - designs/2026-12-04-email-codes.md → [](2026-12-04-email-code-routes.md), [](2026-12-05-mail-sources.md)
 - designs/2026-12-09-durable-package.md → [](2026-12-09-durable-queue-package.md)
 - designs/2026-12-20-proxy-escalation.md → [](2026-12-20-escalate-blocked-sites.md)
+- designs/2026-12-21-runs-on-durable-door.md → [](2026-12-21-runs-on-durable-door.md)

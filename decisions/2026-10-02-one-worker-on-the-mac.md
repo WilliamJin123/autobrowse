@@ -23,8 +23,8 @@ Not recorded on 10-02 beyond cost.
 
 ## Choice
 
-The box is retired, its data archived to the shots bucket. The desk runs under launchd on the Mac with the home IP and Chrome profiles. Calls queue while the Mac sleeps; sleep stops all work.
+The box is retired, its data archived to the shots bucket. The desk runs under launchd on the Mac with the home IP and Chrome profiles. Calls queue while the Mac sleeps; sleep stops all work. Since 12-21 its runs live in durable's Postgres on this Mac ([runs on durable's door](2026-12-21-runs-on-durable-door.md)).
 
 ## When to switch
 
-A second machine or many owners: move to the shared Postgres runtime on a server (see the SQLite runner card).
+A second machine or many owners: its desk points at the same database (see the door card).

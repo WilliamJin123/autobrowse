@@ -1,11 +1,11 @@
 ---
-title: "Durable execution: journaled handler turns on one SQLite file, one dispatcher per file"
-covers: [src/runtime/index.ts, src/app/desk.ts]
+title: "Durable execution: journaled handler turns on one SQLite file or durable's Postgres"
+covers: [src/runtime/index.ts, src/runtime/pg.ts, src/app/desk.ts]
 verified: 711b8ca
 ---
 ## In one line
 
-A handler's steps are kept in a journal. After a crash, a fresh attempt replays the journal and runs only the steps that never finished. One process per SQLite file runs turns; a pid row picks it.
+A handler's steps are kept in a journal. After a crash, a fresh attempt replays the journal and runs only the steps that never finished. `runtime: sqlite`: one process per SQLite file runs turns; a pid row picks it. `runtime: door`: the desk runs them on durable's Postgres store.
 
 ## The pattern
 
@@ -25,18 +25,25 @@ Durable execution: each side effect runs in a named step whose result is saved b
 10. **Sleep and retry.** A `ctx.sleep` under 1 s (`localWaitMs`) waits in the turn; a longer one suspends the row with a `run_at`. A failed turn retries with backoff: 500 ms × 2ⁿ, at most 60 s, 70 tries, then pauses (`SERVER_RETRY`).
 11. **Wake.** A commit in this process wakes the loop at once. A submit from another process (the CLI) is seen on the next poll, at most 250 ms (`pollMs`).
 
+### `runtime: door` (this Mac, since 12-21)
+
+1. **Store.** durable's Postgres, db `durable`, schema `rt`, shared with careers ([card](../decisions/2026-12-21-runs-on-durable-door.md)). The turn code is the same package's `/pg` build.
+2. **Submit.** The CLI posts the same Restate ingress routes to durable's door (127.0.0.1:4780) with DURABLE_DOOR_TOKEN. No file opens.
+3. **Claim.** The desk's `Dispatcher` claims rows of its own services only (`lane.only`), up to 4 at once, on a 4-connection pool. Leases and `run_at` use Postgres `now()`: one clock. No pid lock: claims are leased rows, so two desks never run one turn.
+4. **Wake.** A submit fires `NOTIFY rt_wake`; the dispatcher `LISTEN`s, so a run starts without a poll.
+5. **Pause.** A `rt.pauses` row on namespace `autobrowse` (or one service) holds rows at claim: `durable jobs pause autobrowse "why"`. A run in hand finishes its turn.
+
 ## Edge cases
 
 - **A second process on one file.** `takeOver` refuses it while the holder lives; it only submits. Why a pid lock: [SQLite runner](../decisions/2026-11-16-local-sqlite-runner.md).
 - **Holder crashed.** Its pid is dead, so the next `takeOver` wins and requeues its `running` rows. Their journals make the rerun safe.
 - **pid reuse.** A dead holder's pid reused by an unrelated process reads as alive. Nothing dispatches until that process ends.
 - **At least once.** A `ctx.run` whose result was not flushed runs again. Writes to sites carry their own guard: [idempotency keys](idempotency-keys.md).
-- **CLI with the desk down.** `localIngress()` opens the file and submits; the runner that next holds the lock runs it.
-- **Calls from wren's door.** The desk's pull worker runs those handlers whole with a plain `ctx`, no journal. This runner holds only local calls.
+- **CLI with the desk down.** sqlite: `localIngress()` opens the file and submits; the runner that next holds the lock runs it. door: the door keeps the row; the CLI says after 10 s that no desk runs it.
+- **Door down.** CLI calls wait; the desk's turns in hand finish, because it talks to the database, not the door.
 
 ## Used by
 
 <!-- used-by: made by record.mjs --write; do not edit -->
 - [Embedded durable runtime: wren's turn code on node:sqlite, in-process](../decisions/2026-11-16-local-sqlite-runner.md)
-- [Long-polling worker: the desk claims calls from wren's door](long-polling-worker.md) (note)
 <!-- /used-by -->

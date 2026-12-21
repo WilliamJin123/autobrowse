@@ -542,7 +542,7 @@ autobrowse workflows                      # what this worker can run
 autobrowse tools reddit                    # every workflow and leg on a site: the routes on each, proof, then walks
 autobrowse workflows bootstrap            # its steps (! = irreversible) and every input: type, default, what it is
 autobrowse workflows bootstrap --template > plan.json   # fill in, then: run bootstrap cf --plan plan.json
-autobrowse job start desk call '{"site":"…","method":"GET","path":"/…"}' --why "…"   # a worker call by key: prints {id} at once
+autobrowse job start sites call '{"site":"…","method":"GET","path":"/…"}' --why "…"   # a worker call by key: prints {id} at once
 autobrowse job wait <id...> --timeout 600    # collect; peek <id> never waits; list shows the ledger
 autobrowse runs --limit 20                # the registry, newest first (--before <cursor> pages)
 autobrowse history explore google                # explore runs kept for good: driver, goal, outcome, answer tokens (show <run>: its shape, no values)
@@ -608,8 +608,9 @@ long-lived process because browser steps run for minutes and hold a profile.
 ### AWS
 
 The AWS box was retired on 2026-10-02 (cost). Prod is the desk worker on the
-operator's Mac. It runs its own runs locally and pulls wren's calls from
-wren's door (`src/app/door-pull.ts`). `deploy/README.md` is the runbook.
+operator's Mac. With `runtime: door` its runs live in durable's Postgres on the
+Mac, namespace `autobrowse`; `durable jobs pause autobrowse "why"` holds them
+(`designs/2026-12-21-runs-on-durable-door.md`). `deploy/README.md` is the runbook.
 `IDLE_STOP_MINUTES` still stops an EC2 host the worker runs on, if one is
 ever used again.
 
@@ -720,8 +721,8 @@ the sink changes.
 
 ## Coupling to `wren`
 
-Wren retired on 2026-12-20. One tie is left: the desk pulls calls from
-wren's door (`src/app/door-pull.ts`), and that door is gone.
+Wren retired on 2026-12-20. No tie is left: the desk runs on durable's door
+on this Mac since 2026-12-21.
 
 ## OAuth sign-in
 

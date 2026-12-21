@@ -1,11 +1,12 @@
 # autobrowse in prod
 
 The worker runs on the operator's Mac: `deploy/desk/install.sh` puts the desk
-worker (`src/app/desk.ts`) under launchd. It pulls its calls (`sites`, `desk`,
-`do`) from wren's door over `/rt/*`, with the Mac's home IP and Chrome profiles;
-it has no inbound port. Calls wait in wren's store while the Mac sleeps. Calls
-the door does not serve run on the local SQLite runner (`src/runtime/`). Why:
-`decisions/2026-11-09-desk-pulls-from-wren-door.md`,
+worker (`src/app/desk.ts`) under launchd, with the Mac's home IP and Chrome
+profiles. With `runtime: door` (settings.json) it claims namespace `autobrowse`
+from durable's Postgres on this Mac, and durable's schedules run its upkeep;
+calls wait there while the Mac sleeps. Pause it all: `durable jobs pause
+autobrowse "why"`. With `runtime: sqlite` it runs the local runner's file
+(`src/runtime/`). Why: `decisions/2026-12-21-runs-on-durable-door.md`,
 `decisions/2026-11-16-local-sqlite-runner.md`.
 
 A commit on `main` that touches `src/`, `package.json` or the lockfile restarts

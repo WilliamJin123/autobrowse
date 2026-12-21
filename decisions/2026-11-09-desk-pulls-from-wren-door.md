@@ -1,10 +1,10 @@
 ---
 title: "Pull-based worker: desk polls wren's door (/rt/*)"
-status: current
+status: replaced
 date: 2026-11-09
 area: Runtime and jobs
 replaces: []
-replaced_by: []
+replaced_by: [2026-12-21-runs-on-durable-door]
 extends: [2026-09-19-restate-durable-runtime]
 covers: [src/app/door-pull.ts, src/app/desk.ts]
 verified: b16131a
@@ -24,7 +24,7 @@ Backfilled 12-03 from the card's own constraints; the design docs kept no compar
 
 ## Choice
 
-Desk pulls ([long-polling worker](../how-it-works/long-polling-worker.md)); no inbound port, calls queue in wren's store while the Mac sleeps. Handlers run whole with a plain `ctx`, no journal, so a rerun restarts the handler; the send journal ([idempotency keys](../how-it-works/idempotency-keys.md)) keeps keyed writes exactly-once. Contract is wren's four `/rt/*` routes; no shared imports. Calls the door doesn't serve go to the local runner.
+Desk pulls (a long-polling worker; its note went with `door-pull.ts`, 12-21); no inbound port, calls queue in wren's store while the Mac sleeps. Handlers run whole with a plain `ctx`, no journal, so a rerun restarts the handler; the send journal ([idempotency keys](../how-it-works/idempotency-keys.md)) keeps keyed writes exactly-once. Contract is wren's four `/rt/*` routes; no shared imports. Calls the door doesn't serve go to the local runner.
 
 ## When to switch
 

@@ -19,7 +19,7 @@ The engine had no server since 11-09 (wren left Restate). The turn code, the sto
 
 - `startRunner({file|store, services, takeOverMs, replay, ...})` → `{store, ingress, dispatching, stop}`; `ingressOf(store, door)`, `localIngress(file)`, `sqliteStore(file, {now})` — `@william_jin/durable/sqlite`, re-exported by `src/runtime/index.ts`
 - `RuntimeStore`, `runTurn`, `Dispatcher` (renews leases before each claim, polls 250 ms), `doorFetch(store, {unknownHint})`, `RUNNER_URL` — `@william_jin/durable`, re-exported by `src/runtime/index.ts`
-- Routing: `DOOR_SERVICES` (`desk`, `claude`, `studio`, `calls`) go to wren's door, the rest to the file; `ingress({url, authToken, owner, runner})` — `src/app/client.ts`. The desk's `plainContext` sends local names to the runner (`LocalCalls`) — `src/app/door-pull.ts`
+- Routing: `runtime: sqlite` sends every name to the file; `runtime: door` sends every name to durable's door, and the desk dispatches it from Postgres; `ingress({door, owner, runner})`, `doorOf(settings)` — `src/app/client.ts`; the desk's pg wiring — `src/app/desk.ts`, `src/runtime/pg.ts`
 
 ## State
 
@@ -30,11 +30,11 @@ The engine had no server since 11-09 (wren left Restate). The turn code, the sto
 
 - **owned-by:** the desk (`src/app/desk.ts`) or `autobrowse worker` (`src/app/main.ts`): whichever holds the lock dispatches
 - **serves:** [[app]]'s `services`
-- **looks-like-but-is-not:** wren's door (`/rt/claim`), which the desk pulls its own calls from
+- **looks-like-but-is-not:** durable's Postgres store (`runtime: door`): the same turn code, leased rows, no pid lock
 
 ## If you change this
 
-- **Hits:** the package's own tests (conformance, crash points, lease, pid lock, `due`), `test/restate.test.ts`, `test/profile-wait-restate.test.ts`, `test/send-verdicts-restate.test.ts`, `test/door-pull.test.ts`.
+- **Hits:** the package's own tests (conformance, crash points, lease, pid lock, `due`), `test/restate.test.ts`, `test/profile-wait-restate.test.ts`, `test/send-verdicts-restate.test.ts`.
 - Runner code changes go in the `durable` repo; bump the pinned version here.
 
 ## Live findings (11-16)

@@ -5,8 +5,8 @@
 # Logs: ~/Library/Logs/autobrowse-desk.log. It reads the repo's .env like the CLI.
 # A second agent (DEPLOY_LABEL) runs update.mjs every minute: a new commit on main
 # restarts the worker (continuous deploy). Its log: ~/Library/Logs/autobrowse-desk-deploy.log.
-# The desk pulls its calls from wren's door, so the old tunnel agent (TUNNEL_LABEL, for
-# Restate, retired 11-09) is stopped and its plist removed; its token file stays.
+# Its runs: durable's door on this Mac (`runtime: door`) or the runner's file (`sqlite`).
+# The old tunnel agent (TUNNEL_LABEL, for Restate, retired 11-09) is stopped and its plist removed.
 # The repo is under ~/Documents, which macOS keeps from a launchd agent until
 # node has Full Disk Access (System Settings → Privacy & Security; the path
 # this prints). Until then it exits "Operation not permitted" and retries.
@@ -32,7 +32,7 @@ fi
 # The real binary: macOS privacy grants follow it, not the Homebrew symlink.
 NODE="$(realpath "$(command -v node)")"
 NODE_DIR="$(dirname "$NODE")"
-# Claude Code, for `claude/ask` and the claude-code model; its native installer uses ~/.local/bin.
+# Claude Code, for the claude-code model; its native installer uses ~/.local/bin.
 CLAUDE_DIR="$(dirname "$(command -v claude || echo "$HOME/.local/bin/claude")")"
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 # Egress proxy (wren/designs/2026-11-08-egress.md): `wren egress apply` writes the desk role's

@@ -29,4 +29,4 @@ Turn code ([durable execution](../how-it-works/durable-execution.md)) copied unc
 
 ## When to switch
 
-On a server or multiple machines: shared Postgres runtime.
+On a server or multiple machines: shared Postgres runtime. Done for this Mac 12-21: [runs on durable's door](2026-12-21-runs-on-durable-door.md); SQLite stays the npm default.

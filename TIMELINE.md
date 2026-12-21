@@ -108,7 +108,9 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   - **2026-10-20** extends: A durable call that failed mid-flow restarted at step 1 on retry, repeating screens already passed.
     → [Resume from the last screen, keyed by call key](decisions/2026-10-20-resume-by-screen-and-call-key.md)
   - **2026-11-09** extends: wren calls the desk for every signed-in site act. Under Restate Cloud the desk exposed a tunnel and Restate pushed. wren left Restate on 11-09.
-    → [Pull-based worker: desk polls wren's door (/rt/*)](decisions/2026-11-09-desk-pulls-from-wren-door.md)
+    → [Pull-based worker: desk polls wren's door (/rt/*)](decisions/2026-11-09-desk-pulls-from-wren-door.md) (replaced)
+    - **2026-12-21** replaces: wren's door went down with its box (12-20). The desk took its calls from that door, so it could not start, and `autobrowse job start` stayed pending. autobrowse's runs sat in their own SQLite file, apart from careers' runs in durable's Postgres: no pause, no dead letters, no schedules.
+      → [Runs on durable's door on this Mac (namespace autobrowse); npm users keep SQLite](decisions/2026-12-21-runs-on-durable-door.md)
   - **2026-11-16** replaces: After wren left Restate (11-09) the engine (run objects, Runs registry, `browser`, `do`, `sites`) had no server. `autobrowse run` couldn't run.
     → [Embedded durable runtime: wren's turn code on node:sqlite, in-process](decisions/2026-11-16-local-sqlite-runner.md)
     - **2026-12-09** extends: The turn core lived in wren and autobrowse held a hand copy, 50 lines behind. The queue named wren in its code and docs, so the dependency pointed the wrong way.
