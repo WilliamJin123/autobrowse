@@ -1,9 +1,6 @@
-# autobrowse production: one small EC2 box running the worker container from
-# ECR, its state on its own EBS volume, secrets in one SSM parameter, no
-# inbound port at all (Restate Cloud is reached by an outbound tunnel; the UI
-# is reached by SSM port forwarding), CI deploys over GitHub OIDC + SSM
-# RunCommand. Same account and region as wren; the GitHub OIDC provider is
-# wren's, read here, not created twice.
+# autobrowse's AWS parts: the papers, shots and track buckets, the owners role
+# and the env store. The box, ECR and the GitHub OIDC provider are gone
+# (wren retired 2026-12-20).
 #
 # State is local (terraform.tfstate, gitignored): one operator, one environment.
 
