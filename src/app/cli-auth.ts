@@ -524,7 +524,8 @@ export function registerAuthCommands(
       const site = await pickAccount(credentialsFor(settings, { armed: false }), given, account);
       const cred = await store.get(site);
       if (!cred) throw new Error(`no credential stored for ${site}`);
-      const next = await askSecretTwice(`password for ${site}`);
+      // the site's own password (a reset mail's temp one can be 8 chars): no length floor
+      const next = await askSecretTwice(`password for ${site}`, { minLength: 1 });
       await store.put(site, {
         ...cred,
         password: next,
