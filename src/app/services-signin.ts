@@ -1,7 +1,6 @@
-/** Signing in: walks and their secrets, watchers, the paired phone, one-time codes, logins, Linq, the runner's pace. */
+/** Signing in: walks and their secrets, the paired phone, one-time codes, logins, Linq, the runner's pace. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Logger } from "pino";
 import {
   type CodeSource,
   codeSources,
@@ -15,11 +14,10 @@ import {
 } from "../auth/index.js";
 import type { SignInHealAsk } from "../auth/login.js";
 import { loginSecrets, type SecretValues } from "../auth/signup.js";
-import type { BrowserFlow, FlowRunner } from "../browser/flow.js";
+import type { BrowserFlow } from "../browser/flow.js";
 import { FILM_PACE, HUMAN_PACE, type Pace } from "../browser/human/index.js";
-import { Watchers } from "../browser/watchers.js";
 import { channels } from "../channels/index.js";
-import { HttpError, httpClient } from "../clients/http.js";
+import { httpClient } from "../clients/http.js";
 import { type LinqClient, linqClient } from "../clients/linq.js";
 import { twilioReader } from "../clients/twilio.js";
 import type { SecretSink } from "../deps/sink.js";
@@ -46,34 +44,6 @@ import { profilesForPlace } from "./services-money.js";
 import { channelsFor, gmailFor } from "./services-reach.js";
 import { auditFor, credentialsFor, stateDirFor, walksDirFor } from "./services-state.js";
 import type { DeviceLink } from "./setup.js";
-
-/**
- * Tab watchers on this worker's browser (`browser/watchers.ts`): leases kept in `watchers.json`,
- * a rise sent to the Restate ingress. Null without a park, or without the ingress token on Cloud.
- */
-export function watchersFor(settings: Settings, runner: FlowRunner, log: Logger): Watchers | null {
-  if (!runner.tab) return null;
-  const http = httpClient();
-  const base = settings.restateIngressUrl.replace(/\/$/, "");
-  return new Watchers({
-    runner,
-    file: join(stateDirFor(settings), "watchers.json"),
-    log: (msg, extra) => log.info(extra ?? {}, msg),
-    send: async (path, body, key) => {
-      const r = await http.json(`${base}${path}`, {
-        method: "POST",
-        body,
-        headers: {
-          "idempotency-key": key,
-          ...(settings.restateAuthToken
-            ? { authorization: `Bearer ${settings.restateAuthToken}` }
-            : {}),
-        },
-      });
-      if (!r.ok) throw new HttpError("POST", `${base}${path}`, r.status, "watch sink");
-    },
-  });
-}
 
 /** Placed secrets a walk asks for: its sites' stored logins, codes from their inboxes; a bare `password` is the walk's own site's. */
 function walkSecrets(settings: Settings, spec: WalkSpec): SecretValues {

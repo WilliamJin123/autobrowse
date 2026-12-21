@@ -44,7 +44,6 @@ export {
   type SendRecord,
 } from "./send-journal.js";
 export {
-  DESK_SERVICE,
   SITES_SERVICE,
   type SitesService,
   sitesService,

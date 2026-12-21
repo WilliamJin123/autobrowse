@@ -1,0 +1,9 @@
+/** durable's Postgres runtime, for the desk in `runtime: door`. Import it lazily: npm users never load `postgres`. */
+export {
+  Dispatcher,
+  postgres,
+  putSchedule,
+  Registry,
+  register,
+  runTurn,
+} from "@william_jin/durable/pg";

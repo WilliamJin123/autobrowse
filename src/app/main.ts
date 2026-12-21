@@ -1,7 +1,8 @@
 /**
  * The worker: the engine on the local runner's file and the UI + API (:9080) in one process,
  * sharing the event bus. It dispatches the file unless the desk already does
- * (designs/2026-11-16-local-runner.md).
+ * (designs/2026-11-16-local-runner.md). `runtime: door`: calls go to durable's door and the desk
+ * runs them; no file here.
  */
 
 import pino from "pino";
@@ -13,7 +14,7 @@ import { isDefaultOwner } from "../owner.js";
 import { sqliteStore, startRunner } from "../runtime/index.js";
 import { startUiServer } from "../ui/server.js";
 import { backendFor } from "./backend.js";
-import { ingress } from "./client.js";
+import { doorOf, ingress } from "./client.js";
 import { opsLane } from "./ops.js";
 import { awsFor, boot } from "./owner.js";
 import { initSentry } from "./sentry.js";
@@ -39,8 +40,9 @@ if (sentry) {
   app.bus.subscribe((_seq, e) => void sentry.event(e));
   log.info({ environment: settings.sentryEnvironment }, "sentry on");
 }
-// one store for the process: the runner and this process's clients share its wake
-const runnerStore = sqliteStore(expandHome(settings.runnerFile));
+const door = doorOf(settings);
+// sqlite: one store for the process; the runner and this process's clients share its wake
+const runnerStore = door ? null : sqliteStore(expandHome(settings.runnerFile));
 
 // The person hears once a day when the model budget is spent; `app` exists by the time any call is made.
 const llm = llmFor(settings, undefined, (err) => {
@@ -58,23 +60,22 @@ log.info(status, "autobrowse setup");
 const backend = backendFor(settings, app, {
   llm,
   status,
-  ingress: ingress({
-    url: settings.restateIngressUrl,
-    authToken: settings.restateAuthToken ?? null,
-    owner: settings.owner,
-    runner: runnerStore,
-  }),
+  ingress: ingress({ door, owner: settings.owner, runner: runnerStore ?? settings.runnerFile }),
   ...(app.channel.note ? { notify: app.channel.note.bind(app.channel) } : {}),
 });
 app.doer = backend.do;
 // after the doer: a queued `do` row is claimed at once
-const runner = await startRunner({
-  store: runnerStore,
-  services: app.services,
-  log: (msg, err) => log.warn({ err: err === undefined ? undefined : String(err) }, msg),
-});
+const runner = runnerStore
+  ? await startRunner({
+      store: runnerStore,
+      services: app.services,
+      log: (msg, err) => log.warn({ err: err === undefined ? undefined : String(err) }, msg),
+    })
+  : null;
 log.info(
-  { file: settings.runnerFile, dispatching: runner.dispatching, browser: settings.browser },
+  runner
+    ? { file: settings.runnerFile, dispatching: runner.dispatching, browser: settings.browser }
+    : { door: door?.url, browser: settings.browser },
   "autobrowse runner",
 );
 if (!approverFor(settings, gmailFor(settings))) {
@@ -176,7 +177,7 @@ else if (settings.idleStopMinutes > 0) {
     // A run or call due on the runner is work too; one waiting on a person or a timer resumes on the next boot.
     alsoBusy: async () => {
       if ((backend.agent?.list() ?? []).some((s) => busyStates.has(s.status))) return true;
-      const n = await runnerStore.due(services);
+      const n = runnerStore ? await runnerStore.due(services) : 0;
       if (n > 0) log.info({ due: n }, "idle, but the runner holds work");
       return n > 0;
     },

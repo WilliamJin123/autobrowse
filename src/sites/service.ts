@@ -11,7 +11,7 @@
  * id the real call carries (`armId`).
  * A token the platform refuses (`refused.ts`) queues its re-make here, once per incident:
  * `renew` for that name alone, one-way. `sites/revoke` ends a grant and queues the same.
- * With watchers (the desk), `watch` leases a tab watcher, `unwatch` ends one, `watches` lists them.
+ * With watchers (none hosts them since wren left, 12-21), `watch` leases a tab watcher, `unwatch` ends one, `watches` lists them.
  * A busy browser profile is waited for, durably, never a failure (`browser/profile-wait`); a
  * write that fails says whether it was sent: `not sent: …` before its submit step, `…; may have
  * gone through` after it.
@@ -65,11 +65,6 @@ import {
 } from "./verdict.js";
 
 export const SITES_SERVICE = "sites";
-/**
- * The same facade served from the Mac (`src/app/desk.ts`): legs a site
- * refuses from the box's datacenter IP (Reddit) run on a home IP.
- */
-export const DESK_SERVICE = "desk";
 
 const READ_RETRY = {
   maxRetryAttempts: 300,

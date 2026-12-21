@@ -5,7 +5,7 @@ import { forgetRuns } from "../src/browser/joined-run.js";
 import { HttpError } from "../src/clients/http.js";
 import { memorySiteCalls } from "../src/runs/calls.js";
 import type { SiteFacade } from "../src/sites/facade.js";
-import { DESK_SERVICE, SITES_SERVICE, SiteError, sitesService } from "../src/sites/index.js";
+import { SITES_SERVICE, SiteError, sitesService } from "../src/sites/index.js";
 import { sentWords } from "../src/sites/service.js";
 
 /** A stand-in Context: `run` calls through and keeps each step's name and retry policy. */
@@ -183,7 +183,7 @@ describe("sites service", () => {
   it("writes every try of a call to the ledger: the retry, the end, the status", async () => {
     const ledger = memorySiteCalls();
     const svc = (
-      sitesService(facade, DESK_SERVICE, ledger) as unknown as {
+      sitesService(facade, SITES_SERVICE, ledger) as unknown as {
         service: Record<string, (...args: never) => unknown>;
       }
     ).service;
@@ -208,10 +208,10 @@ describe("sites service", () => {
     expect(
       ledger.rows.map((r) => [r.service, r.route, r.caller, r.attempt, r.ok, r.status, r.terminal]),
     ).toEqual([
-      ["desk", "GET /rest/flaky", "Loop/a/b", 1, false, null, false],
-      ["desk", "GET /rest/flaky", "Loop/a/b", 2, false, null, false],
-      ["desk", "GET /rest/boom", null, 1, false, 502, true],
-      ["desk", "GET /rest/posts", null, 1, true, null, false],
+      ["sites", "GET /rest/flaky", "Loop/a/b", 1, false, null, false],
+      ["sites", "GET /rest/flaky", "Loop/a/b", 2, false, null, false],
+      ["sites", "GET /rest/boom", null, 1, false, 502, true],
+      ["sites", "GET /rest/posts", null, 1, true, null, false],
     ]);
     expect(ledger.rows[0]).toMatchObject({ invocation: "inv_9", error: "socket hang up" });
     // The leg that ran; a call that ended before one began names none.
@@ -223,12 +223,11 @@ describe("sites service", () => {
     ]);
   });
 
-  it("is named sites by default; the Mac serves the same handlers as desk", async () => {
+  it("is named sites by default; an owner's name serves the same handlers", async () => {
     expect(SITES_SERVICE).toBe("sites");
-    expect(DESK_SERVICE).toBe("desk");
     expect(sitesService(facade).name).toBe("sites");
-    const desk = sitesService(facade, DESK_SERVICE);
-    expect(desk.name).toBe("desk");
+    const desk = sitesService(facade, "sites_acme");
+    expect(desk.name).toBe("sites_acme");
     const d = (desk as unknown as { service: Record<string, (...args: never) => unknown> }).service;
     expect(Object.keys(d).sort()).toEqual(Object.keys(h).sort());
     const { ctx, steps } = ctxOf();

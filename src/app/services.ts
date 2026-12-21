@@ -162,12 +162,12 @@ export {
   phoneFor,
   recordsFile,
   walkFor,
-  watchersFor,
 } from "./services-signin.js";
 export {
   auditFor,
   credentialHistoryFor,
   credentialsFor,
+  diskUpkeep,
   fixesFor,
   flowRunsDirFor,
   identitiesFor,
@@ -178,8 +178,8 @@ export {
   loginsDirFor,
   mintedTokensFor,
   modsDirFor,
-  probeOnTimer,
   probesDirFor,
+  probeUpkeep,
   profileTrimFor,
   runProbe,
   runsDirFor,
@@ -190,7 +190,7 @@ export {
   stateDirFor,
   stepLedgerFor,
   tracesFor,
-  upstreamOnTimer,
+  upstreamUpkeep,
   walksDirFor,
 } from "./services-state.js";
 export {

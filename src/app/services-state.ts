@@ -261,14 +261,14 @@ function ledgerShipperFor(settings: Settings): (() => Promise<string[]>) | null 
 }
 
 /**
- * This disk's upkeep, one timer for desk and box: every SHOTS_EVERY_MINUTES (at least 15) and a
- * minute after start, traces copied then swept, shots shipped then old dumps cleared; once a day,
- * closed profiles trimmed and, on a Mac, Chrome for Testing updated. One run at a time. `ship` is for a stop: the shots now.
+ * This disk's upkeep, one pass: traces copied then swept, shots shipped then old dumps cleared;
+ * once a day (this process's memory), closed profiles trimmed and, on a Mac, Chrome for Testing
+ * updated. One pass at a time: a pass while one runs ends at once. `ship` is for a stop: the shots now.
  */
-export function keepDiskOnTimer(
+export function diskUpkeep(
   settings: Settings,
   log: Logger,
-): { ship(why: string): Promise<void> } {
+): { pass(): Promise<void>; ship(why: string): Promise<void> } {
   const keep = tracesFor(settings);
   const shipper = settings.shotsEveryMinutes > 0 ? shipperFor(settings) : null;
   const err = (e: unknown) => ({ err: e instanceof Error ? e.message : String(e) });
@@ -290,10 +290,10 @@ export function keepDiskOnTimer(
   let trimmedAt = 0;
   let chromeAt = 0;
   let busy = false;
-  const tick = (): void => {
+  const pass = async (): Promise<void> => {
     if (busy) return;
     busy = true;
-    void (async () => {
+    await (async () => {
       // local only: runs while the network is held
       if (Date.now() - trimmedAt >= 86_400_000) {
         trimmedAt = Date.now();
@@ -338,29 +338,38 @@ export function keepDiskOnTimer(
         busy = false;
       });
   };
+  return { pass, ship };
+}
+
+/** `diskUpkeep` every SHOTS_EVERY_MINUTES (at least 15) and a minute after start. */
+export function keepDiskOnTimer(
+  settings: Settings,
+  log: Logger,
+): { ship(why: string): Promise<void> } {
+  const disk = diskUpkeep(settings, log);
+  const tick = () => void disk.pass();
   setInterval(tick, Math.max(settings.shotsEveryMinutes, 15) * 60_000).unref();
   setTimeout(tick, 60_000).unref();
-  return { ship };
+  return disk;
+}
+
+export interface ProbeTargets {
+  dir: string;
+  root: string;
+  sites: Pick<SiteFacade, "call" | "list">;
+  prove: (name: string, plan: Record<string, unknown>) => Promise<Proof>;
 }
 
 /**
  * Weekly (U17): each site's who-am-I call and a re-proof of each flow with a `.plan.json`,
- * one typed row each in the probe ledger (`runs/probes.ts`). Checked every 6 h, run when due.
+ * one typed row each in the probe ledger (`runs/probes.ts`). A pass runs only when due.
  */
-export function probeOnTimer(
-  log: Logger,
-  o: {
-    dir: string;
-    root: string;
-    sites: Pick<SiteFacade, "call" | "list">;
-    prove: (name: string, plan: Record<string, unknown>) => Promise<Proof>;
-  },
-): void {
+export function probeUpkeep(log: Logger, o: ProbeTargets): () => Promise<void> {
   let busy = false;
-  const tick = (): void => {
+  return async () => {
     if (busy) return;
     busy = true;
-    void (async () => {
+    await (async () => {
       if (await holding(log)) return;
       const { probeDue } = await import("../runs/probes.js");
       if (!probeDue(o.dir)) return;
@@ -374,8 +383,6 @@ export function probeOnTimer(
         busy = false;
       });
   };
-  setInterval(tick, 6 * 60 * 60_000).unref();
-  setTimeout(tick, 30 * 60_000).unref();
 }
 
 /** One probe pass, recorded; what `autobrowse probe` and the timer run. */
@@ -418,24 +425,20 @@ export async function runProbe(o: {
   return rows;
 }
 
-/** Weekly: ported routes whose OpenCLI file changed open a task each (WA-1251.6). */
-export function upstreamOnTimer(log: Logger): void {
-  const tick = (): void => {
-    void (async () => {
-      const { portedOf, taskChanges, upstreamChanges, upstreamDue } = await import(
-        "../sites/upstream.js"
-      );
-      if (!upstreamDue()) return;
-      const { SITES } = await import("../sites/index.js");
-      const changed = await upstreamChanges(portedOf(SITES));
-      const tasks = await taskChanges(changed);
-      if (tasks.length) log.warn({ tasks }, "upstream: ported files changed");
-    })().catch((err) =>
-      log.warn({ err: err instanceof Error ? err.message : String(err) }, "upstream"),
+/** Weekly: ported routes whose OpenCLI file changed open a task each (WA-1251.6). A pass runs only when due. */
+export async function upstreamUpkeep(log: Logger): Promise<void> {
+  await (async () => {
+    const { portedOf, taskChanges, upstreamChanges, upstreamDue } = await import(
+      "../sites/upstream.js"
     );
-  };
-  setInterval(tick, 6 * 60 * 60_000).unref();
-  setTimeout(tick, 60 * 60_000).unref();
+    if (!upstreamDue()) return;
+    const { SITES } = await import("../sites/index.js");
+    const changed = await upstreamChanges(portedOf(SITES));
+    const tasks = await taskChanges(changed);
+    if (tasks.length) log.warn({ tasks }, "upstream: ported files changed");
+  })().catch((err) =>
+    log.warn({ err: err instanceof Error ? err.message : String(err) }, "upstream"),
+  );
 }
 
 /** Where every secret use is written: next to the credential file, 0600, one JSON line each. */

@@ -1,108 +1,91 @@
 /**
- * The desk worker: the site facade on the Mac, as the service `desk`.
- * Some sites refuse the box's datacenter IP (Reddit bot-checks it); their
- * browser legs run here, on a home IP, with the Mac's signed-in profiles.
- * Lean on purpose: no UI, no idle stop, no evaluator; the box stays the worker.
- * Calls come from wren's door (api.wrenautomation.com): the desk pulls them, so it needs no
- * inbound port and calls wait in Postgres while the Mac sleeps.
- * It also serves `claude`: questions to Claude Code on this Mac, read only (`src/claude/`).
- * It also serves the engine (run objects, `sites`, `browser`, `do`) on the local runner's file, when
- * no worker dispatches it (designs/2026-11-16-local-runner.md); `do` has no doer here (503).
- * launchd keeps it up: `deploy/desk/`.
+ * The desk: the one process on this Mac that runs autobrowse's queued work (runs, site calls,
+ * jobs) and its upkeep. launchd keeps it up: `deploy/desk/`.
+ * - `runtime: door`: durable's Postgres store, namespace `autobrowse`. A dispatcher claims this
+ *   namespace's rows; durable's schedules make the upkeep runs, so `durable jobs pause autobrowse`
+ *   holds all of it (designs/2026-12-21-runs-on-durable-door.md).
+ * - `runtime: sqlite`: the runner's file, and the upkeep on timers (designs/2026-11-16-local-runner.md).
+ * `do` has no doer here (503).
  */
-import { resolve } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import pino from "pino";
 import { logPressureOnTimer } from "../browser/memory-pressure-log.js";
-import { CLAUDE_SERVICE, claudeService } from "../claude/service.js";
 import { expandHome } from "../google/auth.js";
-import { named } from "../owner.js";
-import { fileSiteCalls } from "../runs/calls.js";
 import { startRunner } from "../runtime/index.js";
-import { DESK_SERVICE, sitesService } from "../sites/index.js";
 import { COMPILED_DIR } from "../workflows/roots.js";
 import { proveCompiled } from "./backend.js";
-import { atDoor } from "./client.js";
-import { doorHttp, pullFromDoor } from "./door-pull.js";
+import { databaseUrlOf } from "./client.js";
 import { boot } from "./owner.js";
-import {
-  buildApp,
-  keepDiskOnTimer,
-  keyAdminFor,
-  probeOnTimer,
-  probesDirFor,
-  sendJournalFor,
-  siteCallsDirFor,
-  upstreamOnTimer,
-  watchersFor,
-} from "./services.js";
+import { buildApp, diskUpkeep, probesDirFor, probeUpkeep, upstreamUpkeep } from "./services.js";
+import { upkeepSchedules, upkeepService } from "./upkeep.js";
 
-/** The port deploy/desk/install.sh points the Cloudflare Tunnel at. */
-
-/**
- * The Mac sleeps or is off for hours (10-26: 4 h asleep left 70 calls paused). Restate's
- * default gives up after about 70 tries a minute apart. Here a call tries once a minute for
- * about a day, so a post or a send waits for the Mac and goes through. Past that it pauses:
- * the caller's own budget (to the end of its day) decides what is lost.
- */
-const OUTAGE_RETRY = {
-  initialInterval: 1_000,
-  exponentiationFactor: 2,
-  maxInterval: 60_000,
-  maxAttempts: 1_500,
-  onMaxAttempts: "pause",
-} as const;
+const NAMESPACE = "autobrowse";
 
 const { settings } = boot();
 const log = pino({ level: settings.logLevel });
 const app = await buildApp(settings, log);
-const watchers = watchersFor(settings, app.browser, log);
-const desk = sitesService(
-  app.sites,
-  named(DESK_SERVICE, settings.owner),
-  fileSiteCalls(siteCallsDirFor(settings)),
-  watchers,
-  // A busy profile: who waited, and which idle explore a write took it from. The journal: what
-  // each keyed write left on this Mac, so a rerun after a crash never writes twice.
-  {
-    wait: { log: (msg, extra) => log.info(extra ?? {}, msg) },
-    journal: sendJournalFor(settings),
-    keys: keyAdminFor(settings),
-  },
-);
-// Claude Code reads the workspace holding this checkout (wren's `Ask`).
-const claude = claudeService(resolve(".."), named(CLAUDE_SERVICE, settings.owner));
-const services = [desk, claude];
-// calls come only from wren's door (Restate retired 11-09, wren WA-1217): no inbound port
-if (!settings.deskDoorUrl || !settings.deskDoorToken)
-  throw new Error("desk needs DESK_DOOR_URL and DESK_DOOR_TOKEN: wren's door is its only source");
-// the engine: runs survive a restart; a worker (`autobrowse worker`) may hold the file instead
-const runner = await startRunner({
-  file: expandHome(settings.runnerFile),
-  services: app.services,
-  log: (msg, err) => log.warn({ err: err === undefined ? undefined : String(err) }, msg),
-});
-const pull = await pullFromDoor({
-  door: doorHttp(settings.deskDoorUrl, settings.deskDoorToken),
-  services,
-  retry: OUTAGE_RETRY,
-  concurrency: 8,
-  local: { ingress: runner.ingress, atDoor: (name) => atDoor(name, settings.owner) },
-  log: (msg, extra) => log.warn(extra ?? {}, msg),
-});
-watchers?.start();
-keepDiskOnTimer(settings, log);
-upstreamOnTimer(log);
+const passes = {
+  disk: diskUpkeep(settings, log).pass,
+  probe: probeUpkeep(log, {
+    dir: probesDirFor(settings),
+    root: COMPILED_DIR,
+    sites: app.sites,
+    prove: (name, plan) => proveCompiled(app.catalog, app.browser, name, plan),
+  }),
+  upstream: () => upstreamUpkeep(log),
+};
+const warn = (msg: string, err?: unknown) =>
+  log.warn({ err: err === undefined ? undefined : String(err) }, msg);
+
+let runtime: Record<string, unknown>;
+if (settings.runtime === "door") {
+  const pg = await import("../runtime/pg.js");
+  const sql = pg.postgres(databaseUrlOf(settings), {
+    max: 4,
+    onnotice: () => {},
+    connection: { application_name: "autobrowse-desk" },
+  });
+  const registry = new pg.Registry([...app.services, upkeepService(passes, settings.owner)]);
+  await pg.register(sql, registry, { namespace: NAMESPACE });
+  for (const s of upkeepSchedules(settings.owner)) await pg.putSchedule(sql, s);
+  const names = [...registry.services.keys()];
+  const dispatcher = new pg.Dispatcher({
+    sql,
+    concurrency: 4,
+    // a person's pause on the namespace, or one service, holds its rows at claim
+    lane: { only: names, pauses: { except: [] } },
+    run: (c) => pg.runTurn({ sql, registry, log: warn }, c),
+    log: warn,
+  });
+  await dispatcher.start();
+  const stop = async () => {
+    await dispatcher.stop();
+    await sql.end({ timeout: 5 });
+    process.exit(0);
+  };
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+  runtime = { runtime: "door", namespace: NAMESPACE, services: names.length };
+} else {
+  // runs survive a restart; a worker (`autobrowse worker`) may hold the file instead
+  const runner = await startRunner({
+    file: expandHome(settings.runnerFile),
+    services: app.services,
+    log: warn,
+  });
+  const every = (ms: number, firstMs: number, pass: () => Promise<void>) => {
+    setInterval(() => void pass(), ms).unref();
+    setTimeout(() => void pass(), firstMs).unref();
+  };
+  every(Math.max(settings.shotsEveryMinutes, 15) * 60_000, 60_000, passes.disk);
+  every(6 * 3_600_000, 30 * 60_000, passes.probe);
+  every(6 * 3_600_000, 3_600_000, passes.upstream);
+  runtime = { runtime: "sqlite", runner: runner.dispatching ? "dispatching" : "calls only" };
+}
 // what holds memory, each minute under pressure (11-09 incident)
 logPressureOnTimer((e) => log.warn({ err: String(e) }, "memory pressure log"));
-probeOnTimer(log, {
-  dir: probesDirFor(settings),
-  root: COMPILED_DIR,
-  sites: app.sites,
-  prove: (name, plan) => proveCompiled(app.catalog, app.browser, name, plan),
-});
-// A stalled event loop starves every Restate stream on it: calls arrive past their 60 s token
-// and connections die (2026-10-16). Log any stall over 2 s, so the next one is proven.
+// A stalled event loop starves every turn on it: leases lapse and runs are claimed again.
+// Log any stall over 2 s, so the next one is proven.
 const loopDelay = monitorEventLoopDelay({ resolution: 50 });
 loopDelay.enable();
 setInterval(() => {
@@ -111,11 +94,4 @@ setInterval(() => {
   loopDelay.reset();
 }, 10_000).unref();
 // deploy/desk/update.mjs waits for this exact message after a restart.
-log.info(
-  {
-    pulls: pull.services,
-    runner: runner.dispatching ? "dispatching" : "calls only",
-    browser: settings.browser,
-  },
-  "desk up",
-);
+log.info({ ...runtime, browser: settings.browser }, "desk up");

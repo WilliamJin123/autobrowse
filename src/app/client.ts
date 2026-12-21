@@ -1,10 +1,11 @@
 /**
  * Clients for the CLI and the UI server: one place that knows the object names and where each runs.
- * The desk's services (`desk`, `claude`, `studio`, `calls`) are at wren's door; every other name
- * runs on the local runner's file (designs/2026-11-16-local-runner.md).
+ * `runtime: sqlite`: the local runner's file (designs/2026-11-16-local-runner.md). `runtime: door`:
+ * durable's door on this Mac, namespace `autobrowse` (designs/2026-12-21-runs-on-durable-door.md).
  */
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import * as clients from "@restatedev/restate-sdk-clients";
-import { CLAUDE_SERVICE } from "../claude/service.js";
 import { BROWSER_SERVICE, type BrowserService } from "../engine/browser-service.js";
 import type { RunObject } from "../engine/object.js";
 import { REGISTRY_KEY, type RunsRegistry, registryOf } from "../engine/registry.js";
@@ -18,23 +19,55 @@ import {
   type RuntimeStore,
   sqliteStore,
 } from "../runtime/index.js";
-import { DESK_SERVICE, SITES_SERVICE, type SitesService } from "../sites/service.js";
+import { SITES_SERVICE, type SitesService } from "../sites/service.js";
 import { COMPILED_OBJECT, compiledKey, HAND_WRITTEN } from "../workflows/compiled.js";
-
-/** Served by the desk through wren's door. */
-export const DOOR_SERVICES = [DESK_SERVICE, CLAUDE_SERVICE] as const;
-
-/** A full name (`desk_acme`) the door serves; false: the local runner's. */
-export const atDoor = (name: string, owner: string): boolean =>
-  DOOR_SERVICES.some((s) => named(s, owner) === name);
+import type { Settings } from "./config.js";
 
 /** The local runner's 404 for a service no worker has registered in the file yet. */
-const DOOR = { unknownHint: "start the desk or `autobrowse worker` once" };
+const UNKNOWN = { unknownHint: "start the desk or `autobrowse worker` once" };
+
+type DoorSettings = Pick<Settings, "runtime" | "durableDoorUrl" | "durableTokenFile">;
+
+/** One key: the process env first, else durable's env file. */
+function durableKey(s: DoorSettings, key: "DURABLE_DOOR_TOKEN" | "DURABLE_DATABASE_URL"): string {
+  const own = process.env[key];
+  if (own) return own;
+  const file = expandHome(s.durableTokenFile);
+  let v: string | undefined;
+  try {
+    v = parseEnv(readFileSync(file, "utf8"))[key];
+  } catch (e) {
+    throw new Error(`runtime door: cannot read ${file}: ${(e as Error).message}`);
+  }
+  if (!v) throw new Error(`runtime door: ${file} lacks ${key}`);
+  return v;
+}
+
+export interface Door {
+  url: string;
+  /** Read at the first call: a command that never queues never needs the file. */
+  token: () => string;
+}
+
+/** durable's door in `runtime: door`; null in `sqlite`. */
+export function doorOf(s: DoorSettings): Door | null {
+  if (s.runtime !== "door") return null;
+  let token: string | undefined;
+  return {
+    url: s.durableDoorUrl.replace(/\/$/, ""),
+    token: () => {
+      token ??= durableKey(s, "DURABLE_DOOR_TOKEN");
+      return token;
+    },
+  };
+}
+
+/** The desk's own login to durable's database (`runtime: door`). */
+export const databaseUrlOf = (s: DoorSettings): string => durableKey(s, "DURABLE_DATABASE_URL");
 
 export interface IngressOptions {
-  /** wren's door. */
-  url: string;
-  authToken?: string | null;
+  /** durable's door: every call goes there. Null: the runner's file. */
+  door: Door | null;
   /** Whose worker to call: every object and service name carries it. */
   owner?: string;
   /** The runner's file (opened on first use), or the store this process already runs. */
@@ -42,45 +75,46 @@ export interface IngressOptions {
 }
 
 export function ingress(opts: IngressOptions) {
-  const door = clients.connect({
-    url: opts.url,
-    ...(opts.authToken ? { headers: { authorization: `Bearer ${opts.authToken}` } } : {}),
-  });
-  let local: { store: RuntimeStore; conn: clients.Ingress; fetch: typeof fetch } | undefined;
-  const runner = () => {
+  const { door } = opts;
+  let local: { conn: clients.Ingress; fetch: typeof fetch } | undefined;
+  const via = () => {
     if (!local) {
-      const store =
-        typeof opts.runner === "string" ? sqliteStore(expandHome(opts.runner)) : opts.runner;
-      local = { store, conn: ingressOf(store, DOOR), fetch: doorFetch(store, DOOR) };
+      if (door) {
+        const auth = { authorization: `Bearer ${door.token()}` };
+        const http: typeof fetch = (input, init) =>
+          fetch(input, { ...init, headers: { ...auth, ...(init?.headers ?? {}) } });
+        local = { conn: clients.connect({ url: door.url, headers: auth }), fetch: http };
+      } else {
+        const store =
+          typeof opts.runner === "string" ? sqliteStore(expandHome(opts.runner)) : opts.runner;
+        local = { conn: ingressOf(store, UNKNOWN), fetch: doorFetch(store, UNKNOWN) };
+      }
     }
     return local;
   };
+  const base = door?.url ?? RUNNER_URL;
   const owner = opts.owner ?? operator();
-  const conn = (name: string) => (atDoor(name, owner) ? door : runner().conn);
   const compiled = { name: named(COMPILED_OBJECT.name, owner) };
-  /** A job id the runner holds; else the door's. */
-  const isLocal = async (id: string) => (await runner().store.result(id)) !== undefined;
   return {
+    /** Where calls go, for a person: the door's URL, or the runner's file. */
+    where: door ? door.url : typeof opts.runner === "string" ? opts.runner : "the runner's file",
     /** A run of `workflow`: hand-written ones have an object each; compiled ones share `Compiled`. */
     run: (workflow: string, key: string) =>
       HAND_WRITTEN.has(workflow)
-        ? runner().conn.objectClient<RunObject<AnyWorkflow>>({ name: named(workflow, owner) }, key)
-        : runner().conn.objectClient<RunObject<AnyWorkflow>>(compiled, compiledKey(workflow, key)),
+        ? via().conn.objectClient<RunObject<AnyWorkflow>>({ name: named(workflow, owner) }, key)
+        : via().conn.objectClient<RunObject<AnyWorkflow>>(compiled, compiledKey(workflow, key)),
     registry: () =>
-      runner().conn.objectClient<RunsRegistry>(registryOf(owner) as RunsRegistry, REGISTRY_KEY),
-    /** The browser legs (`browser/flow`), on the runner. */
+      via().conn.objectClient<RunsRegistry>(registryOf(owner) as RunsRegistry, REGISTRY_KEY),
+    /** The browser legs (`browser/flow`). */
     browser: () =>
-      runner().conn.serviceClient<BrowserService>({
+      via().conn.serviceClient<BrowserService>({
         name: named(BROWSER_SERVICE, owner),
       } as BrowserService),
-    /** The site facade (`sites/*`), on the runner. */
+    /** The site facade (`sites/*`). */
     sites: () =>
-      runner().conn.serviceClient<SitesService>({
+      via().conn.serviceClient<SitesService>({
         name: named(SITES_SERVICE, owner),
       } as SitesService),
-    /** The same facade on the desk (`desk/*`), at the door: prod's tokens. */
-    desk: () =>
-      door.serviceClient<SitesService>({ name: named(DESK_SERVICE, owner) } as SitesService),
     /** Jobs (`app/jobs.ts`): a send by key, then attach, or a look at the output that never waits. */
     job: {
       send: async (
@@ -90,7 +124,7 @@ export function ingress(opts: IngressOptions) {
         o: { key: string; delayMs?: number },
       ): Promise<clients.Send> => {
         const name = named(service, owner);
-        const client = conn(name).serviceSendClient({ name }) as unknown as Record<
+        const client = via().conn.serviceSendClient({ name }) as unknown as Record<
           string,
           (i: unknown, opts: unknown) => Promise<clients.Send>
         >;
@@ -105,22 +139,12 @@ export function ingress(opts: IngressOptions) {
         );
       },
       result: async (id: string): Promise<unknown> =>
-        ((await isLocal(id)) ? runner().conn : door).result({
-          invocationId: id,
-          status: "Accepted",
-          attachable: true,
-        }),
+        via().conn.result({ invocationId: id, status: "Accepted", attachable: true }),
       /** 470 while the invocation runs: `{done: false}`. */
       output: async (
         id: string,
-        http: typeof fetch = fetch,
       ): Promise<{ done: false } | { done: true; status: number; body: string }> => {
-        const path = `/restate/invocation/${encodeURIComponent(id)}/output`;
-        const r = (await isLocal(id))
-          ? await runner().fetch(`${RUNNER_URL}${path}`)
-          : await http(`${opts.url}${path}`, {
-              headers: opts.authToken ? { authorization: `Bearer ${opts.authToken}` } : {},
-            });
+        const r = await via().fetch(`${base}/restate/invocation/${encodeURIComponent(id)}/output`);
         if (r.status === 470) return { done: false };
         return { done: true, status: r.status, body: await r.text() };
       },

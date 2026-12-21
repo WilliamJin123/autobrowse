@@ -538,7 +538,7 @@ export function registerSiteCommands(
       (v) => Number.parseInt(v, 10),
       0,
     )
-    .option("--here", "on this machine, re-made inline, instead of the desk through Restate")
+    .option("--here", "on this machine, re-made inline, instead of queued for the desk")
     .action(async (name: string, o: { account?: string; after: number; here?: boolean }) => {
       if (o.here) {
         const sites = local().backend.sites;
@@ -551,9 +551,9 @@ export function registerSiteCommands(
         if (r.results.some((x) => !x.ok)) process.exitCode = 1;
         return;
       }
-      if (!box) throw new Error("no Restate ingress here; --here runs it on this machine");
+      if (!box) throw new Error("no queue here; --here runs it on this machine");
       const out = await box
-        .desk()
+        .sites()
         .revoke({ site: name, ...(o.account ? { account: o.account } : {}), after: o.after });
       console.log(
         `revoked ${out.revoked.join(", ")}; re-make queued on the desk${out.after ? ` in ${out.after} min` : ""}`,

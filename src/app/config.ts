@@ -203,6 +203,15 @@ const schema = z.object({
   jobsFile: z.string().min(1).default("~/.config/autobrowse/jobs.jsonl"),
   /** The local runner's SQLite file: queue, journal and object state of every run (`src/runtime/`). */
   runnerFile: z.string().min(1).default("~/.config/autobrowse/runner.sqlite"),
+  /**
+   * Where runs live: `sqlite`, the runner's file (npm users); `door`, durable's Postgres store behind
+   * its door, namespace `autobrowse` (designs/2026-12-21-runs-on-durable-door.md).
+   */
+  runtime: z.enum(["sqlite", "door"]).default("sqlite"),
+  /** durable's door (`runtime: door`). */
+  durableDoorUrl: z.string().url().default("http://127.0.0.1:4780"),
+  /** durable's env file: DURABLE_DOOR_TOKEN for calls, DURABLE_DATABASE_URL for the desk. */
+  durableTokenFile: z.string().min(1).default("~/.config/durable/token.env"),
   /** The operator's own caps, account caps and pace per site, over the code's defaults (`sites/limits.ts`). */
   limitsFile: z.string().min(1).default("~/.config/autobrowse/limits.json"),
   /** Raw Playwright codegen output from `record --flow`; may hold typed secrets, never committed. */
@@ -415,12 +424,6 @@ const schema = z.object({
     .string()
     .regex(/^\+\d{8,15}$/)
     .optional(),
-  /**
-   * wren's door (its ingress): the desk claims its calls there (wren designs/2026-11-09-own-runtime.md,
-   * "Phase 5"). The desk needs both.
-   */
-  deskDoorUrl: z.string().url().optional(),
-  deskDoorToken: z.string().min(1).optional(),
 });
 
 export type Settings = z.infer<typeof schema>;
@@ -497,6 +500,9 @@ export const ENV_KEYS = {
   capsFile: "CAPS_FILE",
   jobsFile: "JOBS_FILE",
   runnerFile: "RUNNER_FILE",
+  runtime: "AUTOBROWSE_RUNTIME",
+  durableDoorUrl: "DURABLE_DOOR_URL",
+  durableTokenFile: "DURABLE_TOKEN_FILE",
   limitsFile: "LIMITS_FILE",
   recordingsDir: "RECORDINGS_DIR",
   shotsBucket: "SHOTS_BUCKET",
@@ -574,8 +580,6 @@ export const ENV_KEYS = {
   twilioAccountSid: "TWILIO_ACCOUNT_SID",
   twilioAuthToken: "TWILIO_AUTH_TOKEN",
   twilioNumber: "TWILIO_NUMBER",
-  deskDoorUrl: "DESK_DOOR_URL",
-  deskDoorToken: "DESK_DOOR_TOKEN",
 } as const satisfies Record<keyof Settings, string>;
 
 /** The credential-link Worker's URL, or a clear word on the setting it needs. */

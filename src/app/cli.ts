@@ -57,7 +57,7 @@ import {
   registerScreensCommands,
   registerWatchedCommands,
 } from "./cli-watched.js";
-import { ingress } from "./client.js";
+import { doorOf, ingress } from "./client.js";
 import { helpJson, tidyHelp } from "./help.js";
 import { fileDone } from "./needs.js";
 import { needsContextFor } from "./owed.js";
@@ -95,8 +95,7 @@ if (argvOwner) process.env.AUTOBROWSE_OWNER = argvOwner;
 const { settings } = boot();
 loadDataLogins(settings);
 const api = ingress({
-  url: settings.restateIngressUrl,
-  authToken: settings.restateAuthToken ?? null,
+  door: doorOf(settings),
   owner: settings.owner,
   runner: settings.runnerFile,
 });
@@ -114,7 +113,9 @@ async function patient<T>(call: PromiseLike<T>, afterMs = 10_000): Promise<T> {
   const note = setTimeout(
     () =>
       console.error(
-        `still waiting after ${afterMs / 1000} s: ${settings.runnerFile} holds the call, but nothing runs it (the desk, or start a worker: autobrowse worker)`,
+        settings.runtime === "door"
+          ? `still waiting after ${afterMs / 1000} s: durable's door holds the call, but no desk runs it, or namespace autobrowse is paused (durable jobs list)`
+          : `still waiting after ${afterMs / 1000} s: ${settings.runnerFile} holds the call, but nothing runs it (the desk, or start a worker: autobrowse worker)`,
       ),
     afterMs,
   );
