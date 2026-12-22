@@ -63,9 +63,9 @@ export interface HubJob {
 export function hubJobOf(env: NodeJS.ProcessEnv = process.env): HubJob | null {
   const name = /^job:([^/]+)\//.exec(jobOfEnv(env) ?? "")?.[1];
   if (!name) return null;
-  // JOB_*: wren's host agent; WREN_JOB_*: command-run.mjs until the swap
-  const every = (env.JOB_EVERY ?? env.WREN_JOB_EVERY)?.trim();
-  const next = (env.JOB_NEXT ?? env.WREN_JOB_NEXT)?.trim();
+  // JOB_*: set by durable's host
+  const every = env.JOB_EVERY?.trim();
+  const next = env.JOB_NEXT?.trim();
   const ref = env.JOB_REF?.trim();
   return {
     name,
@@ -75,7 +75,7 @@ export function hubJobOf(env: NodeJS.ProcessEnv = process.env): HubJob | null {
   };
 }
 
-/** The run's broad topic (`AUTOBROWSE_TOPIC`; wren's host agent sets the pool's repo): the hub's topic filter. */
+/** The run's broad topic (`AUTOBROWSE_TOPIC`; durable's host sets the pool's repo): the hub's topic filter. */
 export function hubTopicOf(env: NodeJS.ProcessEnv = process.env): string | null {
   const t = env.AUTOBROWSE_TOPIC?.trim().toLowerCase().slice(0, 40);
   return t || null;

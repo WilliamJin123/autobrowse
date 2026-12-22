@@ -41,8 +41,8 @@ describe("hubJobOf", () => {
     expect(
       hubJobOf({
         AUTOBROWSE_JOB: "job:search-console-weekly/01JD",
-        WREN_JOB_EVERY: "Mon 09:00",
-        WREN_JOB_NEXT: "2026-11-30T15:15:00.000Z",
+        JOB_EVERY: "Mon 09:00",
+        JOB_NEXT: "2026-11-30T15:15:00.000Z",
       }),
     ).toEqual({
       name: "search-console-weekly",
@@ -50,13 +50,9 @@ describe("hubJobOf", () => {
       next: "2026-11-30T15:15:00.000Z",
     });
     // a run by hand: no schedule; a bad time drops
-    expect(hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", WREN_JOB_NEXT: "soon" })).toEqual({
+    expect(hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", JOB_NEXT: "soon" })).toEqual({
       name: "capture",
     });
-    // the host agent's names win over command-run's
-    expect(
-      hubJobOf({ AUTOBROWSE_JOB: "job:capture/9", JOB_EVERY: "every 5m", WREN_JOB_EVERY: "old" }),
-    ).toEqual({ name: "capture", every: "every 5m" });
     // a queue item's key rides along (careers apply-one: the feed item id)
     expect(
       hubJobOf({ AUTOBROWSE_JOB: "job:CareersApply/7", JOB_REF: " greenhouse:8052083 " }),
