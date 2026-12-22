@@ -2223,6 +2223,67 @@ describe("google walk", () => {
     expect(s.at()).toBe("site");
   });
 
+  it("a code page still up after its code pages no person, and the password offer is passed (google@alt, 12-21)", async () => {
+    const s = siteOf(
+      {
+        // the code went in; Google has not moved on yet
+        code: {
+          url: `${ACCOUNTS}/challenge/totp?x`,
+          text: "2-Step Verification Enter the code",
+          has: [],
+        },
+        nudge: {
+          url: `${ACCOUNTS}/speedbump/changepassword/changepasswordnudge?x`,
+          text: "Welcome back u@gmail.com selected. Switch account You can update your password now if you forgot it.",
+          has: ["link:Switch account", "button:Continue", "button:Update password"],
+          on: { "click button:Continue": "site" },
+        },
+        site,
+      },
+      "code",
+    );
+    const asked: string[] = [];
+    s.fp.person = async (why) => {
+      asked.push(why);
+    };
+    s.fp.wait = async () => {
+      if (s.at() === "code") s.go("nudge");
+    };
+    await providerOf("google").signIn(ctxOf(s.fp, ["totp"]));
+    expect(asked).toEqual([]);
+    expect(s.acts).toEqual(["click Continue"]);
+    expect(s.at()).toBe("site");
+  });
+
+  it("a re-verify that names our account and shows only Next is passed, and pages no person (google@wren, 12-21)", async () => {
+    const s = siteOf(
+      {
+        confirm: {
+          url: `${ACCOUNTS}/confirmidentifier?continue=https://www.youtube.com/signin`,
+          text: "Verify it’s you u@gmail.com To help keep your account secure, Google needs to verify it’s you. Please sign in again to continue to YouTube.",
+          has: ["text:u@gmail.com", "button:Next"],
+          on: { "click button:Next": "password" },
+        },
+        password: {
+          url: `${ACCOUNTS}/challenge/pwd?x`,
+          text: "Verify it’s you u@gmail.com Enter your password",
+          has: ["textbox:Enter your password", "button:Next"],
+          on: { "click button:Next": "site" },
+        },
+        site,
+      },
+      "confirm",
+    );
+    const asked: string[] = [];
+    s.fp.person = async (why) => {
+      asked.push(why);
+    };
+    await providerOf("google").signIn(ctxOf(s.fp, ["totp"]));
+    expect(asked).toEqual([]);
+    expect(s.acts[0]).toBe("click Next");
+    expect(s.at()).toBe("site");
+  });
+
   it("picks the account from the chooser when it is there", async () => {
     const s = siteOf(
       {

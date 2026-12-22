@@ -682,6 +682,7 @@ async function walkSpec(
   // in place (start null) the walk began on a sign-in page, which the goal's checks rule out
   const inPlace = spec.start === null;
   const screens: Screen[] = (isLoginWalk(spec) ? fileOrder : ordered)(spec.screens).map((s) => {
+    const known = recognizer(s, vars);
     // a refusal or a person may come back: a second rejection fails, a second check asks again
     const ends = !!(s.refused || s.person);
     const bare = s.url === null && !s.landmarks.length;
@@ -689,7 +690,7 @@ async function walkSpec(
     return {
       name: s.name,
       looks: s.looks,
-      ...recognizer(s, vars),
+      ...known,
       is: async () =>
         (s.after ?? []).every((a) => handled.has(a)) &&
         (ends || !(s.once !== false && handled.has(s.name))) &&
@@ -708,8 +709,12 @@ async function walkSpec(
               const name = depth ? `${spec.name}/${s.name}` : s.name;
               sign?.ctx.steps?.push(name);
               if (s.refused) await refuse(s.refused);
-              else if (s.person) await ask(s.person.why);
-              else for (const op of s.ops) await run(op);
+              else if (s.person) {
+                // A code just accepted leaves its page up for a moment, and that page reads as a
+                // person's step. Let it move, and page a person only when it stays (2026-12-21).
+                await moved(from, url);
+                if (await isOn({ name, looks: s.looks, ...known }, { fp })) await ask(s.person.why);
+              } else for (const op of s.ops) await run(op);
               handled.add(s.name);
               out.screens.push(name);
               await moved(from, url);

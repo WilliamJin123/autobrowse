@@ -1,3 +1,5 @@
+# which stored keys were seen last: names and hashes, kept beside the key file
+store-seen.json
 node_modules/
 dist/
 .env

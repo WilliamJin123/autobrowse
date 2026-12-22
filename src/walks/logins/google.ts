@@ -171,6 +171,37 @@ export default {
       ],
     },
     {
+      // "You can update your password now if you forgot it", after a sign-in by code or passkey
+      // (google@alt, 2026-12-21): go on, never change a password
+      name: "password-nudge",
+      looks: "'Welcome back' with the offer to update the password, 'Continue' beside it",
+      at: "/speedbump\\/changepassword/",
+      ops: [
+        {
+          kind: "click",
+          goal: "keep the password",
+          hints: CONTINUE,
+          irreversible: false,
+        },
+      ],
+    },
+    {
+      // a signed-in profile asked again (google@wren, 2026-12-21): only Next; the password or a
+      // second step follows. Read before person-check, which its "Verify it's you" also matches
+      name: "confirm-identifier",
+      looks: "'Verify it's you' naming our account, with only 'Next'",
+      at: "/\\/confirmidentifier/",
+      shows: [MINE, NEXT],
+      ops: [
+        {
+          kind: "click",
+          goal: "go on as our account",
+          hints: NEXT,
+          irreversible: false,
+        },
+      ],
+    },
+    {
       name: "someone-else",
       looks: "a page for another account, with '<other> selected. Switch account'",
       at: ACCOUNTS,
