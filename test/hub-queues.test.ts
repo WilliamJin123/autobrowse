@@ -39,6 +39,8 @@ const careers = (over: Record<string, unknown> = {}) => ({
 });
 
 let browser: Browser;
+// CI runs these on a Mac (ci.yml, job webkit): on Linux, WebKit needs 150 more system packages
+const inWebKit = process.env.WEBKIT === "off" ? it.skip : it;
 beforeAll(async () => {
   browser = await chromium.launch();
 });
@@ -764,7 +766,7 @@ describe("hub page: explorer (WA-1548)", () => {
     await page.close();
   });
 
-  it("Board by a column: tall held cards keep every line inside the card (no clip, no overlap)", async () => {
+  inWebKit("WebKit, Board by a column: a tall held card keeps every line inside it", async () => {
     const why =
       "Waiting for answers: Do you have hands-on experience using ANSYS for an academic project?";
     const list = Array.from({ length: 40 }, (_, i) => ({

@@ -6,6 +6,8 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a normal run takes 8
+    env: { WEBKIT: "off" } # those tests run in the job below
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -16,8 +18,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # webkit: the hub runs in WKWebView (test/hub-queues "Board by a column")
-      - run: pnpm exec playwright install chromium webkit --with-deps
+      # No --with-deps: the runner has Chromium's libraries, and Ubuntu's package server once took
+      # 16 minutes over the extra fonts (12-22).
+      - run: pnpm exec playwright install chromium
+        timeout-minutes: 5
       - name: gitleaks, which the share gate shells out to
         run: curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | sudo tar -xz -C /usr/local/bin gitleaks
       - run: pnpm lint
@@ -25,3 +29,21 @@ jobs:
       - run: pnpm build:check
       - run: pnpm ui:build
       - run: pnpm test
+  # The hub is a WKWebView on a Mac. Here WebKit needs no system packages.
+  webkit:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium webkit
+        timeout-minutes: 5
+      - run: pnpm ui:build
+      - run: pnpm exec vitest run test/hub-queues.test.ts test/live-view.test.ts -t "WebKit,"

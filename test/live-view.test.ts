@@ -1358,8 +1358,8 @@ describe("live view session", () => {
     },
   );
 
-  it.runIf(existsSync(TMUX))(
-    "the viewer's panel attaches: the dock at 1280, the drawer under 900, in a hub pane; a stall names its stage (12-03)",
+  it.runIf(existsSync(TMUX) && process.env.WEBKIT !== "off")(
+    "WebKit, the viewer's panel attaches: the dock at 1280, the drawer under 900, in a hub pane; a stall names its stage (12-03)",
     async () => {
       const t = tmuxFixture();
       // WebKit: the app's hub is a WKWebView
