@@ -15,7 +15,6 @@ import {
   statSync,
   unlinkSync,
   watch,
-  writeFileSync,
 } from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
@@ -165,17 +164,11 @@ function ownFolder(sock: string): string | null {
 }
 
 /**
- * A person quit the hub (⌘Q removes its socket; a crash leaves it): runs leave the app closed
- * until a person opens it again (William 12-18, WA-1825).
+ * A person quit the hub: runs leave the app closed until a person opens it again (William 12-18,
+ * WA-1825). The hub writes it (hub_mac.rs `person_quit`): a run can't tell ⌘Q from an idle exit,
+ * and none may be attached when a person quits.
  */
 const quitMark = (sock: string) => `${sock}.quit`;
-function markQuit(sock: string): void {
-  try {
-    writeFileSync(quitMark(sock), `${new Date().toISOString()}\n`, { mode: 0o600 });
-  } catch {
-    // the folder is gone: nothing to keep closed
-  }
-}
 function clearQuit(sock: string): void {
   try {
     unlinkSync(quitMark(sock));
@@ -319,7 +312,6 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
       const gone = epoch;
       epoch = [];
       for (const fn of [...always, ...gone]) fn({ t: "exit", code: null });
-      if (!existsSync(path)) markQuit(path);
       if (!closed && add.lazy) watchFor();
     });
     s.on("error", () => undefined);

@@ -995,6 +995,51 @@ describe("live hub link", () => {
     link.close();
   });
 
+  it("a person's quit with no run attached still keeps the next run headless", async () => {
+    const sock = sockIn();
+    const lines: string[] = [];
+    let starts = 0;
+    const gone = fakeHub(sock);
+    await gone.up;
+    await gone.quit();
+    const link = joinHub(ADD, {
+      sock,
+      log: (l) => lines.push(l),
+      start: async () => {
+        starts++;
+      },
+    });
+    if (!link) throw new Error("no link");
+    expect(await link.ready(true)).toBe(false);
+    expect(starts).toBe(0);
+    expect(lines.some((l) => l.includes("quit by hand"))).toBe(true);
+    link.close();
+  });
+
+  it("an idle exit leaves no mark: the next run starts the hub again", async () => {
+    const sock = sockIn();
+    let starts = 0;
+    const link = joinHub(ADD, {
+      sock,
+      log: () => undefined,
+      start: async (p) => {
+        starts++;
+        clearStale(p);
+        const h = fakeHub(p);
+        hubs.push(h);
+        await h.up;
+      },
+    });
+    if (!link) throw new Error("no link");
+    expect(await link.ready(true)).toBe(true);
+    await hubs[0]?.stop();
+    hubs.length = 0;
+    await until(() => !link.connected);
+    expect(await link.ready(true)).toBe(true);
+    expect(starts).toBe(2);
+    link.close();
+  });
+
   it("a hub quit by hand stays closed: runs stay headless until a person opens it (WA-1825)", async () => {
     const sock = sockIn();
     const lines: string[] = [];
@@ -1014,8 +1059,8 @@ describe("live hub link", () => {
     expect(await link.ready(true)).toBe(true);
     const first = hubs[0];
     if (!first) throw new Error("no hub");
-    // ⌘Q: the hub removes its socket and exits
-    await first.stop();
+    // ⌘Q: the hub marks the quit, removes its socket and exits
+    await first.quit();
     hubs.length = 0;
     await until(() => !link.connected);
     expect(await link.ready(true)).toBe(false);

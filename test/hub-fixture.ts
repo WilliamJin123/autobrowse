@@ -41,6 +41,13 @@ export function fakeHub(path: string, hello: object = { t: "hello", v: 1, pid: 7
         for (const c of conns) c.destroy();
         server.close(() => ok());
       }),
+    /** A person's ⌘Q: the mark, then the socket goes (hub_mac.rs `person_quit`); `stop` is an idle exit. */
+    quit: () =>
+      new Promise<void>((ok) => {
+        writeFileSync(`${path}.quit`, "0\n");
+        for (const c of conns) c.destroy();
+        server.close(() => ok());
+      }),
     /** A crash: the links drop and the socket file stays (a quit removes it, as close does). */
     crash: () =>
       new Promise<void>((ok) => {

@@ -86,6 +86,27 @@ static ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(fa
 static ATTENDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// A line past this is not a session's: the link drops.
 const LINE_MAX: u64 = 1_000_000;
+/// A person's quit (⌘Q, Hard quit): `<sock>.quit` keeps runs from starting the hub until a person
+/// opens it (live-hub.ts `quitMark`, WA-1825). Only the hub knows a person quit; an idle exit leaves none.
+fn person_quit(sock: &str) {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mark = format!("{sock}.quit");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&mark)
+    {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let _ = writeln!(f, "{secs}");
+    }
+    let _ = std::fs::remove_file(sock);
+}
+
 /// The hub quits this long after it goes idle (`Hub::idle`).
 const IDLE: Duration = Duration::from_secs(30);
 /// toast window: two lines of reason; taller only for a longer one
@@ -174,9 +195,7 @@ define_class!(
         #[unsafe(method(applicationShouldTerminate:))]
         fn should_terminate(&self, _app: &AnyObject) -> usize {
             // hard quit: runs go on headless; lazy sessions rejoin a later hub
-            with(|h| {
-                let _ = std::fs::remove_file(&h.sock);
-            });
+            with(|h| person_quit(&h.sock));
             std::process::exit(0)
         }
 
@@ -1353,7 +1372,7 @@ impl Hub {
             "zoom" => self.win.zoom(None),
             // the sidebar's Hard quit = ⌘Q (should_terminate); no terminate: here, `with` is held
             "quit" => {
-                let _ = std::fs::remove_file(&self.sock);
+                person_quit(&self.sock);
                 std::process::exit(0)
             }
             // the host's pause, memory cap and load limit (wren designs/2026-12-02-queue-feed.md §6); the agent watches the file
