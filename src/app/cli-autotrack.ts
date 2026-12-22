@@ -37,12 +37,12 @@ function operator(s: Settings): { bucket: string } {
 export const LABEL_MODEL = "gemini/gemini-3.1-flash-lite";
 
 /**
- * The labelling model: the LLM gateway when `WREN_LLM_GATEWAY_URL` and `WREN_LLM_GATEWAY_TOKEN`
+ * The labelling model: the LLM gateway when `LLM_GATEWAY_URL` and `LLM_GATEWAY_TOKEN`
  * are in the environment, else the configured provider. Null when neither is there.
  */
 export function labelLlm(settings: Settings, env: NodeJS.ProcessEnv = process.env): Llm | null {
-  const url = env.WREN_LLM_GATEWAY_URL;
-  const apiKey = env.WREN_LLM_GATEWAY_TOKEN;
+  const url = env.LLM_GATEWAY_URL;
+  const apiKey = env.LLM_GATEWAY_TOKEN;
   if (url && apiKey)
     return openaiLlm({
       apiKey,
