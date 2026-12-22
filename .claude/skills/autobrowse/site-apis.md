@@ -41,7 +41,7 @@ the platform's default search with no filter input: send nothing you don't need.
 
 Same facade elsewhere: `/api/sites/<site>/<path>` over HTTP, Restate service
 `sites` (`call`, `status`, `setup`, `renew`) for wren. Legs a site refuses from
-the box's IP run on the Mac's desk (`desk/call`).
+the box's IP ran on the Mac's worker (`sites/call`).
 
 Something may already do the whole job: `autobrowse do "<goal>" --dry-run`
 says what would run.

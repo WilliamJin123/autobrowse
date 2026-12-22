@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { profileBusyOf } from "../src/browser/browsers.js";
-import { assertNotReserved, isDesk, reserve, reserves, unreserve } from "../src/browser/reserve.js";
+import {
+  assertNotReserved,
+  isWorker,
+  reserve,
+  reserves,
+  unreserve,
+} from "../src/browser/reserve.js";
 
 let dir = "";
 let file = "";
@@ -20,7 +26,7 @@ it("reserves a profile for a while, then lets it go on its own", () => {
   expect(reserves(file, t0 + 31 * 60_000)).toEqual({});
 });
 
-it("meets the desk as a busy profile, opener reserved", () => {
+it("meets the worker as a busy profile, opener reserved", () => {
   reserve("x@wren", 30, { by: "s1", why: "film" }, file);
   let err: unknown = null;
   try {
@@ -37,7 +43,7 @@ it("meets the desk as a busy profile, opener reserved", () => {
   expect(unreserve("x@wren", file)).toBe(false);
 });
 
-it("honours reserves only in the desk worker", () => {
-  expect(isDesk(["node", "/a/autobrowse/src/app/desk.ts"])).toBe(true);
-  expect(isDesk(["node", "/a/autobrowse/src/app/cli.ts", "explore", "x"])).toBe(false);
+it("honours reserves only in the worker", () => {
+  expect(isWorker(["node", "/a/autobrowse/src/app/worker.ts"])).toBe(true);
+  expect(isWorker(["node", "/a/autobrowse/src/app/cli.ts", "explore", "x"])).toBe(false);
 });

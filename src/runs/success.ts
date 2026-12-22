@@ -9,7 +9,7 @@
  *   A locator that timed out on a target the page just showed is a target
  *   miss: the page digest pointed at something that was not there or not
  *   usable. Its rate per act is the digest's health.
- * - Site calls (`calls/`): every try of a `sites`/`desk` call; per call, how
+ * - Site calls (`calls/`): every try of a `sites` call; per call, how
  *   many tries it took and how it ended.
  * - Agent steps (`steps.jsonl`) and model calls (`llm/`): steps and calls that failed.
  */

@@ -207,7 +207,7 @@ const schema = z.object({
   runtime: z.enum(["sqlite", "door"]).default("sqlite"),
   /** durable's door (`runtime: door`). */
   durableDoorUrl: z.string().url().default("http://127.0.0.1:4780"),
-  /** durable's env file: DURABLE_DOOR_TOKEN for calls, DURABLE_DATABASE_URL for the desk. */
+  /** durable's env file: DURABLE_DOOR_TOKEN for calls, DURABLE_DATABASE_URL for the worker. */
   durableTokenFile: z.string().min(1).default("~/.config/durable/token.env"),
   /** The operator's own caps, account caps and pace per site, over the code's defaults (`sites/limits.ts`). */
   limitsFile: z.string().min(1).default("~/.config/autobrowse/limits.json"),

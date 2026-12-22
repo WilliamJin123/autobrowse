@@ -147,11 +147,11 @@ describe("the lease", () => {
     expect(takeable(row({ idleMs: mark, driver: "person" }), mark)).toBe(false);
   });
 
-  it("never takes from a desk, a CLI run or a teach session", async () => {
+  it("never takes from a worker, a CLI run or a teach session", async () => {
     const closeExplore = async () => {
       throw new Error("must not close");
     };
-    for (const opener of ["desk", "cli", "teach:9120"])
+    for (const opener of ["worker", "cli", "teach:9120"])
       expect(await takeIdleExplore(busyBy(opener), { closeExplore })).toBe(false);
   });
 

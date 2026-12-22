@@ -4,7 +4,7 @@ status: replaced
 date: 2026-10-03
 area: Runtime and jobs
 replaces: []
-replaced_by: [2026-12-21-desk-under-durables-host]
+replaced_by: [2026-12-21-worker-under-durables-host]
 covers: []
 verified: f1b9bd42
 sources: [designs/2026-10-03-desk-deploy.md]

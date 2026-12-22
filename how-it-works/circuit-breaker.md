@@ -42,7 +42,7 @@ fault(key, why) {
 
 - **A probe that never reports.** A cap can refuse the call after `blocked()` picked it. After `PROBE_STALE_MS = 60 s` the next caller becomes the probe.
 - **The 429 midnight trip applies to every site.** The code comment names LinkedIn, but any API leg's 429 trips `app|` until UTC midnight.
-- **Restart.** State lives in process memory. A desk restart closes every breaker.
+- **Restart.** State lives in process memory. A worker restart closes every breaker.
 - **No reader.** `breakers()` on the facade returns each key's state, but no CLI or UI shows it yet.
 - **Why not a library.** [cockatiel and opossum](../decisions/2026-11-12-kept-reads-and-breakers.md) wrap the call. Here the facade picks the leg before the call and needs the exact reopen time for `Retry-After`.
 

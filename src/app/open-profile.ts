@@ -1,7 +1,7 @@
 /**
  * `autobrowse open <profile>` (designs/2026-12-04-open-accounts.md): a stored account's own
  * profile in a Chrome window, for a person. No copy of the sign-in: the same folder the runs use.
- * The open window holds the profile; desk calls wait on it (`browser/profile-wait`).
+ * The open window holds the profile; worker calls wait on it (`browser/profile-wait`).
  */
 import { resolveLogin, type SiteLogin } from "../auth/login.js";
 import type { Proc } from "../browser/reap.js";

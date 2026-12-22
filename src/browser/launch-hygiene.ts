@@ -95,7 +95,7 @@ export type CrashReason = "closed" | "unclean-exit" | "memory" | "not-ready";
 export interface Crash {
   at: string;
   profile: string;
-  /** desk, worker, cli, explore, other: the process that held the browser. */
+  /** worker, cli, explore, other: the process that held the browser. */
   opener: string;
   pid: number;
   reason: CrashReason;
@@ -111,8 +111,7 @@ export const crashFile = (env: NodeJS.ProcessEnv = process.env) =>
 /** This process, named as `browsers` names openers. */
 export function selfOpener(argv = process.argv): string {
   const cmd = argv.slice(1).join(" ");
-  if (/app\/desk\.[jt]s\b/.test(cmd)) return "desk";
-  if (/app\/main\.[jt]s\b/.test(cmd)) return "worker";
+  if (/app\/(worker|main)\.[jt]s\b/.test(cmd)) return "worker";
   if (/explore\/server\.[jt]s\b/.test(cmd)) return "explore";
   if (/app\/cli\.[jt]s\b|\/autobrowse(\s|$)/.test(cmd)) return "cli";
   return "other";

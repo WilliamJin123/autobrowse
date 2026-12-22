@@ -40,7 +40,7 @@ An idempotency key names one logical write. The server stores the key's outcome 
 - **Missed day.** A write with `until` that never started answers `not_sent` once past `until`.
 - **New key only from a person.** "Send again" mints a new key. The code never reposts on its own.
 - **Kept 30 days** (`KEEP_MS`); `start()` sweeps older files.
-- **One machine.** The journal is local to the desk Mac. A second worker would not see it.
+- **One machine.** The journal is local to the worker Mac. A second worker would not see it.
 
 ## Used by
 

@@ -515,7 +515,7 @@ export function registerSiteCommands(
   site
     .command("renew")
     .description(
-      "Prove each token, then make again every refused one and every one that lapses within 14 days, by the setup step and account that made it (wren's SiteTokenRenew runs this daily on the desk)",
+      "Prove each token, then make again every refused one and every one that lapses within 14 days, by the setup step and account that made it (wren's SiteTokenRenew runs this daily on the worker)",
     )
     .option("--dry", "only say what is due; no probes")
     .option("--names <names...>", "only these refused names, made again now")
@@ -538,7 +538,7 @@ export function registerSiteCommands(
       (v) => Number.parseInt(v, 10),
       0,
     )
-    .option("--here", "on this machine, re-made inline, instead of queued for the desk")
+    .option("--here", "on this machine, re-made inline, instead of queued for the worker")
     .action(async (name: string, o: { account?: string; after: number; here?: boolean }) => {
       if (o.here) {
         const sites = local().backend.sites;
@@ -556,7 +556,7 @@ export function registerSiteCommands(
         .sites()
         .revoke({ site: name, ...(o.account ? { account: o.account } : {}), after: o.after });
       console.log(
-        `revoked ${out.revoked.join(", ")}; re-make queued on the desk${out.after ? ` in ${out.after} min` : ""}`,
+        `revoked ${out.revoked.join(", ")}; re-make queued on the worker${out.after ? ` in ${out.after} min` : ""}`,
       );
     });
 }

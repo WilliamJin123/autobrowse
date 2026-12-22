@@ -271,8 +271,8 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
       ["SIGINT", 130],
     ] as const)
       process.once(signal, () => void park.closeAll().finally(() => exitAfterBrowsers(code)));
-  // the worker's runs show in the hub as desk rows
-  const browserOpts = { ...browserOptions(settings, display), hubKind: "desk" as const };
+  // the worker's runs show in the hub as `worker` rows
+  const browserOpts = { ...browserOptions(settings, display), hubKind: "worker" as const };
   // One browser per profile for flows and renders alike: reads share it, writes wait (U15).
   const pool = browserPool(park);
   const browser = holding(

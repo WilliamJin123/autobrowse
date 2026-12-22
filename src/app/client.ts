@@ -33,7 +33,7 @@ const timedOut = (e: unknown) =>
   (e.name === "TimeoutError" || e.name === "AbortError" || /aborted|timeout/i.test(e.message));
 
 /** The local runner's 404 for a service no worker has registered in the file yet. */
-const UNKNOWN = { unknownHint: "start the desk or `autobrowse worker` once" };
+const UNKNOWN = { unknownHint: "start `autobrowse worker` once" };
 
 type DoorSettings = Pick<Settings, "runtime" | "durableDoorUrl" | "durableTokenFile">;
 
@@ -71,7 +71,7 @@ export function doorOf(s: DoorSettings): Door | null {
   };
 }
 
-/** The desk's own login to durable's database (`runtime: door`). */
+/** The worker's own login to durable's database (`runtime: door`). */
 export const databaseUrlOf = (s: DoorSettings): string => durableKey(s, "DURABLE_DATABASE_URL");
 
 export interface IngressOptions {

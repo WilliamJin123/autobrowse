@@ -524,7 +524,7 @@ export async function runTask(
   };
   d.onStop?.(cleanup);
   const driven = await drive();
-  // blocked on desk, moved to a proxy exit: the retry launches there (one proxy try per run)
+  // blocked on the machine's own line, moved to a proxy exit: the retry launches there (one proxy try per run)
   const done = driven.end.kind === "result" && driven.end.result.status === "done";
   const moved = driven.end.kind === "glitch" || done ? null : (d.moved?.(site, began) ?? null);
   const out = moved ? { id, end: { kind: "glitch", why: moved } as TaskEnd } : driven;

@@ -1,7 +1,7 @@
 /**
  * The worker: the engine on the local runner's file and the UI + API (:9080) in one process,
- * sharing the event bus. It dispatches the file unless the desk already does
- * (designs/2026-11-16-local-runner.md). `runtime: door`: calls go to durable's door and the desk
+ * sharing the event bus. It dispatches the file unless the worker already does
+ * (designs/2026-11-16-local-runner.md). `runtime: door`: calls go to durable's door and the worker
  * runs them; no file here.
  */
 

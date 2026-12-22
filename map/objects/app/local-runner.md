@@ -9,7 +9,7 @@ entity: src/runtime/index.ts
 
 # Local runner
 
-The engine (run objects, `Runs`, `Compiled`, `browser`, `sites`, `do`) runs durably on one SQLite file, with no server. The desk or `autobrowse worker` dispatches; any shell calls through the same file.
+The engine (run objects, `Runs`, `Compiled`, `browser`, `sites`, `do`) runs durably on one SQLite file, with no server. The Mac's worker or a hand-started `autobrowse worker` dispatches; any shell calls through the same file.
 
 ## Why this shape
 
@@ -19,7 +19,7 @@ The engine had no server since 11-09 (wren left Restate). The turn code, the sto
 
 - `startRunner({file|store, services, takeOverMs, replay, ...})` → `{store, ingress, dispatching, stop}`; `ingressOf(store, door)`, `localIngress(file)`, `sqliteStore(file, {now})` — `@william_jin/durable/sqlite`, re-exported by `src/runtime/index.ts`
 - `RuntimeStore`, `runTurn`, `Dispatcher` (renews leases before each claim, polls 250 ms), `doorFetch(store, {unknownHint})`, `RUNNER_URL` — `@william_jin/durable`, re-exported by `src/runtime/index.ts`
-- Routing: `runtime: sqlite` sends every name to the file; `runtime: door` sends every name to durable's door, and the desk dispatches it from Postgres; `ingress({door, owner, runner})`, `doorOf(settings)` — `src/app/client.ts`; the desk's pg wiring — `src/app/desk.ts`, `src/runtime/pg.ts`
+- Routing: `runtime: sqlite` sends every name to the file; `runtime: door` sends every name to durable's door, and the worker dispatches it from Postgres; `ingress({door, owner, runner})`, `doorOf(settings)` — `src/app/client.ts`; the worker's pg wiring — `src/app/worker.ts`, `src/runtime/pg.ts`
 
 ## State
 
@@ -28,7 +28,7 @@ The engine had no server since 11-09 (wren left Restate). The turn code, the sto
 
 ## Connected to
 
-- **owned-by:** the desk (`src/app/desk.ts`) or `autobrowse worker` (`src/app/main.ts`): whichever holds the lock dispatches
+- **owned-by:** the worker (`src/app/worker.ts`) or `autobrowse worker` (`src/app/main.ts`): whichever holds the lock dispatches
 - **serves:** [[app]]'s `services`
 - **looks-like-but-is-not:** durable's Postgres store (`runtime: door`): the same turn code, leased rows, no pid lock
 

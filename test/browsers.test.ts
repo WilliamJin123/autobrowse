@@ -27,8 +27,8 @@ const chrome = (pid: number, ppid: number, profile: string, rss = 100_000) => ({
   command: `/chrome --user-data-dir=${dir}/${profile} --headless`,
 });
 const procs = [
-  { pid: 100, ppid: 1, command: "node tsx/dist/cli.mjs src/app/desk.ts" },
-  { pid: 101, ppid: 100, command: "node --import tsx/loader.mjs src/app/desk.ts" },
+  { pid: 100, ppid: 1, command: "node tsx/dist/cli.mjs src/app/worker.ts" },
+  { pid: 101, ppid: 100, command: "node --import tsx/loader.mjs src/app/worker.ts" },
   chrome(10, 101, "x@wren"),
   { pid: 11, ppid: 10, rss: 50_000, command: `/chrome --type=renderer --user-data-dir=${dir}/x` },
   { pid: 200, ppid: 1, command: "node dist/app/main.js" },
@@ -60,7 +60,7 @@ const explorers = [ex9090];
 describe("who owns a browser", () => {
   it("names the process that launched it", () => {
     const opener = (pid: number, profile: string) => openerOf(pid, profile, procs, explorers);
-    expect(opener(10, "x@wren")).toBe("desk");
+    expect(opener(10, "x@wren")).toBe("worker");
     expect(opener(20, "youtube")).toBe("worker");
     expect(opener(30, "x")).toBe("explore:9090");
     expect(opener(31, "google")).toBe("cli");

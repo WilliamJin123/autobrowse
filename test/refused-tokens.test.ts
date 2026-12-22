@@ -1,6 +1,6 @@
 /**
  * A refused token is due at once: kept, said once, re-made by renew (one try a day, two days),
- * queued on the desk the moment it is seen, and our own revoke queues the same. Synthetic site
+ * queued on the worker the moment it is seen, and our own revoke queues the same. Synthetic site
  * `acme`, synthetic tokens; the integration runs a real local OAuth server.
  */
 import { createServer, type Server } from "node:http";
@@ -176,7 +176,7 @@ describe("refused tokens", () => {
     expect(w.refused.list().map((r) => [r.name, r.site, r.account])).toEqual([
       [NAME, "acme", null],
     ]);
-    // The desk queues it once; a second claim finds nothing new.
+    // The worker queues it once; a second claim finds nothing new.
     expect((await w.sites.claimRefused?.())?.map((r) => r.name)).toEqual([NAME]);
     expect(await w.sites.claimRefused?.()).toEqual([]);
     expect((await w.sites.status("acme")).refused?.[0]?.name).toBe(NAME);
@@ -314,7 +314,7 @@ describe("refused tokens", () => {
   });
 });
 
-describe("the desk queues re-makes", () => {
+describe("the worker queues re-makes", () => {
   // every ctx here is invocation inv_1; a real reuse is a replay, which joins
   beforeEach(forgetRuns);
   /** A stand-in Context that keeps every one-way send. */
@@ -353,7 +353,7 @@ describe("the desk queues re-makes", () => {
     },
   };
   const h = (
-    sitesService(facade, "desk") as unknown as {
+    sitesService(facade, "worker") as unknown as {
       service: Record<string, (...args: never) => Promise<unknown>>;
     }
   ).service;
@@ -367,7 +367,7 @@ describe("the desk queues re-makes", () => {
         /was refused/,
       );
     expect(sent.map((s) => [s.service, s.handler, s.req])).toEqual([
-      ["desk", "renew", { names: [NAME] }],
+      ["worker", "renew", { names: [NAME] }],
     ]);
     expect(opts(sent[0]?.opts).idempotencyKey).toMatch(/^remake ACME_REFRESH_TOKEN /);
     rows.clear([NAME]);
@@ -420,7 +420,7 @@ describe("the desk queues re-makes", () => {
       }),
     } as never;
     const handlers = (
-      sitesService(f, "desk") as unknown as {
+      sitesService(f, "worker") as unknown as {
         service: Record<string, (...args: never) => Promise<unknown>>;
       }
     ).service;

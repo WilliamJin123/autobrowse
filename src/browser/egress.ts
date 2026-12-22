@@ -2,7 +2,7 @@
  * Where each local browser leaves from (designs/2026-10-04-egress.md).
  * `EGRESS_SITES=web:mobile,linkedin@research:isp` maps a site (`x`: every x
  * profile) or one profile to a named exit; anything unlisted, or listed as
- * `desk`, goes out on the machine's own line. An exit is
+ * `direct`, goes out on the machine's own line. An exit is
  * `EGRESS_<NAME>=scheme://user:pass@host:port`, with optional
  * `EGRESS_<NAME>_TZ` (its city), `EGRESS_<NAME>_ROTATE` (a URL that gives it
  * a new IP) and `EGRESS_<NAME>_GAP` (seconds between rotations, default 120).
@@ -44,13 +44,13 @@ export interface Egress {
    */
   launch(profile: string): Promise<Launch | null>;
   /**
-   * A block seen on `profile`'s page, on line `on` (its launch's exit; null = desk): noted, and
+   * A block seen on `profile`'s page, on line `on` (its launch's exit; null = direct): noted, and
    * what comes next. Null when escalation is off or does not apply (a hand map, a sign-in site).
    */
   blocked(profile: string, on: string | null, code: string): BlockAnswer | null;
   /** Wire bytes a browser behind `exit` used. */
   spent(exit: string, bytes: number): void;
-  /** `site` blocked on desk since `since` and its next launch goes through an exit: the words. */
+  /** `site` blocked on the direct line since `since` and its next launch goes through an exit: the words. */
   movedSince(site: string, since: number): string | null;
   /**
    * A new IP for the profile's exit: true once the rotate URL answered and
@@ -78,7 +78,7 @@ export interface BlockAnswer {
   next: string;
 }
 
-export const DESK = "desk";
+export const DIRECT = "direct";
 const DEFAULT_GAP_S = 120;
 /** A carrier hands out the new address within seconds; pages before that fail. */
 const SETTLE_MS = 10_000;
@@ -237,7 +237,7 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
   if (escName && !/^[a-z0-9]+$/.test(escName))
     throw new Error("EGRESS_ESCALATE: the name of an exit (EGRESS_<NAME>)");
   // Off unless a proxy exit is set up and named: no URL, no escalation (doctor says why).
-  const esc = escName && escName !== DESK ? exitConf(env, escName) : null;
+  const esc = escName && escName !== DIRECT ? exitConf(env, escName) : null;
   if (!map.size && !esc) {
     if (!escName) return NO_EGRESS;
     return {
@@ -249,7 +249,7 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
   const exits = new Map<string, ExitConf>();
   if (esc) exits.set(esc.name, esc);
   for (const name of new Set(map.values())) {
-    if (name === DESK || exits.has(name)) continue;
+    if (name === DIRECT || exits.has(name)) continue;
     const conf = exitConf(env, name);
     if (!conf)
       throw new Error(`EGRESS_SITES names exit ${name}, but EGRESS_${name.toUpperCase()} is unset`);
@@ -311,7 +311,7 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
     const site = siteOf(profile);
     const mark = markOf(s, site);
     // one proxy try: a site blocked behind the exit too is a person's until its mark ends
-    if (!mark || mark.on !== DESK || closed(s, e, site)) return null;
+    if (!mark || mark.on !== DIRECT || closed(s, e, site)) return null;
     return { conf: e, escalated: true };
   };
   const exitFor = (profile: string): Exit | null => {
@@ -385,11 +385,11 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
       const e = escalates(profile);
       if (!e) return null;
       const site = siteOf(profile);
-      const line = on ?? DESK;
+      const line = on ?? DIRECT;
       const s = state.update((st) => {
         st.hot[site] = { exit: e.name, code, at: now(), on: line };
       });
-      if (line !== DESK)
+      if (line !== DIRECT)
         return {
           code,
           next: `person: ${site} blocks ${line} too; it is not tried on a proxy again`,
@@ -408,7 +408,7 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
     movedSince(site, since) {
       const name = site.toLowerCase();
       const mark = markOf(state.read(), siteOf(name));
-      if (!mark || mark.on !== DESK || mark.at < since) return null;
+      if (!mark || mark.on !== DIRECT || mark.at < since) return null;
       const via = confFor(name);
       return via?.escalated
         ? `blocked on this machine's line (${mark.code}); the next launch goes through ${via.conf.name}`
@@ -426,8 +426,8 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
     },
     describe() {
       const lines = [...map].map(([who, name]) =>
-        name === DESK
-          ? `${who} → desk`
+        name === DIRECT
+          ? `${who} → direct`
           : `${who} → ${name}${exits.get(name)?.rotates ? " (rotates)" : ""}`,
       );
       if (escName && !esc) lines.push(`escalate: off (EGRESS_${escName.toUpperCase()} unset)`);
@@ -440,7 +440,7 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
       for (const [site, m] of Object.entries(s.hot)) {
         const left = m.at + hotMs - now();
         if (left <= 0) continue;
-        const via = m.on !== DESK ? "person" : (closed(s, esc, site) ?? esc.name);
+        const via = m.on !== DIRECT ? "person" : (closed(s, esc, site) ?? esc.name);
         lines.push(`${site} hot (${m.code}, ${Math.ceil(left / 3_600_000)}h left) → ${via}`);
       }
       return lines;

@@ -226,9 +226,10 @@ describe("sites service", () => {
   it("is named sites by default; an owner's name serves the same handlers", async () => {
     expect(SITES_SERVICE).toBe("sites");
     expect(sitesService(facade).name).toBe("sites");
-    const desk = sitesService(facade, "sites_acme");
-    expect(desk.name).toBe("sites_acme");
-    const d = (desk as unknown as { service: Record<string, (...args: never) => unknown> }).service;
+    const worker = sitesService(facade, "sites_acme");
+    expect(worker.name).toBe("sites_acme");
+    const d = (worker as unknown as { service: Record<string, (...args: never) => unknown> })
+      .service;
     expect(Object.keys(d).sort()).toEqual(Object.keys(h).sort());
     const { ctx, steps } = ctxOf();
     expect(await d.call?.(ctx, { site: "linkedin", method: "GET", path: "/rest/posts" })).toEqual({

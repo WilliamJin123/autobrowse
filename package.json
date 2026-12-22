@@ -95,7 +95,6 @@
     "build:check": "pnpm build && node scripts/build-check.mjs",
     "test": "vitest run",
     "worker": "tsx src/app/main.ts",
-    "desk": "tsx src/app/desk.ts",
     "record": "tsx src/app/cli-record.ts",
     "catalog": "tsx scripts/catalog.ts",
     "gen:page": "tsx scripts/gen-page-world.ts",

@@ -46,7 +46,7 @@ const BACKSTOP_MS = 30_000;
 /** A run renews a stale hub at most this often (`renewStale`). */
 const RENEW_EVERY_MS = 10 * 60_000;
 
-export type HubKind = "explore" | "flow" | "workflow" | "desk" | "run";
+export type HubKind = "explore" | "flow" | "workflow" | "worker" | "run";
 
 /** A scheduled job's run: the hub row's clock line. */
 export interface HubJob {

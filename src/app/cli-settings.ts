@@ -22,7 +22,7 @@ export function registerSettingsCommands(
 ): void {
   const path = settingsPath(env);
   const applies = () =>
-    console.log(dim("new processes read it; the desk on its next deploy or restart"));
+    console.log(dim("new processes read it; the worker on its next deploy or restart"));
   const cmd = program
     .command("settings [name]")
     .description(

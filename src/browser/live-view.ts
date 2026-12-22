@@ -133,7 +133,7 @@ export interface LiveViewOptions {
   hub?: Partial<Pick<HubAdd, "id" | "kind" | "pausable" | "back">> | undefined;
   /** ⌘⇧O: the person asked for a real window; the tabs' URLs. */
   onWindow?: (urls: string[]) => Promise<string | null>;
-  /** A watched run (a desk run, a flow): the person sees it, never drives it; the run sees no change. */
+  /** A watched run (a worker run, a flow): the person sees it, never drives it; the run sees no change. */
   readOnly?: boolean | undefined;
   /** No viewer for `ms` (none came, or the last one left): a watched run goes back to lazy. */
   onIdle?: { ms: number; fn: () => void } | undefined;

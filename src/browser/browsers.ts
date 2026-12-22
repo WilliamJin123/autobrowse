@@ -41,7 +41,7 @@ const AVAILABLE_TIGHT_SHARE = 0.15;
 /** Linux: under this share, one more browser makes the OOM killer pick a victim. macOS has the kernel's own critical level. */
 const AVAILABLE_CRITICAL_SHARE = 0.05;
 
-/** `desk`, `worker`, `explore:<port>`, `agent:<port>`, `teach:<port>`, `cli`, `orphan`, or `other` (launched by none of ours). */
+/** `worker`, `explore:<port>`, `agent:<port>`, `teach:<port>`, `cli`, `orphan`, or `other` (launched by none of ours). */
 export type Opener = string;
 
 export interface BrowserRow {
@@ -125,8 +125,7 @@ export function holderOf(
       (e) => e.pid === p?.pid && (profile === e.site || profile.startsWith(`${e.site}@`)),
     );
     if (ex) return out(explorerOpener(ex), ex.session ? `session ${ex.session}` : ex.driver);
-    if (/app\/desk\.[jt]s\b/.test(p.command)) return out("desk");
-    if (/app\/main\.[jt]s\b/.test(p.command)) return out("worker");
+    if (/app\/(worker|main)\.[jt]s\b/.test(p.command)) return out("worker");
     if (/app\/cli\.[jt]s\b|\/autobrowse(\s|$)/.test(p.command))
       return out("cli", argsAfter(p.command, /app\/cli\.[jt]s|\/autobrowse(?=\s|$)/));
   }
@@ -359,7 +358,7 @@ export class ProfileBusy extends Error {
   constructor(
     profile: string,
     pid: number,
-    /** `explore:<port>`, `desk`, `cli`, … (`openerOf`). */
+    /** `explore:<port>`, `worker`, `cli`, … (`openerOf`). */
     opener: Opener,
     /** The profile's directory: where its `SingletonLock` is. */
     profileDir: string,
@@ -487,7 +486,7 @@ export interface Admission {
  * One more explore browser, by memory: null when there is room. Tight memory, or our browsers
  * past their share of RAM, is a warning and the browser opens (William, 2026-11-06: an agent
  * must not need `--force` for a normal run). Only the OS's critical level stops it: there the
- * kernel kills processes, and the next one may be the desk's. The first browser of ours always opens.
+ * kernel kills processes, and the next one may be the worker's. The first browser of ours always opens.
  */
 export function admit(v: BrowsersView, m: MemoryNow): Admission | null {
   if (!v.browsers.length) return null;

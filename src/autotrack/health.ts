@@ -1,5 +1,5 @@
 /**
- * Fleet health, run by the desk hourly: a device silent over 24 h (no beat that recent, or none
+ * Fleet health, run by the worker hourly: a device silent over 24 h (no beat that recent, or none
  * at all and enrolled over 24 h ago) gets one post to the ops Discord lane; its return gets
  * another. `autotrack-health.json` in the state folder keeps who is silent, so nothing repeats.
  */

@@ -3,7 +3,7 @@
  * sources it cites), every organic result, the ads, and "People also ask".
  * Google has no search API for new callers, and its page is the thing worth
  * auditing, so this is a browser leg (`web GET /google`). Google answers a
- * datacenter IP with /sorry (a reCAPTCHA), so it runs on the Mac's desk.
+ * datacenter IP with /sorry (a reCAPTCHA), so it runs on the Mac's worker.
  *
  * Mapped 2026-09-29 in explore, signed out. Result links are `/goto?url=<an
  * opaque token>`: the target is not in the page, so each one is resolved by

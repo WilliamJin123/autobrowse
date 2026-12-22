@@ -2,7 +2,7 @@
  * Facebook's public pages, read signed out: never Wren's Meta login (it runs our ads, and
  * Meta bans accounts that scrape). Each route is a built walk on the owner's Mac
  * (`walks/fb-public/<name>.json`, a `records` op, designs/2026-10-05-records-and-ai-steps.md),
- * so call it on the desk. `GET /ads` is the Ad Library (a keyword, or one advertiser's ads), read
+ * so call it on the worker. `GET /ads` is the Ad Library (a keyword, or one advertiser's ads), read
  * from the library page's own JSON (`browser/flows/fb-ad-library`). The Ad Library API only covers
  * political ads outside the EU, so this is the browser read. Groups: Meta removed the Groups API
  * in 2024. Signed out, a group's About reads whole and its feed shows only the featured post, but
@@ -78,7 +78,7 @@ export const fbPublic: SiteApi = {
           "no API has a commercial ad shown outside the EU: Meta's Ad Library API gives political ads and EU-shown ads only (a first pass for those)",
       },
       summary:
-        "Ad Library ads for keyword `q`, or all of one advertiser's ads (`page`: its page id, URL or username), in `country` (ISO or ALL, default US); running ads only unless `inactive`. Up to `max` (default 30, up to 600; 30 a result page). Each ad: Library ID, advertiser (id, name, page, likes), active, started, ended, daysRunning, platforms, versions (ads on the same creative), format, headline, body, CTA, link, shown domain, media (image URLs; video HD/SD URLs and posters), carousel cards, and the library's record whole (`raw`). Media URLs are signed and expire. `total` is the library's count. A browser leg: call it on the desk",
+        "Ad Library ads for keyword `q`, or all of one advertiser's ads (`page`: its page id, URL or username), in `country` (ISO or ALL, default US); running ads only unless `inactive`. Up to `max` (default 30, up to 600; 30 a result page). Each ad: Library ID, advertiser (id, name, page, likes), active, started, ended, daysRunning, platforms, versions (ads on the same creative), format, headline, body, CTA, link, shown domain, media (image URLs; video HD/SD URLs and posters), carousel cards, and the library's record whole (`raw`). Media URLs are signed and expire. `total` is the library's count. A browser leg: call it on the worker",
       request: z
         .object({
           q: z.string().trim().min(2).max(100).optional(),
@@ -102,7 +102,7 @@ export const fbPublic: SiteApi = {
       path: "/groups",
       standing: { final: "Meta has no Groups API (closed 2024)" },
       summary:
-        "Facebook groups about `q` through Google (`site:facebook.com/groups`, `n` results, default 10, up to 30): each group's id, name and link, with the public posts Google showed (link, title, snippet); `serp` is Google's whole page. A browser leg: call it on the desk",
+        "Facebook groups about `q` through Google (`site:facebook.com/groups`, `n` results, default 10, up to 30): each group's id, name and link, with the public posts Google showed (link, title, snippet); `serp` is Google's whole page. A browser leg: call it on the worker",
       request: z.object({
         q: z.string().trim().min(2).max(200),
         n: z.coerce.number().int().min(1).max(30).default(10),
@@ -119,7 +119,7 @@ export const fbPublic: SiteApi = {
       path: "/groups/{group}",
       standing: { final: "Meta has no Groups API (closed 2024)" },
       summary:
-        "A group's About as a visitor sees it: name, privacy, members, the About text (cut where Facebook cuts it), place, created date, posts today and last month, total members, admins, and the panel's whole text (`all`). A private group shows this too. A browser leg: call it on the desk",
+        "A group's About as a visitor sees it: name, privacy, members, the About text (cut where Facebook cuts it), place, created date, posts today and last month, total members, admins, and the panel's whole text (`all`). A private group shows this too. A browser leg: call it on the worker",
       request: z.object({ group: id }),
       meter: () => ({ reads: 1 }),
       browser: {
@@ -132,7 +132,7 @@ export const fbPublic: SiteApi = {
       path: "/groups/{group}/posts/{post}",
       standing: { final: "Meta has no Groups API (closed 2024)" },
       summary:
-        "One public group post as a visitor sees it: author (no profile link signed out), badge, time, Meta's AI title, text, reaction, comment and share counts, links out, the whole text (`all`); and the top comments shown (author, text, age, reactions). A browser leg: call it on the desk",
+        "One public group post as a visitor sees it: author (no profile link signed out), badge, time, Meta's AI title, text, reaction, comment and share counts, links out, the whole text (`all`); and the top comments shown (author, text, age, reactions). A browser leg: call it on the worker",
       request: z.object({ group: id, post: z.string().regex(/^\d{5,25}$/) }),
       meter: () => ({ reads: 1 }),
       browser: {
@@ -145,7 +145,7 @@ export const fbPublic: SiteApi = {
       path: "/marketplace",
       standing: { final: "Meta has no Marketplace API for buyers" },
       summary:
-        "Marketplace listings for `q` near `city` (a Marketplace city slug such as `nyc`, `la`, or a place id; default nyc): the first 15, each whole (title, price, location, photo, seller, delivery types). Signed out Facebook shows no more. A browser leg: call it on the desk",
+        "Marketplace listings for `q` near `city` (a Marketplace city slug such as `nyc`, `la`, or a place id; default nyc): the first 15, each whole (title, price, location, photo, seller, delivery types). Signed out Facebook shows no more. A browser leg: call it on the worker",
       request: z.object({
         q: z.string().trim().min(2).max(100),
         city: z

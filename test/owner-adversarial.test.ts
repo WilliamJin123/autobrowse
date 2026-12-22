@@ -386,7 +386,7 @@ describe("names that only look valid", () => {
       "owner",
       "owner_wallet",
     ];
-    const bases = ["Runs", "browser", "sites", "do", "desk", "Compiled", "domain", "bootstrap"];
+    const bases = ["Runs", "browser", "sites", "do", "worker", "Compiled", "domain", "bootstrap"];
     const restate = owners.flatMap((o) => bases.map((b) => named(b, o)));
     expect(new Set(restate).size).toBe(restate.length);
 

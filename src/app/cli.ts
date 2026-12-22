@@ -106,7 +106,7 @@ const local = localBackend(settings, api);
 const plans = filePlans(settings.plansDir);
 
 /**
- * A call with no dispatcher behind it waits, silently, until the desk or a
+ * A call with no dispatcher behind it waits, silently, until this Mac's worker or a
  * worker is up: say so after a while instead of looking hung. The call itself
  * is left to finish (the runner's file holds it).
  */
@@ -115,8 +115,8 @@ async function patient<T>(call: PromiseLike<T>, afterMs = 10_000): Promise<T> {
     () =>
       console.error(
         settings.runtime === "door"
-          ? `still waiting after ${afterMs / 1000} s: durable's door holds the call, but no desk runs it, or namespace autobrowse is paused (durable jobs list)`
-          : `still waiting after ${afterMs / 1000} s: ${settings.runnerFile} holds the call, but nothing runs it (the desk, or start a worker: autobrowse worker)`,
+          ? `still waiting after ${afterMs / 1000} s: durable's door holds the call, but no worker runs it, or namespace autobrowse is paused (durable jobs list)`
+          : `still waiting after ${afterMs / 1000} s: ${settings.runnerFile} holds the call, but nothing runs it (the Mac's worker is down; or start one: autobrowse worker)`,
       ),
     afterMs,
   );
@@ -370,7 +370,7 @@ const sitesCmd = program
 sitesCmd
   .command("upstream")
   .description(
-    "Ported routes whose OpenCLI file changed since its sha; `--task` opens one task per file (weekly on the desk)",
+    "Ported routes whose OpenCLI file changed since its sha; `--task` opens one task per file (weekly on the worker)",
   )
   .option("--task", "open a backlog task per changed file, once per upstream change")
   .action(async (o: { task?: boolean }) => {
@@ -387,7 +387,7 @@ sitesCmd
 program
   .command("probe")
   .description(
-    "Prove what still works: each site's who-am-I call and a re-proof of each workflow with a .plan.json (weekly on the desk); rows go to `success`",
+    "Prove what still works: each site's who-am-I call and a re-proof of each workflow with a .plan.json (weekly on the worker); rows go to `success`",
   )
   .option("--sites", "the site checks only")
   .option("--workflows", "the re-proofs only")
@@ -943,7 +943,7 @@ program
 program
   .command("trim")
   .description(
-    "Free disk in closed browser profiles: every cache goes, shared component files become one APFS copy; cookies and storage untouched (the desk does this daily)",
+    "Free disk in closed browser profiles: every cache goes, shared component files become one APFS copy; cookies and storage untouched (the worker does this daily)",
   )
   .option("--dry", "count only")
   .action(async (o: { dry?: boolean }) => {
@@ -999,12 +999,12 @@ const browsers = program
     for (const line of egressFor(settings).describe()) console.log(dim(`egress ${line}`));
     const { reserves } = await import("../browser/reserve.js");
     for (const [profile, r] of Object.entries(reserves()))
-      console.log(warn(`${profile} reserved from the desk until ${r.until} (${r.by}: ${r.why})`));
+      console.log(warn(`${profile} reserved from the worker until ${r.until} (${r.by}: ${r.why})`));
   });
 browsers
   .command("update-chrome")
   .description(
-    "Install Chrome for Testing's last-known-good Stable (the chrome engine's build on a Mac) if it is new; keeps the newest two (the desk runs it daily)",
+    "Install Chrome for Testing's last-known-good Stable (the chrome engine's build on a Mac) if it is new; keeps the newest two (the worker runs it daily)",
   )
   .option("--json", "as JSON")
   .action(async (o: { json?: boolean }) => {
@@ -1025,7 +1025,7 @@ browsers
 browsers
   .command("reserve <profile>")
   .description(
-    "The desk opens no browser on <profile> until the reserve ends: its browser there closes now, its watcher pauses, its calls wait. Explore sessions still open it",
+    "The worker opens no browser on <profile> until the reserve ends: its browser there closes now, its watcher pauses, its calls wait. Explore sessions still open it",
   )
   .option("--minutes <n>", "how long", "60")
   .requiredOption("--by <who>", "your session id")
@@ -1039,7 +1039,7 @@ browsers
     const r = reserve(profile, minutes, { by: o.by, why: o.why });
     const v = await browsersNow(expandHome(settings.profilesDir));
     const closed: number[] = [];
-    for (const b of v.browsers.filter((b) => b.profile === profile && b.opener === "desk")) {
+    for (const b of v.browsers.filter((b) => b.profile === profile && b.opener === "worker")) {
       process.kill(b.pid, "SIGTERM");
       closed.push(b.pid);
     }
@@ -1047,7 +1047,7 @@ browsers
   });
 browsers
   .command("unreserve <profile>")
-  .description("End a reserve: the desk opens <profile> again at its next call or watcher sweep")
+  .description("End a reserve: the worker opens <profile> again at its next call or watcher sweep")
   .action(async (profile: string) => {
     const { unreserve } = await import("../browser/reserve.js");
     console.log(JSON.stringify({ profile, unreserved: unreserve(profile) }));
@@ -1055,7 +1055,7 @@ browsers
 browsers
   .command("stop <target>")
   .description(
-    "Close one by port, pid or profile: an explore server (journal kept), an orphan, a live CLI's with --force; never the desk's, a worker's or a browser not ours",
+    "Close one by port, pid or profile: an explore server (journal kept), an orphan, a live CLI's with --force; never a worker's or a browser not ours",
   )
   .option("--forget", "an explore server: drop its journal too")
   .option("--force", "a browser a live CLI owns")
@@ -1083,7 +1083,7 @@ browsers
       );
     }
     if (!b) throw new Error(`no browser or explore server matches ${target}`);
-    if (b.opener === "desk" || b.opener === "worker")
+    if (b.opener === "worker")
       throw new Error(
         `${b.profile} is the ${b.opener}'s: it may hold a gate's half-filled page; it closes itself`,
       );

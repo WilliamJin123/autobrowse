@@ -27,7 +27,7 @@ const procs: Proc[] = [
     ppid: 39664,
     command: "/Applications/Google Chrome.app/Contents/Frameworks/Helper --type=renderer",
   },
-  { pid: 52252, ppid: 52250, command: "node /u/autobrowse/src/app/desk.ts" },
+  { pid: 52252, ppid: 52250, command: "node /u/autobrowse/src/app/worker.ts" },
 ];
 const byPid = new Map(procs.map((p) => [p.pid, p]));
 
@@ -45,7 +45,7 @@ describe("memory pressure log", () => {
   it("names a Chrome helper by its root's profile", () => {
     expect(appOf(39686, byPid)).toBe("chrome x@wren");
     expect(appOf(86747, byPid)).toBe("claude");
-    expect(appOf(52252, byPid)).toBe("node app/desk.ts");
+    expect(appOf(52252, byPid)).toBe("node app/worker.ts");
     expect(appOf(1, byPid)).toBe("?");
   });
 

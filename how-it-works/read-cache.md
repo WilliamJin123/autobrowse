@@ -26,7 +26,7 @@ A read-through cache in front of a slow or metered source. A TTL bounds stalenes
 ## Edge cases
 
 - **A read in flight during a write.** It keeps nothing, because its answer may predate the write. Fixed in 94107fd; before that, it stored the old answer for up to the TTL.
-- **Restart.** The cache is in process memory. The desk serves every prod call, so a restart starts empty.
+- **Restart.** The cache is in process memory. The worker serves every prod call, so a restart starts empty.
 - **Another account's reads** are never served: the account is part of the key.
 
 ## Used by

@@ -82,7 +82,7 @@ describe("launch hygiene", () => {
     expect(warnings(view).join("\n")).toMatch(/19 browser deaths in 24 h; last p24 \(closed, cli/);
   });
   it("P10: the opener is named as browsers names it", () => {
-    expect(selfOpener(["node", "/x/src/app/desk.ts"])).toBe("desk");
+    expect(selfOpener(["node", "/x/src/app/worker.ts"])).toBe("worker");
     expect(selfOpener(["node", "/x/dist/app/cli.js", "site"])).toBe("cli");
     expect(selfOpener(["node", "/x/other.js"])).toBe("other");
   });

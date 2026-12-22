@@ -33,7 +33,7 @@ A flow test needs the site's answers, not the site. A recorded HAR gives them of
 ## If you change this
 
 - **Hits:** `src/browser/session.ts` launch and close, `test/har.test.ts`.
-- **Does not hit:** site APIs, the desk.
+- **Does not hit:** site APIs, the worker.
 
 ## See
 

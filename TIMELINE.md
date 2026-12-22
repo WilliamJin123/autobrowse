@@ -109,7 +109,7 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
     → [Resume from the last screen, keyed by call key](decisions/2026-10-20-resume-by-screen-and-call-key.md)
   - **2026-11-09** extends: wren calls the desk for every signed-in site act. Under Restate Cloud the desk exposed a tunnel and Restate pushed. wren left Restate on 11-09.
     → [Pull-based worker: desk polls wren's door (/rt/*)](decisions/2026-11-09-desk-pulls-from-wren-door.md) (replaced)
-    - **2026-12-21** replaces: wren's door went down with its box (12-20). The desk took its calls from that door, so it could not start, and `autobrowse job start` stayed pending. autobrowse's runs sat in their own SQLite file, apart from careers' runs in durable's Postgres: no pause, no dead letters, no schedules.
+    - **2026-12-21** replaces: wren's door went down with its box (12-20). The worker took its calls from that door, so it could not start, and `autobrowse job start` stayed pending. autobrowse's runs sat in their own SQLite file, apart from careers' runs in durable's Postgres: no pause, no dead letters, no schedules.
       → [Runs on durable's door on this Mac (namespace autobrowse); npm users keep SQLite](decisions/2026-12-21-runs-on-durable-door.md)
   - **2026-11-16** replaces: After wren left Restate (11-09) the engine (run objects, Runs registry, `browser`, `do`, `sites`) had no server. `autobrowse run` couldn't run.
     → [Embedded durable runtime: wren's turn code on node:sqlite, in-process](decisions/2026-11-16-local-sqlite-runner.md)
@@ -118,7 +118,7 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-09-19** Sites need an always-on host; some accept only the home IP and real Chrome profiles.
   → [Split deploy: sites worker on AWS, desk worker on the Mac](decisions/2026-09-19-worker-on-aws-box.md) (replaced)
   - **2026-10-02** replaces: The AWS box cost money monthly, and X, LinkedIn and Cloudflare flagged its datacenter IP and software WebGL. The Mac's Chrome showed no tells.
-    → [Single worker (desk) on the operator's Mac, residential IP](decisions/2026-10-02-one-worker-on-the-mac.md)
+    → [Single worker on the operator's Mac, residential IP](decisions/2026-10-02-one-worker-on-the-mac.md)
 - **2026-09-20** The `domain` workflow ran 14 steps here; 10 were plain API calls (DNS, directory, mail). API, email, DB and enrichment flows sat in a browser repo.
   → [Service boundary: browser legs here, API and data flows in wren](decisions/2026-09-20-browser-legs-only-wren-owns-api-flows.md) (replaced)
   - **2026-09-21** replaces: The caller (wren) needs one client per site and must never choose between API and browser. APIs are gated, partial or absent, and even API keys need a browser to create.
@@ -129,8 +129,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Multi-tenancy: one process per tenant, namespaced resources](decisions/2026-09-30-one-process-per-owner.md)
 - **2026-10-03** The worker runs from the shared checkout that sessions commit to. Commits must reach prod unattended; half-made edits must never ship.
   → [Continuous deploy by a 1-min launchd poll of HEAD](decisions/2026-10-03-desk-deploy-by-poll.md) (replaced)
-  - **2026-12-21** replaces: The desk's queue moved into durable on 12-21, but the desk kept two launchd jobs of its own: one to run it, one to update it. William, 12-21: "consolidate the desk into durable".
-    → [Supervised worker: the desk is a child of durable's host and updates itself](decisions/2026-12-21-desk-under-durables-host.md)
+  - **2026-12-21** replaces: The worker's queue moved into durable on 12-21, but the worker kept two launchd jobs of its own: one to run it, one to update it. William, 12-21: "consolidate the desk into durable".
+    → [Supervised worker: the worker is a child of durable's host and updates itself](decisions/2026-12-21-worker-under-durables-host.md)
 - **2026-10-15** A profile opens in one browser at a time. A desk call that hit a profile held by an explore session failed, and the scheduler read it as a failed post.
   → [Busy profile: the call waits on a durable sleep, never fails](decisions/2026-10-15-busy-profile-queues-call.md)
 - **2026-11-10** One browser per profile, so independent reads on one account serialized.

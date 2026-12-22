@@ -12,7 +12,7 @@ provider's on its products: `google-login` on youtube.com) and `accounts`. Pick 
 `signIn: "page-login"`; `logins` lists stored ones for `page-login` `plan.site`.
 
 From a chat, drive it. Spawn the `browser` subagent (headed) only for a side chore
-with a one-line result; never two. Never `autobrowse agent` from a chat (desk and bench only).
+with a one-line result; never two. Never `autobrowse agent` from a chat (worker and bench only).
 
 A browser holds 1–2 GB. Memory tight: `start.sh` warns and opens; only OS critical
 level stops it (`--force`: a person's call). Stop your sessions when done, never another's.
@@ -41,9 +41,9 @@ autobrowse browsers [--json]                   # our browsers: owner, age, MB, i
 - `<site>` is a profile (`google`, `aws`, `scratch` = no login). Bare = the `main` account;
   `<site>@<role>` another (`x@lana`; `autobrowse creds list <site>`). One session per site.
   A dead one resumes on its last page: `start.sh <site> "" <port>`. Secret flags: signup.md.
-- Lease: 10 idle minutes close it (journal kept). A desk write that needs the profile takes
+- Lease: 10 idle minutes close it (journal kept). A worker write that needs the profile takes
   it after 3. `--hold` stops both, only for multi-loop work or a long wait on a person.
-  Keep the desk off a profile: `browsers reserve <profile> --minutes 60 --by <id> --why "…"`.
+  Keep the worker off a profile: `browsers reserve <profile> --minutes 60 --by <id> --why "…"`.
 - `--headed`: in the live view, never takes focus. `--window [place]`: a real Chrome window.
   `--look-only` (a page you do not trust): only reads, `open`, `wait`, `done`, `close`.
 - Stop with `autobrowse stop`, never a kill. A subagent's sessions close when it ends; a

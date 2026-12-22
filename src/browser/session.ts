@@ -78,7 +78,7 @@ import { jobArgs } from "./owner.js";
 import { pageCall } from "./page-world.js";
 import { DISK_CACHE_BYTES, dropCaches } from "./profile-trim.js";
 import { listProcs, reapCodeSignClones, reapOrphans, reapTempDirs } from "./reap.js";
-import { assertNotReserved, isDesk } from "./reserve.js";
+import { assertNotReserved, isWorker } from "./reserve.js";
 import { watchTabFocus } from "./tab-focus.js";
 import { type PasskeyRecord, type Passkeys, virtualAuthenticator } from "./webauthn.js";
 import { DEFAULT_WINDOW, type WindowPlace, windowPlace } from "./window-bounds.js";
@@ -303,7 +303,7 @@ export interface BrowserOptions {
   liveViewTheme?: LiveViewTheme;
   /** Google suggestions in the live view's address field (`LIVE_VIEW_SUGGEST`). */
   liveViewSuggest?: boolean;
-  /** The hub row kind (a flow, a workflow, a desk run); default `run`, or `explore` in the live view. */
+  /** The hub row kind (a flow, a workflow, a worker run); default `run`, or `explore` in the live view. */
   hubKind?: HubKind;
   /**
    * A headless run's hub row (`HubMode`): `join` (default) a hub that runs; `start` one when none
@@ -473,7 +473,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       ? scratchDirOf(profiles, profile)
       : profileDirOf(profiles, profile, engine);
     if (!opts.scratch) {
-      if (isDesk()) assertNotReserved(profile, profileDir);
+      if (isWorker()) assertNotReserved(profile, profileDir);
       // A browser left by a dead owner would hold this profile; stop those first.
       const reaped = await reapOrphans(profiles);
       await assertProfileFree(

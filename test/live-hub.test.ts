@@ -493,7 +493,7 @@ describe("hub page: Focus main and strip (WA-1535)", () => {
 });
 
 describe("hub page: pane ring and picks (WA-1513)", () => {
-  it("a click on the desk rings no pane; ⇧-click on bars picks panes; Focus makes the front pane main", async () => {
+  it("a click on the worker rings no pane; ⇧-click on bars picks panes; Focus makes the front pane main", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -524,13 +524,13 @@ describe("hub page: pane ring and picks (WA-1513)", () => {
       // grid: the viewer draws the tab strip; the hub's bar is its buttons' strip, clicked off its buttons
       const hit = { position: { x: 3, y: 4 } };
       await expect.poll(ringed).toHaveLength(1);
-      // the desk: a gap at the stage's left edge
-      const desk = async () => {
+      // the worker: a gap at the stage's left edge
+      const worker = async () => {
         const r = await page.locator("#stage").boundingBox();
         if (!r) throw new Error("no stage");
         await page.mouse.click(r.x + 4, r.y + r.height / 2);
       };
-      await desk();
+      await worker();
       await expect.poll(ringed).toEqual([]);
       await bar("a").click(hit);
       await expect.poll(ringed).toEqual(["a.test"]);
@@ -1336,7 +1336,7 @@ describe("hub page: quiet renders", () => {
 });
 
 describe("hub page: windows", () => {
-  it("frames each run as a window over the desk, in Grid and in Focus (WA-1493, WA-1535)", async () => {
+  it("frames each run as a window over the worker, in Grid and in Focus (WA-1493, WA-1535)", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -1366,7 +1366,8 @@ describe("hub page: windows", () => {
             radius: s.borderTopLeftRadius,
             framed: s.boxShadow !== "none",
             bar: getComputedStyle(pane.querySelector(".ph .ptab") as HTMLElement).display,
-            desk: getComputedStyle(document.getElementById("stage") as HTMLElement).backgroundColor,
+            worker: getComputedStyle(document.getElementById("stage") as HTMLElement)
+              .backgroundColor,
           };
         });
       };

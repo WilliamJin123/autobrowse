@@ -1,7 +1,7 @@
 /**
  * A record of what holds memory while the OS reports pressure (11-09 incident: the Force Quit
  * panel showed each Chrome at ~19 GB, a 22 s old one too, so its numbers named no holder).
- * Each minute under pressure the desk writes one row: the top holders by footprint (top's MEM,
+ * Each minute under pressure the worker writes one row: the top holders by footprint (top's MEM,
  * compressed pages too), grouped by app, each Chrome by its profile. Under no pressure: nothing.
  */
 import { execFile } from "node:child_process";
@@ -20,7 +20,7 @@ export interface Holder {
   pid: number;
   mb: number;
   compressedMb: number;
-  /** `chrome x@wren`, `claude`, `node desk.ts`, or top's name. */
+  /** `chrome x@wren`, `claude`, `node worker.ts`, or top's name. */
   app: string;
 }
 
@@ -136,7 +136,7 @@ export async function logPressureOnce(): Promise<string | null> {
   return file;
 }
 
-/** The desk's minute timer; a failed read is skipped. */
+/** The worker's minute timer; a failed read is skipped. */
 export function logPressureOnTimer(warn: (e: unknown) => void): void {
   let busy = false;
   setInterval(() => {

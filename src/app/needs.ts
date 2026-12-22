@@ -393,7 +393,7 @@ export function fixedNeeds(ctx: NeedsContext): Need[] {
     {
       id: "desk-disk-access",
       kind: "mac",
-      what: "Full Disk Access for node, so durable's host can keep the desk worker up (the repo is under ~/Documents)",
+      what: "Full Disk Access for node, so durable's host can keep the worker up (the repo is under ~/Documents)",
       unlocks: "Reddit posts and reads from wren without a terminal open",
       how: [
         "System Settings → Privacy & Security → Full Disk Access → + → Cmd-Shift-G → the path `realpath $(which node)` prints → on",

@@ -21,9 +21,9 @@ const door = (output: Awaited<ReturnType<JobsOptions["door"]["output"]>>): JobsO
 
 describe("jobs", () => {
   it("one key per call: same input, same key; other input, other key", () => {
-    expect(jobKey("desk", "status", { site: "x" })).toBe(jobKey("desk", "status", { site: "x" }));
-    expect(jobKey("desk", "status", { site: "x" })).not.toBe(
-      jobKey("desk", "status", { site: "y" }),
+    expect(jobKey("sites", "status", { site: "x" })).toBe(jobKey("sites", "status", { site: "x" }));
+    expect(jobKey("sites", "status", { site: "x" })).not.toBe(
+      jobKey("sites", "status", { site: "y" }),
     );
   });
 
@@ -47,7 +47,7 @@ describe("jobs", () => {
     const file = ledger();
     const row = {
       id: "inv_1",
-      service: "desk",
+      service: "sites",
       handler: "status",
       key: "k",
       by: null,
@@ -60,9 +60,9 @@ describe("jobs", () => {
 
   it("a repeat start is one ledger row; wait gives up at the timeout", async () => {
     const j = jobs({ door: door({ done: false }), ledger: ledger() });
-    await j.start("desk", "status", { site: "x" }, { by: "s1" });
-    const again = await j.start("desk", "status", { site: "x" });
-    expect(again.key).toBe(jobKey("desk", "status", { site: "x" }));
+    await j.start("sites", "status", { site: "x" }, { by: "s1" });
+    const again = await j.start("sites", "status", { site: "x" });
+    expect(again.key).toBe(jobKey("sites", "status", { site: "x" }));
     expect(await j.list()).toHaveLength(1);
     expect(await j.wait("inv_1", 10)).toEqual({ id: "inv_1", done: false });
   });

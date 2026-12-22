@@ -1,5 +1,5 @@
 /**
- * The `keys` handlers of the `sites` service (and the desk's copy): the API
+ * The `keys` handlers of the `sites` service: the API
  * keys wren's Accounts page shows and acts on. This module holds the shapes
  * (wren copies them by hand; it imports nothing from this repo) and the
  * logic over a key store. `service.ts` adds the Restate part: zod on the way

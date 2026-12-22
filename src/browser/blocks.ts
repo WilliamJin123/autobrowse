@@ -108,7 +108,13 @@ function readFile(file: string, day: string): EgressState {
     const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<EgressState>;
     return rolled(
       {
-        hot: raw.hot ?? {},
+        // "desk": this line's name before 2026-12-21
+        hot: Object.fromEntries(
+          Object.entries(raw.hot ?? {}).map(([k, m]) => [
+            k,
+            m.on === "desk" ? { ...m, on: "direct" } : m,
+          ]),
+        ),
         day: raw.day ?? day,
         bytes: raw.bytes ?? {},
         launches: raw.launches ?? {},

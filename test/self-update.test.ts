@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const desk = async (over: Partial<UpdateDeps> = {}) => {
+const worker = async (over: Partial<UpdateDeps> = {}) => {
   const deps = {
     run: runIn(dir),
     loads: vi.fn(async () => {}),
@@ -37,7 +37,7 @@ const desk = async (over: Partial<UpdateDeps> = {}) => {
 };
 
 it("exits on a new commit that loads", async () => {
-  const d = await desk();
+  const d = await worker();
   expect(d.exit).not.toHaveBeenCalled();
   commit("src/a.ts", "2");
   await d.look();
@@ -46,14 +46,14 @@ it("exits on a new commit that loads", async () => {
 });
 
 it("ignores a commit that ships nothing", async () => {
-  const d = await desk();
+  const d = await worker();
   commit("README.md", "docs");
   await d.look();
   expect(d.exit).not.toHaveBeenCalled();
 });
 
 it("waits while edits are uncommitted, then updates", async () => {
-  const d = await desk();
+  const d = await worker();
   commit("src/a.ts", "2");
   writeFileSync(join(dir, "src/a.ts"), "half done");
   await d.look();
@@ -65,7 +65,7 @@ it("waits while edits are uncommitted, then updates", async () => {
 
 it("keeps running and alerts once when a commit does not load, then takes the fix", async () => {
   let good = false;
-  const d = await desk({
+  const d = await worker({
     loads: async () => {
       if (!good) throw new Error("SyntaxError");
     },
@@ -82,7 +82,7 @@ it("keeps running and alerts once when a commit does not load, then takes the fi
 });
 
 it("waits on a metered network", async () => {
-  const d = await desk({ held: async () => true });
+  const d = await worker({ held: async () => true });
   commit("src/a.ts", "2");
   await d.look();
   expect(d.exit).not.toHaveBeenCalled();

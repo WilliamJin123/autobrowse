@@ -1,5 +1,5 @@
 /**
- * Site calls: every attempt at a `sites`/`desk` call, one line, kept for good.
+ * Site calls: every attempt at a `sites` call, one line, kept for good.
  * Restate keeps a finished invocation about a day and the caps ledger only
  * metered reads for 14 days; this is the history success rates are read from.
  * A retried call is several lines under one `invocation`: the last says how
@@ -14,7 +14,7 @@ import { appendBody } from "./call-bodies.js";
 
 export interface SiteCallRow {
   at: string;
-  /** `sites` (the box) or `desk` (the Mac). */
+  /** `sites`; `desk` on rows before 2026-12-21. */
   service: string;
   site: string;
   /** `GET /r/{sub}/new` as asked, ids and all. */

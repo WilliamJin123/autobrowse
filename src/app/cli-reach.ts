@@ -63,7 +63,9 @@ export function registerReachCommands(
           signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
         })
       ).describe();
-      return lines.length ? lines.join(" · ") : dim("desk (every profile on this machine's line)");
+      return lines.length
+        ? lines.join(" · ")
+        : dim("direct (every profile on this machine's line)");
     } catch (err) {
       return warn((err as Error).message);
     }

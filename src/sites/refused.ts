@@ -32,7 +32,7 @@ export interface RefusedToken {
   error?: string;
   /** When renew stopped trying (ISO): the person's turn. */
   gaveUp?: string;
-  /** A re-make was queued for this incident (the desk sends one, once). */
+  /** A re-make was queued for this incident (the worker sends one, once). */
   queued?: boolean;
 }
 
@@ -154,7 +154,7 @@ export function memoryRefusedTokens(): RefusedTokens {
   });
 }
 
-/** Rows in a JSON file, read per op so the desk and the CLI on one Mac agree. */
+/** Rows in a JSON file, read per op so the worker and the CLI on one Mac agree. */
 export function fileRefusedTokens(path: string): RefusedTokens {
   return refusedTokens({
     load: () => {

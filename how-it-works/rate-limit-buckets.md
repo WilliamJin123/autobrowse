@@ -36,7 +36,7 @@ Fixed-window quota: a counter per key that resets at a set time; over it, refuse
 ## Edge cases
 
 - **Missing vs corrupt file.** Missing means a fresh day. Corrupt throws: fail closed, never reset counts or holds.
-- **Lost update.** The desk worker and a local CLI both open the caps file. Each op is a sync read-modify-write with no cross-process lock, so two ops at the same instant can drop one count.
+- **Lost update.** The worker and a local CLI both open the caps file. Each op is a sync read-modify-write with no cross-process lock, so two ops at the same instant can drop one count.
 - **Bad `limits.json`.** Re-read on mtime change. A file that does not parse keeps the last good limits and logs once to stderr. Each `edit` appends before/after to `limits-changes.jsonl`.
 - **Two credentials, one address.** Their account caps cannot be told apart: 500 until the call names the credential.
 - **No durable retry.** A failure that reached the site ends the call. The caller decides; the buffer holds its retries. Cause: six reads ate 40 tries on 2026-10-01.

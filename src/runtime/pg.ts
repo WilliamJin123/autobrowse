@@ -1,4 +1,4 @@
-/** durable's Postgres runtime, for the desk in `runtime: door`. Import it lazily: npm users never load `postgres`. */
+/** durable's Postgres runtime, for the worker in `runtime: door`. Import it lazily: npm users never load `postgres`. */
 export {
   Dispatcher,
   postgres,

@@ -1,5 +1,5 @@
 /**
- * The desk: the one process on this Mac that runs autobrowse's queued work (runs, site calls,
+ * The worker: the one process on this Mac that runs autobrowse's queued work (runs, site calls,
  * jobs) and its upkeep. durable's host keeps it up (durable `deploy/mac/host.json`, `workers`).
  * - `runtime: door`: durable's Postgres store, namespace `autobrowse`. A dispatcher claims this
  *   namespace's rows; durable's schedules make the upkeep runs, so `durable jobs pause autobrowse`
@@ -52,7 +52,7 @@ if (settings.runtime === "door") {
   const sql = pg.postgres(databaseUrlOf(settings), {
     max: 4,
     onnotice: () => {},
-    connection: { application_name: "autobrowse-desk" },
+    connection: { application_name: "autobrowse-worker" },
   });
   const registry = new pg.Registry([...app.services, upkeepService(passes, settings.owner)]);
   await pg.register(sql, registry, { namespace: NAMESPACE });
@@ -99,7 +99,7 @@ const loopDelay = monitorEventLoopDelay({ resolution: 50 });
 loopDelay.enable();
 setInterval(() => {
   const maxMs = Math.round(loopDelay.max / 1e6);
-  if (maxMs > 2_000) log.warn({ maxMs }, "desk event loop stalled");
+  if (maxMs > 2_000) log.warn({ maxMs }, "worker event loop stalled");
   loopDelay.reset();
 }, 10_000).unref();
 if (process.argv.includes("--self-update")) {
@@ -107,7 +107,7 @@ if (process.argv.includes("--self-update")) {
   const ops = opsLane(httpClient());
   const look = selfUpdate({
     run,
-    loads: () => run(process.execPath, ["--import", "tsx", "src/app/desk.ts", "--check"]),
+    loads: () => run(process.execPath, ["--import", "tsx", "src/app/worker.ts", "--check"]),
     held: () => holdBulk(),
     // SIGTERM is the clean way out: the dispatcher stops, parked browsers close
     exit: () => {
@@ -122,4 +122,4 @@ if (process.argv.includes("--self-update")) {
   await look();
   setInterval(() => void look(), 60_000).unref();
 }
-log.info({ ...runtime, browser: settings.browser }, "desk up");
+log.info({ ...runtime, browser: settings.browser }, "worker up");

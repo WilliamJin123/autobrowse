@@ -25,7 +25,7 @@ export type Family = "chromium" | "firefox" | "webkit";
 export const FENCE_HOPS = ["block", "blank"] as const;
 export type FenceHops = (typeof FENCE_HOPS)[number];
 /**
- * `chrome` on a Mac: testing = Chrome for Testing, its own app, so a desk browser is never the
+ * `chrome` on a Mac: testing = Chrome for Testing, its own app, so a worker browser is never the
  * person's Google Chrome in the Dock (11-27); stable = Google Chrome.app (`CHROME_BUILD`, the rollback).
  */
 export const CHROME_BUILDS = ["testing", "stable"] as const;

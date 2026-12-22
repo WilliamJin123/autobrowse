@@ -93,7 +93,7 @@ const video = (title: string) => ({
   input: { title },
 });
 
-describe("a keyed desk write killed after its submit step", () => {
+describe("a keyed worker write killed after its submit step", () => {
   it("browser leg: a rerun with its key answers `sent` verified, and the page was written once", async () => {
     const key = "restate-browser-1";
     const killed = await writeKilledAfterSubmit(comment("killed comment"), key);

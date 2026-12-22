@@ -445,7 +445,7 @@ export function agentFor(
     // One journal per session: a pick-up after a crash saves the acts before it too.
     open: (site, port, session, run) =>
       open(site, port, {
-        // a page's text cannot send a desk agent off its sites (WA-1351)
+        // a page's text cannot send an agent off its sites (WA-1351)
         allowHosts: sessionHosts(site, run?.hosts?.url, run?.hosts?.domains),
         // `autobrowse browsers` sees it as agent:<port> and can close it.
         tokenFile: tokenFileFor(port),

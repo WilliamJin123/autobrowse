@@ -171,7 +171,7 @@ describe("the overlay on a flow run", () => {
     expect(r.made).toBe(0);
   }, 60_000);
 
-  it("is on headed, off for a film or the desk, and a flag wins", () => {
+  it("is on headed, off for a film or the worker, and a flag wins", () => {
     const at = (overlay: string, film?: string) => ({ overlay, film }) as never;
     expect(overlayOn(at("auto"), { headless: false })).toBe(true);
     expect(overlayOn(at("auto", "/f"), { headless: false })).toBe(false);

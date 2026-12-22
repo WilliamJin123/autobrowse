@@ -87,7 +87,7 @@ const NEXT: Record<Tier, string[]> = {
     "next: `autobrowse login <site> --headed` once per site, then `autobrowse mfa totp <site>` where 2FA is off",
     '      `autobrowse do "<a task in words>"` runs the agent',
   ],
-  2: ["next: `autobrowse worker`; runs survive restarts (the desk runs them too, when it is up)"],
+  2: ["next: `autobrowse worker`; runs survive restarts (durable's host keeps one up on the Mac)"],
 };
 
 async function pickTier(io: Prompter): Promise<Tier> {

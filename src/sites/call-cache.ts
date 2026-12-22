@@ -4,7 +4,7 @@
  * Lasting refusals (a dead post's 400) are kept too: Nov 2026 read one dead Meta post 185 times.
  * Calls in flight are shared: a second identical call waits on the first. A read in flight when a
  * write clears its account keeps nothing.
- * In the process's memory (the desk serves every prod call); a restart starts empty.
+ * In the process's memory (the worker serves every prod call); a restart starts empty.
  * Design: designs/2026-11-12-call-cache-and-breaker.md.
  */
 import { LRUCache } from "lru-cache";

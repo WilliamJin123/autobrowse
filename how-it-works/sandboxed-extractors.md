@@ -34,7 +34,7 @@ Generate-and-test codegen: the model writes code, a harness runs it, a check jud
 ## Edge cases
 
 - **Leaks found 12-02.** `page.route` alone let a WebSocket and STUN packets out. Model code that a page's text steers could have sent the signed-in markup out. The dead proxy and the WebRTC flag close both; `test/records.test.ts` checks it. The DNS rule closes name lookups, which that IP-only test did not cover. `routeWebSocket` did not hold after `setContent`.
-- **Not a full boundary.** The sandbox is a Chromium renderer on the desk Mac, not a VM. A Chromium exploit escapes it.
+- **Not a full boundary.** The sandbox is a Chromium renderer on the worker Mac, not a VM. A Chromium exploit escapes it.
 - **CSP.** `evaluate` takes a string, so a page's CSP that bans `eval` does not apply.
 - **Content only in the live page.** A canvas, a closed shadow root or state held in JS is not in `page.content()`, so the extractor cannot read it.
 - **No async in the code.** The prompt bans timers and network; the sandbox enforces only the network part.

@@ -1,11 +1,11 @@
 ---
 title: "Durable execution: journaled handler turns on one SQLite file or durable's Postgres"
-covers: [src/runtime/index.ts, src/runtime/pg.ts, src/app/desk.ts]
+covers: [src/runtime/index.ts, src/runtime/pg.ts, src/app/worker.ts]
 verified: 711b8ca
 ---
 ## In one line
 
-A handler's steps are kept in a journal. After a crash, a fresh attempt replays the journal and runs only the steps that never finished. `runtime: sqlite`: one process per SQLite file runs turns; a pid row picks it. `runtime: door`: the desk runs them on durable's Postgres store.
+A handler's steps are kept in a journal. After a crash, a fresh attempt replays the journal and runs only the steps that never finished. `runtime: sqlite`: one process per SQLite file runs turns; a pid row picks it. `runtime: door`: the worker runs them on durable's Postgres store.
 
 ## The pattern
 
@@ -29,7 +29,7 @@ Durable execution: each side effect runs in a named step whose result is saved b
 
 1. **Store.** durable's Postgres, db `durable`, schema `rt`, shared with careers ([card](../decisions/2026-12-21-runs-on-durable-door.md)). The turn code is the same package's `/pg` build.
 2. **Submit.** The CLI posts the same Restate ingress routes to durable's door (127.0.0.1:4780) with DURABLE_DOOR_TOKEN. No file opens.
-3. **Claim.** The desk's `Dispatcher` claims rows of its own services only (`lane.only`), up to 4 at once, on a 4-connection pool. Leases and `run_at` use Postgres `now()`: one clock. No pid lock: claims are leased rows, so two desks never run one turn.
+3. **Claim.** The worker's `Dispatcher` claims rows of its own services only (`lane.only`), up to 4 at once, on a 4-connection pool. Leases and `run_at` use Postgres `now()`: one clock. No pid lock: claims are leased rows, so two workers never run one turn.
 4. **Wake.** A submit fires `NOTIFY rt_wake`; the dispatcher `LISTEN`s, so a run starts without a poll.
 5. **Pause.** A `rt.pauses` row on namespace `autobrowse` (or one service) holds rows at claim: `durable jobs pause autobrowse "why"`. A run in hand finishes its turn.
 
@@ -39,8 +39,8 @@ Durable execution: each side effect runs in a named step whose result is saved b
 - **Holder crashed.** Its pid is dead, so the next `takeOver` wins and requeues its `running` rows. Their journals make the rerun safe.
 - **pid reuse.** A dead holder's pid reused by an unrelated process reads as alive. Nothing dispatches until that process ends.
 - **At least once.** A `ctx.run` whose result was not flushed runs again. Writes to sites carry their own guard: [idempotency keys](idempotency-keys.md).
-- **CLI with the desk down.** sqlite: `localIngress()` opens the file and submits; the runner that next holds the lock runs it. door: the door keeps the row; the CLI says after 10 s that no desk runs it.
-- **Door down.** CLI calls wait; the desk's turns in hand finish, because it talks to the database, not the door.
+- **CLI with the worker down.** sqlite: `localIngress()` opens the file and submits; the runner that next holds the lock runs it. door: the door keeps the row; the CLI says after 10 s that no worker runs it.
+- **Door down.** CLI calls wait; the worker's turns in hand finish, because it talks to the database, not the door.
 
 ## Used by
 

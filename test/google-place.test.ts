@@ -100,7 +100,7 @@ describe("google place", () => {
     expect(none).toMatchObject({ placeId: null, via: "none" });
   });
 
-  it("is a desk leg behind web GET /place", () => {
+  it("is a worker leg behind web GET /place", () => {
     expect(BROWSER_FLOWS["web/google-place"]).toBeDefined();
     const r = web.routes.find((x) => x.path === "/place");
     expect(r?.browser).toMatchObject({ flow: "web/google-place" });

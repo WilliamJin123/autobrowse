@@ -1555,7 +1555,7 @@ describe("a watched run", () => {
         suggest: false,
         log: () => undefined,
       },
-      { id: "r1", kind: "desk", idleMs: 400 },
+      { id: "r1", kind: "worker", idleMs: 400 },
       { sock },
     );
     if (!run) throw new Error("no hub link");
@@ -1572,7 +1572,7 @@ describe("a watched run", () => {
     try {
       expect(await until(() => hub.got.find((e) => e.t === "add"))).toMatchObject({
         id: "r1",
-        kind: "desk",
+        kind: "worker",
         lazy: true,
         pausable: false,
       });

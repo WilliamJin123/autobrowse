@@ -13,7 +13,7 @@ The hosts a session's top frame may load; any other top-frame document request f
 
 ## Why this shape
 
-Page text can tell an agent to go elsewhere (agent-browser audit row 12). The fence keeps the desk's agent on its sites whatever the page says. It intercepts with its own CDP `Fetch`, Document requests only, on one browser-level session: a popup's first request (a `target=_blank` form post) pauses before Playwright hands over the page. Playwright's `route` would turn the HTTP cache off for the whole context (`Network.setCacheDisabled`), and sites see that.
+Page text can tell an agent to go elsewhere (agent-browser audit row 12). The fence keeps the worker's agent on its sites whatever the page says. It intercepts with its own CDP `Fetch`, Document requests only, on one browser-level session: a popup's first request (a `target=_blank` form post) pauses before Playwright hands over the page. Playwright's `route` would turn the HTTP cache off for the whole context (`Network.setCacheDisabled`), and sites see that.
 
 ## Shape
 
@@ -32,7 +32,7 @@ Page text can tell an agent to go elsewhere (agent-browser audit row 12). The fe
 
 ## If you change this
 
-- **Hits:** every desk agent session (`do`, heal, the UI's agent), `test/nav-fence.test.ts`.
+- **Hits:** every worker agent session (`do`, heal, the UI's agent), `test/nav-fence.test.ts`.
 - **Does not hit:** compiled flows, CLI `explore`, site APIs.
 
 ## See

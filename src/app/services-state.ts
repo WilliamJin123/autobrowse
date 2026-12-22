@@ -468,7 +468,7 @@ export const stateDirFor = (settings: Settings): string =>
 
 /** Run history (src/runs/log.ts): one folder per site, kept for good. */
 export const runsDirFor = (settings: Settings): string => join(stateDirFor(settings), "runs");
-/** Minted access tokens the desk and every CLI run on this machine share. */
+/** Minted access tokens the worker and every CLI run on this machine share. */
 export const mintedTokensFor = (settings: Settings) =>
   fileMintedTokens(join(stateDirFor(settings), "access-tokens.json"));
 
@@ -506,12 +506,12 @@ export const flowRunsDirFor = (settings: Settings): string => join(stateDirFor(s
 /** The weekly probe's rows (`runs/probes.ts`): `probes/probes-YYYY-MM.jsonl`. */
 export const probesDirFor = (settings: Settings): string => join(stateDirFor(settings), "probes");
 
-/** Every try of a `sites`/`desk` call (src/runs/calls.ts): `calls/calls-YYYY-MM.jsonl`, kept for good. */
+/** Every try of a `sites` call (src/runs/calls.ts): `calls/calls-YYYY-MM.jsonl`, kept for good. */
 export const siteCallsDirFor = (settings: Settings): string => join(stateDirFor(settings), "calls");
 
 /**
  * What each keyed write left on this machine (`sites/send-journal.ts`): one file per send key,
- * beside the done-acts files the legs guard themselves with. `sites` (box) and `desk` (Mac) each
+ * beside the done-acts files the legs guard themselves with. each worker
  * keep their own.
  */
 export const sendJournalFor = (settings: Settings): SendJournal =>

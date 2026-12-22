@@ -10,7 +10,7 @@ import type { Ingress } from "./client.js";
 
 export interface JobRow {
   id: string;
-  /** The base name (`desk`); the owner suffix is added on the call. */
+  /** The base name (`sites`); the owner suffix is added on the call. */
   service: string;
   handler: string;
   key: string;

@@ -1,11 +1,11 @@
 /**
  * A retried invocation joins the run its last try left going (WA-1023).
  *
- * The desk's link to Restate (cloudflared both ends) drops about every 18 min; each drop kills
+ * The worker's link to Restate (cloudflared both ends) drops about every 18 min; each drop kills
  * every stream on it. The handler keeps going (its browser flow does not know), and Restate
  * retries a second later: the replay finds no journal entry for the step and starts it again,
  * a second browser flow and a second cap unit. Here the replay awaits the first one instead,
- * and a replay after it ended takes its result. In memory: a desk restart forgets, and that
+ * and a replay after it ended takes its result. In memory: a worker restart forgets, and that
  * replay runs the step again as before.
  */
 import * as restate from "@restatedev/restate-sdk";

@@ -128,7 +128,7 @@ export async function taskChanges(
       "backlog",
       ["task", "create", title, "-d", desc, "-l", "autobrowse,upstream", "--plain"],
       {
-        // the desk runs in this repo; the board is its sibling
+        // the worker runs in this repo; the board is its sibling
         cwd: process.env.BACKLOG_CWD ?? resolve(process.cwd(), "..", "tasks"),
       },
     );

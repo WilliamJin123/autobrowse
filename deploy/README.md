@@ -1,6 +1,6 @@
 # autobrowse in prod
 
-The worker (`src/app/desk.ts`, "the desk") runs on the operator's Mac, with its
+The worker (`src/app/worker.ts`, "the worker") runs on the operator's Mac, with its
 home IP and Chrome profiles. durable's host keeps it up: `workers` in durable's
 `deploy/mac/host.json`. With `runtime: door` (settings.json) it claims namespace `autobrowse`
 from durable's Postgres on this Mac, and durable's schedules run its upkeep;
@@ -11,9 +11,9 @@ autobrowse "why"`. With `runtime: sqlite` it runs the local runner's file
 
 A commit on `main` that touches `src/`, `package.json` or the lockfile restarts
 the worker within a minute (`src/app/self-update.ts`). Uncommitted edits there
-hold it. A commit that does not load is refused: the old desk runs on and #ops
+hold it. A commit that does not load is refused: the old worker runs on and #ops
 hears of it. Log: `~/Library/Logs/durable/autobrowse.log`. Why:
-`decisions/2026-12-21-desk-under-durables-host.md`.
+`decisions/2026-12-21-worker-under-durables-host.md`.
 
 The AWS box (t3.medium, ECR image, `/data` volume, CI deploy) was retired on
 2026-10-02 to cut cost. Its `/data` (profiles, artifacts) is archived at

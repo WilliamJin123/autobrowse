@@ -372,7 +372,7 @@ export function registerRecordCommands(
   program
     .command("open <profile> [url]")
     .description(
-      "A stored account's own profile in a Chrome window, for you (instagram@lana): the same sign-in the runs use, no copy. Desk calls on it wait while the window is open",
+      "A stored account's own profile in a Chrome window, for you (instagram@lana): the same sign-in the runs use, no copy. Worker calls on it wait while the window is open",
     )
     .action(async (asked: string, url: string | undefined) => {
       const [{ browserOptions }, { openPlan, holderOfDir }, browsers, reap, engines, session] =
@@ -404,7 +404,7 @@ export function registerRecordCommands(
       console.log(
         plan.again
           ? `${profile}: its window is open already; ${plan.urls[0] ?? "it"} opens there`
-          : `${profile} opened in Chrome; desk calls on it wait until you quit that Chrome (⌘Q)`,
+          : `${profile} opened in Chrome; worker calls on it wait until you quit that Chrome (⌘Q)`,
       );
     });
 

@@ -1,9 +1,9 @@
 /**
- * The desk runs this checkout, and durable's host starts it again when it exits
+ * The worker runs this checkout, and durable's host starts it again when it exits
  * (durable `deploy/mac/host.json`, `workers`). So a deploy is: see a new commit, check that it
- * loads, exit. Why: decisions/2026-12-21-desk-under-durables-host.md.
+ * loads, exit. Why: decisions/2026-12-21-worker-under-durables-host.md.
  * - Only a committed tree on `main` ships: edits under SHIPPED hold it until they land.
- * - A commit that does not load never replaces the running desk; #ops hears of it once.
+ * - A commit that does not load never replaces the running worker; #ops hears of it once.
  * - No pull: commits are made in this checkout.
  */
 import { execFile } from "node:child_process";
@@ -14,7 +14,7 @@ const SHIPPED = ["src", "package.json", "pnpm-lock.yaml"];
 export interface UpdateDeps {
   /** Runs a command in the checkout; rejects on a non-zero exit. */
   run: (cmd: string, args: string[]) => Promise<string>;
-  /** Loads the desk at the checkout's code and exits; rejects when it cannot. */
+  /** Loads the worker at the checkout's code and exits; rejects when it cannot. */
   loads: () => Promise<unknown>;
   /** True on a metered network: a restart (Chrome) waits for wifi. */
   held: () => Promise<boolean>;
@@ -24,7 +24,7 @@ export interface UpdateDeps {
   alert: (text: string) => Promise<void>;
 }
 
-/** Each call looks once. The first remembers the commit this desk runs. */
+/** Each call looks once. The first remembers the commit this worker runs. */
 export function selfUpdate(d: UpdateDeps): () => Promise<void> {
   let runs: string | undefined;
   let told: string | undefined;
@@ -59,7 +59,7 @@ export function selfUpdate(d: UpdateDeps): () => Promise<void> {
       refused = head;
       const why = String((err as { stderr?: string }).stderr || (err as Error).message);
       d.say("update refused: the commit does not load", { commit, why: why.slice(-1_000) });
-      await d.alert(`autobrowse desk: ${commit} does not load, still on ${runs.slice(0, 8)}`);
+      await d.alert(`autobrowse worker: ${commit} does not load, still on ${runs.slice(0, 8)}`);
       return;
     }
     d.say("update: restarting on the new commit", { commit });

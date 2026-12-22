@@ -7,7 +7,7 @@
  * when unset. `via` reorders them for one call. `GET /google` is Google's own
  * page read in a browser (`browser/flows/google-search.ts`): the AI Overview,
  * every result, the ads. Google bot-checks the box's IP, so callers send it
- * to the Mac's desk (`desk/call`), paced like a person searching. `GET /place` is a
+ * to the Mac's worker (`sites/call`), paced like a person searching. `GET /place` is a
  * business's Place ID off Google Maps the same way (`browser/flows/google-place.ts`), and
  * `GET /place/reviews` its reviews, signed in (`browser/flows/google-reviews.ts`).
  *
@@ -244,7 +244,7 @@ export const web: SiteApi = {
           "Google has no API for its results page (Custom Search is another index, with no AI Overview)",
       },
       summary:
-        "Google's page for `q` (`n` results, default 10, up to 30; `gl` country, `hl` language; `qdr` h|d|w|m|y: Google's Tools time filter, or `preset` day|week|month|year): the AI Overview and its sources, every organic result, ads, People also ask. A browser leg: call it on the desk",
+        "Google's page for `q` (`n` results, default 10, up to 30; `gl` country, `hl` language; `qdr` h|d|w|m|y: Google's Tools time filter, or `preset` day|week|month|year): the AI Overview and its sources, every organic result, ads, People also ask. A browser leg: call it on the worker",
       request: z.object({
         q: z.string().min(1),
         n: z.coerce.number().int().min(1).max(30).default(10),
@@ -266,7 +266,7 @@ export const web: SiteApi = {
       path: "/place",
       standing: { waits: "google-places" },
       summary:
-        "A business's Google Place ID from Google Maps, signed out (`q`: name and address, \"Northwind Plumbing, 12 Elm St, Springfield\"): `placeId` (null when no place carries the name), `name`, `address`, `url`, `via` (place, list or none) and the list's `candidates`. A browser leg: call it on the desk",
+        "A business's Google Place ID from Google Maps, signed out (`q`: name and address, \"Northwind Plumbing, 12 Elm St, Springfield\"): `placeId` (null when no place carries the name), `name`, `address`, `url`, `via` (place, list or none) and the list's `candidates`. A browser leg: call it on the worker",
       request: z.object({ q: z.string().trim().min(3).max(300) }),
       meter: () => ({ google: 1 }),
       browser: { flow: "web/google-place" },
@@ -279,7 +279,7 @@ export const web: SiteApi = {
           "no API gives all of a place's reviews unless we manage the place: the Places API stops at 5 (a first pass)",
       },
       summary:
-        "A place's Google reviews off Google Maps, newest first (`placeId`, `limit` up to 50, default 20): `name`, `url` (the place on Maps) and `reviews`, each with `id`, `author`, `authorUrl`, `stars`, `text`, `at` (ISO), `ago`, `edited` and the owner's `reply`. Signed out Maps hides reviews, so it reads in the `google` profile. A browser leg: call it on the desk",
+        "A place's Google reviews off Google Maps, newest first (`placeId`, `limit` up to 50, default 20): `name`, `url` (the place on Maps) and `reviews`, each with `id`, `author`, `authorUrl`, `stars`, `text`, `at` (ISO), `ago`, `edited` and the owner's `reply`. Signed out Maps hides reviews, so it reads in the `google` profile. A browser leg: call it on the worker",
       request: z.object({
         placeId: z.string().regex(/^[A-Za-z0-9_-]{16,200}$/),
         limit: z.coerce.number().int().min(1).max(MAX_REVIEWS).default(20),

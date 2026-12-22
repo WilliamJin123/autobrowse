@@ -41,14 +41,14 @@ describe("proxyOf", () => {
 
 describe("egress mapping", () => {
   const env = {
-    EGRESS_SITES: " web:Mobile , LinkedIn@Research:isp, reddit:desk ",
+    EGRESS_SITES: " web:Mobile , LinkedIn@Research:isp, reddit:direct ",
     EGRESS_MOBILE: "http://m:pw@modem.lan:3128",
     EGRESS_MOBILE_ROTATE: "http://modem.lan/rotate?token=t",
     EGRESS_ISP: "http://u:p@isp.example:8080",
     EGRESS_ISP_TZ: "America/Chicago",
   };
 
-  it("a site covers its profiles; a profile covers only itself; desk and unlisted go direct", () => {
+  it("a site covers its profiles; a profile covers only itself; direct and unlisted go direct", () => {
     const e = of(env);
     expect(e.exitFor("web")).toMatchObject({ name: "mobile", rotates: true });
     expect(e.exitFor("web@two")?.name).toBe("mobile");
@@ -67,7 +67,7 @@ describe("egress mapping", () => {
 
   it("describes mappings with no URLs", () => {
     const lines = of(env).describe();
-    expect(lines).toEqual(["web → mobile (rotates)", "linkedin@research → isp", "reddit → desk"]);
+    expect(lines).toEqual(["web → mobile (rotates)", "linkedin@research → isp", "reddit → direct"]);
     expect(lines.join(" ")).not.toMatch(/pw|token|modem/);
   });
 
@@ -78,7 +78,7 @@ describe("egress mapping", () => {
   });
 
   it("* covers every profile not named", () => {
-    const e = of({ EGRESS_SITES: "*:isp,web:desk", EGRESS_ISP: "http://h:1" });
+    const e = of({ EGRESS_SITES: "*:isp,web:direct", EGRESS_ISP: "http://h:1" });
     expect(e.exitFor("anything@else")?.name).toBe("isp");
     expect(e.exitFor("web")).toBeNull();
   });
@@ -169,7 +169,7 @@ describe("escalation (designs/2026-12-20-proxy-escalation.md)", () => {
   };
 
   it("does nothing unless EGRESS_ESCALATE names an exit whose URL is set", async () => {
-    for (const env of [RESI, { EGRESS_ESCALATE: "resi" }, { ...RESI, EGRESS_ESCALATE: "desk" }]) {
+    for (const env of [RESI, { EGRESS_ESCALATE: "resi" }, { ...RESI, EGRESS_ESCALATE: "direct" }]) {
       const { e, state } = setup(env);
       expect(e.escalation).toBeNull();
       expect(e.blocked("acme", null, "http-403")).toBeNull();
@@ -182,7 +182,7 @@ describe("escalation (designs/2026-12-20-proxy-escalation.md)", () => {
     ]);
   });
 
-  it("a block on desk makes the site hot: the next launch goes through the exit", () => {
+  it("a block on direct makes the site hot: the next launch goes through the exit", () => {
     const { e } = setup(ON);
     expect(e.escalation).toBe("resi");
     expect(e.exitFor("acme")).toBeNull();
@@ -201,7 +201,7 @@ describe("escalation (designs/2026-12-20-proxy-escalation.md)", () => {
   });
 
   it("a site we sign in to never escalates; a hand map wins", () => {
-    const { e } = setup({ ...ON, EGRESS_SITES: "acme:desk,beta:resi" });
+    const { e } = setup({ ...ON, EGRESS_SITES: "acme:direct,beta:resi" });
     expect(e.blocked("linkedin", null, "http-403")).toBeNull();
     expect(e.exitFor("linkedin")).toBeNull();
     expect(e.blocked("acme", null, "http-403")).toBeNull();

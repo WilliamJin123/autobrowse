@@ -5,7 +5,7 @@
  * every route is a browser leg on old.reddit.com (flows in
  * `browser/flows/reddit.ts`); an `api` leg joins a route if a client is ever
  * granted. Reddit bot-checks a datacenter IP, so these legs run on a machine
- * with a home IP (the Mac's desk worker, `src/app/desk.ts`), paced and
+ * with a home IP (the Mac's worker, `src/app/worker.ts`), paced and
  * capped per account like a person posting.
  */
 import { z } from "zod";

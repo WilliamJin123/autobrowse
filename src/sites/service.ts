@@ -93,7 +93,7 @@ const call = site.extend({
   /** A write with a key answers a `SendVerdict`, once per key (`send-journal.ts`). */
   sendKey: z.string().min(1).max(200).optional(),
   /**
-   * A write's day ends here (ISO time). A write the desk first runs past it is not sent: the Mac
+   * A write's day ends here (ISO time). A write the worker first runs past it is not sent: the Mac
    * was off for its whole day, so it goes back to its caller and never lands a day late.
    */
   until: z.string().datetime({ offset: true }).optional(),
@@ -372,7 +372,7 @@ function refusalOf(err: unknown): number | null {
 }
 
 /**
- * `name`: `sites` on the box, `desk` on the Mac; one shape, two machines.
+ * `name`: `sites`, wherever the worker runs.
  * `calls`: every try of a call, one line each (`src/runs/calls.ts`).
  */
 export function sitesService(
@@ -716,7 +716,7 @@ export function sitesService(
             () => Date.now() > Date.parse(until) && !(key && journal.get(key)),
           );
           if (late) {
-            const why = `missed its day: the desk ran it after ${until}`;
+            const why = `missed its day: the worker ran it after ${until}`;
             if (key) return notSent(why, "before_submit");
             throw new restate.TerminalError(why, { errorCode: 410 });
           }

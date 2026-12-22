@@ -292,7 +292,7 @@ export function sitesFor(p: SiteParts): SiteFacade {
   };
   const reload = p.reload;
   let readAt = 0;
-  /** Another process (the laptop, the desk) may hold what this one lacks: true when a read found it. */
+  /** Another process (the laptop, the worker) may hold what this one lacks: true when a read found it. */
   const reloaded = async (e: unknown): Promise<boolean> => {
     if (!reload) return false;
     // Another process rolled the refresh token: the store holds the new one.

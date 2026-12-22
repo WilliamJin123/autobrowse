@@ -125,7 +125,7 @@ describe("call bodies", () => {
   it("keeps input and answer, masks secrets, reads back by day", () => {
     const dir = mkdtempSync(join(tmpdir(), "bodies-"));
     const at = "2026-11-12T05:10:00.000Z";
-    const base = { service: "desk", site: "meta", route: "GET /me/accounts", caller: "t" };
+    const base = { service: "sites", site: "meta", route: "GET /me/accounts", caller: "t" };
     appendBody(dir, {
       ...base,
       at,
@@ -148,7 +148,7 @@ describe("call bodies", () => {
     fileSiteCalls(dir).record(
       {
         at,
-        service: "desk",
+        service: "sites",
         site: "x",
         route: "GET /a",
         caller: null,

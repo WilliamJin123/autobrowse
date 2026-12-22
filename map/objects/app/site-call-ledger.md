@@ -9,7 +9,7 @@ entity: src/runs/calls.ts
 
 # Site call ledger
 
-Every try at a `sites`/`desk` call, one JSON line each, kept for good: `SiteCallRow` in `src/runs/calls.ts`, monthly files `calls/calls-YYYY-MM.jsonl` beside the credentials file. `autobrowse stats success` reads it with explore runs, agent steps and model calls.
+Every try at a `sites` call, one JSON line each, kept for good: `SiteCallRow` in `src/runs/calls.ts`, monthly files `calls/calls-YYYY-MM.jsonl` beside the credentials file. `autobrowse stats success` reads it with explore runs, agent steps and model calls.
 
 ## Why this shape
 
@@ -18,7 +18,7 @@ Restate keeps a finished invocation about a day and `caps` only metered reads fo
 ## Shape
 
 - `SiteCallRow { at, service, site, route, caller, invocation, attempt, ok, status, terminal, error, ms, via?, template?, from? }` — `src/runs/calls.ts:13-33`; `fileSiteCalls` (plain appends, error cut to 300 chars) — `:42`; `readSiteCalls` — `:64`; `settledCalls` (one line per invocation, its last try) — `:85`
-- Written inside `ctx.run` on every try, retries included — `src/sites/service.ts:80-122,153`; dir `siteCallsDirFor` — `src/app/services-state.ts:355`; wired for `sites` (`:1556`) and `desk` (`src/app/desk.ts:41`)
+- Written inside `ctx.run` on every try, retries included — `src/sites/service.ts:80-122,153`; dir `siteCallsDirFor` — `src/app/services-state.ts:355`; wired for `sites` (`:1556`)
 - Report: `successReport` — `src/runs/success.ts:203`; a call refused at a cap (spent nothing) shows as `capped`, apart from a broken route; failure kinds `cmdFailure` (`:35`), `callFailure` (`:73`); a target miss's cause off Playwright's call log, `missCause` (`:48`): `not-found` is the digest's, `hidden`/`covered`/`disabled`/`detached` the hands' or the page's; `STRUGGLE` 3 failed commands a run — `:88`
 - Backfill: `fromCaps`, `newRows` (never a row the ledger has) — `src/runs/import.ts:10,33`
 - Off the Mac: `shipLedgers` gzips each month file of `calls/`, `flows/`, `engine/` to the track bucket as `ledgers/<kind>/<file>.gz`, again when it grew; bodies stay here — `src/runs/ledger-ship.ts`; in the disk pass once a day (a big file sits in Deep Archive, so a re-upload pays an early delete), operator only, `ledgerShipperFor` — `src/app/services-state.ts`. First made for wren's lake (retired 12-20)
@@ -40,7 +40,7 @@ Restate keeps a finished invocation about a day and `caps` only metered reads fo
 
 | Surface | Role |
 |---|---|
-| Restate `sites`, `desk` | write |
+| the `sites` service | write |
 | `autobrowse stats success`, `stats success import` | read, backfill |
 
 ## See

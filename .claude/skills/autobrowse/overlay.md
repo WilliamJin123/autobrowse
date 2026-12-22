@@ -11,7 +11,7 @@ macOS, Windows and Linux X11. On Wayland, with no host for the platform, or on L
 |---|---|---|
 | explore session | on when headed | `{"cmd":"overlay","on":false}` / `"on":true`, any time |
 | `autobrowse try <wf>` | on with `--headed`, off with `--film` | `--overlay` / `--no-overlay` |
-| flows on the worker or desk | off (the desk runs headless) | `AUTOBROWSE_OVERLAY=on` |
+| flows on the worker | off (the worker runs headless) | `AUTOBROWSE_OVERLAY=on` |
 
 `AUTOBROWSE_OVERLAY=auto|on|off` sets the default for every run. A flag wins over it.
 

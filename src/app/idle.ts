@@ -41,7 +41,7 @@ export function idleTracker(now: () => number = Date.now): Idle {
 
 /**
  * A FlowRunner or SiteFacade whose every async method runs under a hold. A sync method answers
- * as it is: wrapped, `sendSpec` came back a Promise, so every desk write lost its verify read,
+ * as it is: wrapped, `sendSpec` came back a Promise, so every worker write lost its verify read,
  * its `sentAs` id and its irreversible flag (10-16 to 10-30).
  */
 export function holding<T extends object>(idle: Idle, target: T): T {

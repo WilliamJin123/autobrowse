@@ -612,17 +612,17 @@ describe("walkFromRuns", () => {
   });
 
   it("skips runs that cannot make a walk, and throws when none can", () => {
-    const desk = [act(A.click("Continue"), SIGNUP), act(A.desktop(), null), end(DONE)];
+    const worker = [act(A.click("Continue"), SIGNUP), act(A.desktop(), null), end(DONE)];
     const built = walkFromRuns(
       [
-        input(R1, "2026-09-30T12:05:00.000Z", desk),
+        input(R1, "2026-09-30T12:05:00.000Z", worker),
         input(R2, "2026-09-30T13:05:00.000Z", joinRun("b@site.test")),
       ],
       opts,
     );
     expect(built.used).toEqual([R2]);
     expect(built.skipped).toEqual([{ run: R1, reason: "a desktop act (compile its recording)" }]);
-    expect(() => walkFromRuns([input(R1, "2026-09-30T12:05:00.000Z", desk)], opts)).toThrow(
+    expect(() => walkFromRuns([input(R1, "2026-09-30T12:05:00.000Z", worker)], opts)).toThrow(
       `no run can make join-list: ${R1} (a desktop act (compile its recording))`,
     );
     expect(() => walkFromRuns([], opts)).toThrow("no run can make join-list");

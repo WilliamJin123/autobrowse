@@ -95,7 +95,7 @@ describe("the state file", () => {
       x.bytes.resi = 9;
       x.launches["resi acme"] = 3;
       x.port.resi = 4;
-      x.hot.acme = { exit: "resi", code: "http-403", at: c.t, on: "desk" };
+      x.hot.acme = { exit: "resi", code: "http-403", at: c.t, on: "direct" };
     });
     c.t += 2 * 3_600_000;
     const next = s.read();
@@ -190,7 +190,7 @@ describe("in a browser", () => {
     const login = await run("alogin", "/login");
     expect(login).not.toBeInstanceOf(IpBlocked);
     expect(Object.keys(state.read().hot).sort()).toEqual(["a403", "abv"]);
-    expect(state.read().hot.a403).toMatchObject({ exit: "resi", code: "http-403", on: "desk" });
+    expect(state.read().hot.a403).toMatchObject({ exit: "resi", code: "http-403", on: "direct" });
     expect(state.read().hot.abv?.code).toBe("datadome-ban");
   }, 60_000);
 

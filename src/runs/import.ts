@@ -7,7 +7,7 @@ import type { MeteredCall } from "../sites/caps.js";
 import type { SiteCallRow } from "./calls.js";
 
 /** `capped` and `paced` spent nothing and answered 429; `failed` spent the read and got no answer. */
-export function fromCaps(calls: readonly MeteredCall[], service = "desk"): SiteCallRow[] {
+export function fromCaps(calls: readonly MeteredCall[], service = "sites"): SiteCallRow[] {
   return calls.map((c) => ({
     at: c.at,
     service,

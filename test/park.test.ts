@@ -99,7 +99,7 @@ describe("SessionPark", () => {
         profilesDir: join(dir, "profiles"),
         artifactsDir: join(dir, "artifacts"),
         headless: true,
-        // The desk's mapping: the site signs in as `acct@wren`, whose profile is its own name.
+        // The worker's mapping: the site signs in as `acct@wren`, whose profile is its own name.
         profileName: async (name) => (name === "acct" ? "acct@wren" : name),
       },
       { pace: null, park: shared },

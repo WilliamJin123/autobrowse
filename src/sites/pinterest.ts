@@ -22,7 +22,7 @@ export const pinterest: SiteApi = {
       path: "/search/pins",
       standing: { final: "the Pinterest API has no search of other people's pins" },
       summary:
-        "Pins for `q` (BaseSearchResource, paged by bookmark), each pin whole (title, description, images, pinner, board, link), up to `max` (default 50, at most 500). A browser leg: call it on the desk",
+        "Pins for `q` (BaseSearchResource, paged by bookmark), each pin whole (title, description, images, pinner, board, link), up to `max` (default 50, at most 500). A browser leg: call it on the worker",
       request: z.object({
         q: z.string().trim().min(2).max(200),
         max: z.coerce.number().int().min(1).max(500).default(50),
@@ -36,7 +36,7 @@ export const pinterest: SiteApi = {
       path: "/users/{username}",
       standing: { final: "the Pinterest API reads only the token owner's account" },
       summary:
-        "A profile off its page's own data: `user` whole (follower count, about, website, pin and board counts), its boards and first pins, whole; `found:false` for no such user. A browser leg: call it on the desk",
+        "A profile off its page's own data: `user` whole (follower count, about, website, pin and board counts), its boards and first pins, whole; `found:false` for no such user. A browser leg: call it on the worker",
       request: z.object({ username: name }),
       meter: () => ({ reads: 1 }),
       browser: { flow: "pinterest/user" },
@@ -47,7 +47,7 @@ export const pinterest: SiteApi = {
       path: "/users/{username}/boards/{board}",
       standing: { final: "the Pinterest API reads only the token owner's boards" },
       summary:
-        "A board (`info` whole) and its pins, whole: the page's first feed, then feed pages by bookmark, up to `max` (default 50, at most 500). A browser leg: call it on the desk",
+        "A board (`info` whole) and its pins, whole: the page's first feed, then feed pages by bookmark, up to `max` (default 50, at most 500). A browser leg: call it on the worker",
       request: z.object({
         username: name,
         board: z.string().regex(/^[\w-]{1,100}$/, "a board slug"),

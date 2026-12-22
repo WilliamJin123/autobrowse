@@ -1,6 +1,6 @@
 /**
- * A reserved profile: the desk opens no browser on it until the reserve ends (a film take, a person
- * at the account). The desk meets it as `ProfileBusy` with opener `reserved`, so its watcher pauses
+ * A reserved profile: the worker opens no browser on it until the reserve ends (a film take, a person
+ * at the account). The worker meets it as `ProfileBusy` with opener `reserved`, so its watcher pauses
  * and its calls wait (`browser/profile-wait`). Explore and CLI sessions still open it.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -56,10 +56,10 @@ export function unreserve(profile: string, file = RESERVE_FILE, now = Date.now()
   return true;
 }
 
-/** This process is the desk worker (`src/app/desk.ts`): only it honours reserves. */
-export const isDesk = (argv = process.argv) => argv.some((a) => /app\/desk\.[jt]s$/.test(a));
+/** This process is the worker (`src/app/worker.ts`): only it honours reserves. */
+export const isWorker = (argv = process.argv) => argv.some((a) => /app\/worker\.[jt]s$/.test(a));
 
-/** Throws `ProfileBusy` (opener `reserved`) when the desk may not open `profile` now. */
+/** Throws `ProfileBusy` (opener `reserved`) when the worker may not open `profile` now. */
 export function assertNotReserved(profile: string, profileDir: string, file = RESERVE_FILE): void {
   const p = reserves(file)[profile];
   if (!p) return;

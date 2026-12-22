@@ -9,7 +9,7 @@ import { lastCalls, routeState, siteHeldS } from "../src/sites/route-state.js";
 
 const call = (o: Partial<SiteCallRow>): SiteCallRow => ({
   at: "2026-11-10T00:00:00.000Z",
-  service: "desk",
+  service: "sites",
   site: "x",
   route: "GET /2/users/123",
   caller: null,

@@ -2,7 +2,7 @@
  * `GET /proof/shot`: a comment's screenshot with its post's title (`browser/flows/proof-shot.ts`),
  * for wren's comment proofs (designs/2026-10-14-comment-proof.md). On `web` and `reddit-public`
  * it runs signed out; on `reddit` and `linkedin` as the chosen account, which sees what only its
- * author does. No official API has it: a browser leg, called on the desk.
+ * author does. No official API has it: a browser leg, called on the worker.
  */
 import { z } from "zod";
 import { route } from "./types.js";
@@ -13,7 +13,7 @@ export const proofShotRoute = () =>
     path: "/proof/shot",
     standing: { final: "a screenshot: only a browser makes one" },
     summary:
-      "A comment's screenshot with its post's title (`url` the permalink, `ref` the comment's id (Reddit `t1_…`) or `text` its words): `found`, `url` landed, `title`, `text`, `jpeg` (base64), `width`, `height`. Not found, the top of the page. A browser leg: call it on the desk",
+      "A comment's screenshot with its post's title (`url` the permalink, `ref` the comment's id (Reddit `t1_…`) or `text` its words): `found`, `url` landed, `title`, `text`, `jpeg` (base64), `width`, `height`. Not found, the top of the page. A browser leg: call it on the worker",
     request: z
       .object({
         url: z.string().url(),

@@ -174,7 +174,7 @@ export async function trimProfiles(o: TrimOptions): Promise<TrimReport> {
     .map((e) => e.name)
     .sort();
   const closed: string[] = [];
-  // the lock is read again right before each write: the desk opens browsers at any time
+  // the lock is read again right before each write: the worker opens browsers at any time
   const open = async (dir: string) => (await lockedBy(dir, alive)) !== null;
   for (const name of dirs) {
     const dir = join(o.profilesDir, name);

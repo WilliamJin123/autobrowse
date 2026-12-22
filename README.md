@@ -65,7 +65,7 @@ library: `@william_jin/autobrowse/job-apply`.
 Settings go to `.env` in the folder you run from; [`.env.example`](https://github.com/WilliamJin123/autobrowse/blob/main/.env.example)
 lists every key by tier. Tiers 0 to 2 never need AWS. The rest of this README
 also covers the operator setup that runs Wren's fleet (owners, SSM, the
-desk); `deploy/operator.env.example` holds its keys.
+worker); `deploy/operator.env.example` holds its keys.
 
 ## Library
 
@@ -157,7 +157,7 @@ a row; it is work.
   stay out of git.
 - **Explored.** From a chat session, Claude Code drives the explore skill
   itself; a side chore may go to the `browser` subagent, headed. A new
-  session is admitted by memory, not by count (`--force` overrides). Unattended (the desk,
+  session is admitted by memory, not by count (`--force` overrides). Unattended (the worker,
   the bench), `autobrowse agent <site> "<goal>"` finds the way itself:
   each step the model sees the URL and an outline of the page (`[n]B Save`
   refs, containers kept, rows one line, repeats folded; ~1k chars for a
@@ -576,7 +576,7 @@ LLM) when `.env` has the keys; skipped otherwise.
 
 ### Egress
 
-Each local browser leaves on the Mac's own line (`desk`) unless an exit is set
+Each local browser leaves on the Mac's own line (`direct`) unless an exit is set
 (`designs/2026-10-04-egress.md`). `EGRESS_<NAME>=http://user:pass@host:port`
 is an exit; `EGRESS_SITES=web:mobile,x@wren:isp` maps sites or profiles to it
 by hand. Options per exit: `_TZ`, `_ROTATE`, `_GAP`, `_STICKY=10000-10999`
@@ -607,7 +607,7 @@ long-lived process because browser steps run for minutes and hold a profile.
 
 ### AWS
 
-The AWS box was retired on 2026-10-02 (cost). Prod is the desk worker on the
+The AWS box was retired on 2026-10-02 (cost). Prod is the worker on the
 operator's Mac. With `runtime: door` its runs live in durable's Postgres on the
 Mac, namespace `autobrowse`; `durable jobs pause autobrowse "why"` holds them
 (`designs/2026-12-21-runs-on-durable-door.md`). `deploy/README.md` is the runbook.
@@ -721,7 +721,7 @@ the sink changes.
 
 ## Coupling to `wren`
 
-Wren retired on 2026-12-20. No tie is left: the desk runs on durable's door
+Wren retired on 2026-12-20. No tie is left: the worker runs on durable's door
 on this Mac since 2026-12-21.
 
 ## OAuth sign-in
@@ -812,7 +812,7 @@ autobrowse site paths --check          # names each route whose calls of the las
 autobrowse site route youtube POST /upload/youtube/v3/videos   # one route's inputs; --template for a body file
 autobrowse site check                    # one who-am-I call per site: is each token alive; refused ones listed with since when
 autobrowse site renew                    # probe each site, then make again every refused token and every one lapsing within 14 days
-autobrowse site revoke tiktok --after 10 # end the grant (the only way our code revokes); its re-make is queued on the desk
+autobrowse site revoke tiktok --after 10 # end the grant (the only way our code revokes); its re-make is queued on the worker
 autobrowse read https://firm.test --max 4000   # a page as plain text, no browser
 autobrowse search fee-only RIA Austin -n 5     # web search: exa, brave, then duckduckgo
 autobrowse maps "ria in austin tx" --max-minutes 10   # Google Maps listings as a CSV (Docker); wren --format google-maps
@@ -826,7 +826,7 @@ autobrowse site call web GET "/fetch?url=https://firm.test&from=impersonate"   #
 autobrowse doctor                        # which read/search/maps backends and site tokens work now; browser warnings
 autobrowse browsers                      # our browsers (owner, age, MB) and explore sessions (idle, held); `browsers stop <port>`
 autobrowse port --site x --for $$          # claim the first free session port and print it (start.sh with no port)
-autobrowse browsers update-chrome        # Mac: newest Chrome for Testing (the `chrome` engine); the desk runs it daily. CHROME_BUILD=stable rolls back to Chrome.app
+autobrowse browsers update-chrome        # Mac: newest Chrome for Testing (the `chrome` engine); the worker runs it daily. CHROME_BUILD=stable rolls back to Chrome.app
 autobrowse stop [port] achieved|failed "why"   # end an explore session: the verdict, then close. No port: the one this Claude session started (outside Claude Code: the one open)
 autobrowse stop --hook                   # Claude Code SubagentStop hook (`{"type":"command","command":"autobrowse stop --hook"}`): closes what an ended subagent started and left open; a paused or held session stays
 autobrowse site call linkedin GET "/search/results/people?keywords=ria%20founder%20austin&pages=2"   # as Wren's LinkedIn
@@ -871,7 +871,7 @@ exported from `src/sites/keys.ts`):
 `vendorId?`, `cap?`, `previous`) plus `uses` and `lastUsedAt` from this
 process's audit. `keyRotate` starts the vendor's mint flow as a run on the
 owner's `Compiled` object; the run's own gate still asks before the key is
-made. The desk serves all four, and the Console flow needs the desk's browser.
+made. The worker serves all four, and the Console flow needs the worker's browser.
 
 ### The fetch ladder
 

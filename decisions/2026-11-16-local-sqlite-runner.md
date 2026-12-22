@@ -5,7 +5,7 @@ date: 2026-11-16
 area: Runtime and jobs
 replaces: [2026-09-19-restate-durable-runtime]
 replaced_by: []
-covers: [src/runtime/index.ts, src/app/desk.ts]
+covers: [src/runtime/index.ts, src/app/worker.ts]
 verified: 711b8ca
 sources: [designs/2026-11-16-local-runner.md, WA-1415, commit 8104c4c]
 ---
@@ -15,7 +15,7 @@ After wren left Restate (11-09) the engine (run objects, Runs registry, `browser
 
 ## Options
 
-- A. wren's turn code with a SQLite store, in the desk process: picked.
+- A. wren's turn code with a SQLite store, in the worker process: picked.
 - B. Shared runtime package with wren: couples releases; wren rejected it 11-09.
 - C. Copy wren's Postgres adapter: Postgres before a server exists.
 - D. Engine on wren's door: depends on wren prod and network.
@@ -25,7 +25,7 @@ DBOS, Temporal, Inngest, graphile-worker: each needs a server or Postgres. `node
 
 ## Choice
 
-Turn code ([durable execution](../how-it-works/durable-execution.md)) copied unchanged, so a move to shared Postgres swaps only the store. Single-writer dispatcher per file, held by a pid lock row; leases alone would double-run a turn after Mac sleep. CLI reaches the store through a `fetch` speaking wren's door routes, so it works with the desk down.
+Turn code ([durable execution](../how-it-works/durable-execution.md)) copied unchanged, so a move to shared Postgres swaps only the store. Single-writer dispatcher per file, held by a pid lock row; leases alone would double-run a turn after Mac sleep. CLI reaches the store through a `fetch` speaking wren's door routes, so it works with the worker down.
 
 ## When to switch
 

@@ -35,7 +35,7 @@ inFlight.set(key, settled);
 - **Shared errors.** Waiters share any error, outages too. Only lasting refusals are kept after settle.
 - **Only cached reads coalesce.** A write, a `verify` read, an arm call, `fresh`, or TTL 0 skips both the cache and coalescing.
 - **A write during the read.** `clear()` removes the in-flight entry, so later callers start a fresh read. The old read keeps nothing. Before 94107fd it stored its stale answer and deleted the new read's entry.
-- **One process.** Coalescing is per desk process; two processes would each call.
+- **One process.** Coalescing is per worker process; two processes would each call.
 
 ## Used by
 

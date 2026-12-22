@@ -7,8 +7,8 @@ describe("browser owner", () => {
     expect(jobOfEnv({ AUTOBROWSE_JOB: "job:capture/7", XPC_SERVICE_NAME: "com.x" })).toBe(
       "job:capture/7",
     );
-    expect(jobOfEnv({ XPC_SERVICE_NAME: "com.wrenautomation.desk" })).toBe(
-      "com.wrenautomation.desk",
+    expect(jobOfEnv({ XPC_SERVICE_NAME: "com.wrenautomation.worker" })).toBe(
+      "com.wrenautomation.worker",
     );
     expect(jobOfEnv({ XPC_SERVICE_NAME: "0" })).toBeNull();
     expect(jobOfEnv({ XPC_SERVICE_NAME: "application.com.apple.Terminal.123" })).toBeNull();

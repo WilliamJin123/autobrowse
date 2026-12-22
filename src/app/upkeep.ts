@@ -1,5 +1,5 @@
 /**
- * The desk's upkeep as a service, for `runtime: door`: durable's schedules make its runs, so a
+ * The worker's upkeep as a service, for `runtime: door`: durable's schedules make its runs, so a
  * person's pause holds them (designs/2026-12-21-runs-on-durable-door.md, step 5). In `sqlite`,
  * the same passes run on timers (`services-state.ts`).
  */

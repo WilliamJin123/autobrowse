@@ -202,8 +202,8 @@ describe("pinterest resources", () => {
   it("builds the page's own calls", () => {
     const data = (u: string) =>
       JSON.parse(new URL(u, "https://x.test").searchParams.get("data") as string).options;
-    expect(data(searchUrl("desk setup", null))).toEqual({
-      query: "desk setup",
+    expect(data(searchUrl("worker setup", null))).toEqual({
+      query: "worker setup",
       scope: "pins",
       page_size: 25,
     });
@@ -221,7 +221,7 @@ describe("pinterest resources", () => {
 
 describe("facebook marketplace", () => {
   it("finds listings whole, each once", () => {
-    const a = { id: "1", marketplace_listing_title: "Desk", listing_price: { amount: "10.00" } };
+    const a = { id: "1", marketplace_listing_title: "Worker", listing_price: { amount: "10.00" } };
     const roots = [
       { x: { feed_units: { edges: [{ node: { listing: a } }, { node: { listing: a } }] } } },
       { id: "2" },

@@ -42,7 +42,7 @@ Each design doc, with its cards or the reason it has none.
 - designs/2026-10-02-account-roles.md → [](2026-10-02-account-roles.md)
 - designs/2026-10-02-discord.md: no card, one site
 - designs/2026-10-03-api-conventions.md → [](2026-10-03-http-api-conventions.md)
-- designs/2026-10-03-desk-deploy.md → [](2026-10-03-desk-deploy-by-poll.md), replaced by [](2026-12-21-desk-under-durables-host.md)
+- designs/2026-10-03-desk-deploy.md → [](2026-10-03-desk-deploy-by-poll.md), replaced by [](2026-12-21-worker-under-durables-host.md)
 - designs/2026-10-03-inbox-fleet.md: no card, one workflow
 - designs/2026-10-03-workspace-inbox.md: no card, one workflow
 - designs/2026-10-04-egress.md → [](2026-10-04-named-exits-per-profile.md)
