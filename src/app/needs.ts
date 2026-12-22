@@ -393,11 +393,11 @@ export function fixedNeeds(ctx: NeedsContext): Need[] {
     {
       id: "desk-disk-access",
       kind: "mac",
-      what: "Full Disk Access for node, so launchd can keep the desk worker up (the repo is under ~/Documents)",
+      what: "Full Disk Access for node, so durable's host can keep the desk worker up (the repo is under ~/Documents)",
       unlocks: "Reddit posts and reads from wren without a terminal open",
       how: [
-        "System Settings → Privacy & Security → Full Disk Access → + → Cmd-Shift-G → the node path `deploy/desk/install.sh` prints → on",
-        "then: deploy/desk/install.sh; autobrowse needs done desk-disk-access",
+        "System Settings → Privacy & Security → Full Disk Access → + → Cmd-Shift-G → the path `realpath $(which node)` prints → on",
+        "then: durable's deploy/mac/install.sh; autobrowse needs done desk-disk-access",
       ],
     },
     {

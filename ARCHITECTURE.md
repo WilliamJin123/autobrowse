@@ -2,7 +2,7 @@
 
 Browser, account and desktop automation for people and agents.
 
-- **Runtime:** one worker (the desk) under launchd on the operator's Mac. Its runs sit in durable's Postgres store, reached through durable's local door on 127.0.0.1:4780 ([durable runtime](how-it-works/durable-execution.md)). An npm install with no door keeps embedded SQLite (`node:sqlite`).
+- **Runtime:** one worker (the desk), kept up by durable's host on the operator's Mac. Its runs sit in durable's Postgres store, reached through durable's local door on 127.0.0.1:4780 ([durable runtime](how-it-works/durable-execution.md)). An npm install with no door keeps embedded SQLite (`node:sqlite`).
 - **Browser:** real Google Chrome via Patchright (Playwright fork), one persistent profile per account.
 - **Workflows:** recorded runs compile to typed TS modules for deterministic replay. An LLM acts only on unseen screens or to self-heal a broken step.
 - **Sites:** one facade per site in the site's official API shape: the API when a token is held, Playwright browser fallback otherwise.
@@ -14,7 +14,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 ## Runtime and jobs
 
-- **AQ-1 Topology** Single desk worker (launchd, Mac) with an in-process engine [one worker](decisions/2026-10-02-one-worker-on-the-mac.md), [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md). One hub app per Mac for live view [hub](decisions/2026-11-28-live-view-hub.md). Agent tasks are Claude Code sessions in tmux [agent task](decisions/2026-12-01-agent-task-command-job.md).
+- **AQ-1 Topology** Single desk worker (Mac, under durable's host) with an in-process engine [one worker](decisions/2026-10-02-one-worker-on-the-mac.md), [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md). One hub app per Mac for live view [hub](decisions/2026-11-28-live-view-hub.md). Agent tasks are Claude Code sessions in tmux [agent task](decisions/2026-12-01-agent-task-command-job.md).
 - **AQ-2 Ownership and dependencies** Owns browser, account and desktop automation, plus each site's API client behind the facade [facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md). Job apply flows (Greenhouse, Ashby, Lever) ship as a pack [job apply](decisions/2026-12-05-job-apply-pack.md). Depends on credvault [vault](decisions/2026-09-22-vault-in-credvault.md), durable's local door as job queue [door](decisions/2026-12-21-runs-on-durable-door.md), one LLM gateway [LLM seam](decisions/2026-09-21-one-llm-seam.md).
 - **AQ-4 Durable execution** Own [durable runtime](how-it-works/durable-execution.md) from the shared package `@william_jin/durable` [package](decisions/2026-12-09-durable-queue-package.md) on durable's Postgres store through its local door, with pause per job [door](decisions/2026-12-21-runs-on-durable-door.md). Embedded SQLite stays as the fallback mode [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
 - **AQ-5 Queues and claims** Single consumer: the desk long-polls and holds up to 8 claims [one worker](decisions/2026-10-02-one-worker-on-the-mac.md). A call for a busy profile queues [busy profile](decisions/2026-10-15-busy-profile-queues-call.md). Agent tasks: wren's host-agent pool, size 1 [agent task](decisions/2026-12-01-agent-task-command-job.md).
@@ -87,7 +87,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **AQ-12 Schema evolution** Additive only: runner tables `CREATE IF NOT EXISTS`, records read through zod with optional or defaulted fields, a move is a one-off copy checked byte for byte; ordered `user_version` migrations at the first rename [formats](decisions/2026-12-03-stored-formats-additive.md).
 - **AQ-20 Partitioning** By owner: a process each, resources namespaced [owner](decisions/2026-09-30-one-process-per-owner.md). By Chrome profile: one browser per profile lock [profile lock](decisions/2026-10-06-profile-lock-and-held-sessions.md). By key: one exclusive turn each [SQLite runner](decisions/2026-11-16-local-sqlite-runner.md).
 - **AQ-13 Integration and failover** Facade: API, else browser [site facade](decisions/2026-09-21-site-facade-api-first-browser-fallback.md); each route names its final leg [standing](decisions/2026-11-05-route-states-its-standing.md). Reads fall to DOM on breakage, not after a block [rungs](decisions/2026-11-09-browser-rungs-inside-one-flow.md). An open [circuit breaker](how-it-works/circuit-breaker.md) diverts GETs to browser [breakers](decisions/2026-11-12-kept-reads-and-breakers.md).
-- **AQ-17 Build and deploy** Pull-based deploy: the desk polls its checkout and deploys HEAD every minute; roll forward with the next commit [deploy](decisions/2026-10-03-desk-deploy-by-poll.md). The npm package ships every platform's binary [binaries](decisions/2026-11-04-native-binaries-in-package.md).
+- **AQ-17 Build and deploy** Self-update: the desk looks at HEAD each minute, load-checks a new commit, then exits; durable's host starts it on the new code [deploy](decisions/2026-12-21-desk-under-durables-host.md). The npm package ships every platform's binary [binaries](decisions/2026-11-04-native-binaries-in-package.md).
 - **AQ-18 Config precedence** `settings.json` for config, env file for secrets only. Process env > `settings.json` > env file > default [settings](decisions/2026-10-26-settings-file-env-for-secrets.md).
 - **R-4 Error contract** One shape, `{ error, code }` [HTTP](decisions/2026-10-03-http-api-conventions.md). One mapper adds hint, `retryable`, `outcome` and exit code per class [error contract](decisions/2026-11-09-one-error-contract-mapper.md). Refusals carry an access code for the next step [access codes](decisions/2026-10-28-access-codes-on-refusals.md).
 
@@ -146,6 +146,7 @@ Every choice as problem → card: [TIMELINE.md](TIMELINE.md).
 
 - 2026-09-19 [Restate: durable execution for workflows](decisions/2026-09-19-restate-durable-runtime.md) → 2026-11-16 [Embedded durable runtime: wren's turn code on node:sqlite, in-process](decisions/2026-11-16-local-sqlite-runner.md) (current)
 - 2026-09-19 [Split deploy: sites worker on AWS, desk worker on the Mac](decisions/2026-09-19-worker-on-aws-box.md) → 2026-10-02 [Single worker (desk) on the operator's Mac, residential IP](decisions/2026-10-02-one-worker-on-the-mac.md) (current)
+- 2026-10-03 [Continuous deploy by a 1-min launchd poll of HEAD](decisions/2026-10-03-desk-deploy-by-poll.md) → 2026-12-21 [Supervised worker: the desk is a child of durable's host and updates itself](decisions/2026-12-21-desk-under-durables-host.md) (current)
 - 2026-11-09 [Pull-based worker: desk polls wren's door (/rt/*)](decisions/2026-11-09-desk-pulls-from-wren-door.md) → 2026-12-21 [Runs on durable's door on this Mac (namespace autobrowse); npm users keep SQLite](decisions/2026-12-21-runs-on-durable-door.md) (current)
 
 ### Sign-in

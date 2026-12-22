@@ -1,29 +1,38 @@
 /**
  * The desk: the one process on this Mac that runs autobrowse's queued work (runs, site calls,
- * jobs) and its upkeep. launchd keeps it up: `deploy/desk/`.
+ * jobs) and its upkeep. durable's host keeps it up (durable `deploy/mac/host.json`, `workers`).
  * - `runtime: door`: durable's Postgres store, namespace `autobrowse`. A dispatcher claims this
  *   namespace's rows; durable's schedules make the upkeep runs, so `durable jobs pause autobrowse`
  *   holds all of it (designs/2026-12-21-runs-on-durable-door.md).
  * - `runtime: sqlite`: the runner's file, and the upkeep on timers (designs/2026-11-16-local-runner.md).
  * `do` has no doer here (503).
+ * `--self-update`: a new commit restarts it (self-update.ts). `--check`: load everything, then exit.
  */
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import pino from "pino";
 import { logPressureOnTimer } from "../browser/memory-pressure-log.js";
+import { httpClient } from "../clients/http.js";
 import { expandHome } from "../google/auth.js";
 import { startRunner } from "../runtime/index.js";
 import { COMPILED_DIR } from "../workflows/roots.js";
 import { proveCompiled } from "./backend.js";
 import { databaseUrlOf } from "./client.js";
+import { holdBulk } from "./metered.js";
+import { opsLane } from "./ops.js";
 import { boot } from "./owner.js";
+import { runIn, selfUpdate } from "./self-update.js";
 import { buildApp, diskUpkeep, probesDirFor, probeUpkeep, upstreamUpkeep } from "./services.js";
 import { upkeepSchedules, upkeepService } from "./upkeep.js";
 
 const NAMESPACE = "autobrowse";
 
-const { settings } = boot();
+const { root, settings } = boot();
 const log = pino({ level: settings.logLevel });
 const app = await buildApp(settings, log);
+if (process.argv.includes("--check")) {
+  await import("../runtime/pg.js");
+  process.exit(0);
+}
 const passes = {
   disk: diskUpkeep(settings, log).pass,
   probe: probeUpkeep(log, {
@@ -93,5 +102,24 @@ setInterval(() => {
   if (maxMs > 2_000) log.warn({ maxMs }, "desk event loop stalled");
   loopDelay.reset();
 }, 10_000).unref();
-// deploy/desk/update.mjs waits for this exact message after a restart.
+if (process.argv.includes("--self-update")) {
+  const run = runIn(root);
+  const ops = opsLane(httpClient());
+  const look = selfUpdate({
+    run,
+    loads: () => run(process.execPath, ["--import", "tsx", "src/app/desk.ts", "--check"]),
+    held: () => holdBulk(),
+    // SIGTERM is the clean way out: the dispatcher stops, parked browsers close
+    exit: () => {
+      process.kill(process.pid, "SIGTERM");
+      setTimeout(() => process.exit(0), 60_000).unref();
+    },
+    say: (msg, extra) => log.info(extra ?? {}, msg),
+    alert: async (text) => {
+      await ops?.(text, { ping: true }).catch((e) => warn("ops lane", e));
+    },
+  });
+  await look();
+  setInterval(() => void look(), 60_000).unref();
+}
 log.info({ ...runtime, browser: settings.browser }, "desk up");

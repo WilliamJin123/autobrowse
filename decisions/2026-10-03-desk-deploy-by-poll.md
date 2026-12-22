@@ -1,11 +1,11 @@
 ---
 title: "Continuous deploy by a 1-min launchd poll of HEAD"
-status: current
+status: replaced
 date: 2026-10-03
 area: Runtime and jobs
 replaces: []
-replaced_by: []
-covers: [deploy/desk/update.mjs]
+replaced_by: [2026-12-21-desk-under-durables-host]
+covers: []
 verified: f1b9bd42
 sources: [designs/2026-10-03-desk-deploy.md]
 ---

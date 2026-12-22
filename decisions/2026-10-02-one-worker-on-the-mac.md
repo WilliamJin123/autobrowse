@@ -5,7 +5,7 @@ date: 2026-10-02
 area: Runtime and jobs
 replaces: [2026-09-19-worker-on-aws-box]
 replaced_by: []
-covers: [src/app/desk.ts, deploy/desk/install.sh]
+covers: [src/app/desk.ts]
 verified: b16131a
 sources: [deploy/README.md, designs/2026-09-29-realistic-browser.md, designs/2026-09-29-reddit-desk.md]
 ---
@@ -23,7 +23,7 @@ Not recorded on 10-02 beyond cost.
 
 ## Choice
 
-The box is retired, its data archived to the shots bucket. The desk runs under launchd on the Mac with the home IP and Chrome profiles. Calls queue while the Mac sleeps; sleep stops all work. Since 12-21 its runs live in durable's Postgres on this Mac ([runs on durable's door](2026-12-21-runs-on-durable-door.md)).
+The box is retired, its data archived to the shots bucket. The desk runs on the Mac ([under durable's host](2026-12-21-desk-under-durables-host.md)) with the home IP and Chrome profiles. Calls queue while the Mac sleeps; sleep stops all work. Since 12-21 its runs live in durable's Postgres on this Mac ([runs on durable's door](2026-12-21-runs-on-durable-door.md)).
 
 ## When to switch
 
