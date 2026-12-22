@@ -13,12 +13,31 @@ import { LoginFailed, type RecoveryCodesSpec, type SiteLogin } from "./login.js"
 const UNLOCK_WAIT_MS = 5_000;
 const CEREMONY_MS = 4_000;
 const LIST_MS = 15_000;
+/** A slow line shows the prompt late and answers the click late (12-22: npm took over 9 s). */
+const SLOW_MS = 30_000;
 
-/** A page that wants the key again ("Use security key"): our authenticator answers the click. */
-export async function unlockWithPasskey(fp: FlowPage, button: Hints): Promise<boolean> {
-  if (!(await fp.has(button, UNLOCK_WAIT_MS))) return false;
+/**
+ * A page that wants the key again ("Use security key"): our authenticator answers the click, then
+ * the prompt goes. `past` is something only the page behind the prompt has: with it, a page that
+ * shows neither yet is waited for.
+ */
+export async function unlockWithPasskey(
+  fp: FlowPage,
+  button: Hints,
+  past?: Hints,
+): Promise<boolean> {
+  let asked = await fp.has(button, UNLOCK_WAIT_MS);
+  for (let waited = UNLOCK_WAIT_MS; past && !asked && waited < SLOW_MS; waited += 1_500) {
+    if (await fp.has(past, 500)) return false;
+    asked = await fp.has(button, 1_000);
+  }
+  if (!asked) return false;
   await fp.act({ kind: "click" }, button, { goal: "confirm it is us with our passkey" });
   await fp.wait(CEREMONY_MS);
+  for (let waited = CEREMONY_MS; waited < SLOW_MS; waited += 1_000) {
+    if (!(await fp.has(button, 500))) break;
+    await fp.wait(1_000);
+  }
   return true;
 }
 

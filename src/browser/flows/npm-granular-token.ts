@@ -89,7 +89,7 @@ export const npmGranularToken = defineFlow<GranularTokenInput, GranularTokenResu
     const user = await signedInUser(fp);
     if (!user) return fp.human("npmjs.com does not show a signed-in account");
     await fp.open(`https://www.npmjs.com/settings/${user}/tokens/granular-access-tokens/new`);
-    await unlockWithPasskey(fp, USE_KEY);
+    await unlockWithPasskey(fp, USE_KEY, { role: "textbox", name: "Token name" });
     await fp.act(
       { kind: "fill", value: tokenName(input.name, new Date()) },
       { role: "textbox", name: "Token name" },

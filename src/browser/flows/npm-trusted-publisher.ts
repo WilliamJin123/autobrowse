@@ -73,11 +73,15 @@ export const npmTrustedPublisher = defineFlow<TrustedPublisherInput, TrustedPubl
     // A scoped name keeps its `@` and `/`: npm's site does not route them encoded.
     const url = `https://www.npmjs.com/package/${encodeURI(input.package)}/access`;
     await fp.open(url);
-    await unlockWithPasskey(fp, USE_KEY);
-    const want = input.allowPublish ?? true;
     const add = { role: "button", name: "/^add trusted publisher/i" };
+    await unlockWithPasskey(fp, USE_KEY, add);
+    const want = input.allowPublish ?? true;
     if (!(await fp.has(add, 8_000)))
-      return fp.human(`${input.package} settings show no trusted publisher form`);
+      return fp.human(
+        (await fp.has(USE_KEY, 500))
+          ? `npm still asks for the security key on ${input.package}: our passkey did not pass`
+          : `${input.package} settings show no trusted publisher form`,
+      );
     let shown = await fp.text();
     if (listed(shown, input) && expired(shown)) {
       if ((await fp.page.getByRole("button", { name: DELETE.name }).count()) !== 1)
