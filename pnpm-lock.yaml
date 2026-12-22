@@ -54,8 +54,8 @@ importers:
         specifier: 4.4.0
         version: 4.4.0
       '@william_jin/durable':
-        specifier: 0.2.1
-        version: 0.2.1(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.1(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))
+        specifier: 0.2.2
+        version: 0.2.2(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.1(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -1013,8 +1013,8 @@ packages:
   '@vitest/spy@5.0.1':
     resolution: {integrity: sha512-rbto/mF/SGERxEgYOek7Xm6B9b+y+mVoo+f4b2LymYO8zM1b7uB5nHuhVMTP2hxdzgxvGiZYGxGIaMvL5y180Q==}
 
-  '@william_jin/durable@0.2.1':
-    resolution: {integrity: sha512-Af+CUUpqUWnec+dEAcdycO/EySwZ1pY6cWuOkeIa4fthz0ZTYlGoR8GOjBdVNcYPhWFFHamDoI8Fnw8nob0AoA==}
+  '@william_jin/durable@0.2.2':
+    resolution: {integrity: sha512-ye2T7l0jon75YDMRMLcKqVBpSwMF7OgzEKLTTkjRgyuU1cr4jk8OO1kstUGQZ4jF+b7KgYCdWQE1ZTM56LLuIw==}
     engines: {node: '>=22.5'}
     hasBin: true
     peerDependencies:
@@ -2609,7 +2609,7 @@ snapshots:
 
   '@vitest/spy@5.0.1': {}
 
-  '@william_jin/durable@0.2.1(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.1(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))':
+  '@william_jin/durable@0.2.2(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.1(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.0(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))':
     dependencies:
       '@restatedev/restate-sdk': 1.17.1
       commander: 15.0.0

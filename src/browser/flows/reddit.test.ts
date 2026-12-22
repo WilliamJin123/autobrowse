@@ -54,6 +54,23 @@ describe("reddit slimming", () => {
     });
   });
 
+  it("keeps a thread's replies at every level, and what Reddit left out", () => {
+    const listing = (...children: unknown[]) => ({ kind: "Listing", data: { children } });
+    const said = (id: string, replies: unknown) => ({
+      kind: "t1",
+      data: { id, body: id, ups: 1, replies },
+    });
+    const left = { kind: "more", data: { id: "m", count: 7, parent_id: "t1_b", children: ["x"] } };
+    const out = slimListing(listing(said("a", listing(said("b", listing(left)))), said("c", "")));
+    const rows = (l: unknown) =>
+      (l as { data: { children: Array<{ data: Record<string, unknown> }> } }).data.children;
+    expect(rows(out).map((r) => r.data.id)).toEqual(["a", "c"]);
+    const b = rows(rows(out)[0]?.data.replies)[0]?.data;
+    expect(b).toMatchObject({ id: "b", body: "b" });
+    expect(rows(b?.replies)[0]?.data).toEqual({ count: 7, parent_id: "t1_b", children: ["x"] });
+    expect(rows(out)[1]?.data).toEqual({ id: "c", body: "c" });
+  });
+
   it("slims accounts by id to a card's age and karma", () => {
     expect(
       slimUserData({

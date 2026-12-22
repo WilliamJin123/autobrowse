@@ -83,6 +83,8 @@ const THING_FIELDS = [
   "domain",
   "distinguished",
 ] as const;
+/** What Reddit left out of a thread at this place: how many, and their ids. */
+const MORE_FIELDS = ["count", "parent_id", "children"] as const;
 /** A subreddit (t5) as `/r/{sr}/about` and `/subreddits/search` show it: who's there, what it allows, its posting notes. */
 const SUBREDDIT_FIELDS = [
   "id",
@@ -201,7 +203,7 @@ export function slimUserData(b: unknown): Obj {
   return out;
 }
 
-/** A listing with its things slimmed and its modhash dropped. */
+/** A listing with its things slimmed and its modhash dropped; a comment keeps its replies, all levels. */
 export function slimListing(l: unknown): Obj {
   const data = isObj(l) && isObj(l.data) ? l.data : {};
   const children = Array.isArray(data.children) ? data.children : [];
@@ -210,10 +212,14 @@ export function slimListing(l: unknown): Obj {
     data: {
       after: data.after ?? null,
       before: data.before ?? null,
-      children: children.filter(isObj).map((c) => ({
-        kind: c.kind,
-        data: pick(c.data, c.kind === "t5" ? SUBREDDIT_FIELDS : THING_FIELDS),
-      })),
+      children: children.filter(isObj).map((c) => {
+        const keys =
+          c.kind === "t5" ? SUBREDDIT_FIELDS : c.kind === "more" ? MORE_FIELDS : THING_FIELDS;
+        const thing = pick(c.data, keys);
+        const replies = isObj(c.data) ? c.data.replies : null;
+        if (isObj(replies)) thing.replies = slimListing(replies);
+        return { kind: c.kind, data: thing };
+      }),
     },
   };
 }
