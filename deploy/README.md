@@ -1,8 +1,8 @@
 # autobrowse in prod
 
-The worker runs on the operator's Mac: `deploy/desk/install.sh` puts the desk
-worker (`src/app/desk.ts`) under launchd, with the Mac's home IP and Chrome
-profiles. With `runtime: door` (settings.json) it claims namespace `autobrowse`
+The worker (`src/app/desk.ts`, "the desk") runs on the operator's Mac, with its
+home IP and Chrome profiles. durable's host keeps it up: `workers` in durable's
+`deploy/mac/host.json`. With `runtime: door` (settings.json) it claims namespace `autobrowse`
 from durable's Postgres on this Mac, and durable's schedules run its upkeep;
 calls wait there while the Mac sleeps. Pause it all: `durable jobs pause
 autobrowse "why"`. With `runtime: sqlite` it runs the local runner's file
@@ -10,10 +10,10 @@ autobrowse "why"`. With `runtime: sqlite` it runs the local runner's file
 `decisions/2026-11-16-local-sqlite-runner.md`.
 
 A commit on `main` that touches `src/`, `package.json` or the lockfile restarts
-the worker within a minute (`deploy/desk/update.mjs`, a second launchd agent).
-Uncommitted edits there hold it. A restart that never logs "desk up" pings #ops.
-Log: `~/Library/Logs/autobrowse-desk-deploy.log`. Why:
-`designs/2026-10-03-desk-deploy.md`.
+the worker within a minute (`src/app/self-update.ts`). Uncommitted edits there
+hold it. A commit that does not load is refused: the old desk runs on and #ops
+hears of it. Log: `~/Library/Logs/durable/autobrowse.log`. Why:
+`decisions/2026-12-21-desk-under-durables-host.md`.
 
 The AWS box (t3.medium, ECR image, `/data` volume, CI deploy) was retired on
 2026-10-02 to cut cost. Its `/data` (profiles, artifacts) is archived at

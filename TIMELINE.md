@@ -128,7 +128,9 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-09-30** Several businesses share one autobrowse with isolated data, but every account, profile, ledger and SSM path assumed one owner.
   → [Multi-tenancy: one process per tenant, namespaced resources](decisions/2026-09-30-one-process-per-owner.md)
 - **2026-10-03** The worker runs from the shared checkout that sessions commit to. Commits must reach prod unattended; half-made edits must never ship.
-  → [Continuous deploy by a 1-min launchd poll of HEAD](decisions/2026-10-03-desk-deploy-by-poll.md)
+  → [Continuous deploy by a 1-min launchd poll of HEAD](decisions/2026-10-03-desk-deploy-by-poll.md) (replaced)
+  - **2026-12-21** replaces: The desk's queue moved into durable on 12-21, but the desk kept two launchd jobs of its own: one to run it, one to update it. William, 12-21: "consolidate the desk into durable".
+    → [Supervised worker: the desk is a child of durable's host and updates itself](decisions/2026-12-21-desk-under-durables-host.md)
 - **2026-10-15** A profile opens in one browser at a time. A desk call that hit a profile held by an explore session failed, and the scheduler read it as a failed post.
   → [Busy profile: the call waits on a durable sleep, never fails](decisions/2026-10-15-busy-profile-queues-call.md)
 - **2026-11-10** One browser per profile, so independent reads on one account serialized.
