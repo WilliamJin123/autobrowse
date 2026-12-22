@@ -8,12 +8,15 @@
  * redirect (the browser answers it; the code rides back in the URL). Mapped 2026-09-20.
  */
 import { defineFlow } from "../flow.js";
+import type { Hints } from "../locate.js";
 
 export interface OauthConsentInput {
   /** The full authorize URL (client id, scopes, state, redirect). */
   url: string;
   /** Which account to pick in the chooser; the signed-in one when absent. */
   account?: string;
+  /** Which of that login's channels to pick, by its title, when Google lists several. */
+  channel?: string;
   /**
    * The redirect belongs to someone else (Instantly's callback), which
    * must see the code: let it through, and the walk ends once the page
@@ -26,6 +29,7 @@ const onGoogle = (u: string) => /^https:\/\/([a-z0-9-]+\.)*google\.com(\/|$)/i.t
 
 const SIGNED_IN_PAGE = "https://myaccount.google.com/";
 const SETTLE_MS = 1_500;
+const LEAVE_MS = 30_000;
 const ROUNDS = 12;
 /** Google's re-verification pages, the passkey ceremony and its error among them. */
 const CHALLENGE = /accounts\.google\.com\/(v3\/)?signin\/challenge\//;
@@ -50,6 +54,13 @@ export const googleOauthConsent = defineFlow<OauthConsentInput, { landed: string
       u.startsWith(redirect) || (!!input.passThrough && /^https?:/.test(u) && !onGoogle(u));
     // Sign in on a plain page first: the consent pages live on accounts.google.com
     // too, and the runner's sign-in would otherwise take each of them for a wall.
+    /** Click and wait for the next page: on a slow one the old page still shows, and was clicked twice. */
+    const clickThrough = async (hints: Hints, goal: string) => {
+      const path = (u: string) => u.split("?")[0];
+      const from = path(fp.url());
+      await fp.act({ kind: "click" }, hints, { goal });
+      await fp.waitForUrl((u) => path(u) !== from, LEAVE_MS);
+    };
     if (!input.passThrough) await fp.answer(redirect, CONSENT_RECEIVED);
     await fp.open(SIGNED_IN_PAGE);
     await fp.open(input.url, { allowWall: true });
@@ -79,20 +90,37 @@ export const googleOauthConsent = defineFlow<OauthConsentInput, { landed: string
         await fp.act({ kind: "click" }, pick, { goal: "pick the account" });
         continue;
       }
+      // YouTube scopes on a login with several channels: "Choose your account or a brand account",
+      // the login's own first. The wrong pick is another channel's token, so it is never guessed.
+      if (/choose your account or a brand account/i.test(text)) {
+        if (!input.channel)
+          return fp.human(
+            `the login owns several channels: name one, ${input.account ?? "<address>"}/<channel title>`,
+          );
+        const pick = {
+          css: `[role=link]:has(:text-is("${input.channel.replace(/["\\]/g, "\\$&")}"))`,
+        };
+        if (!(await fp.has(pick)))
+          return fp.human(`the consent does not offer the channel "${input.channel}"`);
+        await clickThrough(pick, "pick the channel");
+        continue;
+      }
       // An unverified app: "Google hasn't verified this app". In testing it shows
-      // Continue; in production, "Go to <app> (unsafe)" behind the Advanced link.
+      // Continue; in production, "Go to <app> (unsafe)", a link behind Advanced or (2026-12-22) a
+      // button in plain sight.
       if (/hasn.t verified this app/i.test(text)) {
         const proceed = { role: "link", name: "/\\(unsafe\\)$/i" } as const;
+        const plain = { css: 'button:has-text("(unsafe)")' } as const;
         const cont = { role: "button", name: "/^continue$/i" } as const;
-        if (!(await fp.has(cont))) {
+        const shown = (await fp.has(cont)) ? cont : (await fp.has(plain)) ? plain : null;
+        if (!shown) {
           const advanced = { role: "link", name: "/^advanced$/i" } as const;
           if (await fp.has(advanced))
             await fp.act({ kind: "click" }, advanced, { goal: "advanced" });
           if (!(await fp.has(proceed, 5_000)))
             return fp.human("the unverified-app warning shows no way on");
         }
-        const go = (await fp.has(cont)) ? cont : proceed;
-        await fp.act({ kind: "click" }, go, { goal: "past the unverified-app warning" });
+        await clickThrough(shown ?? proceed, "past the unverified-app warning");
         continue;
       }
       // Scope checkboxes: every unticked one is ticked (the "Select all" box, when there is one, does it in one go).

@@ -764,6 +764,13 @@ against `YOUTUBE_CHANNEL_ID` and refuse when they differ or when it is unset,
 so a stale consent cannot put Wren's video on a personal channel. Point it at
 another channel and consent as that account to move it.
 
+One login can own several channels. `--account "w@wren.com/Wren Review"` (the
+channel's title after the address) is that channel: its own token, client and
+channel id, each under `<NAME>__W_WREN_COM_WREN_REVIEW`. Its channel id never
+falls back to the shared one, and half a client pair is no client. `site setup
+youtube consent --account …` picks it on Google's page. A Google Cloud project
+in Personal mode refuses such a channel (`client_user_mismatch`).
+
 A service under its own API's shape: `POST /api/sites/linkedin/rest/posts`
 takes what LinkedIn's Posts API takes and answers what it answers; `GET
 /api/sites/youtube/youtube/v3/videos?part=statistics&id=…` is the Data API.

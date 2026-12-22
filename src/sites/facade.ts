@@ -28,11 +28,13 @@ import { HttpError, lastingRefusal } from "../clients/http.js";
 import { jsonSchemaOf } from "../engine/inputs.js";
 import { envSource, ringCount } from "../reach/key-ring.js";
 import { keyCall } from "../reach/key-source.js";
+import { seatOf } from "./account-env.js";
 import { ACCOUNT_HOLD, HOLD_STEPS_MS, type MeteredCall, RETRY_BUFFER } from "./caps.js";
 import { type Effective, effective } from "./limits.js";
 import {
   accessTokens,
   accountEnv,
+  clientOf,
   pointedAt,
   pointTo,
   revokeGrant,
@@ -203,9 +205,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
     const o = s.auth.oauth;
     const held = (as: string | null) =>
       Boolean(
-        (deps.env(accountEnv(o.refreshToken, as)) &&
-          deps.env(o.clientId) &&
-          deps.env(o.clientSecret)) ||
+        (deps.env(accountEnv(o.refreshToken, as)) && clientOf(o, deps.env, as)) ||
           (o.accessToken && deps.env(accountEnv(o.accessToken, as))),
       );
     return held(null) || (account !== null && held(account));
@@ -750,6 +750,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
               token: bearer,
               http: deps.http,
               env: deps.env,
+              account: tokenAs,
               keep: async (name, value) => deps.sink.put(name, value),
               held: async (name) => ((await deps.sink.get?.(name)) ?? null) !== null,
               ...(deps.spent ? { spent: deps.spent } : {}),
@@ -811,7 +812,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
             // A signed-out site borrowing another's flow (reddit-public runs reddit/read) stays in its
             // own profile, unless the leg says it needs the flow's signed-in one.
             const profile = chosen
-              ? await deps.profileFor?.(at, chosen)
+              ? await deps.profileFor?.(at, seatOf(chosen).address)
               : s.signedOut && !r.browser.signedIn
                 ? s.site
                 : null;
@@ -834,7 +835,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
             markLeg("browser", r.path);
             if (slot?.waitMs) await (deps.sleep ?? sleep)(slot.waitMs);
             const input = r.browser.input
-              ? r.browser.input(parsed.data as never, deps.env)
+              ? r.browser.input(parsed.data as never, deps.env, chosen)
               : parsed.data;
             const route = `${s.site} ${method} ${path} ${armKey(input)}`;
             if (from?.arm) return armLeg(run, input, route);
@@ -890,7 +891,9 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
       const s = site(name);
       const step = s.setup.find((x) => x.name === stepName);
       if (!step) throw new SiteError(404, `no setup step ${stepName} on ${name}`);
-      const blocked = (step.needs ?? []).filter((n) => !deps.env(n));
+      const blocked = (step.needs ?? []).filter(
+        (n) => !deps.env(n) && !(account && deps.env(accountEnv(n, account))),
+      );
       if (blocked.length) throw new SiteError(409, `${stepName} needs ${blocked.join(", ")} first`);
       if (!("oauth" in step.how)) {
         const leg: Leg =
@@ -928,7 +931,8 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
       const at =
         deps.providerOf?.(s) ??
         ("flow" in spec.consent ? (spec.consent.flow.split("/")[0] ?? name) : null);
-      const profile = asProfile ?? (as && at ? await deps.profileFor?.(at, as) : null);
+      const profile =
+        asProfile ?? (as && at ? await deps.profileFor?.(at, seatOf(as).address) : null);
       // A named account with no credential of its own would consent in the default profile,
       // as whoever that is (a person's own account, once): refuse instead.
       if (as && at && !profile && deps.profileFor)

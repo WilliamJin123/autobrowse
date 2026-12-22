@@ -110,6 +110,67 @@ describe("google oauth consent", () => {
     expect(acts).toEqual(["past the unverified-app warning"]);
   });
 
+  // "Choose your account or a brand account": one login, several channels (google@wren, 2026-12-22)
+  const DELEGATION = {
+    url: "https://accounts.google.com/signin/oauth/delegation?x",
+    text: "Choose your account or a brand account to continue to App Jo jo@wren.com Wren Review Youtube Use another account",
+    present: (h: Hints) => h.css === '[role=link]:has(:text-is("Wren Review"))',
+  };
+
+  it("picks the named channel, then passes a warning whose way on is a button with no Advanced", async () => {
+    const { fp, acts } = consentPages([
+      DELEGATION,
+      {
+        url: "https://accounts.google.com/signin/oauth/v3/warning",
+        text: "Google hasn't verified this app Go to App (unsafe) Back to safety",
+        present: (h) => Boolean(h.css?.includes("(unsafe)")),
+      },
+      { url: "http://127.0.0.1:9400/oauth/callback?code=abc&state=s" },
+    ]);
+    await googleOauthConsent.run(fp, { url: AUTH, account: "jo@wren.com", channel: "Wren Review" });
+    expect(acts).toEqual(["pick the channel", "past the unverified-app warning"]);
+  });
+
+  it("a page slow to leave after its click is waited out, never clicked twice (2026-12-22)", async () => {
+    const { fp, acts } = consentPages([
+      DELEGATION,
+      {
+        url: "https://accounts.google.com/signin/oauth/v3/warning",
+        text: "Google hasn't verified this app",
+        present: (h) => Boolean(h.css?.includes("(unsafe)")),
+      },
+      { url: "http://127.0.0.1:9400/oauth/callback?code=abc&state=s" },
+    ]);
+    // the click is taken, but the old page stays up until someone waits for the next one
+    const leave = fp.act.bind(fp);
+    let clicked: (() => Promise<unknown>) | null = null;
+    const clicks: string[] = [];
+    fp.act = (async (op: never, h: never, o: { goal?: string }) => {
+      clicks.push(o?.goal ?? "");
+      clicked = async () => leave(op, h, o as never);
+    }) as never;
+    fp.waitForUrl = async (at) => {
+      await clicked?.();
+      clicked = null;
+      return typeof at === "function" ? at(fp.url()) : true;
+    };
+    await googleOauthConsent.run(fp, { url: AUTH, account: "jo@wren.com", channel: "Wren Review" });
+    expect(clicks).toEqual(["pick the channel", "past the unverified-app warning"]);
+    expect(acts).toEqual(clicks);
+  });
+
+  it("never guesses a channel: none named, or the named one not offered, is a person's call", async () => {
+    const none = consentPages([DELEGATION]);
+    await expect(
+      googleOauthConsent.run(none.fp, { url: AUTH, account: "jo@wren.com" }),
+    ).rejects.toThrow(/several channels.*jo@wren\.com\/<channel title>/);
+    const other = consentPages([DELEGATION]);
+    await expect(
+      googleOauthConsent.run(other.fp, { url: AUTH, account: "jo@wren.com", channel: "Other" }),
+    ).rejects.toThrow(/does not offer the channel "Other"/);
+    expect([...none.acts, ...other.acts]).toEqual([]);
+  });
+
   it("hands over when Google refuses or the walk goes nowhere", async () => {
     const refused = consentPages([{ url: AUTH, text: "Error 400: redirect_uri_mismatch" }]);
     await expect(googleOauthConsent.run(refused.fp, { url: AUTH })).rejects.toThrow(/refused/);

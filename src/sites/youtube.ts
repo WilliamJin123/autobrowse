@@ -18,6 +18,7 @@ import { currentCall } from "../browser/attempt.js";
 import { resolveFile } from "../browser/run-files.js";
 import { HttpError, type JsonResponse, mustOk } from "../clients/http.js";
 import { OAUTH_PROVIDERS } from "../oauth/providers.js";
+import { accountEnv, seatOf } from "./account-env.js";
 import { fields, presetWords, resolve } from "./facets/core.js";
 import { YOUTUBE_SEARCH } from "./facets/sets.js";
 import { type ApiLeg, bearer, type OAuthSpec, route, type SiteApi, SiteError } from "./types.js";
@@ -40,6 +41,18 @@ export const REACH_REPORT = "channel_reach_basic_a1";
  * name first and refuses when it cannot prove they match.
  */
 export const YOUTUBE_CHANNEL = "YOUTUBE_CHANNEL_ID";
+
+/**
+ * The name that holds the channel a call as `account` writes to. A channel named on a login
+ * (`seatOf`) has its own and never falls back; a plain account has its own, else the shared one.
+ */
+export function channelEnv(
+  env: (name: string) => string | undefined,
+  account?: string | null,
+): string {
+  const own = accountEnv(YOUTUBE_CHANNEL, account);
+  return account && (seatOf(account).channel || env(own)) ? own : YOUTUBE_CHANNEL;
+}
 
 /** One channel lookup per bearer: a token is one account, and it does not change mid-process. */
 const channelOf = new Map<string, string>();
@@ -65,17 +78,18 @@ async function channelIdFor(leg: ApiLeg): Promise<string> {
 
 /** Throws unless the token's own channel is the configured one. Reads are untouched. */
 export async function onTheRightChannel(leg: ApiLeg): Promise<void> {
-  const want = leg.env(YOUTUBE_CHANNEL);
+  const name = channelEnv(leg.env, leg.account);
+  const want = leg.env(name);
   if (!want)
     throw new SiteError(
       409,
-      `set ${YOUTUBE_CHANNEL} to the channel these posts belong on before writing (\`site call youtube GET /youtube/v3/channels\` with \`{"mine":true,"part":"id,snippet"}\` lists what this token owns)`,
+      `set ${name} to the channel these posts belong on before writing (\`site call youtube GET /youtube/v3/channels\` with \`{"mine":true,"part":"id,snippet"}\` lists what this token owns)`,
     );
   const mine = await channelIdFor(leg);
   if (mine !== want)
     throw new SiteError(
       409,
-      `this token is on channel ${mine}, not ${YOUTUBE_CHANNEL}=${want}: consent again as the account that owns it (\`site setup youtube consent --account <address>\`)`,
+      `this token is on channel ${mine}, not ${name}=${want}: consent again as the account that owns it (\`site setup youtube consent --account <address>\`)`,
     );
 }
 
@@ -987,7 +1001,7 @@ export const youtube: SiteApi = {
       browser: {
         flow: "google/youtube-community-post",
         uploads: "image",
-        input: (i, env) => ({ ...i, channel: env(YOUTUBE_CHANNEL) }),
+        input: (i, env, as) => ({ ...i, channel: env(channelEnv(env, as)) }),
       },
     }),
     route({
@@ -1026,7 +1040,7 @@ export const youtube: SiteApi = {
       browser: {
         flow: "google/youtube-thumbnail",
         uploads: "file",
-        input: (i, env) => ({ ...i, channel: env(YOUTUBE_CHANNEL) }),
+        input: (i, env, as) => ({ ...i, channel: env(channelEnv(env, as)) }),
       },
     }),
   ],

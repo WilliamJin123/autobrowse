@@ -2536,6 +2536,45 @@ describe("google walk", () => {
     expect(s.acts).toEqual(["click Use your passkey", "click Continue", "click Try another way"]);
   });
 
+  it("a passkey Google takes after the wait is a sign-in, not a failure (google@wren, 2026-12-22)", async () => {
+    const pk = {
+      rpId: "google.com",
+      credentialId: "c",
+      privateKey: "k",
+      signCount: 1,
+      isResidentCredential: true,
+    };
+    const s = siteOf(
+      {
+        list: selection(
+          ["link:Use your passkey"],
+          { "click link:Use your passkey": "presend" },
+          "u@gmail.com Verify it's you Choose a way to verify",
+        ),
+        presend: {
+          url: `${ACCOUNTS}/challenge/pk/presend?x`,
+          text: "Your device will ask for your fingerprint",
+          has: ["button:Continue", "button:Try another way"],
+          on: { "click button:Continue": "presend" },
+        },
+        site,
+      },
+      "list",
+    );
+    // the wait ends with the page still up; it leaves as the other way is about to be clicked
+    const act = s.fp.act;
+    s.fp.act = async (op, h, o) => {
+      if (o?.goal === "another way") {
+        s.go("site");
+        throw new Error("another way: not visible after 15 s");
+      }
+      return act(op, h, o);
+    };
+    await providerOf("google").signIn(ctxOf(s.fp, ["totp"], { ...base, passkeys: [pk] }));
+    expect(s.acts).toEqual(["click Use your passkey", "click Continue"]);
+    expect(s.at()).toBe("site");
+  });
+
   it("the previous password once after a rotation the site took quietly; else rejected", async () => {
     const wrong: State = {
       url: `${ACCOUNTS}/challenge/pwd?x`,

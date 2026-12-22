@@ -13,7 +13,7 @@ import { dirname } from "node:path";
 import { CONSENT_RECEIVED } from "../browser/flows/oauth-consent.js";
 import { type HttpClient, HttpError } from "../clients/http.js";
 import { pkceChallenge, pkceVerifier } from "../oauth/core.js";
-import { accountEnv } from "./account-env.js";
+import { accountEnv, seatOf } from "./account-env.js";
 import { type OAuthSpec, SiteError } from "./types.js";
 
 interface TokenBody {
@@ -54,6 +54,24 @@ async function tokenCall(
  * `GMAIL_REFRESH_TOKEN` for the site's own, `GMAIL_REFRESH_TOKEN__WILL_X_DEV`
  * for will@x.dev. One site, any number of identities.
  */
+/**
+ * The client a call as `account` uses: the account's own pair (`<NAME>__<ACCOUNT>`), else the
+ * site's. A token answers only the client that made it, so half a pair is no client, never a mix.
+ */
+export function clientOf(
+  spec: Pick<OAuthSpec, "clientId" | "clientSecret">,
+  env: (name: string) => string | undefined,
+  account?: string | null,
+): { id: string; secret: string } | null {
+  const pair = (as?: string | null) => ({
+    id: env(accountEnv(spec.clientId, as)),
+    secret: env(accountEnv(spec.clientSecret, as)),
+  });
+  const own = pair(account);
+  const { id, secret } = own.id || own.secret ? own : pair();
+  return id && secret ? { id, secret } : null;
+}
+
 /** The client on a token call: form fields, or a Basic header with the id alone in the form. */
 function clientFields(
   spec: OAuthSpec,
@@ -205,9 +223,8 @@ export function accessTokens(
     // An alias names the real copy (`pointTo`): mint from it and keep the new one there.
     const refreshName = pointedAt(env(asked)) ?? asked;
     const refresh = unkept.get(refreshName) ?? env(refreshName);
-    const id = env(spec.clientId);
-    const secret = env(spec.clientSecret);
-    if (!refresh || !id || !secret)
+    const client = clientOf(spec, env, account);
+    if (!refresh || !client)
       return (spec.accessToken && env(accountEnv(spec.accessToken, account))) || null;
     // By name and value: a re-made refresh token never serves the old grant's access token.
     const key = `${refreshName}\n${refresh}`;
@@ -222,7 +239,7 @@ export function accessTokens(
     if (no && no.until > now()) throw no.err;
     const running = minting.get(key);
     if (running) return running;
-    const mint = mintFrom(spec, refreshName, refresh, id, secret).finally(() =>
+    const mint = mintFrom(spec, refreshName, refresh, client.id, client.secret).finally(() =>
       minting.delete(key),
     );
     minting.set(key, mint);
@@ -327,6 +344,8 @@ export interface ConsentInput {
   url: string;
   /** Which account consents, when the site's chooser lists several. */
   account?: string;
+  /** Which of the login's channels consents, by its title (`seatOf`). */
+  channel?: string;
 }
 
 /**
@@ -413,10 +432,9 @@ export async function runConsent(
   /** What the platform granted: the answer's `scope` when it says, else what was asked. */
   scopes: readonly string[];
 }> {
-  const id = o.env(spec.clientId);
-  const secret = o.env(spec.clientSecret);
-  if (!id || !secret)
-    throw new Error(`consent needs ${spec.clientId} and ${spec.clientSecret} first`);
+  const own = clientOf(spec, o.env, o.account);
+  if (!own) throw new Error(`consent needs ${spec.clientId} and ${spec.clientSecret} first`);
+  const { id, secret } = own;
   const redirect = redirectOf(spec, o.env, o.port);
   const state = randomBytes(16).toString("hex");
   const listener = redirect.startsWith("http://")
@@ -435,8 +453,13 @@ export async function runConsent(
     ...(spec.params ?? {}),
   }))
     url.searchParams.set(k, v);
+  const seat = o.account ? seatOf(o.account) : null;
   const landed = o
-    .open({ url: url.toString(), ...(o.account ? { account: o.account } : {}) })
+    .open({
+      url: url.toString(),
+      ...(seat ? { account: seat.address } : {}),
+      ...(seat?.channel ? { channel: seat.channel } : {}),
+    })
     .then((out) => {
       const at = (out as { landed?: unknown } | null)?.landed;
       return typeof at === "string" ? codeFrom(at, redirect, state) : null;

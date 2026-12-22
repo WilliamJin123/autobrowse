@@ -502,6 +502,13 @@ export async function tryPasskey(
     return;
   }
   st.note = `our passkey was refused (${fp.url().replace(/\?.*/, "")})`;
-  if (o.other) return click(fp, o.other, "another way");
-  failSignIn(st, st.note);
+  if (!o.other) failSignIn(st, st.note);
+  try {
+    return await click(fp, o.other, "another way");
+  } catch (err) {
+    // a slow yes: the page left the challenge as we reached for the list (google@wren, 2026-12-22)
+    if (on.test(fp.url())) throw err;
+    st.note = null;
+    st.submitted = true;
+  }
 }

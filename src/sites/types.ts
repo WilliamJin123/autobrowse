@@ -33,6 +33,8 @@ export interface ApiLeg {
   http: HttpClient;
   /** Env names the route itself needs (which channel a post belongs on, say). */
   env: (name: string) => string | undefined;
+  /** Whose token this is: the account the caller or the policy named; null, the site's own. */
+  account?: string | null;
   /** Keeps a secret the call made (a webhook URL) in the sink, so the answer never carries it. */
   keep?: (name: string, value: string) => Promise<void>;
   /** The name holds a value: asked before a call that makes one to keep there, since `keep` never replaces. */
@@ -63,7 +65,12 @@ export const bearer = (leg: ApiLeg) => ({ authorization: `Bearer ${leg.token}` }
  */
 export type BrowserLeg<I, O> = Leg & {
   /** The flow's input (or the workflow's plan) from the request and the env; the request itself when absent. */
-  input?: (i: I, env: (name: string) => string | undefined) => unknown;
+  input?: (
+    i: I,
+    env: (name: string) => string | undefined,
+    /** The account the leg runs as; null, the site's own. */
+    account?: string | null,
+  ) => unknown;
   /** The official response shape from what the leg read; the output itself when absent. */
   output?: (o: unknown) => O;
   /** The input field holding the file the leg uploads: a URL there is downloaded to a temp file first. */
