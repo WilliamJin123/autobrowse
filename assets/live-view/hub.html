@@ -2066,7 +2066,7 @@ const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)
 const until = (ms) => { const s = Math.round((ms - Date.now()) / 1000); return s <= 0 ? 'now' : `in ${ago(Date.now() - s * 1000)}`; };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** what drives a row, in words (src/browser/run-type.ts); a run type beats the row's kind */
-const KIND_WORDS = { explore: 'Explore agent', flow: 'Hand-written flow', workflow: 'Compiled workflow', repair: 'Agent repair step', desk: 'Desk run', run: 'Script run' };
+const KIND_WORDS = { explore: 'Explore agent', flow: 'Hand-written flow', workflow: 'Compiled workflow', repair: 'Agent repair step', worker: 'Worker', run: 'Script run' };
 const kindWord = (r, f) => KIND_WORDS[f?.type || (f ? 'workflow' : r.kind)] || r.kind || '';
 /** Pause reaches only an attached agent; an idle session has none to hold */
 /** a run whose hands the hub can speed up: a run that drives (a lazy run is always one), not a window someone shares */
