@@ -6,7 +6,7 @@ area: Runtime and jobs
 replaces: [2026-10-03-desk-deploy-by-poll]
 replaced_by: []
 covers: [src/app/worker.ts, src/app/self-update.ts]
-verified: c8fae735
+verified: e32ba852
 sources: [designs/2026-12-21-runs-on-durable-door.md]
 ---
 ## Problem
