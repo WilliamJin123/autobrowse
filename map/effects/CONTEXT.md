@@ -53,7 +53,7 @@ Open the row for the thing you are about to change. Each row names the cards tha
 | `.claude/skills/autobrowse/scripts/*.sh` | `autobrowse explore` and the explore command set | a renamed CLI verb or command field |
 | `src/workflows/*/index.ts` (rendered) | `src/index.ts` exports (`COMPILED_LIB`) | an export removed or renamed |
 | `Dockerfile` | `src/app/main.ts`, env names | a moved entry file or a renamed variable |
-| durable's host (`deploy/mac/host.json`, `workers`) | `src/app/desk.ts` and its `--self-update` flag | a moved entry file or a renamed flag: the desk does not start, or runs old code |
+| durable's host (`workers` in its `host.json`) | `src/app/desk.ts` and its `--self-update` flag | a moved entry file or a renamed flag: the desk does not start, or runs old code |
 | `deploy/terraform/` local state (never committed) | the box, CI role, shots bucket | a second machine has no state; read before apply |
 | `track/` (autotrack, own package) | `src/autotrack/types.ts` (copied `Event`), `src/autotrack/code.ts` (install code), the key layout in `src/autotrack/store.ts` | a changed event field, code field or S3 key: import reads nothing or the wrong thing, a device's put is denied |
 | `NEEDS-WILLIAM.md` (hand-kept) | mirrors `autobrowse needs` | drift when a need clears in code but not in prose |
