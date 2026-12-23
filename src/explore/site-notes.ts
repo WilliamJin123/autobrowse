@@ -37,6 +37,14 @@ export const SITE_NOTES: readonly SiteNotes[] = [
       "Explore LinkedIn only as `linkedin@wren`, never William's own: reads, under 20 page loads, stop on a 429.",
     ],
   },
+  {
+    site: "microsoft",
+    hosts: ["microsoft.com", "live.com", "office.com", "microsoftonline.com"],
+    lines: [
+      "No account opens Excel for the web yet (tried 2026-12-22). `microsoft`: click `Send code`, then `place code`; `microsoft-login` does not know that page. Then it demands new recovery details with no skip: adding them is William's call.",
+      "`microsoft@excel` and `microsoft@sheets` hold passwords of sign-ups that never finished: no such accounts exist. Microsoft refuses an address with a plus sign, and the outlook.com sign-up ends in a press-and-hold robot check.",
+    ],
+  },
 ];
 
 /** The notes for a page's host, or a site by name; [] when none. */

@@ -73,10 +73,3 @@ Keep `NEEDS-WILLIAM.md` (repo root) in step when a row is added or cleared.
 
 - `autobrowse access grant <name>` — a key for another agent. It prints once, so William runs it. `list`, `revoke`.
 - `autobrowse wallet list` — brand, kind, last 4 of each card. Numbers never print.
-
-## Microsoft (Excel, OneDrive), tried 2026-12-22
-
-To test workbooks in Excel for the web. No account works for this yet.
-
-- `microsoft` (william@wrenautomation.com): by hand in explore, "Send code" then `place code` signs in. `microsoft-login` does not know that page. After it, Microsoft demands new recovery details with no skip; adding them is William's call.
-- `microsoft@excel` and `microsoft@sheets`: passwords stored for sign-ups that did not finish. **No such accounts exist.** Microsoft refuses a "+" address, and the outlook.com sign-up ends in a press-and-hold robot check.
