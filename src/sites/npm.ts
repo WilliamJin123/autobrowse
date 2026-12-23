@@ -101,7 +101,7 @@ export const npm: SiteApi = {
           "`npm trust` wants the account's 2FA on the first call, and this account's 2FA is a passkey: the CLI hands that step to a browser page anyway",
       },
       summary:
-        "Trust a GitHub Actions workflow to publish the package over OIDC (no token in CI); owner, repo and workflow are fixed once made. `allowPublish` (default true; false = stage only) is set on a new or existing connection",
+        "Trust a GitHub Actions workflow to publish the package over OIDC (no token in CI); owner, repo and workflow are fixed once made. `allowPublish` (default true; false = stage only) is set on a new or existing connection. `replaces` (`owner/repo`): the old connection to delete after, when the repo moved",
       request: z.object({
         package: z.string().min(1),
         owner: z.string().min(1),
@@ -109,6 +109,10 @@ export const npm: SiteApi = {
         workflow: z.string().regex(/^[^/]+\.ya?ml$/),
         environment: z.string().min(1).optional(),
         allowPublish: z.boolean().optional(),
+        replaces: z
+          .string()
+          .regex(/^[\w.-]+\/[\w.-]+$/)
+          .optional(),
       }),
       irreversible: true,
       verify: {

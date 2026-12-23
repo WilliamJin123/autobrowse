@@ -86,6 +86,7 @@ import {
   upworkJob,
   upworkSearch,
 } from "./open-pages.js";
+import { outlookInbox } from "./outlook-inbox.js";
 import { outlookOauthConsent } from "./outlook-oauth-consent.js";
 import { dblpApi, openreviewApi } from "./page-api.js";
 import { perplexityAsk } from "./perplexity-ask.js";
@@ -183,6 +184,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -208,6 +210,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -283,6 +286,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -423,6 +427,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -548,15 +553,22 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
       workflow: z.string(),
       environment: z.string().optional(),
       allowPublish: z.boolean().optional(),
+      replaces: z.string().optional(),
     }),
     true,
   ),
   entry(openreviewApi, z.object({ url: z.string() }), true),
   entry(
+    outlookInbox,
+    z.object({ since: z.string().optional(), login: z.string().optional() }),
+    true,
+  ),
+  entry(
     outlookOauthConsent,
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -705,6 +717,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -771,6 +784,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
@@ -840,6 +854,7 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     z.object({
       url: z.string(),
       account: z.string().optional(),
+      channel: z.string().optional(),
       passThrough: z.boolean().optional(),
     }),
     true,
