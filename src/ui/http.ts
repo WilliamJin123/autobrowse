@@ -166,7 +166,7 @@ export function readPath<S extends z.ZodTypeAny>(c: Context, schema: S): Read<z.
  * carrying the same query with the next cursor. The body stays the bare
  * array, so a client that only wants the first page reads it as before.
  */
-export function page<T>(c: Context, rows: T[], next: string | null) {
+export function page<T>(c: Context, rows: T[], next: string | null): Response {
   if (next !== null) {
     const url = new URL(c.req.url);
     url.searchParams.set("before", next);
