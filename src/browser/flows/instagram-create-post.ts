@@ -2,16 +2,16 @@
  * A post from a local file, which the API cannot do: publishing through
  * graph.instagram.com wants the media at a public URL, and a file on this
  * machine has none. Mapped 2026-09-22 in headless explore on
- * instagram.com: the "New post" rail item opens a small menu whose "Post"
- * entry opens the composer, and the composer is four dialogs —
+ * instagram.com: the rail's create entry (see `openComposer`) opens the
+ * composer, and the composer is four dialogs —
  * "Create new post" (a file input behind "Select from computer"), "Crop"
  * (Next), "Edit" (the filters, Next), then "Create new post" again with
  * the caption box and Share. Share is the irreversible act; the route
  * says so, and a run that is not approved stops before it.
  */
-import { defineFlow } from "../flow.js";
+import { defineFlow, type FlowPage } from "../flow.js";
 import type { Hints } from "../locate.js";
-import { linksOn } from "./kit.js";
+import { pageCall } from "../page-world.js";
 
 export interface CreatePostInput {
   /** A local image or video file. */
@@ -19,14 +19,18 @@ export interface CreatePostInput {
   caption?: string;
   /** The account this post belongs on, as the profile must be signed in as it. */
   account?: string;
+  /** Post nothing when one of the newest posts already has this caption: safe to retry. */
+  once?: boolean;
 }
 
 const HOME = "https://www.instagram.com/";
 const SETTLE_MS = 2_000;
 /** Instagram renders each composer dialog after a beat; the next one is awaited, not assumed. */
 const DIALOG_MS = 20_000;
-/** The composer straight from the rail, else the menu: this long to tell. */
+/** A rail entry or its menu: this long to show. */
 const MENU_MS = 3_000;
+/** `once` reads this many of the newest posts. */
+const NEWEST = 3;
 /** Signed out: this many reloads, this far apart (90 s), before a person is asked. */
 const SIGNED_OUT_TRIES = 6;
 const SIGNED_OUT_WAIT_MS = 15_000;
@@ -34,6 +38,17 @@ const SIGNED_OUT_WAIT_MS = 15_000;
 const dialog = (name: string): Hints => ({ css: `div[role=dialog][aria-label="${name}"]` });
 const next: Hints = { role: "button", name: "/^next$/i" };
 const caption: Hints = { role: "textbox", name: "/add a caption/i" };
+/** The rail's "Post" (2026-12-23: a "Create new" group; earlier: an entry in the New post menu). */
+const postEntry: Hints = { css: 'a:has(svg[aria-label="Post"])' };
+const newPost: Hints = { role: "link", name: "/^new post/i" };
+const loginForm: Hints = { css: 'input[name="username"]' };
+/** The page has drawn: the login form, or the rail's create entry. */
+const drawn: Hints = {
+  css: `${loginForm.css}, a:has(svg[aria-label="Post"]), a:has(svg[aria-label="New post"])`,
+};
+/** Read live, not from `fp.html()`: that is cut before Instagram's body starts (2026-12-23). */
+const TILES = 'main a[href*="/p/"], main a[href*="/reel/"]';
+const RAIL_PROFILE = 'a:has(img[alt$="profile picture"]):not(main a)';
 
 export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | null }>({
   site: "instagram",
@@ -59,23 +74,28 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
           `this profile posts as @${who}, not @${handle}: sign it in as that account`,
         );
     }
-    const before = await postLinks(fp, handle ?? who);
-    // The rail item opens the composer (2026-12), or on some accounts a menu
-    // (Post / Live video / Ad) whose Post entry carries the icon.
-    // Enter, not a click: the pointer on the wide rail expands it, and the panel covers the link (2026-12-08)
-    await fp.act(
-      { kind: "press", key: "Enter" },
-      { role: "link", name: "/^new post/i" },
-      { goal: "open the create menu" },
-    );
-    if (!(await fp.has(dialog("Create new post"), MENU_MS)))
-      await fp.act(
-        { kind: "click" },
-        { css: 'a:has(svg[aria-label="Post"])' },
-        { goal: "choose a post" },
-      );
-    if (!(await fp.has(dialog("Create new post"), DIALOG_MS)))
-      return fp.human("the composer did not open");
+    const me = handle ?? who;
+    if (input.once && !me)
+      return fp.human("the page does not name the account: cannot check for the post");
+    // The profile's posts before the share: the new one is what was not there.
+    let before: string[] = [];
+    if (me) {
+      await fp.open(`${HOME}${me}/`);
+      await fp.has({ css: 'main a[href*="/p/"]' }, DIALOG_MS);
+      before = await postLinks(fp);
+      if (input.once && input.caption) {
+        if (!before.length && !/\b0\s+posts\b/i.test(await fp.text()))
+          return fp.human("cannot read the profile's posts, so cannot check for this one");
+        for (const url of before.slice(0, NEWEST)) {
+          await fp.open(url);
+          if (!(await fp.has({ css: "main time" }, DIALOG_MS)))
+            return fp.human(`cannot read ${url}, so cannot check for this post`);
+          if (plain(await fp.text()).includes(plain(input.caption))) return { url };
+        }
+      }
+      await fp.open(HOME);
+    }
+    if (!(await openComposer(fp))) return fp.human("the composer did not open");
     await fp.act(
       { kind: "upload", files: [input.file] },
       { css: "div[role=dialog] input[type=file]" },
@@ -100,10 +120,9 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
       if (/something went wrong|couldn.t share|try again/i.test(text))
         return fp.human(`Instagram did not take the post: ${text.slice(0, 200)}`);
       if (!/your post has been shared|post shared/i.test(text)) continue;
-      const me = handle ?? who;
       for (let j = 0; j < 10; j++) {
         await fp.open(`${HOME}${me}/`);
-        const fresh = (await postLinks(fp, me)).filter((u) => !before.includes(u));
+        const fresh = (await postLinks(fp)).filter((u) => !before.includes(u));
         if (fresh[0]) return { url: fresh[0] };
         await fp.wait(SETTLE_MS);
       }
@@ -113,6 +132,36 @@ export const instagramCreatePost = defineFlow<CreatePostInput, { url: string | n
   },
 });
 
+/**
+ * Instagram has two rails: "Post" opens the composer, or "New post" opens it (or a menu with "Post").
+ * Each is looked for before it is used, and never repaired: a guess once picked "Create new account".
+ */
+async function openComposer(fp: Pick<FlowPage, "has" | "act">): Promise<boolean> {
+  const composer = dialog("Create new post");
+  // Enter, never a click: the pointer on the wide rail expands it over the link (2026-12-08, -23).
+  const enter = (entry: Hints, goal: string) =>
+    fp.act({ kind: "press", key: "Enter" }, entry, { goal, repair: false });
+  // Three tries: a link does nothing until the page's script is ready, and a menu takes two.
+  for (let i = 0; i < 3; i++) {
+    if (await fp.has(postEntry, MENU_MS)) {
+      await enter(postEntry, "choose a post");
+      if (await fp.has(composer, DIALOG_MS)) return true;
+    } else if (await fp.has(newPost, MENU_MS)) {
+      await enter(newPost, "open the create menu");
+      if (await fp.has(composer, MENU_MS)) return true;
+    }
+  }
+  return false;
+}
+
+/** Text as compared: one space between words, emoji without their style mark. */
+const plain = (s: string) =>
+  s
+    .normalize("NFC")
+    .replace(/\uFE0F/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** `@name`/`name`: a handle. `instagram@lana2`: plan.account's profile pick (`runnerForAccount`), no handle; the rail says it. */
 export function handleOf(account: string | undefined): string | undefined {
   const a = account?.replace(/^@/, "");
@@ -120,24 +169,27 @@ export function handleOf(account: string | undefined): string | undefined {
 }
 
 /** The handle the rail shows for the signed-in account, or null when the page does not say. */
-async function signedInAs(fp: { html(): Promise<string> }): Promise<string | null> {
-  const html = await fp.html();
-  // img nested in the link (2026-12: divs between); the alt names the same handle
-  return (
-    /href="\/([A-Za-z0-9._]+)\/"[\s\S]{0,3000}?alt="\1's profile picture"/.exec(html)?.[1] ?? null
-  );
+async function signedInAs(fp: Pick<FlowPage, "page">): Promise<string | null> {
+  for (const href of await pageCall(fp.page, "doc.hrefs", RAIL_PROFILE)) {
+    const m = /^\/([A-Za-z0-9._]+)\/$/.exec(href);
+    if (m?.[1]) return m[1];
+  }
+  return null;
 }
 
 /** Instagram's login page: its form, or its heading. */
-async function signedOut(fp: { html(): Promise<string> }): Promise<boolean> {
-  const html = await fp.html();
-  return /name="username"|Log into Instagram/.test(html);
+async function signedOut(fp: Pick<FlowPage, "has" | "text">): Promise<boolean> {
+  await fp.has(drawn, DIALOG_MS);
+  return (await fp.has(loginForm)) || /Log into Instagram/.test(await fp.text());
 }
 
-/** Links to this account's posts on the page, newest first as Instagram lists them. `/p/X/`, or `/<handle>/p/X/` (2026-12). */
-const postLinks = (fp: { html(): Promise<string> }, _who: string) =>
-  linksOn(
-    fp,
-    /href="(?:\/[A-Za-z0-9._]+)?(\/(?:p|reel)\/[^"?/]+)\/?"/g,
-    (p) => `https://www.instagram.com${p}/`,
-  );
+/** Links to the posts in the profile's grid, newest first as Instagram lists them (pinned before). */
+async function postLinks(fp: Pick<FlowPage, "page">): Promise<string[]> {
+  const out = new Set<string>();
+  for (const href of await pageCall(fp.page, "doc.hrefs", TILES)) {
+    // `/p/X/`, or `/<handle>/p/X/` (2026-12)
+    const m = /(\/(?:p|reel)\/[^"?/]+)/.exec(href);
+    if (m) out.add(`https://www.instagram.com${m[1]}/`);
+  }
+  return [...out];
+}

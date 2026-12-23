@@ -263,7 +263,12 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
   entry(instagramComment, z.object({ text: z.string(), shortcode: z.string() }), true),
   entry(
     instagramCreatePost,
-    z.object({ file: z.string(), caption: z.string().optional(), account: z.string().optional() }),
+    z.object({
+      file: z.string(),
+      caption: z.string().optional(),
+      account: z.string().optional(),
+      once: z.boolean().optional(),
+    }),
     true,
   ),
   entry(
