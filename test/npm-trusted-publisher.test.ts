@@ -13,7 +13,7 @@ const input = {
 };
 
 /** npm's settings page: its connections in order, one Delete button each, gone at the click. */
-function page(start: string[], o: { buttons?: number } = {}) {
+function page(start: string[], o: { buttons?: number; stuck?: boolean } = {}) {
   let rows = [...start];
   let banner = "";
   const clicks: { name?: string; nth?: number }[] = [];
@@ -29,6 +29,10 @@ function page(start: string[], o: { buttons?: number } = {}) {
     act: async (_op: unknown, h: { name?: string; nth?: number }) => {
       clicks.push(h);
       if (!/^Delete/.test(h.name ?? "")) return;
+      if (o.stuck) {
+        banner = "Two-Factor Authentication\nVerifying...";
+        return;
+      }
       rows = rows.filter((_, i) => i !== h.nth);
       banner = "Trusted Publisher connection successfully deleted";
     },
@@ -44,6 +48,11 @@ describe("npm trusted publisher, for a repo that moved", () => {
     const p = page(start);
     await npmTrustedPublisher.run(p.fp, input);
     expect(p.rows()).toEqual([NEW]);
+  });
+
+  it("says to wait when npm's key page never finishes", async () => {
+    const p = page([OLD, NEW], { stuck: true });
+    await expect(npmTrustedPublisher.run(p.fp, input)).rejects.toThrow(/wait some hours/);
   });
 
   it("deletes nothing when the old address is gone already", async () => {

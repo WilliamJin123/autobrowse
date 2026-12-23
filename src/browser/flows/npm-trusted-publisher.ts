@@ -200,8 +200,9 @@ export const npmTrustedPublisher = defineFlow<TrustedPublisherInput, TrustedPubl
       }
       if (!deleted(shown))
         return fp.human(
-          /too many requests|\b429\b/i.test(shown)
-            ? `npm rate-limits ${input.package}'s settings (429): wait, then run again`
+          // Past its limit npm shows no error: the key page stays on "Verifying...".
+          /too many requests|\b429\b|verifying\.\.\./i.test(shown)
+            ? `npm holds back changes to ${input.package}'s settings (its rate limit, most likely): wait some hours, then run again`
             : `a connection on ${input.package} did not delete`,
         );
       return shown;
