@@ -73,6 +73,11 @@ describe("code sources", () => {
     expect(extractCode("nothing")).toBeNull();
     expect(extractCode("FB-48291 is your Facebook confirmation code")).toBe("48291");
     expect(extractCode("Your confirmation code: 48291")).toBe("48291");
+    // Shopify (12-23): ten digits, a dash in the middle
+    expect(extractCode("Order 482913. Your code: 40718-22963. It expires in 10 minutes.")).toBe(
+      "40718-22963",
+    );
+    expect(extractCode("Parcel 40718-22963 is on its way")).toBeNull();
     // Greenhouse: 8 letters or digits, often with no digit
     expect(
       extractCode(

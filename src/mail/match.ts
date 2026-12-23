@@ -44,6 +44,9 @@ export function extractCode(text: string): string | null {
   // Greenhouse: "…security code field on your application: aBcDeFgH"; 8 of [A-Za-z0-9], a quarter have no digit
   const gh = text.match(/\bcode\b[^\n]{0,80}?\bapplication:\s*([A-Za-z0-9]{8})\b/i)?.[1];
   if (gh) return gh;
+  // Shopify's mail: ten digits, a dash in the middle
+  const ten = /\bcode\b/i.test(text) && text.match(/(?<![\d-])\d{5}-\d{5}(?![\d-])/)?.[0];
+  if (ten) return ten;
   const near =
     text.match(/\b[A-Z]{1,4}-(\d{4,8})\b/) ??
     text.match(/code[^0-9]{0,40}?\b(\d{4,8})\b/i) ??
