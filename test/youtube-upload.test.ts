@@ -166,6 +166,10 @@ describe("youtube video upload", () => {
     const status = { privacyStatus: "private" };
     await put.api(put.request.parse({ id: "v1", status }), leg);
     expect(calls.at(-1)?.url).toBe("https://www.googleapis.com/youtube/v3/videos?part=status");
+    // YouTube turns embedding and public counts off when a status leaves them out.
+    expect(put.request.parse({ id: "v1", status })).toMatchObject({
+      status: { embeddable: true, publicStatsViewable: true },
+    });
     expect(() => put.request.parse({ id: "v1" })).toThrow();
     const out = await del.api(del.request.parse({ id: "v1" }), leg);
     expect([out, calls.at(-1)?.init.method]).toEqual([{ deleted: "v1" }, "DELETE"]);

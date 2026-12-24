@@ -313,6 +313,9 @@ const videoUpdate = z
         publishAt: z.string().datetime().optional(),
         selfDeclaredMadeForKids: z.boolean().default(false),
         containsSyntheticMedia: z.boolean().optional(),
+        // YouTube turns these two off when a status comes without them.
+        embeddable: z.boolean().default(true),
+        publicStatsViewable: z.boolean().default(true),
       })
       .optional(),
   })
