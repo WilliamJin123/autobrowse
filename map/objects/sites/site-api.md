@@ -9,7 +9,7 @@ entity: src/sites/types.ts
 
 # Site API
 
-A site served under its official API's shape, with the steps that make its keys: `SiteApi` in `src/sites/types.ts`; the list is `SITES` in `src/sites/index.ts:52` (linkedin, linkedin-pages, youtube, instagram, threads, tiktok, outlook, gmail, langfuse, meta, x, reddit, reddit-public, loom, npm, calcom, web, perplexity, discord, fb-public, pinterest, connectors).
+A site served under its official API's shape, with the steps that make its keys: `SiteApi` in `src/sites/types.ts`; the list is `SITES` in `src/sites/catalog.ts` (linkedin, linkedin-pages, youtube, instagram, threads, tiktok, outlook, gmail, langfuse, meta, x, reddit, reddit-public, loom, npm, calcom, web, perplexity, discord, fb-public, pinterest, connectors).
 
 ## Why this shape
 
