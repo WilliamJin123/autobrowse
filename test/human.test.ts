@@ -349,6 +349,15 @@ describe("scroll plan", () => {
           }
   });
 
+  it("ends when the swipes leave a part of a pixel", () => {
+    // 894 of 894.23 px in one swipe: the 0.23 left rounded to no move, for ever (Zions 12-24)
+    const plan = scrollPlan(-894.2271455917507, { ...S, swipe: [894, 894] }, seeded(), {
+      device: "trackpad",
+      reading: false,
+    });
+    expect(net(plan)).toBe(-894);
+  });
+
   it("trackpad: a swipe rises for a few frames, then fades, with a little drift", () => {
     const plan = scrollPlan(600, { ...S, overOdds: 0 }, seeded(), {
       device: "trackpad",

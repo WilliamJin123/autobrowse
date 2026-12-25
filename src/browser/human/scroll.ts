@@ -84,7 +84,8 @@ export function scrollPlan(
   const size = () =>
     o.device === "trackpad" ? drawLog(s.swipe, random) : Number.POSITIVE_INFINITY;
 
-  let left = Math.abs(dy);
+  // whole pixels: a rest under half a pixel rounds to no move, and this loop would never end
+  let left = Math.round(Math.abs(dy));
   while (left > 0) {
     left -= Math.abs(burst(sign * Math.min(left, Math.round(size()))));
     if (left <= 0) break;
