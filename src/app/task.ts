@@ -190,6 +190,11 @@ export function finishTask(
       `finish: output is ${size} characters of JSON; ${OUTPUT_MAX} at most. Keep what the goal asks for`,
     );
   const { status, output, why } = got.data;
+  // the first finish ends the session: a bare one lost its question (Entergy 12-24)
+  if (status !== "done" && !why?.trim())
+    throw new Error(
+      `finish: "${status}" needs a "why": what stopped you, in one or two sentences. Nothing was finished; send it again`,
+    );
   const result: TaskResult = {
     status,
     ...(output !== undefined ? { output } : {}),

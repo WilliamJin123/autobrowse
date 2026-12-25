@@ -123,6 +123,8 @@ describe("cmd finish", () => {
       finishTask(env, JSON.stringify({ status: "done", output: "x".repeat(3_001) })),
     ).toThrow(/3000 at most/);
     expect(() => finishTask(env, "done")).toThrow(/one JSON object/);
+    expect(() => finishTask(env, '{"status":"needs-human"}')).toThrow(/needs a "why"/);
+    expect(() => finishTask(env, '{"status":"failed","why":" "}')).toThrow(/needs a "why"/);
   });
 });
 
