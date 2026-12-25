@@ -113,6 +113,40 @@ describe("a code from a shared inbox (a forward)", () => {
     // no page words: the newest not yet typed
     expect(await box.code("me@uni.example", { since })).toBe("222222");
   });
+  it("the page's mail comes late: a stranger's code waits 45 s, then goes", async () => {
+    const stranger = {
+      from: "Oracle <no-reply@oracle.example>",
+      subject: "Confirm your identity",
+      text: "one-time pass code: 333333",
+      at: new Date(20_000),
+    };
+    const pega = {
+      from: "Pega <noreply@et.pega.example>",
+      subject: "Your Pega Access Code",
+      text: "code: 444444",
+      at: new Date(50_000),
+    };
+    const run = (lateAt: number) => {
+      const t = clock();
+      const reader = {
+        name: "gmail",
+        recent: async () => (t.now() >= lateAt ? [stranger, pega] : [stranger]),
+      };
+      const start = t.now();
+      return mailbox({
+        specs: (a) => mailSpecs(a, records, { env, workspaceDomain: null }),
+        context: (address) => ({ address, gmail: reader as never }),
+        spent: typedInMemory(),
+        ...t,
+      })
+        .code("me@uni.example", { since, prefer: ["pega"] })
+        .then((code) => ({ code, ms: t.now() - start }));
+    };
+    expect((await run(clock().now() + 30_000)).code).toBe("444444");
+    const never = await run(Number.POSITIVE_INFINITY);
+    expect(never.code).toBe("333333");
+    expect(never.ms).toBeGreaterThanOrEqual(45_000);
+  });
   it("any one of the match words picks the mail, case and dots dropped", async () => {
     const box = boxOf(dump([]));
     // a tenant id the mail never names, then the company: the company picks Navy Federal

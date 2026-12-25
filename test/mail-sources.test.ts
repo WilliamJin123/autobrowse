@@ -169,6 +169,12 @@ describe("the matcher", () => {
     expect(pickCode([old, newer], { since: T0 }, none)?.code).toBe("222222");
     expect(pickCode([old, newer], { since: T0, prefer: ["dell"] }, none)?.code).toBe("111111");
   });
+  it("4b. preferOnly: another sender's code is left alone; no words given, any code", () => {
+    const other = mail({ text: "code: 222222", at: plus(9) });
+    const ask = { since: T0, preferOnly: true };
+    expect(pickCode([other], { ...ask, prefer: ["dell"] }, none)).toBeNull();
+    expect(pickCode([other], ask, none)?.code).toBe("222222");
+  });
   it("5. never a spent code", () => {
     const a = mail({ text: "code: 111111", at: plus(1) });
     const b = mail({ text: "code: 222222", at: plus(9) });

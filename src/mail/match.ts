@@ -91,12 +91,20 @@ export function codeOf(m: Message): string | null {
   );
 }
 
+/**
+ * How long an ask with `prefer` words leaves another sender's code alone: jobs on one inbox run side
+ * by side, and the page's own mail can land after a stranger's (Pega's takes about a minute).
+ */
+export const PREFER_WAIT_MS = 45_000;
+
 export interface CodeAsk {
   since: Date;
   /** Any one picks the mail (sender, subject, text); none given: any code mail. */
   match?: string | readonly string[];
   /** Words of the asking page: a mail whose sender or subject has one goes first. */
   prefer?: readonly string[];
+  /** Only mails with a `prefer` word: what an ask takes for its first `PREFER_WAIT_MS`. */
+  preferOnly?: boolean;
   /** Before `since` still counted; default `SKEW_MS`. */
   skewMs?: number;
   /** Texts: every message speaks of its code, so no kind filter. */
@@ -110,12 +118,18 @@ const said = (m: Message) =>
 const isCodeMail = (m: Message) =>
   CODE_MAIL.test(`${m.subject}\n${m.text}\n${m.html ? htmlText(m.html) : ""}`);
 
-/** Newest first, a `prefer` word in the sender or subject before that. */
-function ordered(mails: readonly Message[], prefer: readonly string[] = []): Message[] {
+/** Newest first, a `prefer` word in the sender or subject before that; `only`: just those, when words are given. */
+function ordered(
+  mails: readonly Message[],
+  prefer: readonly string[] = [],
+  only = false,
+): Message[] {
   const liked = prefer.map(flat).filter(Boolean);
   const score = (m: Message) =>
     liked.some((w) => flat(`${m.from} ${m.subject}`).includes(w)) ? 1 : 0;
-  return [...mails].sort((a, b) => score(b) - score(a) || b.at.getTime() - a.at.getTime());
+  return mails
+    .filter((m) => !only || !liked.length || score(m) > 0)
+    .sort((a, b) => score(b) - score(a) || b.at.getTime() - a.at.getTime());
 }
 
 const hasWord = (m: Message, words: readonly string[]) =>
@@ -132,7 +146,7 @@ export function pickCode(
 ): { code: string; mail: Message } | null {
   const skew = ask.skewMs ?? SKEW_MS;
   const words = wordsOf(ask.match);
-  for (const m of ordered(mails, ask.prefer)) {
+  for (const m of ordered(mails, ask.prefer, ask.preferOnly)) {
     if (!inWindow(m, ask.since, skew)) continue;
     // an application receipt's req number is no code: the mail must speak of one
     if (!ask.anyText && !isCodeMail(m)) continue;

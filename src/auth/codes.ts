@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Credential } from "credvault";
 import { totp, totpRemainingMs } from "credvault";
-import { extractCode, pickCode } from "../mail/match.js";
+import { extractCode, PREFER_WAIT_MS, pickCode } from "../mail/match.js";
 
 export const CODE_KINDS = ["totp", "email", "sms"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
@@ -171,6 +171,7 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
       const inbox = inboxFor(cred);
       if (!inbox) return null;
       const deadline = now() + timeoutMs;
+      const anyFrom = now() + Math.min(PREFER_WAIT_MS, timeoutMs / 2);
       for (;;) {
         if (req.signal?.aborted) return null;
         const messages = await opts.reader.recent(inbox, req.since);
@@ -183,7 +184,8 @@ export function messageSource(opts: MessageSourceOptions): CodeSource {
             skewMs: 0,
             ...(req.hint ? { match: req.hint } : {}),
             ...(req.prefer ? { prefer: req.prefer } : {}),
-            ...(opts.kind === "sms" ? { anyText: true } : {}),
+            // a text's sender is a number: nothing to wait for
+            ...(opts.kind === "sms" ? { anyText: true } : { preferOnly: now() < anyFrom }),
           },
           (c) => typed.has(inbox, c),
         )?.code;

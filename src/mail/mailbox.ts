@@ -6,6 +6,7 @@ import type { CodeSource, Message, TypedCodes } from "../auth/codes.js";
 import {
   type CodeAsk,
   type LinkAsk,
+  PREFER_WAIT_MS,
   pickCode,
   pickLink,
   SKEW_MS,
@@ -17,7 +18,7 @@ import { type RaceOptions, raceSources, type SourceResult } from "./race.js";
 import { noMail, sourceOf } from "./registry.js";
 import type { MailSource, MailSpec, SourceContext } from "./source.js";
 
-export interface CodeQuery extends Omit<CodeAsk, "skewMs" | "anyText"> {
+export interface CodeQuery extends Omit<CodeAsk, "skewMs" | "anyText" | "preferOnly"> {
   /** Give up after this; default 90 s. */
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -126,11 +127,13 @@ export function mailbox(deps: MailboxDeps): Mailbox {
       const timeoutMs = q.timeoutMs ?? 90_000;
       // spent codes by the address: one code, whichever source showed it
       const spent = (c: string) => deps.spent.has(a, c);
+      const now = deps.now ?? Date.now;
+      const anyFrom = now() + Math.min(PREFER_WAIT_MS, timeoutMs / 2);
       const { hit, results, seen } = await raceSources(
         list,
         from(q.since),
         (mails) => {
-          const got = pickCode(mails, q, spent);
+          const got = pickCode(mails, { ...q, preferOnly: now() < anyFrom }, spent);
           if (got) deps.spent.add(a, got.code);
           return got?.code ?? null;
         },
