@@ -32,7 +32,7 @@ describe("localBackend", () => {
   it("gives the runner a park and closes it on closeBrowsers", async () => {
     seen.parks.length = 0;
     const local = localBackend(settingsWith("10"), ingress);
-    local({ headless: true });
+    await local({ headless: true });
     const park = seen.parks[0] as SessionPark | undefined;
     expect(park).toBeDefined();
     if (!park) return;
@@ -44,7 +44,7 @@ describe("localBackend", () => {
   it("parks nothing when BROWSER_KEEP_MINUTES is 0", async () => {
     seen.parks.length = 0;
     const local = localBackend(settingsWith("0"), ingress);
-    local({ headless: true });
+    await local({ headless: true });
     expect(seen.parks).toEqual([undefined]);
     await local.closeBrowsers();
   });

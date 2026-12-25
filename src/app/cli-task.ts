@@ -225,7 +225,7 @@ export function registerTaskCommand(program: Command, settings: Settings, w: Tas
         "../browser/browsers.js"
       );
       const { skillDir } = await import("../skills-pack.js");
-      const egress = (await import("./services-browser.js")).egressFor(settings);
+      const egress = (await import("./services-egress.js")).egressFor(settings);
       const artifacts = expandHome(settings.artifactsDir);
       const { id, end } = await runTask(readFileSync(0, "utf8"), {
         env,

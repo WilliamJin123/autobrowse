@@ -22,7 +22,7 @@ export interface NeedsCliDeps {
   done: DoneStore;
   /** Where a credential row is stored (armed is fine: it only writes). */
   credentials: () => CredentialStore;
-  sites: () => SiteFacade | null;
+  sites: () => Promise<SiteFacade | null>;
 }
 
 async function rows(d: NeedsCliDeps): Promise<NeedRow[]> {
@@ -70,7 +70,7 @@ export function registerNeedsCommands(program: Command, deps: () => NeedsCliDeps
         const site = paste[1] as string;
         console.log(`stored: ${await pasteCredential(d.credentials(), site)} (clipboard emptied)`);
       } else if (setup) {
-        const sites = d.sites();
+        const sites = await d.sites();
         if (!sites) throw new Error("no site apis here");
         const { made } = await sites.setup(setup.site, setup.step, setup.account);
         console.log(`kept ${made.join(", ")}`);

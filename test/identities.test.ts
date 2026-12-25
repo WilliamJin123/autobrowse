@@ -27,9 +27,9 @@ import { signupInbox } from "../src/auth/signup.js";
 import { googleOauthConsent } from "../src/browser/flows/oauth-consent.js";
 import { httpClient } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
+import { accountForSite, consentProviderOf } from "../src/sites/account-policy.js";
 import { siteFacade } from "../src/sites/facade.js";
 import { linkedin, meta, youtube } from "../src/sites/index.js";
-import { accountForSite, consentProviderOf } from "../src/sites/wire.js";
 import { fakeBrowser, fakeFetch } from "./fakes.js";
 
 const jin = { address: "jin@gmail.com", at: "google" as const, for: ["pays"] };

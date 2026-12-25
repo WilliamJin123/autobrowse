@@ -7,6 +7,7 @@
  * deps are the browser runner only (a recording is a browser chore;
  * anything with an API belongs in wren).
  */
+
 import { existsSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ import type { KeyKeeper } from "../deps/keys.js";
 import type { SecretSink } from "../deps/sink.js";
 import { type HostDeps, makeRunObjectFrom, type RunObjectDefinition } from "../engine/object.js";
 import type { AdvanceOptions } from "../engine/run.js";
+import { COMPILED_OBJECT, HAND_WRITTEN } from "../engine/service-names.js";
 import type { AnyWorkflow } from "../engine/workflow.js";
 import { named } from "../owner.js";
 import { accountIn, type CompiledDeps, compiledDeps } from "./compiled-deps.js";
@@ -25,17 +27,6 @@ import { builtinWorkflow } from "./legs.js";
 import { type Proof, readProof } from "./proof.js";
 
 export { type CompiledDeps, compiledDeps };
-
-/** Hand-written workflows, wired with their own deps in services.ts. */
-export const HAND_WRITTEN = new Set([
-  "domain",
-  "redirect",
-  "sender-domain",
-  "inbox-activity",
-  "workspace-inbox",
-  "bootstrap",
-  "inbox-fleet",
-]);
 
 export interface CompiledWorkflow {
   workflow: AnyWorkflow;
@@ -79,9 +70,6 @@ export async function loadCompiledWorkflows(
 }
 
 /** The object every compiled workflow runs under; its key is `<workflow>/<run key>`. */
-export const COMPILED_OBJECT = { name: "Compiled" } as const;
-
-export const compiledKey = (workflow: string, key: string): string => `${workflow}/${key}`;
 
 /** `<workflow>/<key>` → its parts; a key may itself hold slashes. */
 export function splitCompiledKey(objectKey: string): { workflow: string; key: string } {

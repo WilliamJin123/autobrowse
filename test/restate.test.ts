@@ -10,10 +10,10 @@ import { NeedsHuman } from "../src/browser/session.js";
 import { Unrecoverable } from "../src/engine/effects.js";
 import { makeRunObject, type RunObject } from "../src/engine/object.js";
 import { runsRegistry, runsRegistryFor } from "../src/engine/registry.js";
+import { compiledKey } from "../src/engine/service-names.js";
 import {
   type CompiledCatalog,
   type CompiledWorkflow,
-  compiledKey,
   makeCompiledRunObject,
 } from "../src/workflows/compiled.js";
 import { type DomainWorkflow, domainWorkflow } from "../src/workflows/domain/index.js";

@@ -45,20 +45,11 @@ import { type KeysCliDeps, registerKeyCommands } from "./cli-keys.js";
 import { credLinkUrl, type Settings } from "./config.js";
 import { headed } from "./display.js";
 import { askLine, askSecret, askSecretTwice } from "./prompt.js";
-import {
-  auditFor,
-  browserFor,
-  browserOptions,
-  captchaFor,
-  credentialsFor,
-  devicesFor,
-  gmailFor,
-  keyStoreFor,
-  loginFor,
-  projectKeysFor,
-  screensFor,
-  sinkFor,
-} from "./services.js";
+import { browserFor, browserOptions, captchaFor } from "./services-browser.js";
+import { keyStoreFor, projectKeysFor, sinkFor } from "./services-keys.js";
+import { gmailFor } from "./services-reach.js";
+import { devicesFor, loginFor } from "./services-signin.js";
+import { auditFor, credentialsFor, screensFor } from "./services-state.js";
 
 /** `william@wrenautomation.com` → `w***@wrenautomation.com`: whose, without the address in a log. */
 const maskAddress = (u: string) => u.replace(/^(.)[^@]*@/, "$1***@");

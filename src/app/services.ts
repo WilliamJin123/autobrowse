@@ -1,6 +1,6 @@
 /** Composition root: settings → clients → workflow deps → Restate services. Secrets stay inside the clients. */
 
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { CredentialStore } from "credvault";
 import type { Logger } from "pino";
 import { fileCodeStores, fileDoneActs } from "../browser/attempt.js";
@@ -22,10 +22,11 @@ import { httpClient } from "../clients/http.js";
 import type { SecretSink } from "../deps/sink.js";
 import type { Doer } from "../do/doer.js";
 import { DO_SERVICE, doService } from "../do/service.js";
-import { BROWSER_SERVICE, type BrowserService, browserService } from "../engine/browser-service.js";
+import { type BrowserService, browserService } from "../engine/browser-service.js";
 import { parseGuards } from "../engine/guards.js";
 import { type HostDeps, makeRunObject } from "../engine/object.js";
 import { type RunsRegistry, runsRegistryFor } from "../engine/registry.js";
+import { BROWSER_SERVICE } from "../engine/service-names.js";
 import type { AnyWorkflow } from "../engine/workflow.js";
 import { expandHome } from "../google/auth.js";
 import { withTrace } from "../llm/trace.js";
@@ -33,7 +34,6 @@ import type { Memory } from "../memory/index.js";
 import { modExtensions } from "../mods/extend.js";
 import { modWorkflowRoots } from "../mods/mod.js";
 import { named } from "../owner.js";
-import { fileSpent } from "../reach/key-ring.js";
 import { fileSiteCalls } from "../runs/calls.js";
 import { fileCaps } from "../sites/caps.js";
 import {
@@ -74,8 +74,10 @@ import {
   memoryFor,
   missingEntries,
   sinkFor,
+  spentKeysFor,
   ssmFor,
 } from "./services-keys.js";
+import { loadDataLogins, mintedTokensFor } from "./services-logins.js";
 import { approverFor, channelsFor, feedHostsOf, gmailFor } from "./services-reach.js";
 import { loginFor, paceFor, walkFor } from "./services-signin.js";
 import {
@@ -83,8 +85,6 @@ import {
   credentialsFor,
   fixesFor,
   identitiesFor,
-  loadDataLogins,
-  mintedTokensFor,
   modsDirFor,
   noticeFor,
   screensFor,
@@ -106,7 +106,6 @@ export {
   browserOptions,
   budgetOf,
   captchaFor,
-  egressFor,
   LOCAL_WORKFLOWS,
   llmFor,
   lookForSiteAccount,
@@ -114,6 +113,7 @@ export {
   traceSinkFor,
   WORKFLOWS,
 } from "./services-browser.js";
+export { egressFor } from "./services-egress.js";
 export {
   envStoreFor,
   envVersions,
@@ -126,6 +126,7 @@ export {
   projectKeysFor,
   sinkFor,
 } from "./services-keys.js";
+export { loadDataLogins, mintedTokensFor } from "./services-logins.js";
 export { localMailbox, mailboxFor, mailSpecsFor } from "./services-mail.js";
 export {
   cardCodeFor,
@@ -174,9 +175,7 @@ export {
   keepDiskOnTimer,
   ledgerPath,
   llmCallsDirFor,
-  loadDataLogins,
   loginsDirFor,
-  mintedTokensFor,
   modsDirFor,
   probesDirFor,
   probeUpkeep,
@@ -363,7 +362,7 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
       reload: (have) => missingEntries(sink, have),
       caps: fileCaps(expandHome(settings.capsFile)),
       limits: fileLimits(expandHome(settings.limitsFile)),
-      spent: fileSpent(join(dirname(expandHome(settings.capsFile)), "spent-keys.json")),
+      spent: spentKeysFor(settings),
       keys: keysDepFor(settings),
       keeper: keyKeeperFor(settings),
       uploads: fileUploadSessions(join(expandHome(settings.artifactsDir), "uploads")),

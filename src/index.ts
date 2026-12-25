@@ -118,8 +118,9 @@ export { GateOpen, Unrecoverable } from "./engine/effects.js";
 export type { RunEvent, RunRef } from "./engine/events.js";
 export { memoryEffects } from "./engine/memory.js";
 export { type HostDeps, makeRunObject, type RunObject } from "./engine/object.js";
-export { registryOf, runsRegistry, runsRegistryFor } from "./engine/registry.js";
+export { runsRegistry, runsRegistryFor } from "./engine/registry.js";
 export { advance, applyAnswer, nextStep, type Outcome, runFlow, summarize } from "./engine/run.js";
+export { registryOf } from "./engine/service-names.js";
 export {
   defineWorkflow,
   done,

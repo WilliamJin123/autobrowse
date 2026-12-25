@@ -26,9 +26,9 @@ import type { SourceResult } from "../mail/race.js";
 import { mailSpecs, parseSpec, specName } from "../mail/registry.js";
 import type { MailSpec } from "../mail/source.js";
 import { revokedCode } from "../oauth/core.js";
+import { profileOf } from "../sites/account-policy.js";
 import { gmailOAuth } from "../sites/gmail.js";
 import { accountEnv } from "../sites/oauth.js";
-import { profileOf } from "../sites/wire.js";
 import { bad, bold, columns, dim, good } from "../style.js";
 
 export interface AccountsCliDeps {

@@ -23,7 +23,7 @@ import { bankFrom, siteOf } from "../job-apply/index.js";
 import { PROFILE, STARTER } from "../job-apply/starter.js";
 import type { Settings } from "./config.js";
 import { headed } from "./display.js";
-import { browserOptions } from "./services.js";
+import { browserOptions } from "./services-browser.js";
 
 const HOME = "~/.config/autobrowse/job-apply";
 const SENT = `${HOME}/sent.jsonl`;

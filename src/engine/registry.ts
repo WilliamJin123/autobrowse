@@ -3,8 +3,9 @@
  * each event; it keeps one row per run with the latest status. A
  * projection, not a source of truth: a run's own state is the truth.
  */
+
 import * as restate from "@restatedev/restate-sdk";
-import { named, operator } from "../owner.js";
+import { operator } from "../owner.js";
 import type { RunEvent } from "./events.js";
 import { runId } from "./events.js";
 import {
@@ -16,9 +17,7 @@ import {
   type RunRow,
   trimRows,
 } from "./rows.js";
-
-export const REGISTRY = { name: "Runs" } as const;
-export const REGISTRY_KEY = "all";
+import { registryOf } from "./service-names.js";
 
 const ROWS = "rows";
 /** A list newest first; a map from before 2026-09-22 reads once more and is written back as a list. */
@@ -41,9 +40,6 @@ export {
 } from "./rows.js";
 
 /** The owner's registry: `Runs` for the default owner, `Runs_<owner>` for any other. */
-export const registryOf = (owner: string = operator()) => ({
-  name: named(REGISTRY.name, owner),
-});
 
 export const runsRegistryFor = (owner: string = operator()) =>
   restate.object({

@@ -23,7 +23,7 @@ export function registerDoCommands(program: Command, local: LocalBackend): void 
         goal: string,
         o: { input?: string[]; site?: string; url?: string; dryRun?: boolean },
       ) => {
-        const { backend } = local();
+        const { backend } = await local();
         const out = await backend.do.do({
           goal,
           inputs: Object.fromEntries(
@@ -83,7 +83,7 @@ export function registerDoCommands(program: Command, local: LocalBackend): void 
           ready: true,
           missing: null,
         }));
-        const page = listAbilities([...(await local().backend.abilities()), ...commands], {
+        const page = listAbilities([...(await (await local()).backend.abilities()), ...commands], {
           query: words.join(" "),
           ...(o.kind ? { kind: o.kind } : {}),
           ...(o.site ? { site: o.site } : {}),

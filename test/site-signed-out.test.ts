@@ -4,9 +4,9 @@ import type { BrowserFlow, FlowRunner } from "../src/browser/flow.js";
 import { defineFlow } from "../src/browser/flow.js";
 import { httpClient } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
+import { consentProviderOf } from "../src/sites/account-policy.js";
 import { perplexity, route, type SiteApi, siteFacade, web, youtube } from "../src/sites/index.js";
 import type { OAuthSpec } from "../src/sites/types.js";
-import { consentProviderOf } from "../src/sites/wire.js";
 import { fakeFetch } from "./fakes.js";
 
 const look = defineFlow<{ q: string }, { hits: number }>({

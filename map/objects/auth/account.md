@@ -26,7 +26,7 @@ Purposes decide which account a site call or consent runs as when nobody names o
 
 - **owns:** purposes
 - **owned-by:** [[app]] (`identitiesFor`, `src/app/services-state.ts:52`)
-- **joins:** [[credential]] (the row is its view), [[site-facade]] (`accountFor`, `policyAccount` `src/sites/wire.ts:86-107`), [[need]] (`accountNeeds`), `Policy` (`src/app/owed.ts:41`)
+- **joins:** [[credential]] (the row is its view), [[site-facade]] (`accountFor`, `policyAccount` `src/sites/account-policy.ts`), [[need]] (`accountNeeds`), `Policy` (`src/app/owed.ts:41`)
 - **looks-like-but-is-not:** `Fingerprint` in `src/browser/fingerprint.ts:16` (the browser's UA); an access key
 
 ## If you change this

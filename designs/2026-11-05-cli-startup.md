@@ -33,8 +33,8 @@ A command answers as fast as its own work allows. The start (load the code, regi
 | Option | Verdict |
 |---|---|
 | A. Heavy packages load at first use (`import()` where they are used) | **Chosen**. 13 packages leave the start; a test holds them out |
-| B. Each command loads only its own module | Not now. 12 command groups would start in about 0.2 s (settings, env, share, film…). The common ones (`web`, `runs`, `sites`, `explore`) all reach `services.ts`, which pulls 311 files: they would not change. It pays only after that hub is split |
-| C. Split `services.ts` so a command builds only its own clients | Later, as its own design: it is the composition root for 29 command files |
+| B. Each command loads only its own module | **Chosen 2026-12-25**, below. Skipped on 11-05: the common commands all reached `services.ts` (311 files) |
+| C. Split `services.ts` so a command builds only its own clients | Done by file (`services-*.ts`); a command imports the exact file, not the hub |
 
 ## Built
 
@@ -55,7 +55,32 @@ A command answers as fast as its own work allows. The start (load the code, regi
 
 The task aimed at 0.4 s. The 0.1 s left is in the options not taken (B/C above) and in credvault, below.
 
+## Each command loads only its own files (2026-12-25)
+
+- `src/app/cli-table.ts` lists every command word and the file that registers it. `cli.ts` loads the files behind the word it was given. Help and an unknown word load them all, so help and "did you mean" stay the same.
+- `--version` answers before anything loads.
+- `localOnUse` loads the backend at the first `local()`.
+- `logins: false` on a row: none of its commands reads `SITE_LOGINS`, so the owner's data logins stay unread. `test/cli-table.test.ts` fails if such a file can reach a reader, or if a row's words differ from what its file registers.
+- Small files, so a caller of one name does not load the code behind it: `engine/service-names.ts` (what a client needs to call the worker), `sites/account-policy.ts` (which account a site uses), `sites/catalog.ts` (the sites without the facade), `app/services-egress.ts`.
+
+Wall time, median of 5, old and new run side by side (the old start had grown to 0.4 s):
+
+| Command | Before | After |
+|---|---|---|
+| `--version` | 0.40 s | 0.13 s |
+| `env`, `read`, `job` (`--help`) | 0.40 s | 0.17 s |
+| `accounts`, `creds`, `stats` (`--help`) | 0.40 s | 0.25 s |
+| `site --help` | 0.41 s | 0.28 s |
+| `browsers` | 0.46 s | 0.29 s |
+| `task --help` | 0.39 s | 0.33 s |
+| `list reddit` | 0.57 s | 0.50 s |
+| `--help` | 0.50 s | 0.45 s |
+
+`list` needs the whole backend and `--help` needs every file, so they gain little.
+
 ## Decision log
+
+- 2026-12-25: A hand-written table with a test, not a table made by a build step: no build before a start (the reason option D lost).
 
 - 2026-11-05: Lazy imports and a compile cache (William: "go ahead with the optimizations you recommended").
 - 2026-11-05: Node's own type stripping, not tsx, for the CLI. Stable in Node 25; the launcher hides the experimental warning Node 24 prints.

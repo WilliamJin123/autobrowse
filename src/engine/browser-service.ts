@@ -7,6 +7,7 @@
  * artifacts in its message, the same codes the run objects use. The
  * runner's per-site lock keeps two calls off one profile.
  */
+
 import * as restate from "@restatedev/restate-sdk";
 import { z } from "zod";
 import { withCall } from "../browser/attempt.js";
@@ -163,8 +164,8 @@ import { youtubeThumbnail } from "../browser/flows/youtube-thumbnail.js";
 import { youtubeTranscript } from "../browser/flows/youtube-transcript.js";
 import { NeedsHuman } from "../browser/session.js";
 import { runLeg } from "./leg.js";
+import { BROWSER_SERVICE } from "./service-names.js";
 
-export const BROWSER_SERVICE = "browser";
 export const BROWSER_CODE = { needsHuman: 460, failed: 461 } as const;
 
 const RETRY = {

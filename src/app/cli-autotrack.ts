@@ -17,7 +17,7 @@ import { openaiLlm } from "../llm/openai.js";
 import { isDefaultOwner } from "../owner.js";
 import type { Settings } from "./config.js";
 import { awsFor } from "./owner.js";
-import { llmFor } from "./services.js";
+import { llmFor } from "./services-browser.js";
 
 const size = (n: number) =>
   n >= 1e9

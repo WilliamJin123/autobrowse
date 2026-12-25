@@ -29,7 +29,6 @@ import {
 } from "../auth/identities.js";
 import { CRED_ENV, keychainOf } from "../auth/keep.js";
 import { type NamedStore, namedStore } from "../auth/roles.js";
-import { addSiteLogins } from "../auth/sites.js";
 import { s3TrackStore } from "../autotrack/store.js";
 import { type Fixes, fileFixes } from "../browser/fixes.js";
 import { trimProfiles, trimWording } from "../browser/profile-trim.js";
@@ -37,7 +36,6 @@ import { fileScreens, type LearnedScreens } from "../browser/screens.js";
 import { httpClient } from "../clients/http.js";
 import { statsDir } from "../deps/stats.js";
 import { expandHome } from "../google/auth.js";
-import { registerDataLogins } from "../mods/login.js";
 import { modFixes, modScreens, withModFixes, withModScreens } from "../mods/mod.js";
 import { isDefaultOwner, ownerKeys } from "../owner.js";
 import { closedHour } from "../runs/call-bodies.js";
@@ -57,9 +55,7 @@ import { scrubKeptTraces } from "../shots/trace-scrub.js";
 import { keptTraceSteps } from "../shots/trace-steps.js";
 import { backupTraces, dirTraceStore, sweepTraces, traceDirName } from "../shots/traces.js";
 import type { SiteFacade } from "../sites/facade.js";
-import { fileSendJournal, type SendJournal } from "../sites/index.js";
-import { fileMintedTokens } from "../sites/oauth.js";
-import { repoWalkLogins, walkLogins } from "../walks/login.js";
+import { fileSendJournal, type SendJournal } from "../sites/send-journal.js";
 import type { Proof } from "../workflows/proof.js";
 import type { Settings } from "./config.js";
 import { holding } from "./metered.js";
@@ -402,7 +398,7 @@ export async function runProbe(o: {
   const rows: ProbeRow[] = [];
   if (o.sites) {
     const { checkSite } = await import("../sites/facade.js");
-    const { SITES } = await import("../sites/index.js");
+    const { SITES } = await import("../sites/catalog.js");
     const oauth = SITES.flatMap((x) =>
       "oauth" in x.auth ? [{ site: x.site, refreshToken: x.auth.oauth.refreshToken }] : [],
     );
@@ -436,7 +432,7 @@ export async function upstreamUpkeep(log: Logger): Promise<void> {
       "../sites/upstream.js"
     );
     if (!upstreamDue()) return;
-    const { SITES } = await import("../sites/index.js");
+    const { SITES } = await import("../sites/catalog.js");
     const changed = await upstreamChanges(portedOf(SITES));
     const tasks = await taskChanges(changed);
     if (tasks.length) log.warn({ tasks }, "upstream: ported files changed");
@@ -468,10 +464,6 @@ export const stateDirFor = (settings: Settings): string =>
 
 /** Run history (src/runs/log.ts): one folder per site, kept for good. */
 export const runsDirFor = (settings: Settings): string => join(stateDirFor(settings), "runs");
-/** Minted access tokens the worker and every CLI run on this machine share. */
-export const mintedTokensFor = (settings: Settings) =>
-  fileMintedTokens(join(stateDirFor(settings), "access-tokens.json"));
-
 /** Walks built from runs (src/walks): `walks/<site>/<name>.json`. */
 export const walksDirFor = (settings: Settings): string => join(stateDirFor(settings), "walks");
 
@@ -480,14 +472,6 @@ export const modsDirFor = (settings: Settings): string => join(stateDirFor(setti
 
 /** The owner's own sign-ins as data (src/mods/login.ts): `logins/<site>.json`. */
 export const loginsDirFor = (settings: Settings): string => join(stateDirFor(settings), "logins");
-
-/** Add the repo's sign-in walks, then the owner's data logins, installed mods' and sign-in walks, to `SITE_LOGINS`; every entry point, after `boot()`. */
-export const loadDataLogins = (settings: Settings): void => {
-  // first: a repo sign-in walk beats the state dir's data login or cut walk for its site
-  addSiteLogins(repoWalkLogins(undefined, walksDirFor(settings)), { builtIn: true });
-  registerDataLogins(loginsDirFor(settings), modsDirFor(settings));
-  addSiteLogins(walkLogins(walksDirFor(settings)));
-};
 
 /** The owner's learned screens, then installed mods' (src/mods). */
 export const screensFor = (settings: Settings): LearnedScreens =>

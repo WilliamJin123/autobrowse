@@ -10,7 +10,8 @@ import type { Command } from "commander";
 import { linkTtl, mintDrop, takeDrop } from "../auth/link.js";
 import { expandHome } from "../google/auth.js";
 import { credLinkUrl, type Settings } from "./config.js";
-import { auditFor, filesFor, oldPapersDir } from "./services.js";
+import { filesFor, oldPapersDir } from "./services-money.js";
+import { auditFor } from "./services-state.js";
 
 type Meta = { id?: string; side?: string; owner?: string; expires?: string; note?: string };
 

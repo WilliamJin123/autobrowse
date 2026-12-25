@@ -11,11 +11,14 @@ import type { Command } from "commander";
 import { readBodies } from "../runs/call-bodies.js";
 import { bodiesDirOf, readSiteCalls } from "../runs/calls.js";
 import { RETRY_BUFFER } from "../sites/caps.js";
+import { SITES } from "../sites/catalog.js";
 import type { CapsReport, LimitsRow } from "../sites/facade.js";
-import { type CheckRow, checkSite, type Method, SITES } from "../sites/index.js";
+import type { CheckRow } from "../sites/facade-api.js";
+import { checkSite } from "../sites/facade-checks.js";
 import type { SiteLimits } from "../sites/limits.js";
 import { refusedLine, utcOf } from "../sites/refused.js";
 import { CONNECT, drift, type PathsReport, pathsReport } from "../sites/standing.js";
+import type { Method } from "../sites/types.js";
 import { accent, bad, bold, columns, dim, good, warn } from "../style.js";
 import type { LocalBackend } from "./backend.js";
 import { readJson } from "./cli-json.js";
@@ -86,13 +89,13 @@ export function printLimits(r: LimitsRow, used: Record<string, number>): void {
 }
 
 function registerLimitCommands(program: Command, local: LocalBackend): void {
-  const facade = () => {
-    const sites = local().backend.sites;
+  const facade = async () => {
+    const sites = (await local()).backend.sites;
     if (!sites) throw new Error("no site apis here");
     return sites;
   };
-  const edit = (name: string, fn: (l: SiteLimits) => SiteLimits) => {
-    const { before, after, path } = facade().editLimits(name, fn);
+  const edit = async (name: string, fn: (l: SiteLimits) => SiteLimits) => {
+    const { before, after, path } = (await facade()).editLimits(name, fn);
     console.log(`${path}: ${name} ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
   };
   const count = (v: string) => {
@@ -106,8 +109,8 @@ function registerLimitCommands(program: Command, local: LocalBackend): void {
       "Each site's daily caps, each account's own caps and the pace between calls; * marks what limits.json sets over the code's defaults",
     )
     .option("--json", "the rows as JSON")
-    .action((name: string | undefined, o: { json?: boolean }) => {
-      const sites = facade();
+    .action(async (name: string | undefined, o: { json?: boolean }) => {
+      const sites = await facade();
       const rows = sites.limits(name);
       if (o.json) return console.log(JSON.stringify(rows, null, 2));
       const { used } = sites.caps(undefined, name);
@@ -210,7 +213,7 @@ export function printPaths(r: PathsReport, waiting: boolean): void {
 export function registerSiteCommands(
   program: Command,
   local: LocalBackend,
-  box?: Ingress,
+  box?: () => Promise<Ingress>,
   callsDir?: string,
 ): void {
   registerLimitCommands(program, local);
@@ -218,7 +221,7 @@ export function registerSiteCommands(
     .command("site")
     .description("Services under their official API's shape: API with a token, browser without")
     .action(async () => {
-      const sites = local().backend.sites;
+      const sites = (await local()).backend.sites;
       if (!sites) throw new Error("no site apis here");
       const rows = (await sites.list()).map((s) => {
         const left = s.setup.filter((x) => !x.done).map((x) => x.name);
@@ -242,7 +245,7 @@ export function registerSiteCommands(
       "Every route, how it answers now and its state (ready, needs_login, cooldown, needs_person, broken, unchecked); every setup step and what blocks it",
     )
     .action(async (name: string) => {
-      const sites = local().backend.sites;
+      const sites = (await local()).backend.sites;
       if (!sites) throw new Error("no site apis here");
       const s = await sites.status(name);
       console.log(
@@ -305,7 +308,7 @@ export function registerSiteCommands(
         name: string | undefined,
         o: { waiting?: boolean; final?: boolean; check?: boolean; json?: boolean },
       ) => {
-        const sites = local().backend.sites;
+        const sites = (await local()).backend.sites;
         if (!sites) throw new Error("no site apis here");
         const rows = name ? [await sites.status(name)] : await sites.list();
         const report = pathsReport(rows);
@@ -352,7 +355,7 @@ export function registerSiteCommands(
     .description("Prove each site's token with one who-am-I call; every site by default")
     .option("--account <address>", "as that consented account")
     .action(async (name: string | undefined, o: { account?: string }) => {
-      const sites = local().backend.sites;
+      const sites = (await local()).backend.sites;
       if (!sites) throw new Error("no site apis here");
       const rows = name ? [await sites.status(name)] : await sites.list();
       const checks = await Promise.all(rows.map((r) => checkSite(sites, r, o.account ?? null)));
@@ -382,7 +385,7 @@ export function registerSiteCommands(
     )
     .option("--template", "print a request to fill in")
     .action(async (name: string, method: string, path: string, o: { template?: boolean }) => {
-      const sites = local().backend.sites;
+      const sites = (await local()).backend.sites;
       if (!sites) throw new Error("no site apis here");
       const { inputLines, inputsOfJson, templateOf } = await import("../engine/inputs.js");
       const s = await sites.status(name);
@@ -417,7 +420,7 @@ export function registerSiteCommands(
         path: string,
         o: { body?: string; account?: string; fresh?: boolean },
       ) => {
-        const sites = local().backend.sites;
+        const sites = (await local()).backend.sites;
         if (!sites) throw new Error("no site apis here");
         const input = o.body ? ((await readJson(o.body)) as Record<string, unknown>) : {};
         const out = await sites.call(
@@ -471,7 +474,7 @@ export function registerSiteCommands(
         step: string,
         o: { account?: string; profile?: string; input?: string; confirm?: boolean },
       ) => {
-        const sites = local().backend.sites;
+        const sites = (await local()).backend.sites;
         if (!sites) throw new Error("no site apis here");
         const input = o.input ? ((await readJson(o.input)) as Record<string, unknown>) : undefined;
         const { made } = await sites.setup(
@@ -500,11 +503,11 @@ export function registerSiteCommands(
         let r: CapsReport;
         if (o.box) {
           if (!box) throw new Error("no Restate ingress here");
-          r = await box
+          r = await (await box())
             .sites()
             .caps({ ...(o.day ? { day: o.day } : {}), ...(name ? { site: name } : {}) });
         } else {
-          const sites = local().backend.sites;
+          const sites = (await local()).backend.sites;
           if (!sites) throw new Error("no site apis here");
           r = sites.caps(o.day, name);
         }
@@ -520,7 +523,7 @@ export function registerSiteCommands(
     .option("--dry", "only say what is due; no probes")
     .option("--names <names...>", "only these refused names, made again now")
     .action(async (o: { dry?: boolean; names?: string[] }) => {
-      const sites = local().backend.sites;
+      const sites = (await local()).backend.sites;
       if (!sites?.renew) throw new Error("no site apis here");
       const r = await sites.renew({ dry: Boolean(o.dry), ...(o.names ? { names: o.names } : {}) });
       console.log(r.lines.join("\n") || "nothing refused or lapsing within 14 days");
@@ -541,7 +544,7 @@ export function registerSiteCommands(
     .option("--here", "on this machine, re-made inline, instead of queued for the worker")
     .action(async (name: string, o: { account?: string; after: number; here?: boolean }) => {
       if (o.here) {
-        const sites = local().backend.sites;
+        const sites = (await local()).backend.sites;
         if (!sites?.revoke || !sites.renew) throw new Error("no revoke here");
         const { revoked } = await sites.revoke(name, o.account ?? null);
         console.log(`revoked ${revoked.join(", ")}`);
@@ -552,7 +555,7 @@ export function registerSiteCommands(
         return;
       }
       if (!box) throw new Error("no queue here; --here runs it on this machine");
-      const out = await box
+      const out = await (await box())
         .sites()
         .revoke({ site: name, ...(o.account ? { account: o.account } : {}), after: o.after });
       console.log(

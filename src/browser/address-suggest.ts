@@ -6,7 +6,6 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { publicDnsFetch } from "../reach/fetch.js";
-import { openDatabase } from "../runtime/index.js";
 
 export type SuggestKind = "history" | "site" | "search";
 
@@ -93,19 +92,19 @@ export function addressSuggest(o: AddressSuggestOptions): AddressSuggest {
   let visits: Visit[] = [];
   let readAt = Number.NEGATIVE_INFINITY;
 
-  const history = (): Visit[] => {
+  const history = async (): Promise<Visit[]> => {
     if (!o.profileDir || now() - readAt < HISTORY_MS) return visits;
     readAt = now();
-    visits = readHistory(join(o.profileDir, "Default", "History"));
+    visits = await readHistory(join(o.profileDir, "Default", "History"));
     return visits;
   };
 
-  const fromHistory = (q: string): { rows: SuggestRow[]; inline: string | null } => {
+  const fromHistory = async (q: string): Promise<{ rows: SuggestRow[]; inline: string | null }> => {
     const ql = q.toLowerCase();
     const terms = wordsOf(q);
     const starts: Visit[] = [];
     const rest: Visit[] = [];
-    for (const v of history()) {
+    for (const v of await history()) {
       if (!/\s/.test(ql) && v.bare.startsWith(ql)) starts.push(v);
       else if (terms.length && terms.every((t) => v.words.some((w) => w.startsWith(t))))
         rest.push(v);
@@ -185,8 +184,10 @@ export function parseGoogle(body: unknown): SuggestRow[] {
 }
 
 /** Chrome locks the live file: read a copy, then drop it. */
-function readHistory(file: string): Visit[] {
+async function readHistory(file: string): Promise<Visit[]> {
   if (!existsSync(file)) return [];
+  // loaded here: the runtime is a big import, and every command that reads sign-ins reaches this file
+  const { openDatabase } = await import("../runtime/index.js");
   const dir = mkdtempSync(join(tmpdir(), "ab-history-"));
   try {
     const copy = join(dir, "History");

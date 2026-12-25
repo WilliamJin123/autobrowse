@@ -6,10 +6,10 @@ import type { FlowRunner } from "../src/browser/flow.js";
 import { googleOauthConsent } from "../src/browser/flows/oauth-consent.js";
 import { httpClient } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
+import { profileOf } from "../src/sites/account-policy.js";
 import { siteFacade } from "../src/sites/facade.js";
 import { gmail } from "../src/sites/gmail.js";
 import { accessTokens, accountEnv } from "../src/sites/oauth.js";
-import { profileOf } from "../src/sites/wire.js";
 
 function fakeFetch(
   answer: (req: { method: string; url: URL; headers: Headers; body: string }) => {

@@ -11,19 +11,16 @@ import { awsCliLoginChore } from "../chores/aws-login.js";
 import { gcloudLoginChore } from "../chores/gcloud-login.js";
 import { wranglerLoginChore } from "../chores/wrangler-login.js";
 import { recorded } from "../engine/leg.js";
-import { profileOf } from "../sites/wire.js";
+import { profileOf } from "../sites/account-policy.js";
 import type { LocalBackend } from "./backend.js";
 import { group } from "./cli-groups.js";
 import type { Settings } from "./config.js";
-import {
-  bootstrapDepsFor,
-  browserFor,
-  captchaFor,
-  credentialsFor,
-  gmailFor,
-  loginFor,
-  sinkFor,
-} from "./services.js";
+import { browserFor, captchaFor } from "./services-browser.js";
+import { sinkFor } from "./services-keys.js";
+import { gmailFor } from "./services-reach.js";
+import { loginFor } from "./services-signin.js";
+import { credentialsFor } from "./services-state.js";
+import { bootstrapDepsFor } from "./services-workflows.js";
 
 export function registerAwsCommands(
   program: Command,
@@ -39,7 +36,7 @@ export function registerAwsCommands(
     .option("--user <iam user>", "which console session card to continue (default: the first)")
     .option("--overwrite", "replace the profile's session when it belongs to another identity")
     .action(async (o: { profile?: string; user?: string; overwrite?: boolean }) => {
-      const { parts } = local();
+      const { parts } = await local();
       const r = await awsCliLoginChore(parts.browser, {
         ...(o.profile ? { profile: o.profile } : {}),
         ...(o.user ? { user: o.user } : {}),

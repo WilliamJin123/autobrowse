@@ -17,7 +17,7 @@ import type { DistributiveOmit } from "../types.js";
 import { type Effects, type GateAnswer, type GateName, Unrecoverable } from "./effects.js";
 import { type RunEvent, type RunRef, runId } from "./events.js";
 import { type Feed, type FeedPoint, FeedRefused, feedFrom } from "./feed.js";
-import { REGISTRY_KEY, type RunsRegistry, registryOf } from "./registry.js";
+import type { RunsRegistry } from "./registry.js";
 import type { AdvanceOptions } from "./run.js";
 import {
   advance,
@@ -29,6 +29,7 @@ import {
   summarize,
   undoRun,
 } from "./run.js";
+import { REGISTRY_KEY, registryOf } from "./service-names.js";
 import type { AnyWorkflow, DepsOf, PlanOf } from "./workflow.js";
 
 const PLAN = "plan";

@@ -8,7 +8,7 @@ import { shipWording } from "../shots/ship.js";
 import { scrubWording } from "../shots/trace-scrub.js";
 import { sweepWording, traceWording } from "../shots/traces.js";
 import type { Settings } from "./config.js";
-import { shipperFor, tracesFor } from "./services.js";
+import { shipperFor, tracesFor } from "./services-state.js";
 
 export function registerShotsCommands(program: Command, settings: Settings): void {
   const shots = program.command("shots").description("screenshots as signal: kept in a bucket");

@@ -18,7 +18,7 @@ import type { KeyKeeper } from "../deps/keys.js";
 import { expandHome } from "../google/auth.js";
 import { backboardMemory, type Memory, memoryStore } from "../memory/index.js";
 import { ownerKeys } from "../owner.js";
-import { fileKeyUses } from "../reach/key-ring.js";
+import { fileKeyUses, fileSpent, type SpentKeys } from "../reach/key-ring.js";
 import { type KeysDep, ownerKeysIn, reachEnv, vaultSource } from "../reach/key-source.js";
 import { type KeyAdmin, keyAdmin } from "../sites/keys.js";
 import { MACHINE_LOCAL } from "./cli-env.js";
@@ -50,6 +50,10 @@ export async function missingEntries(
   if (!names.length) return [];
   return Object.entries(await store.getMany(names)).map(([name, value]) => ({ name, value }));
 }
+
+/** Paid keys out of credit, beside the caps file: every process on this machine reads the same marks. */
+export const spentKeysFor = (settings: Pick<Settings, "capsFile">): SpentKeys =>
+  fileSpent(join(dirname(expandHome(settings.capsFile)), "spent-keys.json"));
 
 /** One SSM client per owner and region for the process, made on first use. */
 const ssmClients = new Map<string, SSMClient>();

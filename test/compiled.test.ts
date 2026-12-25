@@ -4,11 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { WORKFLOWS } from "../src/app/services.js";
 import type { BrowserFlow, FlowRunner } from "../src/browser/flow.js";
+import { compiledKey, HAND_WRITTEN } from "../src/engine/service-names.js";
 import {
   compiledCatalog,
   compiledDeps,
-  compiledKey,
-  HAND_WRITTEN,
   loadCompiledWorkflows,
   splitCompiledKey,
 } from "../src/workflows/compiled.js";

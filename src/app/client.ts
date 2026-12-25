@@ -6,9 +6,18 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import * as clients from "@restatedev/restate-sdk-clients";
-import { BROWSER_SERVICE, type BrowserService } from "../engine/browser-service.js";
+import type { BrowserService } from "../engine/browser-service.js";
 import type { RunObject } from "../engine/object.js";
-import { REGISTRY_KEY, type RunsRegistry, registryOf } from "../engine/registry.js";
+import type { RunsRegistry } from "../engine/registry.js";
+import {
+  BROWSER_SERVICE,
+  COMPILED_OBJECT,
+  compiledKey,
+  HAND_WRITTEN,
+  REGISTRY_KEY,
+  registryOf,
+  SITES_SERVICE,
+} from "../engine/service-names.js";
 import type { AnyWorkflow } from "../engine/workflow.js";
 import { expandHome } from "../google/auth.js";
 import { named, operator } from "../owner.js";
@@ -19,8 +28,7 @@ import {
   type RuntimeStore,
   sqliteStore,
 } from "../runtime/index.js";
-import { SITES_SERVICE, type SitesService } from "../sites/service.js";
-import { COMPILED_OBJECT, compiledKey, HAND_WRITTEN } from "../workflows/compiled.js";
+import type { SitesService } from "../sites/service.js";
 import type { Settings } from "./config.js";
 
 /** One try at a call that answers at once (a send, a peek); a stalled door holds it no longer. */
@@ -189,3 +197,31 @@ export function ingress(opts: IngressOptions) {
 }
 
 export type Ingress = ReturnType<typeof ingress>;
+
+/** The client a CLI command calls runs through. */
+export const clientFor = (settings: Settings): Ingress =>
+  ingress({ door: doorOf(settings), owner: settings.owner, runner: settings.runnerFile });
+
+/**
+ * A call with no dispatcher behind it waits, silently, until this Mac's worker or a
+ * worker is up: say so after a while instead of looking hung. The call itself
+ * is left to finish (the runner's file holds it).
+ */
+export const patientFor =
+  (settings: Settings) =>
+  async <T>(call: PromiseLike<T>, afterMs = 10_000): Promise<T> => {
+    const note = setTimeout(
+      () =>
+        console.error(
+          settings.runtime === "door"
+            ? `still waiting after ${afterMs / 1000} s: durable's door holds the call, but no worker runs it, or namespace autobrowse is paused (durable jobs list)`
+            : `still waiting after ${afterMs / 1000} s: ${settings.runnerFile} holds the call, but nothing runs it (the Mac's worker is down; or start one: autobrowse worker)`,
+        ),
+      afterMs,
+    );
+    try {
+      return await call;
+    } finally {
+      clearTimeout(note);
+    }
+  };

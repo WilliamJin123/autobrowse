@@ -13,11 +13,11 @@ import { DRAFT_OUTCOMES, dropDraft, findDraft, listDrafts } from "../walks/draft
 import { walkFlowName } from "../walks/flow.js";
 import { loadWalk, saveWalk, walkFile } from "../walks/spec.js";
 import { guessLine, packInto, review } from "../walks/teach.js";
-import { explorerOpener } from "./backend.js";
 import type { Settings } from "./config.js";
 import { headed } from "./display.js";
 import { portArg } from "./ports.js";
-import { profilesForPlace, runsDirFor, walksDirFor } from "./services.js";
+import { profilesForPlace } from "./services-money.js";
+import { runsDirFor, walksDirFor } from "./services-state.js";
 import { autobrowseVersion } from "./version.js";
 
 export function registerTeachCommand(program: Command, settings: Settings): void {
@@ -48,6 +48,7 @@ export function registerTeachCommand(program: Command, settings: Settings): void
         if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`name ${name}: a-z, 0-9, dashes`);
         const { tokenFileFor } = await import("../explore/server.js");
         const tokenFile = tokenFileFor(o.port);
+        const { explorerOpener } = await import("./backend.js");
         const ex = await explorerOpener(settings, undefined, headed)(site, o.port, {
           tokenFile,
           idleMinutes: 0,

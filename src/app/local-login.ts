@@ -10,7 +10,7 @@ export function localLogin(): Promise<LoginProvider> {
   got ??= (async () => {
     const [{ boot }, { loadDataLogins }, { loginFor }, { gmailFor }] = await Promise.all([
       import("./owner.js"),
-      import("./services-state.js"),
+      import("./services-logins.js"),
       import("./services-signin.js"),
       import("./services-reach.js"),
     ]);

@@ -22,4 +22,4 @@ The private repo `WilliamJin123/autobrowse-flows`: compiled flows one install ca
 
 ## If you change this
 
-- **Hits:** the registry repo layout (`index.json`, `flows/<name>/`), `src/app/cli.ts` (`workflows add`), `src/app/services-state.ts` (`probeUpkeep`).
+- **Hits:** the registry repo layout (`index.json`, `flows/<name>/`), `src/app/cli-workflows.ts` (`workflows add`), `src/app/services-state.ts` (`probeUpkeep`).

@@ -22,7 +22,7 @@ import { installedMods } from "../mods/mod.js";
 import { packMod, scrubFrom } from "../mods/pack.js";
 import { listWalks } from "../walks/spec.js";
 import type { Settings } from "./config.js";
-import { credentialsFor, loginsDirFor, modsDirFor, walksDirFor } from "./services.js";
+import { credentialsFor, loginsDirFor, modsDirFor, walksDirFor } from "./services-state.js";
 import { autobrowseVersion } from "./version.js";
 
 async function yes(question: string): Promise<boolean> {

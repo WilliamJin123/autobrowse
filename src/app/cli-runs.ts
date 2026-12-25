@@ -58,18 +58,17 @@ import type { LocalBackend } from "./backend.js";
 import { group } from "./cli-groups.js";
 import { registerDraftCommands } from "./cli-teach.js";
 import type { Settings } from "./config.js";
+import { llmFor } from "./services-browser.js";
+import { recordsFile, walkFor } from "./services-signin.js";
 import {
   flowRunsDirFor,
   llmCallsDirFor,
-  llmFor,
   probesDirFor,
-  recordsFile,
   runsDirFor,
   siteCallsDirFor,
   stepLedgerFor,
-  walkFor,
   walksDirFor,
-} from "./services.js";
+} from "./services-state.js";
 
 /** Page text can hold an address (an account chooser); structure output never shows one. */
 const masked = (s: string): string => s.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>");
@@ -373,7 +372,7 @@ export function registerRunsCommands(
         if (s.irreversible && !o.yes)
           throw new Error(`${ref} has an irreversible act; say --yes to run it`);
         const input = planOf(o.plan);
-        const { parts } = local({ headless: o.headed ? false : settings.browserHeadless });
+        const { parts } = await local({ headless: o.headed ? false : settings.browserHeadless });
         // A field with no value and no default is asked here, once per run.
         const ask = async (f: WalkField) => {
           if (!process.stdin.isTTY) return null;
@@ -457,7 +456,7 @@ export function registerRunsCommands(
         const llm = llmFor(settings);
         if (!llm) throw new Error("records needs a model: set LLM_PROVIDER (claude-code is free)");
         const goal = o.goal ?? name.replace(/-/g, " ");
-        const { parts } = local({ headless: o.headed ? false : settings.browserHeadless });
+        const { parts } = await local({ headless: o.headed ? false : settings.browserHeadless });
         const flow = defineFlow({
           site,
           name: `records-${name}`,

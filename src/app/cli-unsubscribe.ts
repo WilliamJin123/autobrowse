@@ -28,7 +28,7 @@ export function registerUnsubscribe(program: Command, local: LocalBackend): void
         yes?: boolean;
         browser: boolean;
       }) => {
-        const { backend, parts } = local();
+        const { backend, parts } = await local();
         const sites = backend.sites;
         if (!sites) throw new Error("no site apis here");
         const account = o.account ?? null;

@@ -1,6 +1,6 @@
 import type { Credential, CredentialStore } from "credvault";
 import { describe, expect, it } from "vitest";
-import { profileOf } from "../src/sites/wire.js";
+import { profileOf } from "../src/sites/account-policy.js";
 
 const cred = (username: string, extra: Partial<Credential> = {}): Credential =>
   ({ username, password: "x", recoveryCodes: [], passkeys: [], ...extra }) as Credential;

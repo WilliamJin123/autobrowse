@@ -21,7 +21,7 @@ import {
 } from "../money/wallet.js";
 import type { Settings } from "./config.js";
 import { askSecret } from "./prompt.js";
-import { profilesFor, walletFor } from "./services.js";
+import { profilesFor, walletFor } from "./services-money.js";
 
 export function registerWalletCommands(program: Command, settings: Settings): void {
   const profile = program

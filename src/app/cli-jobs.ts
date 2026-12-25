@@ -1,7 +1,7 @@
 /** `autobrowse job …`: start a handler, do other work, collect (designs/2026-11-05-async-leverage.md §2). */
 import type { Command } from "commander";
 import { expandHome } from "../google/auth.js";
-import { doorOf, ingress } from "./client.js";
+import { clientFor } from "./client.js";
 import type { Settings } from "./config.js";
 import { type JobState, jobs } from "./jobs.js";
 
@@ -10,11 +10,7 @@ const out = (v: unknown) => console.log(JSON.stringify(v));
 export function registerJobCommands(program: Command, settings: Settings): void {
   const client = () =>
     jobs({
-      door: ingress({
-        door: doorOf(settings),
-        owner: settings.owner,
-        runner: settings.runnerFile,
-      }).job,
+      door: clientFor(settings).job,
       ledger: expandHome(settings.jobsFile),
     });
   const job = program

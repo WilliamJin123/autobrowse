@@ -7,13 +7,7 @@
  */
 
 import type { CredentialStore, EnvEntry, EnvListing } from "credvault";
-import {
-  DEFAULT_PURPOSE,
-  type Identity,
-  type IdentityProvider,
-  identityAt,
-  identityFor,
-} from "../auth/identities.js";
+import type { Identity } from "../auth/identities.js";
 import type { DoneActs } from "../browser/attempt.js";
 import type { BrowserFlow, FlowRunner } from "../browser/flow.js";
 import type { Render } from "../browser/render.js";
@@ -26,11 +20,12 @@ import type { SpentKeys } from "../reach/key-ring.js";
 import type { KeysDep } from "../reach/key-source.js";
 import type { CompiledCatalog } from "../workflows/compiled.js";
 import { runCompiled } from "../workflows/proof.js";
+import { accountForSite, consentProviderOf, profileOf, usernameOf } from "./account-policy.js";
 import { type CallCache, callCache } from "./call-cache.js";
 import type { DailyCaps } from "./caps.js";
+import { SITES } from "./catalog.js";
 import { checkSite, type SiteFacade, type SiteRow, siteFacade } from "./facade.js";
 import { type CallHook, withHooks } from "./hooks.js";
-import { SITES } from "./index.js";
 import type { LimitStore } from "./limits.js";
 import { type MintedTokens, pointedAt, TokenRefused } from "./oauth.js";
 import {
@@ -50,7 +45,7 @@ import {
   renewDue,
   renewWording,
 } from "./renew.js";
-import { type SetupStep, type SiteApi, SiteError } from "./types.js";
+import { type SiteApi, SiteError } from "./types.js";
 import type { UploadSessions } from "./uploads.js";
 
 export interface SiteParts {
@@ -120,86 +115,6 @@ export const REVOKED_WORDS = "revoked by us (site revoke)";
 
 /** How long a store read on a token miss stands before a miss reads again. */
 const RELOAD_EVERY_MS = 60_000;
-
-/** Which identity provider a site's consent signs in with: the consent flow's own site (`google/oauth-consent`). */
-export function consentProviderOf(s: SiteApi): IdentityProvider | null {
-  if (s.via) return s.via;
-  const consent = s.setup.find((st) => "oauth" in st.how);
-  const spec = consent && "oauth" in consent.how ? consent.how.oauth : null;
-  const at = spec && "flow" in spec.consent ? spec.consent.flow.split("/")[0] : null;
-  return at === "google" || at === "microsoft" ? at : null;
-}
-
-/**
- * The account for a site or step from the person's policy: the one for its
- * purpose at the provider its consent uses. A site with its own logins
- * (LinkedIn, Meta) takes the account for its purpose at any provider, so
- * Wren's work never falls to whoever the site's own credential is (a
- * person's own account, once). Null when no account is set up.
- */
-export async function accountForSite(
-  identities: readonly Identity[],
-  s: SiteApi,
-  step?: SetupStep,
-): Promise<string | null> {
-  return policyAccount(identities, s, step);
-}
-
-/** `accountForSite`, for a caller that cannot wait (the `needs` rows). */
-export function policyAccount(
-  identities: readonly Identity[],
-  s: SiteApi,
-  step?: SetupStep,
-): string | null {
-  const at = consentProviderOf(s);
-  const purpose = step?.purpose ?? s.purpose ?? DEFAULT_PURPOSE;
-  return (
-    (at ? identityAt(identities, at, purpose) : identityFor(identities, purpose))?.address ?? null
-  );
-}
-
-/** The `<site>@<label>` (or `<site>-<label>`) credential name whose username is `account`; the site's own when it matches. */
-export async function profileOf(
-  credentials: CredentialStore,
-  site: string,
-  account: string,
-): Promise<string | null> {
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const own = await credentials.get(site);
-  if (own && same(own.username, account)) return site;
-  // An inbox that is its own account: `google@will@a.com`.
-  const named = `${site}@${account.trim().toLowerCase()}`;
-  const byName = await credentials.get(named);
-  if (byName && same(byName.username, account)) return named;
-  const mine: Array<[string, NonNullable<Awaited<ReturnType<CredentialStore["get"]>>>]> = [];
-  for (const name of await credentials.list()) {
-    if (!name.startsWith(`${site}@`)) continue;
-    const c = await credentials.get(name);
-    if (!c) continue;
-    if (same(c.username, account)) return name;
-    mine.push([name, c]);
-  }
-  // A handle login (X's `itswilljin`) is the account whose mail it gets: one match only.
-  const byInbox = mine.filter(([, c]) => c.codesInbox && same(c.codesInbox, account));
-  if (byInbox.length) return byInbox.length === 1 ? (byInbox[0]?.[0] ?? null) : null;
-  // the site's own handle login (npm's), when no labeled login claims the inbox
-  return own?.codesInbox && same(own.codesInbox, account) ? site : null;
-}
-
-/**
- * The username of a credential the caller named as the account: the site's
- * own (`linkedin`) or one of its `site@label` logins. Null for
- * anything else, which is then an address.
- */
-export async function usernameOf(
-  credentials: CredentialStore,
-  site: string,
-  name: string,
-): Promise<string | null> {
-  const n = name.trim().toLowerCase();
-  if (n !== site && !n.startsWith(`${site}@`)) return null;
-  return (await credentials.get(n))?.username ?? null;
-}
 
 export function sitesFor(p: SiteParts): SiteFacade {
   // What setup keeps is visible to the next call at once, whichever sink is behind it.

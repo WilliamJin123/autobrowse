@@ -11,7 +11,7 @@ import { assignPurpose, PURPOSES } from "../auth/identities.js";
 import { SITE_LOGINS } from "../auth/sites.js";
 import { localDesktop } from "../desktop/mac.js";
 import { phoneStatus } from "../devices/phone.js";
-import { SITES } from "../sites/index.js";
+import { SITES } from "../sites/catalog.js";
 import { type AccountReadiness, readiness } from "./cli-accounts.js";
 import type { Settings } from "./config.js";
 import {
@@ -24,8 +24,9 @@ import {
   needView,
   resolveNeeds,
 } from "./needs.js";
-import { credentialsFor, identitiesFor, keyStoreFor, phoneFor, sinkFor } from "./services.js";
-import { driftFor } from "./services-keys.js";
+import { driftFor, keyStoreFor, sinkFor } from "./services-keys.js";
+import { phoneFor } from "./services-signin.js";
+import { credentialsFor, identitiesFor } from "./services-state.js";
 
 export interface Owed {
   /** The rows and the kind titles they group under (the UI has no access to the server modules). */

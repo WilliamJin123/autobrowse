@@ -1,12 +1,11 @@
 /** The browser and the model: profiles, the runner's options, the traced LLM, the hand-written workflow lists. */
+
 import { join } from "node:path";
 import { type Look, lookForAccount, RESET_FORMS } from "../auth/exists.js";
 import { credentialFor, SITE_LOGINS } from "../auth/index.js";
-import { fileStore } from "../browser/blocks.js";
 import type { Eyes } from "../browser/captcha/index.js";
 import { eyesOf } from "../browser/captcha/llm-eyes.js";
 import { exitAfterBrowsers } from "../browser/close-on-signal.js";
-import { type Egress, egressOf } from "../browser/egress.js";
 import { filmSizeOf } from "../browser/film.js";
 import { flowRunner } from "../browser/flow.js";
 import { resetMailProbe } from "../browser/flows/reset-mail-probe.js";
@@ -19,7 +18,7 @@ import { type BudgetExceeded, type BudgetedLlm, budgetedLlm, fileLedger } from "
 import { type Llm, makeLlm } from "../llm/index.js";
 import { fileLlmCalls } from "../llm/ledger.js";
 import { otlpSink, type TraceSink, tracedLlm } from "../llm/trace.js";
-import { profileOf } from "../sites/index.js";
+import { profileOf } from "../sites/account-policy.js";
 import { bootstrapWorkflow } from "../workflows/bootstrap/index.js";
 import { domainWorkflow } from "../workflows/domain/index.js";
 import { inboxActivityWorkflow } from "../workflows/inbox-activity/index.js";
@@ -30,9 +29,10 @@ import { workspaceInboxWorkflow } from "../workflows/workspace-inbox/index.js";
 import type { Settings } from "./config.js";
 import { type Display, displayOf, headed } from "./display.js";
 import { bridgeFor } from "./services-authbridge.js";
+import { egressFor } from "./services-egress.js";
 import { gmailFor } from "./services-reach.js";
 import { loginFor } from "./services-signin.js";
-import { credentialsFor, llmCallsDirFor, stateDirFor } from "./services-state.js";
+import { credentialsFor, llmCallsDirFor } from "./services-state.js";
 
 /**
  * The profile a site's browser work belongs in: its own, or — when its
@@ -99,18 +99,6 @@ export async function lookForSiteAccount(o: {
       (await run.run(resetMailProbe, { email, form: f }).catch(() => null))?.asked ?? false,
     mail: gmail,
     history: (query) => gmail.search(o.inbox, query),
-  });
-}
-
-/**
- * Where browsers leave from (`browser/egress`). Exits are named in the env (`EGRESS_SITES`,
- * `EGRESS_<NAME>`, `EGRESS_ESCALATE`); hot sites and the day counters in `egress.json`,
- * shared by every process here.
- */
-export function egressFor(settings: Settings): Egress {
-  return egressOf((n) => process.env[n], {
-    signsIn: (site) => SITE_LOGINS.some((l) => l.site === site),
-    state: fileStore(join(stateDirFor(settings), "egress.json")),
   });
 }
 

@@ -8,7 +8,7 @@
  */
 
 import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { CredentialStore } from "credvault";
 import type { Scope } from "../access/keys.js";
 import { type HealOutcome, healFailure } from "../agent/heal.js";
@@ -53,7 +53,6 @@ import { expandHome } from "../google/auth.js";
 import type { Llm } from "../llm/types.js";
 import { type ModsPort, modsPort } from "../mods/install.js";
 import { modWorkflowRoots } from "../mods/mod.js";
-import { fileSpent, type SpentKeys } from "../reach/key-ring.js";
 import { loadRecording } from "../recorder/store.js";
 import type { Recording } from "../recorder/types.js";
 import { type EngineRunsView, engineRunsView } from "../runs/engine.js";
@@ -112,6 +111,7 @@ import {
   walkFor,
   walksDirFor,
 } from "./services.js";
+import { spentKeysFor } from "./services-keys.js";
 import type { Status } from "./status.js";
 
 export interface Backend {
@@ -175,10 +175,6 @@ export interface Backend {
 }
 
 /** The port allows a value or a loader for these; every face reads them the same way. */
-/** Paid keys out of credit, beside the caps file: every process on this machine reads the same marks. */
-export const spentKeysFor = (settings: Pick<Settings, "capsFile">): SpentKeys =>
-  fileSpent(join(dirname(expandHome(settings.capsFile)), "spent-keys.json"));
-
 export const workflowsOf = async (b: Backend): Promise<readonly AnyWorkflow[]> =>
   typeof b.workflows === "function" ? b.workflows() : b.workflows;
 export const proofsOf = async (b: Backend): Promise<Record<string, Proof | null>> =>
@@ -623,7 +619,9 @@ export interface LocalOptions {
   llm?: boolean;
   proveAfterHeal?: boolean;
 }
-export type LocalBackend = ((o?: LocalOptions) => { backend: Backend; parts: BackendParts }) & {
+export type LocalBackend = ((
+  o?: LocalOptions,
+) => Promise<{ backend: Backend; parts: BackendParts }>) & {
   /** Close the parked browsers; a live one holds the process open. */
   closeBrowsers(): Promise<void>;
 };
@@ -645,7 +643,7 @@ export function localBackend(settings: Settings, ingress: Ingress): LocalBackend
     parks.push(park);
     return park;
   };
-  const make = (o: LocalOptions = {}) => {
+  const make = async (o: LocalOptions = {}) => {
     const park = parkFor();
     const parts = localParts(settings, { ...o, ...(park ? { park } : {}) });
     const backend = backendFor(settings, parts, {

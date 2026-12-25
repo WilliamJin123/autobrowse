@@ -79,7 +79,7 @@ export async function localMailbox(): Promise<Mailbox> {
   if (local) return local;
   const [{ boot }, { loadDataLogins }] = await Promise.all([
     import("./owner.js"),
-    import("./services-state.js"),
+    import("./services-logins.js"),
   ]);
   const { settings } = boot();
   loadDataLogins(settings);

@@ -31,7 +31,7 @@ Restate has no cross-object query. A registry fed by events answers "what runs e
 
 ## If you change this
 
-- **Hits:** `src/engine/rows.ts`, CLI `runs` (`src/app/cli.ts:565`), UI `/api/runs` (`src/ui/api.ts:557`), `src/app/client.ts`.
+- **Hits:** `src/engine/rows.ts`, CLI `runs` (`src/app/cli-steer.ts`), UI `/api/runs` (`src/ui/api.ts:557`), `src/app/client.ts`.
 - **Does not hit:** run state; channels.
 
 ## Surfaces

@@ -11,11 +11,11 @@
 import { type EnvListing, expiring } from "credvault";
 import type { Identity } from "../auth/identities.js";
 import { profileBusyOf } from "../browser/browsers.js";
+import { policyAccount } from "./account-policy.js";
 import type { SiteFacade } from "./facade.js";
 import { accountEnv } from "./oauth.js";
 import { maskAccount, utcOf } from "./refused.js";
 import type { SiteApi } from "./types.js";
-import { policyAccount } from "./wire.js";
 
 /** A token is made again this long before it lapses (`needs` reopens its row in the same window). */
 export const RENEW_WITHIN_MS = 14 * 86_400_000;

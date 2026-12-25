@@ -30,7 +30,8 @@ import {
   type TokenSupplier,
 } from "../google/auth.js";
 import { type GmailUserClient, gmailClient } from "../google/gmail.js";
-import { accessTokens, accountEnv, gmailOAuth } from "../sites/index.js";
+import { gmailOAuth } from "../sites/gmail.js";
+import { accessTokens, accountEnv } from "../sites/oauth.js";
 import type { Settings } from "./config.js";
 import { required } from "./services-kit.js";
 import { linqFor, phoneFor } from "./services-signin.js";

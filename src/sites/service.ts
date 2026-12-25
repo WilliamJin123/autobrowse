@@ -19,6 +19,7 @@
  * route's verify read, and `verdict` answers a key without a call. Restate's own idempotency is the
  * caller's header (set it to the send key); nothing here dedupes invocations.
  */
+
 import * as restate from "@restatedev/restate-sdk";
 import { z } from "zod";
 import { KeyError } from "../auth/keys.js";
@@ -33,11 +34,11 @@ import {
 } from "../browser/profile-wait.js";
 import { HttpError, lastingRefusal } from "../clients/http.js";
 import type { RunObject } from "../engine/object.js";
+import { COMPILED_OBJECT, compiledKey, SITES_SERVICE } from "../engine/service-names.js";
 import type { AnyWorkflow } from "../engine/workflow.js";
 import { failureOf } from "../errors.js";
 import { named } from "../owner.js";
 import type { SiteCalls } from "../runs/calls.js";
-import { COMPILED_OBJECT, compiledKey } from "../workflows/compiled.js";
 import type { SendSpec, SiteFacade } from "./facade.js";
 import {
   type KeyAdmin,
@@ -61,8 +62,6 @@ import {
   type VerdictNext,
   type VerifyGet,
 } from "./verdict.js";
-
-export const SITES_SERVICE = "sites";
 
 const READ_RETRY = {
   maxRetryAttempts: 300,

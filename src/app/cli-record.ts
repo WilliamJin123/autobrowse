@@ -22,7 +22,7 @@ import { DEFAULT_IDLE_MINUTES, pidAlive } from "../explore/lease.js";
 import type { Explorer } from "../explore/server.js";
 import { expandHome, shortHome } from "../google/auth.js";
 import type { LlmUsage } from "../llm/types.js";
-import { explorerOpener, type LocalBackend } from "./backend.js";
+import type { LocalBackend } from "./backend.js";
 import { group } from "./cli-groups.js";
 import { registerTaskCommand } from "./cli-task.js";
 import type { Settings } from "./config.js";
@@ -102,6 +102,7 @@ export function registerRecordCommands(
         : o.headed
           ? headed
           : undefined;
+    const { explorerOpener } = await import("./backend.js");
     return explorerOpener(
       settings,
       undefined,
@@ -1133,7 +1134,7 @@ export function registerRecordCommands(
     .action(async (failure: string, o: { prove: boolean }) => {
       const { healLine } = await import("../agent/heal.js");
       const { readFailure } = await import("../agent/repair.js");
-      const { backend } = local({ proveAfterHeal: o.prove });
+      const { backend } = await local({ proveAfterHeal: o.prove });
       if (!backend.heal)
         throw new Error("heal needs a model: set a model key or LLM_PROVIDER=claude-code");
       const out = await backend.heal(readFailure(failure, backend.artifactsDir));
@@ -1153,7 +1154,7 @@ export function registerRecordCommands(
     )
     .action(async (name: string, o: { llm: boolean; fromOutline?: boolean; finish?: boolean }) => {
       const { loadRecording } = await import("../recorder/store.js");
-      const { backend } = local({ llm: o.llm });
+      const { backend } = await local({ llm: o.llm });
       if (o.llm && !backend.llm) console.log("no model key set; template output only");
       let out: Awaited<ReturnType<typeof backend.compile>>;
       if (o.fromOutline) {
@@ -1190,7 +1191,7 @@ export function registerRecordCommands(
     .option("--brief <text>", "something to tell the model (what to add, what the site does)")
     .option("--rounds <n>", "model rounds before it gives up", "3")
     .action(async (name: string, o: { brief?: string; rounds: string }) => {
-      const { backend } = local();
+      const { backend } = await local();
       if (!backend.finish) throw new Error("finish needs a model: set a model key");
       const out = await backend.finish(name, {
         ...(o.brief ? { brief: o.brief } : {}),
@@ -1248,6 +1249,7 @@ async function runAgent(settings: Settings, r: AgentRun): Promise<{ achieved: bo
   const { tokenFileFor } = await import("../explore/server.js");
   const port = r.port ?? (await (await import("./ports.js")).claimPort());
   // The token goes to its file, never the terminal: `autobrowse cmd` reads it from there.
+  const { explorerOpener } = await import("./backend.js");
   const ex = await explorerOpener(settings, undefined, r.headed ? headed : undefined)(
     r.site,
     port,

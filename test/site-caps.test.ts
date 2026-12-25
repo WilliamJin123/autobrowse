@@ -16,10 +16,10 @@ import { xProfile, xSearch } from "../src/browser/flows/x-read.js";
 import { httpClient } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
 import { fingerprint, memorySpent } from "../src/reach/key-ring.js";
+import { usernameOf } from "../src/sites/account-policy.js";
 import { fileCaps, memoryCaps } from "../src/sites/caps.js";
 import { linkedin, SiteError, siteFacade, web, x } from "../src/sites/index.js";
 import { fileLimits } from "../src/sites/limits.js";
-import { usernameOf } from "../src/sites/wire.js";
 import { fakeBrowser, fakeFetch } from "./fakes.js";
 
 const noon = Date.UTC(2026, 8, 29, 12);

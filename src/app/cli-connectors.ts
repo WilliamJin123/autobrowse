@@ -40,8 +40,8 @@ export function registerConnectorsCommands(
   program: Command,
   deps: {
     store: () => EnvStore;
-    sites: () => SiteFacade | undefined;
-    runner: () => FlowRunner;
+    sites: () => Promise<SiteFacade | undefined>;
+    runner: () => Promise<FlowRunner>;
   },
 ): void {
   const c = program
@@ -57,7 +57,7 @@ export function registerConnectorsCommands(
     .action(async (name: string, o: { check?: boolean }) => {
       const app = appOf(name);
       if (o.check) {
-        const runner = deps.runner();
+        const runner = await deps.runner();
         const flow = CONNECTOR_FLOWS[app];
         const seen = new Map<string, string>();
         await runLeg(
@@ -74,7 +74,7 @@ export function registerConnectorsCommands(
           console.log(`${n}: ${stored[n] === seen.get(n) ? "matches" : "DIFFERS"}`);
         return;
       }
-      const sites = deps.sites();
+      const sites = await deps.sites();
       if (!sites) throw new Error("no site apis here");
       const { made } = await sites.setup("connectors", `${app}-keys`, null, connectorProfile(app));
       // The site sink keeps them in the shared store too.
