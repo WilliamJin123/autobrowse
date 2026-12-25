@@ -89,6 +89,14 @@ describe("code sources", () => {
         "Copy and paste this code into the security code field on your application: aB3dEf9h",
       ),
     ).toBe("aB3dEf9h");
+    // Pega (12-24): six capitals, no colon, often no digit
+    expect(
+      extractCode(
+        "Your Pega Access Code\nYour Access Code\r\nQWRTYF\r\n\r\nThis code expires in 15 minutes.",
+      ),
+    ).toBe("QWRTYF");
+    expect(extractCode("YOUR ACCESS CODE BHKY7C This code expires in 15 minutes.")).toBe("BHKY7C");
+    expect(extractCode("Your access code expired. This code no longer works")).toBeNull();
     expect(extractCode("Welcome, member since 2026")).toBeNull();
     expect(extractCode("Here is the pin that you requested: A1B2C3 The team")).toBe("A1B2C3");
     expect(extractCode("If you didn't request this PIN, no action is needed")).toBeNull();

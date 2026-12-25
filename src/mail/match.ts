@@ -37,8 +37,8 @@ export function wordsOf(match: string | readonly string[] | undefined): string[]
  * The code in a message: a prefixed one first (`FB-12345`, `G-123456`), then
  * 4–8 digits next to the word "code" (Facebook's are 5), then any 6–8 digits.
  * A bare 4–5 digit number far from "code" is a year or a zip, not a code.
- * A letters-and-digits one comes only after "code:" or "pin:" (TikTok's), or spaced
- * one character a word after "code" (Threads').
+ * A letters-and-digits one comes only after "code:" or "pin:" (TikTok's), spaced
+ * one character a word after "code" (Threads'), or between "code" and "This code" (Pega's).
  */
 export function extractCode(text: string): string | null {
   // Greenhouse: "…security code field on your application: aBcDeFgH"; 8 of [A-Za-z0-9], a quarter have no digit
@@ -47,6 +47,9 @@ export function extractCode(text: string): string | null {
   // Shopify's mail: ten digits, a dash in the middle
   const ten = /\bcode\b/i.test(text) && text.match(/(?<![\d-])\d{5}-\d{5}(?![\d-])/)?.[0];
   if (ten) return ten;
+  // Pega's mail: "YOUR ACCESS CODE QWRTYF This code expires…"; capitals, often with no digit
+  const caps = text.match(/\b[Cc](?:ode|ODE)\s+([A-Z0-9]{4,8})\s+[Tt]his code\b/)?.[1];
+  if (caps) return caps;
   const near =
     text.match(/\b[A-Z]{1,4}-(\d{4,8})\b/) ??
     text.match(/code[^0-9]{0,40}?\b(\d{4,8})\b/i) ??
