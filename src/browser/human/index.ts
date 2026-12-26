@@ -898,6 +898,16 @@ async function wheelToOption(page: Page, option: Locator): Promise<boolean> {
   return false;
 }
 
+/** A month or day as a native select spells it: `03` is `3` where no option is `03` (Etsy's card expiry). */
+async function asListed(target: Locator, text: string): Promise<string> {
+  if (!/^0[1-9]$/.test(text)) return text;
+  const bare = text.slice(1);
+  const words = (await target.locator("option").allTextContents()).map((t) => t.trim());
+  const lists = async (v: string) =>
+    words.includes(v) || (await target.locator(`option[value="${v}"]`).count()) > 0;
+  return !(await lists(text)) && (await lists(bare)) ? bare : text;
+}
+
 /**
  * Choose `text` from a dropdown: a native select by value, any other by
  * opening it and pressing the option. The option by role, else scrolled into
@@ -912,7 +922,7 @@ export async function pickOption(
   kind: "select" | "list" | null = null,
 ): Promise<void> {
   if ((kind ?? (await dropdownKind(target, o))) === "select") {
-    await target.selectOption(text, o);
+    await target.selectOption(await asListed(target, text), o);
     return;
   }
   await tap(await pressable(target, o));

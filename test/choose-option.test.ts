@@ -42,6 +42,19 @@ describe("chooseOption", () => {
     await browser.close();
   });
 
+  it("paste picks month 03 on a native select that spells it 3, and keeps 03 where it is listed", async () => {
+    const browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.setContent(`
+      <select id="short"><option value="">Choose a month</option><option value="3">3 - March</option></select>
+      <select id="padded"><option value="3">other</option><option value="03">March</option></select>`);
+    await instantHands.paste(page.locator("#short"), "03", { timeout: 2_000 });
+    expect(await page.locator("#short").inputValue()).toBe("3");
+    await instantHands.paste(page.locator("#padded"), "03", { timeout: 2_000 });
+    expect(await page.locator("#padded").inputValue()).toBe("03");
+    await browser.close();
+  });
+
   it("chooseForm: a toggle list of plain divs, spelled its own way, open or not; never a stray text", async () => {
     const browser = await chromium.launch();
     const page = await browser.newPage();
