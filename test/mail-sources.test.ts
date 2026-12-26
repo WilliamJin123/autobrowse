@@ -392,6 +392,24 @@ describe("mailedPassword", () => {
     expect(mailedPassword([ukg], { since: plus(3600), match: ["acme"] })).toBeNull();
     expect(mailedPassword([link], { since: T0 })).toBeNull();
   });
+  it("a sentence about a new password holds none, and does not hide one further on", () => {
+    const says = (text: string) =>
+      mailedPassword([mail({ at: plus(60), subject: "Password reset", text })], { since: T0 })
+        ?.password ?? null;
+    for (const text of [
+      "Click below to set a new password for your account.",
+      "Pour choisir un new password vous devez cliquer.",
+      "Enter your new password twice, then sign in.",
+      "To create a new password, https://acme.example/reset?token=Ab12Cd34",
+      "Choose a new password https://acme.example/reset?token=Ab12Cd34",
+      "Your new password: Continue",
+      "Set up a new password self-service style.",
+    ])
+      expect(says(text), text).toBeNull();
+    expect(says("Set a new password for safety. Your temporary password is Kk29-xPq1.")).toBe(
+      "Kk29-xPq1",
+    );
+  });
   it("reads a temporary password line", () => {
     const tmp = mail({
       at: plus(30),

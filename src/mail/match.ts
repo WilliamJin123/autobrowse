@@ -281,7 +281,15 @@ export function pickLink(
 
 // a reset mail that carries the new password, not a link (UKG saashr 12-21: "has been reset to X.  Please login")
 const MAILED_PASSWORD =
-  /(?:(?:has been|was) reset to|(?:temporary|new) password(?: is)?\s*:?)\s+(\S+)/i;
+  /(?:(?:has been|was) reset to|(?:temporary|new) password(?: is)?\s*:?)\s+(\S+)/gi;
+/**
+ * Not a word of the sentence: "a new password for your account" stored "for" as a login's password
+ * (cn 12-26). A made password has a digit, a symbol inside, or a capital past its first letter.
+ */
+const looksMade = (s: string): boolean =>
+  s.length >= 6 &&
+  !/^https?:|[<>]|^[([]/i.test(s) &&
+  /\d|[^\s\w'’.,;:!?()/-]|[a-z][A-Z]/.test(s.replace(/[.,;:!?]+$/, ""));
 
 /** The password a reset mail holds itself: newest reset mail in the window with a word. Its last "." is the sentence's. */
 export function mailedPassword(
@@ -293,7 +301,9 @@ export function mailedPassword(
   for (const m of ordered(mails)) {
     if (!inWindow(m, ask.since, skew) || !RESET_MAIL.test(m.subject) || !hasWord(m, words))
       continue;
-    const got = MAILED_PASSWORD.exec(m.text)?.[1]?.replace(/\.$/, "");
+    const got = [...m.text.matchAll(MAILED_PASSWORD)]
+      .map((hit) => (hit[1] ?? "").replace(/\.$/, ""))
+      .find(looksMade);
     if (got) return { password: got, mail: m };
   }
   return null;
