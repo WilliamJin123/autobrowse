@@ -25,13 +25,15 @@ const JUNK_LINK = /unsubscribe|privacy|mailto:|support|help/i;
 /** Lowercase letters and digits only: "GM Financial" finds `oracle.gmfinancial.com`. */
 export const flat = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** `match` as flat words; under 3 characters dropped. */
+/** `match` as flat words. A short one stays as it is: dropped, `cn` alone let any company's mail in (12-26). */
 export function wordsOf(match: string | readonly string[] | undefined): string[] {
   return [match ?? []]
     .flat()
-    .map(flat)
-    .filter((w) => w.length >= 3);
+    .map((w) => (isShort(w) ? w.trim().toLowerCase() : flat(w)))
+    .filter(Boolean);
 }
+/** Too short to look for inside other text once flattened (`CN`, `3M`), or not in Latin letters. */
+const isShort = (w: string) => flat(w).length < 3;
 
 /**
  * The code in a message: a prefixed one first (`FB-12345`, `G-123456`), then
@@ -132,8 +134,16 @@ function ordered(
     .sort((a, b) => score(b) - score(a) || b.at.getTime() - a.at.getTime());
 }
 
+/** A short word counts only standing alone and outside links: "cn" is in many a link's token. */
+const standsAlone = (text: string, w: string) => {
+  const plain = text.toLowerCase().replace(/https?:\/\/\S+/g, " ");
+  if (!flat(w)) return plain.includes(w);
+  const at = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${at}(?![\\p{L}\\p{N}])`, "u").test(plain);
+};
 const hasWord = (m: Message, words: readonly string[]) =>
-  !words.length || words.some((w) => flat(said(m)).includes(w));
+  !words.length ||
+  words.some((w) => (isShort(w) ? standsAlone(said(m), w) : flat(said(m)).includes(w)));
 
 /**
  * Rules 1-6: the window, a code mail, any one word, `prefer` first then newest, never a spent

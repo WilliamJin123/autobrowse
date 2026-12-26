@@ -151,7 +151,7 @@ describe("the matcher", () => {
     const receipt = mail({ subject: "Thanks for applying", text: "req 20261234", at: plus(5) });
     expect(pickCode([receipt], { since: T0 }, none)).toBeNull();
   });
-  it("3. any one word picks; case and marks dropped; words under 3 letters dropped", () => {
+  it("3. any one word picks; case and marks dropped", () => {
     const gm = mail({
       from: "GM <no-reply@oracle.gmfinancial.example>",
       text: "pass code : 445566",
@@ -161,7 +161,26 @@ describe("the matcher", () => {
       "445566",
     );
     expect(pickCode([gm], { since: T0, match: ["dell"] }, none)).toBeNull();
-    expect(wordsOf(["GM", "a.b", "Dell"])).toEqual(["dell"]);
+    expect(wordsOf(["GM", " a.b", "Dell", ""])).toEqual(["gm", "a.b", "dell"]);
+  });
+  it("3b. a short word is a word of its own, never any mail (cn took MIT's reset mail, 12-26)", () => {
+    const at = plus(5);
+    const other = mail({
+      at,
+      from: "MIT Lincoln Laboratory <hr@sapsf.example>",
+      subject: "Password Reset",
+      text: "Pick one: https://sapsf.example/reset?t=xcn9 or call mcn. Temporary password: Ab12Cd34",
+    });
+    const ours = { ...other, from: "CN Careers <hr@sapsf.example>" };
+    for (const match of ["cn", ["CN"]]) {
+      const ask = { since: T0, match, reset: true };
+      expect(pickLink([other], ask, none)).toBeNull();
+      expect(mailedPassword([other], ask)).toBeNull();
+      expect(mailedPassword([ours], ask)?.password).toBe("Ab12Cd34");
+      expect(pickCode([{ ...other, text: "Your code: 123456" }], ask, none)).toBeNull();
+    }
+    // Not Latin letters: still a word, not a wildcard.
+    expect(mailedPassword([other], { since: T0, match: "株式会社" })).toBeNull();
   });
   it("4. a prefer word in the sender or subject first, then newest", () => {
     const old = mail({ from: "Dell <d@dell.example>", text: "code: 111111", at: plus(1) });
