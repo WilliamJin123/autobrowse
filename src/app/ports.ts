@@ -162,3 +162,10 @@ export function portArg(v: string): number {
   if (!/^\d+$/.test(v) || n > 65535) throw new InvalidArgumentError(`not a port: "${v}"`);
   return n;
 }
+
+/** `--idle <minutes>`: 0 or more; a NaN would leave the session open for good. */
+export function minutesArg(v: string): string {
+  if (!/^\d+(\.\d+)?$/.test(v))
+    throw new InvalidArgumentError(`not minutes: "${v}" (like 30; 0 = never)`);
+  return v;
+}

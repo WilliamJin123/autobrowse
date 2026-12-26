@@ -20,6 +20,7 @@ import { windowPlace } from "../browser/window-bounds.js";
 import type { Command as ExploreCommand } from "../explore/commands.js";
 import { DEFAULT_IDLE_MINUTES, pidAlive } from "../explore/lease.js";
 import type { Explorer } from "../explore/server.js";
+import { longPost } from "../explore/wire.js";
 import { expandHome, shortHome } from "../google/auth.js";
 import type { LlmUsage } from "../llm/types.js";
 import type { LocalBackend } from "./backend.js";
@@ -31,7 +32,7 @@ import { displayOf, headed } from "./display.js";
 const ENGINE_FLAG = "--engine <engine>";
 const ENGINE_HELP = `browser build for this session: ${ENGINES.join(", ")} (default: BROWSER_ENGINE)`;
 
-import { portArg } from "./ports.js";
+import { minutesArg, portArg } from "./ports.js";
 import { browserOptions, COMPILED_DIR, llmFor } from "./services.js";
 
 /** The Claude Code session this CLI runs under, if any: who an explore session answers to. */
@@ -51,13 +52,12 @@ async function postCmd(
   body: unknown,
 ): Promise<{ ok: boolean; body: string }> {
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/?wait=1`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${readFileSync(tokenFile, "utf8").trim()}` },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15 * 60_000),
-    });
-    return { ok: res.ok, body: await res.text() };
+    return await longPost(
+      `http://127.0.0.1:${port}/?wait=1`,
+      { authorization: `Bearer ${readFileSync(tokenFile, "utf8").trim()}` },
+      JSON.stringify(body),
+      15 * 60_000,
+    );
   } catch (err) {
     return {
       ok: false,
@@ -129,6 +129,7 @@ export function registerRecordCommands(
     .option(
       "--idle <minutes>",
       "close after this long with no command (journal kept); 0 = never",
+      minutesArg,
       String(DEFAULT_IDLE_MINUTES),
     )
     .option(

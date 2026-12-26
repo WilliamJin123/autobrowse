@@ -4,8 +4,10 @@
  * (token file, loopback POST) and nothing else. Same answer as the CLI's `cmd`.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 
 /** Must match `tokenFileFor` in src/explore/journal.ts (test/explore-cmd.test.ts). */
@@ -64,22 +66,33 @@ export function parseCmd(text) {
   }
 }
 
+/** A POST that waits for its answer: fetch gives up at 300 s, under a held gate or Pause. */
+function longPost(url, headers, body) {
+  return new Promise((done, fail) => {
+    const signal = AbortSignal.timeout(15 * 60_000);
+    request(url, { method: "POST", headers, signal, agent: false }, (res) => {
+      const ok = res.statusCode < 300;
+      text(res).then((got) => done({ ok, body: got }), fail);
+    })
+      .on("error", fail)
+      .end(body);
+  });
+}
+
 export async function postCmd(port, body) {
   const tokenFile = tokenFileFor(port);
   if (!existsSync(tokenFile))
     throw new Error(`no explore session on ${port}: autobrowse explore <site> --background`);
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/?wait=1`, {
-      method: "POST",
-      headers: {
+    return await longPost(
+      `http://127.0.0.1:${port}/?wait=1`,
+      {
         authorization: `Bearer ${readFileSync(tokenFile, "utf8").trim()}`,
         // the run names the Claude Code session that drove it
         "x-claude-session": process.env.CLAUDE_CODE_SESSION_ID ?? "",
       },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15 * 60_000),
-    });
-    return { ok: res.ok, body: await res.text() };
+      JSON.stringify(body),
+    );
   } catch (err) {
     // No answer: an act may have run. The same id again gets its answer, never a second act.
     return {

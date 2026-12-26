@@ -188,6 +188,24 @@ const nearest = (word: string, all: readonly string[]): string | null => {
   return best && best.d <= Math.max(1, Math.floor(word.length / 3)) ? best.name : null;
 };
 
+/** Keys read into others, so never a slip of the pen. */
+const READ_KEYS = new Set([...TOP_HINTS, "target", "direction", "amount", "by", "px"]);
+/** A key one letter off one the command takes, and that one absent: it would be dropped unread. */
+function misspelled(raw: Raw): string | null {
+  const cmd = String(raw.cmd);
+  const shape = shapes.get(cmd);
+  if (!shape) return null;
+  const aliases = Object.values(KEY_ALIAS[cmd] ?? {}).flat();
+  for (const key of Object.keys(raw)) {
+    if (key.length < 3 || key in shape || READ_KEYS.has(key) || aliases.includes(key)) continue;
+    const meant = Object.keys(shape).find(
+      (k) => raw[k] === undefined && distance(key.toLowerCase(), k.toLowerCase()) <= 1,
+    );
+    if (meant) return `${cmd}: no key "${key}": did you mean "${meant}"?`;
+  }
+  return null;
+}
+
 const example = (cmd: Raw) => `autobrowse cmd '${JSON.stringify(cmd)}'`;
 
 /** Why a command was refused, in one line: what is wrong with which key, then one that works. */
@@ -226,6 +244,8 @@ export function parseCmd(text: string): unknown {
 
 /** The command `raw` means; throws one plain line when it means none. */
 export function readCommand(raw: unknown, readName?: () => string): Command {
+  const slip = isObject(raw) ? misspelled(raw) : null;
+  if (slip) throw new Error(slip);
   const c = isObject(raw) ? normalizeCommand(raw, readName) : {};
   const got = commandSchema.safeParse(c);
   if (got.success) return got.data;

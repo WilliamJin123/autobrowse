@@ -162,3 +162,26 @@ describe("profile fields", () => {
       expect(profileField(p, f), f).toBe("A1A 1A1");
   });
 });
+
+describe("readCommand: a misspelled key is refused, not dropped", () => {
+  // Dropped, `press` with `hint` sent Enter into whatever had focus, and `kep` lost the journal.
+  it.each([
+    [{ cmd: "press", hint: { css: "#m" }, key: "Enter" }, 'no key "hint": did you mean "hints"'],
+    [{ cmd: "type", hint: { ref: "e1" }, text: "Hi" }, 'no key "hint": did you mean "hints"'],
+    [{ cmd: "close", kep: true }, 'no key "kep": did you mean "keep"'],
+    [{ cmd: "screenshot", ifchanged: true }, 'no key "ifchanged": did you mean "ifChanged"'],
+    [{ cmd: "text", limt: 100 }, 'no key "limt": did you mean "limit"'],
+  ])("%j", (raw, said) => {
+    expect(why(raw)).toContain(said);
+  });
+
+  it("still takes keys no schema names but callers send", () => {
+    for (const raw of [
+      { cmd: "key", key: "Escape", goal: "close the menu" },
+      { cmd: "scroll", direction: "down", amount: 400, goal: "more rows" },
+      { cmd: "open", url: "https://example.com/", goal: "start" },
+      { cmd: "click", ref: "e1", why: "next step" },
+    ])
+      expect(read(raw)).toMatchObject({ cmd: raw.cmd });
+  });
+});

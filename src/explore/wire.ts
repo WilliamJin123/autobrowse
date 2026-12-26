@@ -1,4 +1,24 @@
 /** The loopback protocol both session servers speak (explore, the desktop session): ids, resends. */
+import { request } from "node:http";
+import { text } from "node:stream/consumers";
+
+/** A POST that waits `ms` for its answer: fetch gives up at 300 s, under a held gate or Pause. */
+export function longPost(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+  ms: number,
+): Promise<{ ok: boolean; body: string }> {
+  return new Promise((done, fail) => {
+    const signal = AbortSignal.timeout(ms);
+    request(url, { method: "POST", headers, signal, agent: false }, (res) => {
+      const ok = (res.statusCode ?? 500) < 300;
+      text(res).then((got) => done({ ok, body: got }), fail);
+    })
+      .on("error", fail)
+      .end(body);
+  });
+}
 
 /** Answers kept by command id for resends. */
 export const SENT_KEEP = 500;

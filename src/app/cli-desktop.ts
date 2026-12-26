@@ -8,7 +8,7 @@ import { snapText } from "../desktop/types.js";
 import { DEFAULT_IDLE_MINUTES } from "../explore/lease.js";
 import { expandHome } from "../google/auth.js";
 import type { Settings } from "./config.js";
-import { portArg } from "./ports.js";
+import { minutesArg, portArg } from "./ports.js";
 
 export function registerDesktopCommands(
   program: Command,
@@ -69,6 +69,7 @@ export function registerDesktopCommands(
     .option(
       "--idle <minutes>",
       "close after this long with no command (journal kept); 0 = never",
+      minutesArg,
       String(DEFAULT_IDLE_MINUTES),
     )
     .option("--hold", "never idle-close: you stop it")

@@ -29,6 +29,9 @@ export function registerJobCommands(program: Command, settings: Settings): void 
     .action(async (service: string, handler: string, json: string | undefined, o) => {
       const input = json === undefined ? undefined : (JSON.parse(json) as unknown);
       const { delay, ...rest } = o as { delay?: string; key?: string; by?: string; why?: string };
+      // A NaN delay reads as none: the send would go at once.
+      if (delay !== undefined && !/^\d+(\.\d+)?$/.test(delay))
+        throw new Error(`--delay: want seconds, like 600 (got "${delay}")`);
       out(
         await client().start(service, handler, input, {
           ...rest,

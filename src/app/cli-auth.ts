@@ -981,6 +981,9 @@ export function registerAuthCommands(
           if (!(hours > 0)) throw new Error("--hours must be a positive number");
           const until = new Date(at.getTime() + hours * 3_600_000).toISOString();
           const max = o.max === undefined ? null : Number(o.max);
+          // A NaN would be saved as null, which grants any amount.
+          if (max !== null && !(Number.isFinite(max) && max > 0))
+            throw new Error(`--max: want a number above 0, like 50 (got "${o.max}")`);
           await grants.add({ site: o.grant, max, until, note: o.note, at: at.toISOString() });
           await spendLedgerFor(settings).record({
             at: at.toISOString(),
