@@ -23,6 +23,7 @@ import { fileOf, memoryFiles } from "../src/files/store.js";
 import type { Charge, Receipt } from "../src/money/charges.js";
 import type { Contacts } from "../src/money/profile.js";
 import { parseCardLine } from "../src/money/wallet.js";
+import { onlyLooked } from "../src/recorder/scripts.js";
 import { loadRecording } from "../src/recorder/store.js";
 import { clearRun, keepRun } from "../src/runs/capture.js";
 import { readRun } from "../src/runs/log.js";
@@ -399,7 +400,8 @@ describe("explore mode", () => {
     expect(JSON.stringify(rec.actions.map(({ url: _u, ...a }) => a))).not.toContain(
       "sk-ant-minted",
     );
-    expect(rec.actions.map((a) => a.kind)).toEqual([
+    const did = rec.actions.filter((a) => !onlyLooked(a));
+    expect(did.map((a) => a.kind)).toEqual([
       "navigate",
       "navigate",
       "input",
@@ -417,13 +419,13 @@ describe("explore mode", () => {
       "desktop",
       "desktop",
     ]);
-    const typed = rec.actions[13];
+    const typed = did[13];
     expect(
       typed?.kind === "desktop" && typed.redacted && typed.op.op === "type" && typed.op.secret,
     ).toBe("minted");
-    const pw = rec.actions[3];
+    const pw = did[3];
     expect(pw?.kind === "input" && pw.value).toBe("<redacted>");
-    const placedAct = rec.actions[4];
+    const placedAct = did[4];
     expect(placedAct?.kind === "input" && placedAct.redacted && placedAct.value).toBe("<redacted>");
     expect(JSON.stringify(rec.actions)).not.toContain("Placed-Value");
     const compiled = await compile(rec);
@@ -820,7 +822,13 @@ describe("explore mode", () => {
       };
       expect(actions).toMatchObject([
         { kind: "cut", name: "dropbox" },
-        { kind: "code_eval", target: null, js: "document.querySelector('button').click()" },
+        {
+          kind: "code_eval",
+          target: null,
+          js: "document.querySelector('button').click()",
+          does: "acts",
+          got: { empty: true },
+        },
         { kind: "download", target: { text: "Notes" }, href: null, as: "notes" },
       ]);
       expect(((await send({ cmd: "journal" })).body as { total: number }).total).toBe(before + 3);

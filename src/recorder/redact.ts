@@ -5,6 +5,15 @@
 const SECRET_FIELD =
   /pass(word|wd|phrase)?|secret|token|api[-_ ]?key|private|credential|otp|code|pin|ssn|cvv|cvc|card|social[ _-]?(security|insurance)|\bsin\b|\bdsn\b|\bexp\b|(\b|_)exp(iry|iration)|mm\s*\/\s*yy|valid thru|name on/i;
 
+/** A bank field by its name: `Account number`, `routing_number`, `transitNo`, `IBAN`. Not a school's "Institution". */
+const BANK_FIELD =
+  /\b(account|acct|routing|transit|institution|branch|sort|bsb|aba) ?(number|num|nbr|no|code)\b|\b(iban|bsb)\b/i;
+/** `accountNumber`, `bank_account_number` → words, so one pattern reads a label, an id and a JSON key. */
+const words = (name: string): string =>
+  name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
+export const bankName = (name: string): boolean => BANK_FIELD.test(words(name));
+const secretField = (name: string): boolean => SECRET_FIELD.test(name) || bankName(name);
+
 const SECRET_VALUES: RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/, // AWS access key id
   /\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/, // GitHub
@@ -28,7 +37,7 @@ export function looksLikeSecretField(hints: {
   inputType?: string | null;
 }): boolean {
   if (hints.inputType === "password") return true;
-  return [hints.name, hints.placeholder, hints.id].some((h) => h && SECRET_FIELD.test(h));
+  return [hints.name, hints.placeholder, hints.id].some((h) => h && secretField(h));
 }
 
 export function looksLikeSecretValue(value: string): boolean {
@@ -52,9 +61,32 @@ function luhnValid(digits: string): boolean {
   return sum % 10 === 0;
 }
 
-/** Mask secret-shaped substrings in free text (a terminal transcript), and anything that reads as a card number. */
+/** Words only a bank form or a payout page says: beside one, an "account number" is a bank account's. */
+const BANK_PAGE =
+  /\btransit\b|\brouting[ _-]?(number|num|no\b)|\biban\b|\bbsb\b|direct[ _-]?deposit|bank|institution[ _-]?(number|num|no\b)/i;
+/**
+ * A bank number after its label, up to 24 chars of markup between: `"transitNumber":"…"`,
+ * `Account number …: …`. Never digits in a word (an aria ref `[ref=e123]`, a hash) or in the next JSON key.
+ */
+const BANK_RUN =
+  /((?:account|\bacct|routing|transit|institution)[ _-]*(?:number|num|nbr|no)(?![a-z])[^\d\n,{}\]]{0,24}?)(?<![a-z])(\d[\d -]{1,18}\d)(?![\da-z])/gi;
+const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
+/** IBAN's own check (ISO 13616): the letters as numbers, mod 97, is 1. */
+function ibanValid(run: string): boolean {
+  const s = run.replace(/ /g, "");
+  let rest = 0;
+  for (const c of `${s.slice(4)}${s.slice(0, 4)}`)
+    for (const d of String(Number.parseInt(c, 36))) rest = (rest * 10 + Number(d)) % 97;
+  return rest === 1;
+}
+const redactBank = (text: string): string => {
+  const out = text.replace(IBAN, (run) => (ibanValid(run) ? REDACTED : run));
+  return BANK_PAGE.test(out) ? out.replace(BANK_RUN, `$1${REDACTED}`) : out;
+};
+
+/** Mask secret-shaped substrings in free text (a terminal transcript), and anything that reads as a card or bank number. */
 export function redactText(text: string): string {
-  let out = text;
+  let out = redactBank(text);
   for (const re of SECRET_VALUES)
     out = out.replace(new RegExp(re.source, `${re.flags}g`), REDACTED);
   return out.replace(CARD_RUN, (run) => (luhnValid(run.replace(/\D/g, "")) ? REDACTED : run));
@@ -104,11 +136,11 @@ export function personalKinds(text: string): string[] {
 export function redactRow(row: string): string {
   const [head, text] = row.split(/ text=(.*)$/, 2);
   const secret =
-    text !== undefined && /role=combobox|^select /.test(row) && SECRET_FIELD.test(head ?? "");
+    text !== undefined && /role=combobox|^select /.test(row) && secretField(head ?? "");
   // a select (or a date input) shows its value as `[value=…]`; a secret one shows the mask
   const out = secret
     ? `${head} text=${REDACTED}`
-    : SECRET_FIELD.test(row.split(/ (?:options|in)=/, 1)[0] ?? "")
+    : secretField(row.split(/ (?:options|in)=/, 1)[0] ?? "")
       ? row.replace(/ \[value=[^\]]*\]/, ` [value=${REDACTED}]`)
       : row;
   return redactText(out);
@@ -136,7 +168,7 @@ export function redactAria(tree: string): string {
     }
     secretAt = -1;
     const m = FIELD_LINE.exec(line);
-    if (m && SECRET_FIELD.test(m[2] ?? "")) {
+    if (m && secretField(m[2] ?? "")) {
       secretAt = (m[1] ?? "").length;
       const head = m[0];
       out.push(line.slice(head.length).trim() ? `${head} ${REDACTED}` : line);

@@ -250,6 +250,7 @@ export function registerRunsCommands(
       );
       for (const x of built.skipped) console.log(`  skipped ${x.run}: ${x.reason}`);
       for (const d of built.disagreements) console.log(`  differs: ${masked(d)}`);
+      for (const n of built.notes) console.log(`  script: ${masked(n)}`);
       if (s.fields.length)
         console.log(
           `  plan: ${s.fields.map((f) => (f.default !== undefined ? `${f.key} (default ${masked(f.default)})` : f.key)).join(", ")}`,
@@ -289,6 +290,7 @@ export function registerRunsCommands(
           `${s.site}/${walkFlowName(s)}: ${s.screens.length} screens${s.fields.length ? `, plan ${s.fields.map((f) => f.key).join(", ")}` : ""}${s.irreversible ? warn(" !") : ""}`,
         );
         for (const d of b.disagreements) console.log(`  differs: ${masked(d)}`);
+        for (const n of b.notes) console.log(`  script: ${masked(n)}`);
       }
       for (const w of out.workflows) {
         saveWalk(walksDir, w);
@@ -344,7 +346,11 @@ export function registerRunsCommands(
                 ? ` → ${op.walk}`
                 : op.kind === "each"
                   ? ` → ${op.walk} per ${op.over} → ${op.as}`
-                  : op.kind === "records" || op.kind === "ai" || op.kind === "code"
+                  : (op.kind === "records" ||
+                        op.kind === "ai" ||
+                        op.kind === "code" ||
+                        op.kind === "code_eval") &&
+                      op.as
                     ? ` → ${op.as}`
                     : "";
           console.log(`    ${op.kind}${at}${from}`);

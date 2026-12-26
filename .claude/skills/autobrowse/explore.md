@@ -59,6 +59,7 @@ autobrowse browsers [--json]                   # our browsers: owner, age, MB, i
 4. A long answer is compacted to `limit`, never cut; `whole: {chars, file}` holds all of it.
 5. Prefer `role`+`name`, else `css`+`nth`. A miss is not journaled and answers `marks`.
 6. More than a few same acts: `code` (`cmd help code`). A known site's workflow: `flow`.
+   A `code_eval` that reads what the goal asks for takes `as` (a name): a replay returns it.
 7. End: `done`, then `save` (a kebab name) if it should compile, then `autobrowse stop`;
    or `autobrowse stop achieved|failed "summary"` in one go. Always give a verdict.
 

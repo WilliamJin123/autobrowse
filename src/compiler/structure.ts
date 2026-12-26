@@ -10,7 +10,8 @@
 import type { Hints } from "../browser/locate.js";
 import { INTERACTIVE_COMMANDS } from "../deps/shell.js";
 import { paymentGate } from "../gates/payment.js";
-import type { Action, LocatorHints, Recording } from "../recorder/types.js";
+import { pickReads, scriptSends } from "../recorder/scripts.js";
+import type { LocatorHints, Recording } from "../recorder/types.js";
 import type { Known } from "./lint.js";
 import {
   type DesktopOutlineOp,
@@ -171,7 +172,7 @@ export function structure(rec: Recording, o: StructureOptions = {}): Outline {
       // A step that touches billing waits for the person, whatever its click says.
       c.irreversible = c.ops.some(
         (o) =>
-          (o.kind === "click" && o.irreversible) ||
+          ((o.kind === "click" || o.kind === "code_eval") && o.irreversible) ||
           ((o.kind === "fill" || o.kind === "select" || o.kind === "click") &&
             paymentGate(o.kind, o.hints) !== null),
       );
@@ -261,9 +262,10 @@ export function structure(rec: Recording, o: StructureOptions = {}): Outline {
     d.ops.push(op);
   };
 
+  const scripts = pickReads(rec.actions);
   // a note starts a new step (a new tab): a scroll before it shows that step nothing
   const actions = keepScrolls(
-    rec.actions as Action[],
+    rec.actions.filter((a) => !scripts.dropped.has(a)),
     (a) => a,
     (_, s) => s,
     { breaks: ["note"] },
@@ -517,9 +519,31 @@ export function structure(rec: Recording, o: StructureOptions = {}): Outline {
       case "submit":
         // Follows the click or Enter that caused it.
         break;
-      case "code_eval":
+      case "code_eval": {
+        const as = scripts.outputs.get(a);
+        const goal =
+          a.goal ?? (a.target ? `script on ${describe(a.target)}` : "script on the page");
+        if (a.masked) {
+          add({ kind: "human", reason: `${goal}: the script held a secret` });
+          break;
+        }
+        add({
+          kind: "code_eval",
+          goal,
+          ...(a.target ? { hints: stripHints(a.target) } : {}),
+          js: a.js,
+          irreversible: scriptSends(
+            a.js,
+            a.target,
+            (words) =>
+              IRREVERSIBLE_CLICK.test(words) || paymentGate("click", { text: words }) !== null,
+          ),
+          ...(as ? { as } : {}),
+        });
+        break;
+      }
       case "download":
-        // No outline op replays a script or a fetch: a walk does (`walks cut`).
+        // No outline op replays a fetch: a walk does (`walks cut`).
         add({ kind: "human", reason: `a ${a.kind} acted here: build this run as a walk` });
         break;
       case "scroll":

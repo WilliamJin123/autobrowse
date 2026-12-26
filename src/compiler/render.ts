@@ -49,7 +49,7 @@ const TAKEN = new Set(
     "extends false finally for function if implements import in instanceof interface let new null package " +
     "private protected public return static super switch this throw true try typeof undefined var void while " +
     "with yield " +
-    "defineFlow defineWorkflow desktopHands done fileField planSchema records rejected runCode workflow z " +
+    "defineFlow defineWorkflow desktopHands done fileField planSchema readScript records rejected runCode workflow z " +
     "answer deps fp fx gate hands input out plan sh"
   ).split(" "),
 );
@@ -147,6 +147,13 @@ export function renderOp(op: OutlineOp): string {
   }
   if (op.kind === "scroll")
     return `    await fp.scroll(${op.dy}${op.hints ? `, ${hintsSource(op.hints)}` : ""});`;
+  if (op.kind === "code_eval") {
+    const js = renderCode(op.js);
+    if (op.as)
+      return `    out.${op.as} = await readScript(fp, { js: ${js}${op.hints ? `, hints: ${hintsSource(op.hints)}` : ""} });`;
+    const opts = `{ goal: ${q(op.goal)}${op.irreversible ? ", irreversible: true" : ""} }`;
+    return `    await fp.act({ kind: "script", js: ${js} }, ${op.hints ? hintsSource(op.hints) : "{}"}, ${opts});`;
+  }
   const plan = planLocator(op.hints);
   const hints = hintsSource(op.hints);
   const locatorNote = plan ? ` // ${renderLocator(plan)}` : " // TODO: no usable hints";
@@ -242,7 +249,11 @@ function renderBrowserStep(
     ? `export interface ${Input} {\n${inputLines.join("\n")}\n}`
     : `export type ${Input} = Record<string, never>;`;
   const reads = step.ops.filter(
-    (op) => op.kind === "read" || op.kind === "records" || op.kind === "code",
+    (op) =>
+      op.kind === "read" ||
+      op.kind === "records" ||
+      op.kind === "code" ||
+      (op.kind === "code_eval" && op.as),
   );
   // Only reads: it may run beside other reads on the profile (U15). `code` may act, so it is not one.
   const readOnly =
@@ -250,7 +261,7 @@ function renderBrowserStep(
     step.ops.every((op) => op.kind === "read" || op.kind === "records") &&
     !step.irreversible &&
     !secrets.length;
-  const out = step.ops.some((op) => op.kind === "records" || op.kind === "code")
+  const out = reads.some((op) => op.kind !== "read")
     ? "Record<string, unknown>"
     : "Record<string, string>";
   const flowLines = [
@@ -521,11 +532,15 @@ export function render(o: Outline, opts: RenderOptions = {}): Rendered {
   const anyCode = o.steps.some(
     (s) => s.kind === "browser" && s.ops.some((op) => op.kind === "code"),
   );
+  const anyScript = o.steps.some(
+    (s) => s.kind === "browser" && s.ops.some((op) => op.kind === "code_eval" && op.as),
+  );
   const kinds = fieldKinds(o);
   const imports = [
     ...([...kinds.values()].includes("file") ? ["fileField"] : []),
     ...(anyRecords ? ["records"] : []),
     ...(anyCode ? ["runCode"] : []),
+    ...(anyScript ? ["readScript"] : []),
     "defineFlow",
     "defineWorkflow",
     "done",

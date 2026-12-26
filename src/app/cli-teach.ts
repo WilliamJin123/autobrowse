@@ -8,6 +8,7 @@ import { createInterface } from "node:readline/promises";
 import type { Command } from "commander";
 import { expandHome } from "../google/auth.js";
 import type { Profile } from "../money/profile.js";
+import { redactText } from "../recorder/redact.js";
 import { buildWalk } from "../walks/build.js";
 import { DRAFT_OUTCOMES, dropDraft, findDraft, listDrafts } from "../walks/drafts.js";
 import { walkFlowName } from "../walks/flow.js";
@@ -107,6 +108,7 @@ export function registerTeachCommand(program: Command, settings: Settings): void
           profile: profile ?? null,
         });
         for (const x of built.skipped) console.log(`  skipped ${x.run}: ${x.reason}`);
+        for (const n of built.notes) console.log(`  script: ${redactText(n)}`);
         let spec = built.spec;
         let allowed: string[] = [];
         if (o.yes || !tty) for (const g of built.guesses) console.log(`  ${guessLine(spec, g)}`);
@@ -184,6 +186,7 @@ export function registerDraftCommands(walks: Command, settings: Settings): void 
           outcomes: DRAFT_OUTCOMES,
         });
         for (const x of built.skipped) console.log(`  skipped ${x.run}: ${x.reason}`);
+        for (const n of built.notes) console.log(`  script: ${redactText(n)}`);
         let spec = built.spec;
         const tty = process.stdin.isTTY === true;
         if (o.yes || !tty) for (const g of built.guesses) console.log(`  ${guessLine(spec, g)}`);

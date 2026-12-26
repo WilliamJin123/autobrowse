@@ -50,6 +50,9 @@ export const parseSaved = (text: string): unknown =>
     ? JSON.parse(text, (k, v) => ((k === "kind" || k === "cmd") && v === "eval" ? "code_eval" : v))
     : JSON.parse(text);
 
+/** What a script did (`scripts.ts`): `acts` clicks or sends, `sets` changes the page another way, `reads` looks. */
+export type ScriptDoes = "acts" | "sets" | "reads";
+
 export type Action =
   | (Base & { kind: "navigate" })
   /** An act outside the browser (an app, a menu, a root command); typed text is redacted like input. */
@@ -104,8 +107,23 @@ export type Action =
   | (Base & { kind: "code"; code: string; as: string; plan: Record<string, string> })
   /** A secret read off the page (a minted API key) and put in the secret sink as `env`; the value is never here. */
   | (Base & { kind: "keep"; target: LocatorHints; env: string })
-  /** A script that acted on the page (a click no locator reached); `target`: the element it ran on. */
-  | (Base & { kind: "code_eval"; target: LocatorHints | null; js: string })
+  /**
+   * A script the run ran; `target`: the element it ran on. `does` is absent on a row from before
+   * 2026-12-26: then only one that clicked was kept.
+   */
+  | (Base & {
+      kind: "code_eval";
+      target: LocatorHints | null;
+      js: string;
+      does?: ScriptDoes;
+      /** Its answer is an output, under this name. */
+      as?: string;
+      goal?: string;
+      /** The answer's size, never the answer. */
+      got?: { chars: number; empty: boolean };
+      /** It held a secret, so `js` is masked and cannot run again. */
+      masked?: true;
+    })
   /** A file the page links to, fetched with its sign-in and kept as `as`. */
   | (Base & { kind: "download"; target: LocatorHints | null; href: string | null; as: string })
   /** Where a part of the run starts (`cut <name>` in explore): `walks cut` makes it its own walk. */

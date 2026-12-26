@@ -375,6 +375,7 @@ function buildPart(
       now,
       around: (a) => around.get(num.get(a) ?? 0),
       fields,
+      ...(p.signIn ? { signIn: true } : {}),
     },
   );
   const landed = all[range.to]?.act.url;

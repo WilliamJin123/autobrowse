@@ -6,7 +6,7 @@
  * Design: designs/2026-10-06-network-capture.md.
  */
 import type { BrowserContext, Response } from "playwright";
-import { REDACTED, redactText } from "../recorder/redact.js";
+import { bankName, REDACTED, redactText } from "../recorder/redact.js";
 import { urlShape } from "./screens.js";
 
 /** A body is kept up to this. */
@@ -27,8 +27,9 @@ const SECRET_WORDS = new Set(
     " ",
   ),
 );
-/** `access_token`, `X-Api-Key`, `sessionId` → secret; `keyword`, `cardinality` are not. */
+/** `access_token`, `X-Api-Key`, `sessionId`, `accountNumber` → secret; `keyword`, `cardinality` are not. */
 export const secretName = (name: string): boolean =>
+  bankName(name) ||
   name
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase()

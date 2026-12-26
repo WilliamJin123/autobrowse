@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync
 import { join } from "node:path";
 import { describe } from "../compiler/structure.js";
 import { readJournal } from "../explore/journal.js";
+import { onlyLooked } from "../recorder/scripts.js";
 import type { Action, LocatorHints } from "../recorder/types.js";
 import type { SendRecord } from "../sites/send-journal.js";
 
@@ -253,8 +254,10 @@ export function handoffText(o: {
     );
   }
   if (o.acts.length) {
-    lines.push("", `The last ${Math.min(LAST_ACTS, o.acts.length)} acts:`);
-    for (const a of o.acts.slice(-LAST_ACTS)) lines.push(`- ${actLine(a)}`);
+    // a script that only looked says nothing about what was done
+    const acts = o.acts.filter((a) => !onlyLooked(a));
+    lines.push("", `The last ${Math.min(LAST_ACTS, acts.length)} acts:`);
+    for (const a of acts.slice(-LAST_ACTS)) lines.push(`- ${actLine(a)}`);
   }
   lines.push(
     "",

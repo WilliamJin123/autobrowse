@@ -29,6 +29,7 @@ import { join } from "node:path";
 import { rowHash } from "credvault";
 import type { CodeCall } from "../browser/code.js";
 import type { PageLook } from "../browser/screens.js";
+import { onlyLooked } from "../recorder/scripts.js";
 import { type Action, parseSaved } from "../recorder/types.js";
 
 /** How a run ended: the caller said (`done`), a `save` implied it, or the session just stopped. */
@@ -269,7 +270,8 @@ export function runLog(
     },
     act(act, look, hand = false) {
       if (done) return;
-      acts += 1;
+      // a script that only looked is kept, but is no act
+      if (!onlyLooked(act)) acts += 1;
       write("act", { act, look, ...(hand ? { hand: true } : {}) });
     },
     call(c) {

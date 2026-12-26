@@ -48,6 +48,21 @@ export const opSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("press"), goal: z.string(), hints: hintsSchema, key: z.string() }),
   /** One file, a path from the plan or a literal. */
   z.object({ kind: z.literal("upload"), goal: z.string(), hints: hintsSchema, file: valueSchema }),
+  /**
+   * A script the run ran: a function of `el` with `hints`, else on the page. It acts, or its
+   * answer is kept under `as`.
+   */
+  z.object({
+    kind: z.literal("code_eval"),
+    goal: z.string(),
+    hints: hintsSchema.optional(),
+    js: z.string().min(1),
+    irreversible: z.boolean(),
+    as: z
+      .string()
+      .regex(/^[a-z][a-zA-Z0-9]*$/)
+      .optional(),
+  }),
   z.object({ kind: z.literal("hover"), goal: z.string(), hints: hintsSchema }),
   /** A wheel by `dy` px that a read after it needs (`src/compiler/scrolls.ts`); `hints`: the pane. */
   z.object({

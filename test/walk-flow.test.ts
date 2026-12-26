@@ -906,9 +906,8 @@ describe("records and ai ops in a walk", () => {
         ]),
       ).run(fp, {});
       expect(out.read).toEqual({ id: "4417", courses: '{"Items":[{"Id":9}]}' });
-      expect(() =>
-        walkOpSchema.parse({ ...send(false), hints: hints("button", "Go"), as: "x" }),
-      ).toThrow(/no hints/);
+      const onOne = { ...send(false), hints: hints("button", "Go"), as: "x" };
+      expect(walkOpSchema.parse(onOne)).toMatchObject({ as: "x", hints: { name: "Go" } });
     });
 
     it("downloads a file to the dep, with {field}s in its URL", async () => {

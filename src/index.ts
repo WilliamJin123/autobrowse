@@ -81,6 +81,7 @@ export {
   type Resumes,
 } from "./browser/resume.js";
 export { fileField, resolveFile } from "./browser/run-files.js";
+export { readScript } from "./browser/script.js";
 export { type BrowserOptions, NeedsHuman } from "./browser/session.js";
 export * from "./channels/index.js";
 export { httpClient } from "./clients/http.js";

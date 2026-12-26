@@ -15,6 +15,7 @@ import { keepScrolls } from "../compiler/scrolls.js";
 import { camel, describe, IRREVERSIBLE_CLICK, kebab, stripHints } from "../compiler/structure.js";
 import { paymentGate } from "../gates/payment.js";
 import { type Profile, profileField } from "../money/profile.js";
+import { doesOf, pickReads, scriptSends } from "../recorder/scripts.js";
 import type { Action, LocatorHints } from "../recorder/types.js";
 import { baseSite, listRuns, type RunRow, type RunSummary, readRun, runFile } from "../runs/log.js";
 import {
@@ -46,6 +47,8 @@ export interface BuildOptions {
   around?: (a: Action) => Around | undefined;
   /** Fields declared up front: ones `around` ops name. */
   fields?: WalkField[];
+  /** A sign-in: it returns nothing, so no script's answer is guessed to be its output. */
+  signIn?: boolean;
 }
 
 export interface Around {
@@ -84,6 +87,8 @@ export interface BuiltWalk {
   disagreements: string[];
   /** Every fill and select, with where its value now comes from and why. */
   guesses: Guess[];
+  /** What the newest run's scripts leave open: a guessed output, an answer or a step a replay lacks. */
+  notes: string[];
 }
 
 /** Two looks at least this alike (landmarks shared over all) on one URL are one page. */
@@ -284,12 +289,27 @@ const hostPath = (url: string): string => url.replace(/^[^/]*\/\/?/, "");
 export function walkFromRuns(inputs: readonly RunInput[], o: BuildOptions): BuiltWalk {
   const skipped: { run: string; reason: string }[] = [];
   const cuts: { input: RunInput; cut: Cut }[] = [];
+  /** Scripts whose answer is an output, by the script's act. */
+  const outputs = new Map<Action, string>();
+  let notes: string[] = [];
   for (const input of [...inputs].sort((a, b) =>
     a.summary.endedAt.localeCompare(b.summary.endedAt),
   )) {
-    const cut = visitsOf(input.summary.run, input.rows, o.around);
+    const scripts = scriptsOf(input.rows, o);
+    // A cut may hang an op on a script that only looked: its place stays.
+    const cut = visitsOf(
+      input.summary.run,
+      input.rows.filter(
+        (r) => r.kind !== "act" || !scripts.dropped.has(r.act) || o.around?.(r.act),
+      ),
+      o.around,
+    );
     if (cut.refused) skipped.push({ run: input.summary.run, reason: cut.refused });
-    else cuts.push({ input, cut });
+    else {
+      cuts.push({ input, cut });
+      for (const [a, as] of scripts.outputs) outputs.set(a, as);
+      notes = scripts.notes;
+    }
   }
   const newest = cuts.at(-1);
   if (!newest)
@@ -449,15 +469,21 @@ export function walkFromRuns(inputs: readonly RunInput[], o: BuildOptions): Buil
   const opOf = (a: Action, said: Around | undefined, others: readonly Action[]): WalkOp[] => {
     switch (a.kind) {
       case "code_eval": {
-        const gated = !!said?.irreversible;
+        const as = outputs.get(a);
+        if (!as && doesOf(a) === "reads") return [];
+        const goal =
+          a.goal ?? (a.target ? `script on ${describe(a.target)}` : "script on the page");
+        if (a.masked) return [{ kind: "human", reason: `${goal}: the script held a secret` }];
+        const gated = said?.irreversible ?? scriptSends(a.js, a.target, sends);
         irreversible ||= gated;
         return [
           {
             kind: "code_eval",
-            goal: a.target ? `script on ${describe(a.target)}` : "script on the page",
+            goal,
             ...(a.target ? { hints: hintsOf(a.target) } : {}),
             js: a.js,
             irreversible: gated,
+            ...(as ? { as } : {}),
           },
         ];
       }
@@ -726,7 +752,36 @@ export function walkFromRuns(inputs: readonly RunInput[], o: BuildOptions): Buil
     irreversible,
     screens,
   } satisfies WalkSpec);
-  return { spec, used: cuts.map((c) => c.input.summary.run), skipped, disagreements, guesses };
+  return {
+    spec,
+    used: cuts.map((c) => c.input.summary.run),
+    skipped,
+    disagreements,
+    guesses,
+    notes,
+  };
+}
+
+/** Words that say a click (or a script's) creates, sends or pays. */
+const sends = (words: string): boolean =>
+  IRREVERSIBLE_CLICK.test(words) || paymentGate("click", { text: words }) !== null;
+
+/** A run's scripts: which answers the walk returns, which only looked, what to tell the person. */
+function scriptsOf(rows: readonly RunRow[], o: BuildOptions) {
+  const acts = rows.flatMap((r) => (r.kind === "act" ? [r.act] : []));
+  // A cut that names its reads has said what the walk returns.
+  const named = acts.some((a) => {
+    const said = o.around?.(a);
+    return [said?.before, said?.ops, said?.after].some((ops) => ops?.some((op) => "as" in op));
+  });
+  const picked = pickReads(acts, { guess: !o.signIn && !named });
+  const ran = rows.filter((r) => r.kind === "cmd" && r.cmd === "code_eval" && r.ok).length;
+  // Before 2026-12-26 a run kept only the scripts that clicked.
+  if (ran && !acts.some((a) => a.kind === "code_eval" && a.does))
+    picked.notes.push(
+      `the run is from before scripts were kept: ${ran} ran, and one that set a field or read an answer is not in this walk`,
+    );
+  return picked;
 }
 
 /** A profile's values by field, the longest first: a full name before a first name. */

@@ -23,6 +23,7 @@ import type { Explorer } from "../explore/server.js";
 import { longPost } from "../explore/wire.js";
 import { expandHome, shortHome } from "../google/auth.js";
 import type { LlmUsage } from "../llm/types.js";
+import { redactText } from "../recorder/redact.js";
 import type { LocalBackend } from "./backend.js";
 import { group } from "./cli-groups.js";
 import { registerTaskCommand } from "./cli-task.js";
@@ -1170,6 +1171,7 @@ export function registerRecordCommands(
         console.log(shortHome(join(COMPILED_DIR, out.outline.name, f)));
       if (out.defaultsFile)
         console.log(`${shortHome(out.defaultsFile)}  (your values; the module names none)`);
+      for (const n of out.notes ?? []) console.log(`script: ${redactText(n)}`);
       if (out.lint.length) {
         const { formatHits } = await import("../compiler/index.js");
         console.log(`personal data left (make it a plan field):\n${formatHits(out.lint)}`);

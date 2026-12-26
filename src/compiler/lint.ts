@@ -96,6 +96,7 @@ export function lintOutline(outline: Outline, known: readonly Known[] = []): str
             if (typeof v === "string") at(`${where}.hints.${k}`, v);
         if ("value" in op && typeof op.value === "object" && op.value.from === "literal")
           at(`${where}.value`, op.value.text);
+        if (op.kind === "code_eval") at(`${where}.js`, op.js);
         if (op.kind === "shell") at(`${where}.command`, op.command);
         // A window title or a control name can carry a person's details (a mail subject, a name).
         if ("window" in op && op.window) at(`${where}.window.title`, op.window.title);

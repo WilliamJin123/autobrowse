@@ -518,6 +518,11 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .optional()
         .describe("answer chars (20,000); the whole goes to a file"),
       hints: optHints("the element `js` gets, run in its frame"),
+      as: z
+        .string()
+        .regex(/^[a-z][a-zA-Z0-9]*$/)
+        .optional()
+        .describe("keep the answer as an output of the run under this name: a replay returns it"),
       goal: z
         .string()
         .optional()
@@ -525,8 +530,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
           "what the script is for, in a few words; the panel shows it in place of the code",
         ),
     }),
-    "Run script in the page. Last resort: the recording misses it, and the payment gate forbids it near a pay act.",
-    { cmd: "code_eval", goal: "read the page title", js: "document.title" },
+    "Run script in the page. Last resort: the payment gate forbids it near a pay act. The run keeps it: a script that clicks, sets or sends runs again in a replay. Reading what the goal asked for: name it with `as`.",
+    { cmd: "code_eval", goal: "read the page title", js: "document.title", as: "title" },
   ),
   doc(targetSchema.extend({ cmd: z.literal("count") }), "How many controls match the hints.", {
     cmd: "count",
@@ -929,6 +934,10 @@ export const LOOKED_AT = new Set<Command["cmd"]>([
   "paste",
   "keep",
   "captcha",
+  "code_eval",
+  "records",
+  "code",
+  "download",
 ]);
 /** Acts on one control: plain hints that match two or more on screen answer the matches instead. */
 export const ONE_TARGET = new Set<Command["cmd"]>([

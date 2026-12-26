@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Llm, LlmUsage } from "../llm/types.js";
+import { pickReads } from "../recorder/scripts.js";
 import type { Recording } from "../recorder/types.js";
 import { cleanOutline, type Known, type LintHit, lintFiles } from "./lint.js";
 import { OUTLINE_FILE, type Outline, outlineSchema } from "./outline.js";
@@ -28,6 +29,8 @@ export interface Compiled extends Rendered {
   defaults: Record<string, string>;
   /** Personal data still in the rendered files; empty when the workflow may be shared as it is. */
   lint: LintHit[];
+  /** What the recording's scripts leave open: a guessed output, an answer or a step the flow lacks. */
+  notes?: string[];
   /** Where the defaults were saved, when a store took them. */
   defaultsFile?: string;
 }
@@ -47,6 +50,7 @@ export async function compile(rec: Recording, opts: CompileOptions = {}): Promis
     usage,
     defaults: clean.defaults,
     lint: lintFiles(rendered.files, known, { knownOnly: LINT_KNOWN_ONLY }),
+    notes: pickReads(rec.actions).notes,
     ...rendered,
   };
 }

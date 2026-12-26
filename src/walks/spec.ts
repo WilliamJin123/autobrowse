@@ -94,7 +94,7 @@ export const FIELD_REF = /\{([a-z][a-zA-Z0-9]*)\}/g;
 /** `name` on this site, or `site/name`. */
 const WALK_REF = /^([a-z0-9][a-z0-9._-]*\/)?[a-z][a-z0-9-]*$/;
 
-const [clickOp, fillOp, selectOp, pressOp, uploadOp, ...restOps] = opSchema.options;
+const [clickOp, fillOp, selectOp, pressOp, uploadOp, codeEvalOp, ...restOps] = opSchema.options;
 
 /** One whole field, `{key}`: its value is the thing (a URL, a match number). */
 const WHOLE_REF = /^\{[a-z][a-zA-Z0-9]*\}$/;
@@ -155,21 +155,14 @@ export const walkOpSchema = z.discriminatedUnion("kind", [
   /**
    * A script that acts where no locator reaches (a click a page hides from
    * pointers): a function of `el` on the element `hints` find, or an
-   * expression on the page with no hints. Gated like a click. With `as`, a
-   * function on the page (no hints) whose answer is kept under `as` as text
-   * (JSON when not a string): an API the signed-in page can call.
+   * expression on the page with no hints. Gated like a click. With `as`, its
+   * answer is kept under `as` as text (JSON when not a string), and `js` may
+   * be a function on the page: an API the signed-in page can call.
    */
-  z
-    .object({
-      // `eval` until 2026-12-16: an old walk still loads
-      kind: z.literal(["code_eval", "eval"]).transform(() => "code_eval" as const),
-      goal: z.string(),
-      hints: hintsSchema.optional(),
-      js: z.string().min(1),
-      irreversible: z.boolean(),
-      as: z.string().regex(AS).optional(),
-    })
-    .refine((o) => !(o.as && o.hints), "a code_eval with `as` runs on the page: no hints"),
+  codeEvalOp.extend({
+    // `eval` until 2026-12-16: an old walk still loads
+    kind: z.literal(["code_eval", "eval"]).transform(() => "code_eval" as const),
+  }),
   /**
    * Choose options by their text in one region (a quiz question): a checkbox
    * that differs is clicked, a radio only turned on, then all are read back.

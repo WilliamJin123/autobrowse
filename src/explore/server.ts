@@ -208,6 +208,7 @@ import {
   redactRow,
   redactText,
 } from "../recorder/redact.js";
+import { isEmpty, keepScript, onlyLooked, scriptDoes } from "../recorder/scripts.js";
 import { saveRecording } from "../recorder/store.js";
 import type { Action, LocatorHints, Recording } from "../recorder/types.js";
 import { type Capture, captureFor } from "../runs/capture.js";
@@ -2276,11 +2277,12 @@ async function serve(
     else if (op.kind === "press")
       journalAct(t, (target) => ({ kind: "press", target, key: op.key }));
     else if (op.kind === "hover") journalAct(t, (target) => ({ kind: "hover", target }));
-    else if (op.kind === "script" && scriptActs(op.js))
+    else if (op.kind === "script")
       journal({
         kind: "code_eval",
         target: pageWide(hints) ? null : toLocatorHints(t.hints),
-        js: op.js,
+        ...keepScript(op.js, holdsSecret),
+        does: scriptDoes(op.js),
       });
     // upload: the flow's own paths or bytes; a recording names stored files, so none
   };
@@ -3289,13 +3291,19 @@ async function serve(
         const result: unknown = c.hints
           ? await pageRunDataOn(locate(page, c.hints as Hints).first(), c.js, { timeout: actMs })
           : await pageRunData(page, c.js);
-        // A script that clicked or submitted is an act a walk replays; one that only looked is not.
-        if (scriptActs(c.js))
-          journal({
-            kind: "code_eval",
-            target: c.hints ? toLocatorHints(c.hints) : null,
-            js: c.js,
-          });
+        // Every script is kept, its answer's size only: `pickReads` says which a replay runs.
+        journal({
+          kind: "code_eval",
+          target: c.hints ? toLocatorHints(c.hints) : null,
+          ...keepScript(c.js, holdsSecret),
+          does: scriptDoes(c.js),
+          ...(c.as ? { as: c.as } : {}),
+          ...(c.goal ? { goal: redactText(c.goal) } : {}),
+          got: {
+            chars: (typeof result === "string" ? result : (JSON.stringify(result) ?? "")).length,
+            empty: isEmpty(result),
+          },
+        });
         const shown = typeof result === "string" ? out(result, c.raw) : result;
         const budget = c.limit ?? EVAL_LIMIT;
         if (typeof shown === "string") {
@@ -3550,8 +3558,10 @@ async function serve(
           ? { siteNotes: notesBySite(got) }
           : { siteNotes: {}, note: `no notes for ${c.site ?? (host || "this page")}` };
       }
-      case "journal":
-        return { total: actions.length, actions: c.last ? actions.slice(-c.last) : actions };
+      case "journal": {
+        const acts = actions.filter((a) => !onlyLooked(a));
+        return { total: acts.length, actions: c.last ? acts.slice(-c.last) : acts };
+      }
       case "save": {
         const rec: Recording = {
           name: c.name,
@@ -3567,7 +3577,7 @@ async function serve(
         };
         const dir = await saveRecording(opts.recordingsDir, rec);
         saved = true;
-        return { dir, actions: actions.length };
+        return { dir, actions: actions.filter((a) => !onlyLooked(a)).length };
       }
       case "batch": {
         const cmds = c.cmds.map((raw, i) => {

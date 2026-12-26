@@ -35,10 +35,10 @@ import { type Fetched, fetchFile } from "../browser/download.js";
 import { type BrowserFlow, defineFlow, type FlowPage } from "../browser/flow.js";
 import { type Fell, ladder, type Rung, RungBroke, type Strategy } from "../browser/ladder.js";
 import type { Hints } from "../browser/locate.js";
-import { pageRunData } from "../browser/page-world.js";
 import { OPTIONS, optionsIn, ROWS, squash } from "../browser/pick.js";
 import { checkRows, type RecordsOp, type Row, readRecords } from "../browser/records.js";
 import { isOn, lookAt, type PageLook, type Screen, walk } from "../browser/screens.js";
+import { readScript } from "../browser/script.js";
 import { NeedsHuman } from "../browser/session.js";
 import { heldOther, type SecretSink } from "../deps/sink.js";
 import { samePage, shows } from "./build.js";
@@ -479,7 +479,10 @@ async function walkSpec(
         gate(op);
         // A value back (an API answer read in the signed-in page): kept under `as`, as text.
         if (op.as) {
-          const v: unknown = await pageRunData(fp.page, `(${op.js})()`);
+          const v = await readScript(fp, {
+            js: op.js,
+            ...(op.hints ? { hints: op.hints as Hints } : {}),
+          });
           out.read[op.as] = typeof v === "string" ? v : JSON.stringify(v ?? null);
           return;
         }
