@@ -280,6 +280,7 @@ export function registerRecordCommands(
           });
         await ex.done;
         console.log(`explore ${site} closed`);
+        (await import("./leave.js")).leave();
       },
     );
 

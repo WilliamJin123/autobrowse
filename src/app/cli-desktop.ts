@@ -130,6 +130,7 @@ export function registerDesktopCommands(
           console.log(`resumed ${s.resumedFrom.acts} journaled acts; --fresh starts over`);
         await s.done;
         console.log(`desktop session ${name} closed`);
+        (await import("./leave.js")).leave();
       },
     );
 }

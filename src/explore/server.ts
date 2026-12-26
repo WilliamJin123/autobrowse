@@ -607,6 +607,10 @@ async function settle(page: Page): Promise<void> {
   await Promise.race([idle, still]);
 }
 
+/** How long a close waits for a command it cut off. */
+const LAST_COMMAND_MS = 5_000;
+/** How long it waits for the browser to close. */
+const BROWSER_CLOSE_MS = 15_000;
 /** What the end of a run waits for the page: a busy one answers nothing. */
 const PAGE_MS = 5_000;
 
@@ -661,13 +665,16 @@ export async function startExplore(opts: ExploreOptions): Promise<Explorer> {
       (err) => reject(err),
     );
   });
-  const { fp, finish: finishFlow } = await ready;
+  const { fp, finish } = await ready;
+  const finishFlow = () => {
+    finish();
+    return done;
+  };
   try {
     return await serve(opts, fp, finishFlow, files, leg);
   } catch (err) {
     // a start that fails after the browser opened (a bad or taken port): close it, live view too
-    finishFlow();
-    await done;
+    await finishFlow();
     throw err;
   }
 }
@@ -691,7 +698,8 @@ const hopsOf = (opts: ExploreOptions): FenceHops =>
 async function serve(
   opts: ExploreOptions,
   fp: FlowPage,
-  finishFlow: () => void,
+  /** Ends the flow; settles once its browser is closed. */
+  finishFlow: () => Promise<void>,
   sessionFiles: FileRecord[],
   leg: LegLogin = { site: null, stop: null },
 ): Promise<Explorer> {
@@ -3925,7 +3933,11 @@ async function serve(
     const closedAs = saved ? "saved" : opts.driver === "person" ? "achieved" : "closed";
     await endRun(endedBy ?? closedAs, closedWhy, !closing).catch(() => undefined);
     await Promise.all(packs);
-    finishFlow();
+    // `done` settles with the browser closed: the process leaves right after it.
+    await capped(finishFlow(), BROWSER_CLOSE_MS);
+    // A command the close cut off may still save what it did (a sign-in kept).
+    for (const until = Date.now() + LAST_COMMAND_MS; busy > 0 && Date.now() < until; )
+      await new Promise((r) => setTimeout(r, 50));
   });
   openRun();
   return {

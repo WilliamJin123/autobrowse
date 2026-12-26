@@ -228,6 +228,9 @@ export async function endProcess(
 /** The process's exit after its close answered: it saves the run and closes the browser first. */
 export const CLOSE_WAIT_MS = 30_000;
 
+/** The verdict waits behind a running command this long; then the close takes it along. */
+const VERDICT_MS = 10_000;
+
 /** A close that carries the verdict: the page and the panel each get 5 s of it. */
 const VERDICT_CLOSE_MS = 20_000;
 
@@ -346,7 +349,7 @@ export async function stopMain(
   let told = false;
   if (outcome) {
     const verdict = { outcome, ...(summary ? { summary: summary.slice(0, 500) } : {}) };
-    const said = await send(port, { cmd: "done", ...verdict });
+    const said = await send(port, { cmd: "done", ...verdict }, VERDICT_MS);
     // a Pause the person ended with a note, or never ended, answers without running it
     told = said.ok && !/^\{"(?:ran":false|ok":false,"held)/.test(said.body);
     if (!told && said.body) out(said.body);
