@@ -11,6 +11,7 @@ import {
 } from "../src/desktop/session.js";
 import { fakeDesktop, fakeWindow } from "../src/desktop/types.js";
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
+import { sendCut } from "./send-cut.js";
 
 /** A command still waiting after this long is held. */
 const pending = async (p: Promise<unknown>, ms = 300) =>
@@ -103,6 +104,26 @@ async function session(
   open = s;
   return { s, d, h };
 }
+
+describe("desktop session: the socket", () => {
+  it("reads a character cut between two chunks whole", async () => {
+    const { s } = await session();
+    await sendCut(s, '{"cmd":"note","text":"é"}');
+    expect(await s.exec({ cmd: "journal" })).toMatchObject({ actions: [{ text: "é" }] });
+  });
+});
+
+describe("desktop session: a close under a queued command", () => {
+  it("leaves no journal for the next session to resume", async () => {
+    const { s } = await session(undefined, { snapMs: 500 });
+    await s.exec({ cmd: "note", text: "x" });
+    const long = s.exec({ cmd: "os", act: { op: "snapshot", window: "w-1" } });
+    const queued = s.exec({ cmd: "done", outcome: "achieved" });
+    await s.exec({ cmd: "close", outcome: "achieved" });
+    await Promise.allSettled([long, queued]);
+    expect(existsSync(join(dir, "journal.jsonl"))).toBe(false);
+  });
+});
 
 describe("desktop session: steering over a window", () => {
   it("holds a command on Pause and runs it on an unchanged Resume", async () => {

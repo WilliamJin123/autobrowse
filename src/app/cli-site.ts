@@ -8,6 +8,7 @@
  */
 
 import type { Command } from "commander";
+import { nearest } from "../nearest.js";
 import { readBodies } from "../runs/call-bodies.js";
 import { bodiesDirOf, readSiteCalls } from "../runs/calls.js";
 import { RETRY_BUFFER } from "../sites/caps.js";
@@ -26,6 +27,26 @@ import type { Ingress } from "./client.js";
 
 /** `will@wren.com` → `w…@wren.com`: an account named without spelling it out. */
 const maskAddress = (a: string) => a.replace(/^([^@])[^@]*@/, "$1…@");
+
+/** Throws for a site there is not: a slip would read as "nothing used". */
+function knownSite(name: string | undefined): void {
+  if (name === undefined || SITES.some((s) => s.site === name)) return;
+  const near = nearest(
+    name,
+    SITES.map((s) => s.site),
+  );
+  throw new Error(
+    `no site api named "${name}"${near ? `: did you mean "${near}"?` : ""} (autobrowse site lists them)`,
+  );
+}
+
+/** `--day` as a real date; anything else would read as a day with no calls. */
+function dayArg(v: string): string {
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v) : Number.NaN;
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v)
+    throw new Error(`--day ${v}: a date as YYYY-MM-DD`);
+  return v;
+}
 
 /** Each bucket's use, then each caller's calls by route and outcome; `--rows` lists them. */
 export function printCaps(r: CapsReport, rows: boolean): void {
@@ -95,8 +116,24 @@ function registerLimitCommands(program: Command, local: LocalBackend): void {
     return sites;
   };
   const edit = async (name: string, fn: (l: SiteLimits) => SiteLimits) => {
+    knownSite(name);
     const { before, after, path } = (await facade()).editLimits(name, fn);
     console.log(`${path}: ${name} ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  };
+  /** One line for a cap or an account the site has none of: saved all the same, it may come later. */
+  const doubt = async (name: string, bucket: string, account: string | null) => {
+    const got = await (await facade()).limitNames(name, bucket, account).catch(() => null);
+    if (!got) return; // the credential store did not answer: nothing known against it
+    const near = got.buckets && nearest(bucket, got.buckets);
+    const said = [
+      ...(got.account ? [] : [`no credential "${account}" (autobrowse creds lists them)`]),
+      ...(got.buckets
+        ? [
+            `${name} has no cap "${bucket}"${near ? `: did you mean "${near}"?` : got.buckets.length ? ` (it has ${got.buckets.join(", ")})` : ""}`,
+          ]
+        : []),
+    ];
+    if (said.length) console.error(`warning: saved, but ${said.join("; ")}`);
   };
   const count = (v: string) => {
     const n = Number(v);
@@ -110,6 +147,7 @@ function registerLimitCommands(program: Command, local: LocalBackend): void {
     )
     .option("--json", "the rows as JSON")
     .action(async (name: string | undefined, o: { json?: boolean }) => {
+      knownSite(name);
       const sites = await facade();
       const rows = sites.limits(name);
       if (o.json) return console.log(JSON.stringify(rows, null, 2));
@@ -126,16 +164,17 @@ function registerLimitCommands(program: Command, local: LocalBackend): void {
       "A daily cap for every account of the site, or with --account for one; 0 turns the bucket off",
     )
     .option("--account <name>", "the credential name (as `creds` lists it)")
-    .action((name: string, bucket: string, n: string, o: { account?: string }) =>
-      edit(name, (l) => {
+    .action(async (name: string, bucket: string, n: string, o: { account?: string }) => {
+      await edit(name, (l) => {
         if (!o.account) return { ...l, caps: { ...l.caps, [bucket]: count(n) } };
         const accounts = l.accounts ?? {};
         return {
           ...l,
           accounts: { ...accounts, [o.account]: { ...accounts[o.account], [bucket]: count(n) } },
         };
-      }),
-    );
+      });
+      await doubt(name, bucket, o.account ?? null);
+    });
   limits
     .command("pace <site> <gapMs> [jitterMs]")
     .description(
@@ -437,7 +476,7 @@ export function registerSiteCommands(
   site
     .command("bodies [site]")
     .description("What site calls took and gave (input, answer or error), one JSON line each")
-    .option("--day <yyyy-mm-dd>", "a UTC day; today by default")
+    .option("--day <yyyy-mm-dd>", "a UTC day; today by default", dayArg)
     .option("--hour <hh>", "one UTC hour of that day")
     .option("--route <text>", "only routes that contain this text")
     .action((name: string | undefined, o: { day?: string; hour?: string; route?: string }) => {
@@ -491,7 +530,7 @@ export function registerSiteCommands(
   site
     .command("caps [site]")
     .description("A day's capped reads: each bucket's use and who made each call (route, outcome)")
-    .option("--day <yyyy-mm-dd>", "a past day (UTC); today by default")
+    .option("--day <yyyy-mm-dd>", "a past day (UTC); today by default", dayArg)
     .option("--box", "the box's ledger, through Restate, instead of this machine's")
     .option("--rows", "every call, with its time and Restate invocation")
     .option("--json", "the report as JSON")
@@ -500,6 +539,7 @@ export function registerSiteCommands(
         name: string | undefined,
         o: { day?: string; box?: boolean; rows?: boolean; json?: boolean },
       ) => {
+        knownSite(name);
         let r: CapsReport;
         if (o.box) {
           if (!box) throw new Error("no Restate ingress here");

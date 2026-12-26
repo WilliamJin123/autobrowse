@@ -25,7 +25,7 @@ import {
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { type CredentialStore, keyId, parseKeyAddress, type SecretAudit } from "credvault";
 import type { Locator, Page, Response } from "playwright";
 import type { z } from "zod";
@@ -246,7 +246,7 @@ import {
 } from "./commands.js";
 import { compactValue } from "./compact.js";
 import { fitText, keepWhole } from "./fit.js";
-import { type Journaled, readJournal } from "./journal.js";
+import { type Journaled, nextShot, readJournal } from "./journal.js";
 import { DEFAULT_IDLE_MINUTES, leaseMs } from "./lease.js";
 import {
   type Box,
@@ -554,6 +554,8 @@ export interface ExploreInfo {
   /** No idle close (`--hold`, teach): someone must stop it. */
   held: boolean;
   startedAt: string;
+  /** Its journal: where `stop` leaves the verdict of a session it had to kill. */
+  journal?: string;
   /** The Claude Code session that started it (`ExploreOptions.owner`). */
   session?: string;
   /** The code it runs (`codeVersion`): a HEAD sha, or `v<version>` from npm. */
@@ -604,7 +606,9 @@ async function settle(page: Page): Promise<void> {
   await Promise.race([idle, still]);
 }
 
-/** Resolves once the DOM has not changed for `still` ms, or after `cap` ms on a page that never stops. */
+/** What the end of a run waits for the page: a busy one answers nothing. */
+const PAGE_MS = 5_000;
+
 /**
  * Explore runs as one long flow: the runner owns the session, so a login
  * wall on `open` is signed through, popups are tracked, and the profile
@@ -705,7 +709,7 @@ async function serve(
   const desktop = opts.desktop ?? localDesktop();
   // A resumed journal points at the earlier shots: number on past them. A fresh
   // session writes over them, so the folder stays one session's size.
-  let shotN = carried ? readdirSync(shotsDir).filter((f) => /^\d{4}\.png$/.test(f)).length : 0;
+  let shotN = carried ? nextShot(shotsDir, /^(?:proof-)?(\d{4,})[.-]/) : 0;
   let finish: () => void = () => undefined;
   const done = new Promise<void>((resolve) => {
     finish = resolve;
@@ -856,7 +860,7 @@ async function serve(
     }
   };
   const openRun = () => {
-    if (!opts.runs || (history && !history.ended())) return;
+    if (!opts.runs || closing || (history && !history.ended())) return;
     const was = carriedRun;
     carriedRun = null;
     try {
@@ -892,6 +896,9 @@ async function serve(
     saved = false;
     runHandActs = 0;
   };
+  /** `p`, or null past `ms`: a page busy in a script answers nothing, and an end never waits on it. */
+  const capped = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
+    Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms).unref())]);
   /** Observation packs still at work. */
   const packs: Promise<void>[] = [];
   /** `resumable`: an idle close or a lost browser, whose next life goes on writing this run. */
@@ -899,8 +906,10 @@ async function serve(
     const h = history;
     if (!h || h.ended()) return;
     // A person who closed the browser ended on the page they last saw.
-    const look = page.isClosed() ? handLook : await lookAt(page).catch(() => null);
-    const pic = await picture();
+    const look = page.isClosed() ? handLook : await capped(lookAt(page), PAGE_MS).catch(() => null);
+    const pic = await capped(picture(), PAGE_MS);
+    // a close with a verdict ended it meanwhile
+    if (h.ended()) return;
     logged((l) => l.end({ outcome, summary, look, ...(pic ? { pic } : {}) }));
     // not awaited: `done` answers at once; the close waits for it (`packs`). A pack that fails is the next ship's (`packStale`).
     if (capture) packs.push(capture.close().catch(() => undefined));
@@ -1167,7 +1176,8 @@ async function serve(
   const journal = (a: Journaled) => {
     const act = { ...a, t: tBase + now() - t0, url: page.url() } as Action;
     actions.push(act);
-    if (opts.journalFile) appendFileSync(opts.journalFile, `${JSON.stringify(act)}\n`);
+    // a queued command that lands after the close: nothing is left to resume
+    if (opts.journalFile && !closing) appendFileSync(opts.journalFile, `${JSON.stringify(act)}\n`);
     // A person's act between commands: the page as it last went quiet, before this act changed it.
     const hand = byHand();
     if (hand) lookGen++;
@@ -1743,6 +1753,7 @@ async function serve(
     secret: sessionSecret,
     looksSecret: looksLikeSecretValue,
     shotsDir,
+    resumed: carried !== undefined,
     async gateClick(app, control) {
       const what = paymentGate("click", { name: control.name, role: control.role });
       if (what)
@@ -3610,7 +3621,9 @@ async function serve(
         }
         if (opts.journalFile && closing) rmSync(opts.journalFile, { force: true });
         if (codeFile && closing) rmSync(codeFile, { force: true });
-        if (!live?.moved) await overlay.remove(page);
+        // `stop` sends it here when a long command or a Pause holds `done` back.
+        if (c.outcome) await endRun(c.outcome, c.summary ?? null);
+        if (!live?.moved) await capped(overlay.remove(page), PAGE_MS);
         queueMicrotask(() => finish());
         // A run still open ends with no verdict: `autobrowse stop` says so.
         return { ok: true, ...(history && !history.ended() && !saved ? { verdict: false } : {}) };
@@ -3640,6 +3653,8 @@ async function serve(
       return;
     }
     let body = "";
+    // decoded as one stream: a character can be cut between two chunks
+    req.setEncoding("utf8");
     req.on("data", (chunk) => {
       body += chunk;
     });
@@ -3805,6 +3820,7 @@ async function serve(
       driver: opts.driver ?? "console",
       held: idleMs === 0,
       startedAt,
+      ...(opts.journalFile ? { journal: resolve(opts.journalFile) } : {}),
       ...(opts.owner?.session ? { session: opts.owner.session } : {}),
       version: startedCode,
     };

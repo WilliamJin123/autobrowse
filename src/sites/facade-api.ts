@@ -218,6 +218,12 @@ export interface SiteFacade {
     site: string,
     fn: (l: SiteLimits) => SiteLimits,
   ): { before: SiteLimits; after: SiteLimits; path: string };
+  /** What a limit names that the site has none of: its cap buckets, null when `bucket` is one; whether `account` is a credential. */
+  limitNames(
+    site: string,
+    bucket: string,
+    account: string | null,
+  ): Promise<{ buckets: string[] | null; account: boolean }>;
   /** Run one setup step; what it makes lands in the sink (under the account's name, with one). */
   setup(
     site: string,

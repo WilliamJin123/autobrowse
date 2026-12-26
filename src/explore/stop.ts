@@ -6,11 +6,11 @@
  *   autobrowse stop --hook                                Claude Code's SubagentStop hook (JSON on stdin)
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { tokenFileFor } from "./journal.js";
+import { readJournal, tokenFileFor } from "./journal.js";
 import { pidAlive } from "./lease.js";
 
 /** `explore-<port>.json` beside the token file (`ExploreInfo` in `server.ts`). */
@@ -20,6 +20,8 @@ export interface OpenSession {
   site: string;
   held: boolean;
   startedAt: string;
+  /** Its journal file. */
+  journal?: string;
   /** The Claude Code session that started it. */
   session?: string;
 }
@@ -133,10 +135,14 @@ export function portsStartedIn(transcript: string): Map<number, string | null> {
   return ports;
 }
 
-export type Post = (port: number, body: object) => Promise<{ ok: boolean; body: string }>;
+export type Post = (
+  port: number,
+  body: object,
+  waitMs?: number,
+) => Promise<{ ok: boolean; body: string }>;
 
 /** One command to a session; a session that is gone answers `ok: false`. */
-export const post: Post = async (port, body) => {
+export const post: Post = async (port, body, waitMs = 60_000) => {
   const tokenFile = tokenFileFor(port);
   if (!existsSync(tokenFile)) return { ok: false, body: "" };
   try {
@@ -147,7 +153,7 @@ export const post: Post = async (port, body) => {
         "x-claude-session": process.env.CLAUDE_CODE_SESSION_ID ?? "",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(waitMs),
     });
     return { ok: res.ok, body: await res.text() };
   } catch {
@@ -221,6 +227,20 @@ export async function endProcess(
 
 /** The process's exit after its close answered: it saves the run and closes the browser first. */
 export const CLOSE_WAIT_MS = 30_000;
+
+/** A close that carries the verdict: the page and the panel each get 5 s of it. */
+const VERDICT_CLOSE_MS = 20_000;
+
+/** A killed session's verdict, noted in the journal it left. False: no journal to note it in. */
+function noteVerdict(s: OpenSession, outcome: string, summary: string): boolean {
+  if (!s.journal || !existsSync(s.journal)) return false;
+  const last = readJournal(s.journal).at(-1);
+  const text = `done ${outcome}${summary ? `: ${summary}` : ""}`;
+  const row = { kind: "note", t: (last?.t ?? 0) + 1, url: last?.url ?? "", text };
+  // the kill may have cut the last line: this one starts on its own
+  appendFileSync(s.journal, `\n${JSON.stringify(row)}\n`);
+  return true;
+}
 
 /** What Claude Code gives a SubagentStop hook. */
 export interface AgentEnded {
@@ -322,15 +342,17 @@ export async function stopMain(
   const live = (deps.sessions ?? openSessions)().find((s) => s.port === port) ?? null;
   const end = deps.end ?? endProcess;
   let res: { ok: boolean; body: string } | null = null;
+  /** The session took the verdict on its own, before any close. */
+  let told = false;
   if (outcome) {
-    const said = await send(port, {
-      cmd: "done",
-      outcome,
-      ...(summary ? { summary: summary.slice(0, 500) } : {}),
-    });
-    if (!said.ok && said.body) out(said.body);
-    // no answer at all: a close would wait the same minute for nothing
-    if (!said.ok && !said.body) res = said;
+    const verdict = { outcome, ...(summary ? { summary: summary.slice(0, 500) } : {}) };
+    const said = await send(port, { cmd: "done", ...verdict });
+    // a Pause the person ended with a note, or never ended, answers without running it
+    told = said.ok && !/^\{"(?:ran":false|ok":false,"held)/.test(said.body);
+    if (!told && said.body) out(said.body);
+    // No answer: a long command or a Pause holds it back. A close waits behind neither.
+    if (said.ok ? !told : !said.body)
+      res = await send(port, { cmd: "close", ...verdict }, VERDICT_CLOSE_MS);
   }
   res ??= await send(port, { cmd: "close" });
   if (!res.ok && !res.body) {
@@ -343,10 +365,11 @@ export async function stopMain(
       return 0;
     }
     const how = await end(live.pid, 0);
+    const kept = !!outcome && noteVerdict(live, outcome, summary);
     out(
       how === "exited"
         ? `closed explore ${port}`
-        : `explore ${port} (pid ${live.pid}) did not answer: ended by ${how}${outcome ? ", its verdict not saved" : ""}. Its journal stays: the next session on ${port} resumes`,
+        : `explore ${port} (pid ${live.pid}) did not answer: ended by ${how}${kept ? ", its verdict noted in its journal" : outcome ? ", its verdict not saved" : ""}. Its journal stays: the next session on ${port} resumes`,
     );
     return 0;
   }
@@ -356,9 +379,10 @@ export async function stopMain(
   }
   // The answer comes before the browser closes: back only when the process is gone.
   const how = live ? await end(live.pid, CLOSE_WAIT_MS) : "exited";
-  const unsaid = !outcome && /"verdict":false/.test(res.body);
+  // a session on older code closes and drops the verdict a close carries
+  const unsaid = !told && /"verdict":false/.test(res.body);
   out(
-    `closed explore ${port}${outcome ? ` (${outcome})` : unsaid ? " (no verdict: the run counts as unknown)" : ""}${how === "exited" ? "" : ` (pid ${live?.pid} did not leave in ${CLOSE_WAIT_MS / 1000} s: ended by ${how})`}`,
+    `closed explore ${port}${unsaid ? " (no verdict: the run counts as unknown)" : outcome ? ` (${outcome})` : ""}${how === "exited" ? "" : ` (pid ${live?.pid} did not leave in ${CLOSE_WAIT_MS / 1000} s: ended by ${how})`}`,
   );
   return 0;
 }

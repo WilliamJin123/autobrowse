@@ -800,6 +800,11 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .optional()
         .describe("the journal stays; the next session on this port resumes it"),
       why: z.string().max(300).optional().describe("who closed it and why, for the history"),
+      outcome: z
+        .enum(["achieved", "failed"])
+        .optional()
+        .describe("the verdict, as `done` takes it"),
+      summary: z.string().max(500).optional().describe("with `outcome`: what happened, in a line"),
       unlessPaused: z
         .boolean()
         .optional()

@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { compile, writeRendered } from "../src/compiler/index.js";
 import { lintFiles, lintText } from "../src/compiler/lint.js";
-import { outlineSchema } from "../src/compiler/outline.js";
+import { type Outline, outlineSchema } from "../src/compiler/outline.js";
 import { polish } from "../src/compiler/polish.js";
 import { render, renderOp } from "../src/compiler/render.js";
 import { structure } from "../src/compiler/structure.js";
@@ -369,6 +369,93 @@ describe("operator defaults", () => {
     expect(src).toContain(`name: \`\${input.${handle}} Instagram\``);
   });
 
+  it("only a whole value is replaced: never part of a host, a word or another field's mark", async () => {
+    const type = (t: number, name: string, value: string): Recording["actions"][number] => ({
+      t,
+      kind: "input",
+      url: "https://amazon.com/",
+      target: h({ role: "textbox", name }),
+      value,
+      redacted: false,
+    });
+    const click = (t: number, name: string): Recording["actions"][number] => ({
+      t,
+      kind: "click",
+      url: "https://amazon.com/",
+      target: h({ tag: "a", role: "link", name }),
+    });
+    const { outline } = await compile({
+      ...rec,
+      actions: [
+        { t: 0, kind: "navigate", url: "https://amazon.com/" },
+        type(1, "Shop", "amazon"),
+        type(2, "Kind", "shop"),
+        type(3, "Two words", "red shoes"),
+        {
+          t: 4,
+          kind: "navigate",
+          url: "https://amazon.com/s/amazon?k=red%20shoes&n=amazonian&u=red+shoes",
+        },
+        click(5, "Visit amazon.com"),
+        click(6, "amazonian birds"),
+        click(7, "All of amazon, here"),
+        click(8, "workshop"),
+        { t: 9, kind: "navigate", url: "https://amazon.com/" },
+        click(10, "Home"),
+      ],
+    });
+    const steps = outline.steps.filter((s) => s.kind === "browser");
+    expect(steps.map((s) => s.url)).toEqual([
+      "https://amazon.com/",
+      "https://amazon.com/s/{shop}?k={twoWords}&n=amazonian&u={twoWords}",
+      "https://amazon.com/",
+    ]);
+    expect(steps[0]?.name).toBe("amazon-com");
+    expect(steps[2]?.description).toBe("on amazon.com");
+    expect(steps[1]?.ops.map((op) => ("hints" in op ? op.hints?.name : null))).toEqual([
+      "Visit amazon.com",
+      "amazonian birds",
+      "All of {shop}, here",
+      "workshop",
+    ]);
+  });
+
+  it("a value that is the whole host, a piece of a path or a whole amount is the plan's", async () => {
+    const type = (t: number, name: string, value: string): Recording["actions"][number] => ({
+      t,
+      kind: "input",
+      url: "https://x.test/",
+      target: h({ role: "textbox", name }),
+      value,
+      redacted: false,
+    });
+    const { outline } = await compile({
+      ...rec,
+      actions: [
+        { t: 0, kind: "navigate", url: "https://x.test/" },
+        type(1, "Shop", "acme.myshop.test"),
+        type(2, "Repo", "widget"),
+        type(3, "Amount", "100"),
+        {
+          t: 4,
+          kind: "navigate",
+          url: "https://acme.myshop.test/me/widget.git/widget-settings?u=widget.com",
+        },
+        {
+          t: 5,
+          kind: "click",
+          url: "https://acme.myshop.test/",
+          target: h({ tag: "button", role: "button", name: "Pay $100.00 not 100.50" }),
+        },
+      ],
+    });
+    expect(outline.steps[1]).toMatchObject({
+      url: "https://{shop}/me/{repo}.git/{repo}-settings?u=widget.com",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a `$` before a field mark
+      ops: [{ hints: { name: "Pay ${amount}.00 not 100.50" } }],
+    });
+  });
+
   it("the lint names the place and the kind of personal data left, never the value", () => {
     const hits = lintFiles(
       {
@@ -476,6 +563,62 @@ describe("polish", () => {
   });
 });
 
+describe("polish, a renamed field", () => {
+  const press = (name: string) => ({
+    kind: "press" as const,
+    goal: `press Enter in ${name}`,
+    hints: h({ role: "textbox", name }),
+    key: "Enter",
+  });
+  const base = (): Outline =>
+    outlineSchema.parse({
+      name: "x",
+      site: "x",
+      description: "x",
+      fields: [{ key: "field1", label: "field1", example: null }],
+      secrets: [{ key: "password", label: "password" }],
+      steps: [
+        {
+          kind: "browser",
+          name: "go",
+          description: "open {field1}",
+          irreversible: true,
+          proof: null,
+          url: null,
+          ops: [press("{field1} Instagram")],
+        },
+      ],
+    });
+  const rename = async (o: Outline, name: string) =>
+    (await polish(o, fakeLlm([{ fields: [{ key: "field1", name }], steps: [] }]))).outline;
+
+  it("changes in hints, goals and descriptions too, so the outline still loads", async () => {
+    const out = await rename(base(), "handle");
+    expect(() => outlineSchema.parse(out)).not.toThrow();
+    expect(out.steps[0]).toMatchObject({
+      description: "open {handle}",
+      ops: [{ goal: "press Enter in {handle} Instagram", hints: { name: "{handle} Instagram" } }],
+    });
+  });
+
+  it("keeps the key the agent's code reads, and never takes a secret's", async () => {
+    const o = base();
+    const step = o.steps[0];
+    if (step?.kind !== "browser") throw new Error("browser step expected");
+    step.ops.push({
+      kind: "code",
+      goal: "code",
+      as: "rows",
+      code: "return plan.field1",
+      plan: ["field1"],
+    });
+    const out = await rename(o, "handle");
+    expect(() => outlineSchema.parse(out)).not.toThrow();
+    expect(out.fields[0]?.key).toBe("field1");
+    expect((await rename(base(), "password")).fields[0]?.key).toBe("field1");
+  });
+});
+
 /** The agent's code row, as explore journals it: a loop over pages, its plan as given. */
 const coded: Recording = {
   ...recording,
@@ -511,10 +654,66 @@ describe("code", () => {
   });
 });
 
+/** Steps a person named with words that code already uses, and secrets that do the same. */
+const reserved: Recording = {
+  name: "reserved-words",
+  site: "x",
+  startedAt: "2026-09-19T10:00:00Z",
+  finishedAt: "2026-09-19T10:05:00Z",
+  trace: null,
+  terminal: null,
+  commands: [],
+  actions: [
+    ...[
+      "New",
+      "Delete",
+      "Done",
+      "fx",
+      "Workflow",
+      "undefined",
+      "Search",
+      "Search flow",
+      "a 1",
+      "a1",
+    ].flatMap((text, i): Recording["actions"] => [
+      { t: i * 2, kind: "note", url: "https://x.test/", text },
+      {
+        t: i * 2 + 1,
+        kind: "click",
+        url: "https://x.test/",
+        target: h({ tag: "button", role: "button", name: `Open ${i}` }),
+      },
+    ]),
+    { t: 90, kind: "note", url: "https://x.test/", text: "Sign in" },
+    ...["Done", "Deps", "Delete", "Delete secret"].map((name, i): Recording["actions"][number] => ({
+      t: 91 + i,
+      kind: "input",
+      url: "https://x.test/",
+      target: h({ role: "textbox", name }),
+      value: "[redacted]",
+      redacted: true,
+    })),
+    {
+      t: 95,
+      kind: "desktop",
+      url: "",
+      redacted: true,
+      op: { op: "type", window: { app: "A", title: "" }, secret: "hands" },
+    },
+  ],
+};
+
 describe("compile", () => {
+  it("a step keeps its name when its code needs a safe one", async () => {
+    const src = (await compile(reserved)).files["index.ts"] ?? "";
+    for (const name of ["new", "delete", "done", "search-flow"])
+      expect(src).toContain(`name: "${name}",`);
+  });
+
   it.each([
     ["a recording", recording],
     ["a code row", coded],
+    ["reserved words", reserved],
   ])(
     "emits a workflow and test that typecheck against the library (%s)",
     async (_, rec) => {

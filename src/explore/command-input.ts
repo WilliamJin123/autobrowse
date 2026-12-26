@@ -3,8 +3,10 @@
  * `name`, a ref beside `hints`, `text` for a fill's `value`) become the grammar's own keys, and the
  * rest is refused in one plain sentence with the command's example. Pure; the grammar is commands.ts.
  */
+
 import { Script } from "node:vm";
 import type { z } from "zod";
+import { distance, nearest } from "../nearest.js";
 import { type Command, commandDocs, commandSchema } from "./commands.js";
 
 type Raw = Record<string, unknown>;
@@ -165,28 +167,6 @@ export function normalizeCommand(raw: Raw, readName?: () => string): Raw {
     c.js = runnable(c.js);
   return c;
 }
-
-/** Letters to change between two words: for a "did you mean". */
-function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++)
-      next[j] = Math.min(
-        (row[j] as number) + 1,
-        (next[j - 1] as number) + 1,
-        (row[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    row = next;
-  }
-  return row[b.length] as number;
-}
-const nearest = (word: string, all: readonly string[]): string | null => {
-  const [best] = all
-    .map((name) => ({ name, d: distance(word.toLowerCase(), name.toLowerCase()) }))
-    .sort((a, b) => a.d - b.d);
-  return best && best.d <= Math.max(1, Math.floor(word.length / 3)) ? best.name : null;
-};
 
 /** Keys read into others, so never a slip of the pen. */
 const READ_KEYS = new Set([...TOP_HINTS, "target", "direction", "amount", "by", "px"]);

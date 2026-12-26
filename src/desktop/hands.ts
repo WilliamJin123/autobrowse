@@ -15,6 +15,7 @@ import { drawMs, freshSeed, type Random, seeded } from "../browser/human/draw.js
 import { HUMAN_PACE } from "../browser/human/index.js";
 import { aimPoint, mousePath, type PathStep } from "../browser/human/mouse.js";
 import { BACKSPACE, typingPlan } from "../browser/human/typing.js";
+import { nextShot } from "../explore/journal.js";
 import {
   type Bounds,
   type ControlTarget,
@@ -38,6 +39,8 @@ export interface HandsOptions {
   /** A click that may spend waits here for a person (payment gate). */
   gateClick?: (app: string, control: ControlTarget) => Promise<void>;
   shotsDir?: string;
+  /** The folder holds this session's earlier shots: number on past them. */
+  resumed?: boolean;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   exists?: (file: string) => Promise<boolean>;
@@ -178,7 +181,7 @@ export function desktopHands(d: Desktop, o: HandsOptions = {}) {
   /** Snapshots by id: a ref names its snapshot (`@<id>:eN`). */
   const snaps = new Map<string, { snap: Snapshot; window: DesktopWindow }>();
   let lastWindow: DesktopWindow | null = null;
-  let shotN = 0;
+  let shotN = o.resumed && o.shotsDir ? nextShot(o.shotsDir, /^os-(\d{4,})\.png$/) : 1;
 
   /** One window by target: title is a piece of the window's title. Retries while none shows. */
   async function windowFor(t: WindowTarget): Promise<DesktopWindow> {
@@ -647,7 +650,7 @@ export function desktopHands(d: Desktop, o: HandsOptions = {}) {
         await sleep(a.ms);
         return { answer: { ok: true }, op: { op: "sleep", ms: a.ms }, ...none };
       case "shot": {
-        const file = join(o.shotsDir ?? ".", `os-${String(++shotN).padStart(4, "0")}.png`);
+        const file = join(o.shotsDir ?? ".", `os-${String(shotN++).padStart(4, "0")}.png`);
         // biome-ignore lint/plugin: the desktop's screen, not a page
         await d.screenshot(file);
         return { answer: { file }, op: null, ...none };

@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readJournal } from "../src/explore/journal.js";
 import { leaseMs, TAKE_IDLE_MINUTES } from "../src/explore/lease.js";
 import {
   CLOSE_WAIT_MS,
@@ -39,11 +40,11 @@ const session = (port: number, more: Partial<OpenSession> = {}): OpenSession => 
 });
 
 /** A `send` that records what it got. */
-const wire = (answer: (port: number, body: { cmd: string }) => { ok: boolean; body: string }) => {
+const wire = (answer: (body: { cmd: string }) => { ok: boolean; body: string }) => {
   const sent: [number, Record<string, unknown>][] = [];
   const send: Post = async (port, body) => {
     sent.push([port, body as Record<string, unknown>]);
-    return answer(port, body as { cmd: string });
+    return answer(body as { cmd: string });
   };
   return { sent, send };
 };
@@ -136,7 +137,7 @@ describe("autobrowse stop", () => {
   const run = async (
     argv: string[],
     sessions: OpenSession[] = [],
-    answer = yes,
+    answer: Parameters<typeof wire>[0] | typeof yes = yes,
     how: Ended = "exited",
   ) => {
     const out: string[] = [];
@@ -268,13 +269,61 @@ describe("autobrowse stop", () => {
       () => ({ ok: false, body: "" }),
       "SIGKILL",
     );
-    // no close after a verdict that got no answer: it would wait the same minute
-    expect(r.sent.map(([, b]) => b.cmd)).toEqual(["done"]);
     expect(r.ended).toEqual([[4242, 0]]);
     expect(r.out[0]).toMatch(
       /explore 9091 \(pid 4242\) did not answer: ended by SIGKILL, its verdict not saved/,
     );
     expect(r.out.join()).not.toContain("already closed");
+  });
+
+  it("a verdict that a long command or a Pause holds back goes with the close", async () => {
+    const r = await run(
+      ["9091", "achieved", "3", "invoices"],
+      [session(9091, { pid: 4242 })],
+      ({ cmd }) => (cmd === "done" ? { ok: false, body: "" } : yes()),
+    );
+    expect(r.sent.at(-1)).toEqual([
+      9091,
+      { cmd: "close", outcome: "achieved", summary: "3 invoices" },
+    ]);
+    // left alone to close its browser, never killed at once
+    expect(r.ended).toEqual([[4242, CLOSE_WAIT_MS]]);
+    expect(r).toMatchObject({ code: 0, out: ["closed explore 9091 (achieved)"] });
+  });
+
+  it("a `done` the person's Pause turned away is no verdict: it goes with the close, their note shown", async () => {
+    const steered = '{"ran":false,"steer":{"notes":["wrong invoice"]}}';
+    const r = await run(["9091", "achieved"], [], ({ cmd }) =>
+      cmd === "done" ? { ok: true, body: steered } : yes(),
+    );
+    expect(r.sent.at(-1)).toEqual([9091, { cmd: "close", outcome: "achieved" }]);
+    expect(r.out).toEqual([steered, "closed explore 9091 (achieved)"]);
+  });
+
+  it("a killed session's verdict goes in the journal it leaves; no journal is made for it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "stop-verdict-"));
+    const journal = join(dir, "journal.jsonl");
+    const stop = () =>
+      run(
+        ["9091", "failed", "the form refused"],
+        [session(9091, { pid: 4242, journal })],
+        () => ({ ok: false, body: "" }),
+        "SIGKILL",
+      );
+    try {
+      await stop();
+      expect(existsSync(journal)).toBe(false);
+      const act = { kind: "note", t: 5, url: "https://x.test/a", text: "on the form" };
+      writeFileSync(journal, `${JSON.stringify(act)}\n{"kind":"cl`);
+      const r = await stop();
+      expect(readJournal(journal)).toEqual([
+        act,
+        { kind: "note", t: 6, url: "https://x.test/a", text: "done failed: the form refused" },
+      ]);
+      expect(r.out[0]).not.toContain("not saved");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("endProcess waits, then signals", async () => {

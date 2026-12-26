@@ -81,17 +81,33 @@ function section(text: string, name: string): string | null {
   return out ? `${out}\n` : null;
 }
 
+/** Text a rewrite keeps as it is: comments, strings, templates, a regex where a value starts. */
+const LITERAL =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|(?<=(?:[(,=:[!&|?{;>]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\/[a-z]*/;
+/** A string between smart quotes, then any other character a compiler will not take. */
+const SMART =
+  /\u201C([^\u201D\n]*)\u201D|\u2018([^\u2019\n]*)\u2019|[\u200B-\u200D\uFEFF\u00A0\u2018\u2019\u201C\u201D]/;
+const CLEAN = new RegExp(`(${LITERAL.source})|${SMART.source}`, "g");
+const escaped = (s: string, quote: string) =>
+  quote + s.replace(/\\.|["']/g, (m) => (m === quote ? `\\${m}` : m)) + quote;
+
 /**
  * Characters a model emits that a compiler will not take: zero-width marks,
  * a non-breaking space where a space belongs, smart quotes around code.
  * (command-a-plus put one in the middle of an identifier: "Invalid character".)
+ * Inside a string they are the page's own text: a locator needs them.
  */
 export function clean(code: string): string {
-  return code
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
-    .replace(/\u00A0/g, " ")
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"');
+  return code.replace(CLEAN, (c: string, literal?: string, double?: string, single?: string) => {
+    // a template's `${…}` is code
+    if (literal?.startsWith("`"))
+      return literal.replace(/(?<!\\)\$\{[^{}`]*\}/g, (e) => `\${${clean(e.slice(2, -1))}}`);
+    if (literal !== undefined) return literal;
+    if (double !== undefined) return escaped(double, '"');
+    if (single !== undefined) return escaped(single, "'");
+    if (c === "\u00A0") return " ";
+    return /[\u2018\u2019]/.test(c) ? "'" : /[\u201C\u201D]/.test(c) ? '"' : "";
+  });
 }
 
 function after(text: string, name: string): string {

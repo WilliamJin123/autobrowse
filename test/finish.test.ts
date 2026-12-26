@@ -149,5 +149,26 @@ describe("clean", () => {
   it("drops what a compiler will not take", async () => {
     const { clean } = await import("../src/compiler/finish.js");
     expect(clean("const​ a = “x”;")).toBe('const a = "x";');
+    expect(clean('f(‘a’, “say "hi"”); // that’s it')).toBe(
+      'f(\'a\', "say \\"hi\\""); // that’s it',
+    );
+  });
+  it("cleans the code inside a template", async () => {
+    const { clean } = await import("../src/compiler/finish.js");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text
+    const code = "`“Pay” ${ok ? “yes” : “no”}?`; {}/2 + “x”.length/3";
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source text
+    const want = '`“Pay” ${ok ? "yes" : "no"}?`; {}/2 + "x".length/3';
+    expect(clean(code)).toBe(want);
+  });
+  it("leaves the text of a string, a template, a regex and a comment as it is", async () => {
+    const { clean } = await import("../src/compiler/finish.js");
+    const code = [
+      'fp.act({ kind: "click" }, { name: "Don’t “ask” again" }, { goal: \'it’s “on”\' });',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text
+      'const t = `“${x}” isn’t\u00A0here`; const u = "a \\" “b”";',
+      "/* don't “touch” */ const r = /[\"/]“x”/i; const n = a / b; // “c”",
+    ].join("\n");
+    expect(clean(code)).toBe(code);
   });
 });

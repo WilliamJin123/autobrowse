@@ -1,7 +1,10 @@
+import { execFile } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { Agent, getGlobalDispatcher, setGlobalDispatcher } from "undici";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // @ts-expect-error plain JS, no types
@@ -40,6 +43,16 @@ describe("a command the server holds", () => {
       ok: true,
       body: 'Bearer tok /?wait=1 {"cmd":"url"}',
     });
+  }, 15_000);
+
+  it("takes the port as --port=N too", async () => {
+    const bin = fileURLToPath(new URL("../bin/explore-cmd.mjs", import.meta.url));
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      bin,
+      `--port=${port}`,
+      '{"cmd":"url"}',
+    ]);
+    expect(stdout).toContain('{"cmd":"url"}');
   }, 15_000);
 
   it("is given up on only at the limit asked for", async () => {

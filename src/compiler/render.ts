@@ -41,10 +41,35 @@ export const hostsOf = (o: Pick<Outline, "steps">): string[] => [
     }),
   ),
 ];
-const pascal = (s: string) => {
-  const c = camel(s);
-  return c.charAt(0).toUpperCase() + c.slice(1);
-};
+
+/** Words a const of ours cannot be: TypeScript's own, then what the module and a step's body declare. */
+const TAKEN = new Set(
+  (
+    "arguments await break case catch class const continue debugger default delete do else enum eval export " +
+    "extends false finally for function if implements import in instanceof interface let new null package " +
+    "private protected public return static super switch this throw true try typeof undefined var void while " +
+    "with yield " +
+    "defineFlow defineWorkflow desktopHands done fileField planSchema records rejected runCode workflow z " +
+    "answer deps fp fx gate hands input out plan sh"
+  ).split(" "),
+);
+
+/** Each step's const, in order: its name in camelCase, `<name>Step` when that is taken. */
+function stepIds(steps: readonly OutlineStep[]): string[] {
+  const used = new Set(TAKEN);
+  return steps.map((s) => {
+    const base = camel(s.name);
+    let id = base;
+    // a browser step declares `<id>Flow` too
+    for (let n = 1; used.has(id) || used.has(`${id}Flow`); n++) id = `${base}Step${n > 1 ? n : ""}`;
+    used.add(id).add(`${id}Flow`);
+    return id;
+  });
+}
+
+/** The const a step holds a secret in; no key has a `_`, so none clashes. */
+const secretId = (key: string): string =>
+  TAKEN.has(key) || key.endsWith("Flow") ? `${key}_` : key;
 
 /** Multiline banner comment. */
 function banner(lines: string[]): string {
@@ -201,9 +226,12 @@ export function flowInputs(step: Extract<OutlineStep, { kind: "browser" }>) {
   return { fields, secrets };
 }
 
-function renderBrowserStep(o: Outline, step: Extract<OutlineStep, { kind: "browser" }>): string {
-  const id = camel(step.name);
-  const Input = `${pascal(step.name)}Input`;
+function renderBrowserStep(
+  o: Outline,
+  step: Extract<OutlineStep, { kind: "browser" }>,
+  id: string,
+): string {
+  const Input = `${id.charAt(0).toUpperCase()}${id.slice(1)}Input`;
   const { fields, secrets } = flowInputs(step);
   const keeps = step.ops.some((op) => op.kind === "keep");
   const inputLines = [
@@ -233,11 +261,11 @@ function renderBrowserStep(o: Outline, step: Extract<OutlineStep, { kind: "brows
   ];
   const secretLines = secrets.map(
     (k) =>
-      `    // Outside fx.run on purpose: the journal must never hold it.\n    const ${k} = await deps.secrets.get(${q(k)});`,
+      `    // Outside fx.run on purpose: the journal must never hold it.\n    const ${secretId(k)} = await deps.secrets.get(${q(k)});`,
   );
   const inputArgs = [
     ...fields.map((f) => `${f}: plan.${f}`),
-    ...secrets,
+    ...secrets.map((k) => (secretId(k) === k ? k : `${k}: ${secretId(k)}`)),
     ...(keeps ? ["sink: deps.sink"] : []),
   ].join(", ");
   const gate = step.irreversible
@@ -266,8 +294,7 @@ ${proof}
 };`;
 }
 
-function renderTerminalStep(step: Extract<OutlineStep, { kind: "terminal" }>): string {
-  const id = camel(step.name);
+function renderTerminalStep(step: Extract<OutlineStep, { kind: "terminal" }>, id: string): string {
   const lines = step.commands.map((cmd, i) =>
     INTERACTIVE_COMMANDS.test(cmd)
       ? `    // \`${cmd}\` is interactive; a person runs it.\n    throw new NeedsHuman(${q(`run \`${cmd}\` by hand, then play`)});`
@@ -296,7 +323,7 @@ function renderDesktopValue(v: OpValue): string {
     case "plan":
       return `plan.${v.field}`;
     case "secret":
-      return v.key;
+      return secretId(v.key);
     case "literal":
       return q(v.text);
   }
@@ -392,8 +419,7 @@ function renderDesktopOp(op: DesktopOutlineOp, i: number): string {
   return `    await fx.run(${q(`desktop ${i} ${op.kind}`)}, () => hands.run(${desktopOpSrc(op)}).then(() => undefined)); // ${op.goal}`;
 }
 
-function renderDesktopStep(step: Extract<OutlineStep, { kind: "desktop" }>): string {
-  const id = camel(step.name);
+function renderDesktopStep(step: Extract<OutlineStep, { kind: "desktop" }>, id: string): string {
   const secrets = [
     ...new Set(
       step.ops.flatMap((op) =>
@@ -409,7 +435,7 @@ function renderDesktopStep(step: Extract<OutlineStep, { kind: "desktop" }>): str
     : "";
   const secretLines = secrets.map(
     (k) =>
-      `    // Outside fx.run on purpose: the journal must never hold it.\n    const ${k} = await deps.secrets.get(${q(k)});`,
+      `    // Outside fx.run on purpose: the journal must never hold it.\n    const ${secretId(k)} = await deps.secrets.get(${q(k)});`,
   );
   const hands = anyHands ? "    const hands = desktopHands(deps.desktop);\n" : "";
   const shell = anyShell
@@ -464,13 +490,15 @@ export function fakeWindowsOf(o: Outline): string {
 
 export function render(o: Outline, opts: RenderOptions = {}): Rendered {
   const lib = opts.lib ?? "@william_jin/autobrowse";
-  const steps = o.steps.map((s) =>
-    s.kind === "browser"
-      ? renderBrowserStep(o, s)
+  const ids = stepIds(o.steps);
+  const steps = o.steps.map((s, i) => {
+    const id = ids[i] as string;
+    return s.kind === "browser"
+      ? renderBrowserStep(o, s, id)
       : s.kind === "terminal"
-        ? renderTerminalStep(s)
-        : renderDesktopStep(s),
-  );
+        ? renderTerminalStep(s, id)
+        : renderDesktopStep(s, id);
+  });
   const needsHuman = o.steps.some(
     (s) => s.kind === "terminal" && s.commands.some((c) => INTERACTIVE_COMMANDS.test(c)),
   );
@@ -558,7 +586,7 @@ export const workflow = defineWorkflow<Deps, Memo>()({
   site: ${q(o.site)},
   hosts: ${JSON.stringify(hostsOf(o))},
   plan: planSchema,
-  steps: [${o.steps.map((s) => camel(s.name)).join(", ")}],
+  steps: [${ids.join(", ")}],
   emptyMemo: () => ({}),
 });
 `;

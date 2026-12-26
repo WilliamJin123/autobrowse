@@ -618,37 +618,58 @@ function placeholders(
       });
     return accountKey;
   };
-  const swap = (text: string): string => {
-    if (/^\/.*\/i?$/.test(text)) return text;
-    let out = text;
-    for (const s of [...stand].sort((a, b) => b.value.length - a.value.length))
-      if (out.includes(s.value)) out = out.split(s.value).join(`{${s.key}}`);
-    if (account && out.includes(account.value))
-      out = out.split(account.value).join(`{${accountField()}}`);
-    return out;
+  // Longest first, all in one pass: a value never replaces inside another field's mark.
+  const swapper = (forms: (value: string) => string[], before: string, after: string) => {
+    const keyOf = new Map<string, () => string>();
+    if (account) for (const v of forms(account.value)) keyOf.set(v, accountField);
+    for (const s of [...stand].reverse()) for (const v of forms(s.value)) keyOf.set(v, () => s.key);
+    if (!keyOf.size) return (text: string) => text;
+    const any = [...keyOf.keys()]
+      .sort((a, b) => b.length - a.length)
+      .map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const re = new RegExp(`${before}(?:${any.join("|")})${after}`, "gu");
+    return (text: string) => text.replace(re, (v) => `{${keyOf.get(v)?.()}}`);
   };
+  // Whole values only: no letter, digit, `_` or `-` beside one, no `.` that joins it to a host or a
+  // number (`100` in `100.00` is whole).
+  const DOT = "\\.(?!0+(?!\\p{N}))[\\p{L}\\p{N}]";
+  const words = swapper(
+    (v) => [v],
+    "(?<![\\p{L}\\p{N}_-]|[\\p{L}\\p{N}]\\.)",
+    `(?![\\p{L}\\p{N}_-]|${DOT})`,
+  );
+  const swap = (text: string): string => (/^\/.*\/i?$/.test(text) ? text : words(text));
   // A URL holds the value encoded (`a%20b`, or `a+b` from a form); the rendered flow encodes it back.
+  // There `-`, `_` and a path's `.` part words (`/widget.git`); a query can hold a host.
+  const encoded = (v: string) => [
+    v,
+    encodeURIComponent(v),
+    encodeURIComponent(v).replace(/%20/g, "+"),
+  ];
+  const START = "(?:(?<![\\p{L}\\p{N}])|(?<=%[0-9A-Fa-f]{2}))";
+  const inPath = swapper(encoded, START, "(?![\\p{L}\\p{N}])");
+  const inQuery = swapper(encoded, `(?<![\\p{L}\\p{N}]\\.)${START}`, `(?![\\p{L}\\p{N}]|${DOT})`);
+  const wholeHost = swapper((v) => [v], "(?<=^[a-z][a-z0-9+.-]*:\\/\\/)", "$");
   const urlSwap = (url: string): string => {
-    let out = swap(url);
-    for (const s of [...stand].sort((a, b) => b.value.length - a.value.length))
-      for (const v of new Set([
-        encodeURIComponent(s.value),
-        encodeURIComponent(s.value).replace(/%20/g, "+"),
-      ]))
-        if (out.includes(v)) out = out.split(v).join(`{${s.key}}`);
-    return out;
+    const [, host = "", path = "", query = ""] =
+      /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)?([^?#]*)(.*)$/is.exec(url) ?? [];
+    return wholeHost(host) + inPath(path) + inQuery(query);
   };
   // A step named after a URL path that holds the value: the field's key stands in (`acmeco-home` → `handle-home`).
-  const nameSwap = (name: string): string => {
+  const nameSwap = (name: string, url: string | null): string => {
+    // named after the host itself: the site's, not the person's
+    if (url && URL.canParse(url) && name.startsWith(kebab(new URL(url).hostname))) return name;
     let out = name;
     for (const s of stand)
-      if (out.includes(kebab(s.value))) out = out.split(kebab(s.value)).join(s.key.toLowerCase());
+      out = out.replace(new RegExp(`(?<![a-z0-9])${kebab(s.value)}(?![a-z0-9])`, "g"), () =>
+        s.key.toLowerCase(),
+      );
     return out;
   };
   for (const step of steps) {
     if (step.kind !== "browser") continue;
+    step.name = nameSwap(step.name, step.url);
     if (step.url) step.url = urlSwap(step.url);
-    step.name = nameSwap(step.name);
     step.description = swap(step.description);
     for (const op of step.ops) {
       if ("goal" in op) op.goal = swap(op.goal);

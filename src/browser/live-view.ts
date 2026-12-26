@@ -242,6 +242,8 @@ interface Tab {
   /** Those captures started so far: a repaint that saw one start shoots again. */
   heldN: number;
   unwatch: () => void;
+  /** Take our listeners off the page and its session. */
+  offs: Array<() => void>;
 }
 
 /** The image type from the bytes; the server's Content-Type is often wrong for icons. */
@@ -1011,16 +1013,20 @@ export async function startLiveView(
 
   /** Chromium: CDP frames, and the page script in an isolated world (select menu, cursor, copy). */
   const attachCdp = async (t: Tab, cdp: CDPSession) => {
-    cdp.on("Page.screencastFrame", (f) => {
+    const hear = ((name: "close", fn: () => void) => {
+      t.offs.push(() => cdp.off(name, fn));
+      return cdp.on(name, fn);
+    }) as CDPSession["on"];
+    hear("Page.screencastFrame", (f) => {
       cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => undefined);
       const buf = Buffer.from(f.data, "base64");
       if (castOk(t, f.metadata, buf)) frame(t, buf);
     });
-    cdp.on("Runtime.bindingCalled", (b) => {
+    hear("Runtime.bindingCalled", (b) => {
       if (b.name === BINDING) onBinding(t, b.payload);
     });
     // a new document is a new world: bind it again (the script ran there at its start)
-    cdp.on("Page.frameNavigated", ({ frame: f }) => {
+    hear("Page.frameNavigated", ({ frame: f }) => {
       if (f.parentId) return;
       t.frame = f.id;
       t.world = null;
@@ -1049,7 +1055,9 @@ export async function startLiveView(
     page.on("request", navStart);
     // no CDP (Firefox, WebKit): frames and input still work; the page script stays off
     const cdp = await context.newCDPSession(page).catch(() => null);
-    if (closed || tabs.some((t) => t.page === page)) return;
+    page.off("request", navStart);
+    // a popup can close while its session is made: its `close` is past, so nothing would drop the tab
+    if (closed || page.isClosed() || tabs.some((t) => t.page === page)) return;
     const t: Tab = {
       id: nextId++,
       page,
@@ -1071,9 +1079,15 @@ export async function startLiveView(
       held: 0,
       heldN: 0,
       unwatch: () => undefined,
+      offs: [],
     };
-    page.off("request", navStart);
     tabs.push(t);
+    // our listeners on the page, off again at `close`: the run outlives a view
+    const hear = ((name: "close", fn: () => void) => {
+      if (closed) return page;
+      t.offs.push(() => page.off(name, fn));
+      return page.on(name, fn);
+    }) as Page["on"];
     // a capture resizes the surface for a moment: hold the cast, then repaint as after an off-size run
     t.unwatch = watchCaptures(page, (on, by) => {
       if (by === "live" || closed) return;
@@ -1092,7 +1106,7 @@ export async function startLiveView(
       offRepaint(t);
     });
     // listeners before any await: a tab still loading holds `sizeTab` until its load ends
-    page.on("close", () => {
+    hear("close", () => {
       tabs.splice(tabs.indexOf(t), 1);
       lastFrame.delete(t);
       if (t.offRepaint) clearTimeout(t.offRepaint);
@@ -1118,20 +1132,20 @@ export async function startLiveView(
           t.title = title;
           tabList();
         });
-    page.on("request", (r) => {
+    hear("request", (r) => {
       if (!r.isNavigationRequest() || r.frame() !== page.mainFrame()) return;
       t.going = r.url();
       if (t.loading) return;
       t.loading = true;
       tabList();
     });
-    page.on("requestfailed", (r) => {
+    hear("requestfailed", (r) => {
       if (!r.isNavigationRequest() || r.frame() !== page.mainFrame() || !t.loading) return;
       t.loading = false;
       tabList();
     });
     // a 204 or a download never loads: the spinner stops on the reply
-    page.on("response", (r) => {
+    hear("response", (r) => {
       const q = r.request();
       if (!t.loading || !q.isNavigationRequest() || q.frame() !== page.mainFrame()) return;
       if (
@@ -1143,13 +1157,13 @@ export async function startLiveView(
         tabList();
       }
     });
-    page.on("domcontentloaded", retitle);
-    page.on("domcontentloaded", () => void reicon(t));
-    page.on("load", () => {
+    hear("domcontentloaded", retitle);
+    hear("domcontentloaded", () => void reicon(t));
+    hear("load", () => {
       t.loading = false;
       retitle();
     });
-    page.on("framenavigated", (fr) => {
+    hear("framenavigated", (fr) => {
       if (fr !== page.mainFrame()) return;
       retitle();
       rechoose(t);
@@ -1157,7 +1171,7 @@ export async function startLiveView(
     retitle();
     // a busy page answers its setup late: the view comes up without waiting on it
     if (cdp) await within(attachCdp(t, cdp), BUSY_MS);
-    page.on("filechooser", (fc) => {
+    hear("filechooser", (fc) => {
       // the agent's own chooser stays the agent's; the person's opens the Mac panel
       if (opts.readOnly || Date.now() - personAt > PERSON_MS) return;
       void pick(fc.isMultiple()).then((files) =>
@@ -1169,12 +1183,14 @@ export async function startLiveView(
     rechoose(t);
     // a tab that loaded before we came (a watched run, the first page): its icon now
     void reicon(t);
-    page.on("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
+    hear("download", (d) => send({ t: "note", text: `Downloaded ${d.suggestedFilename()}` }));
     await sizeTab(t);
     // the first tab, and what a page opened (an OAuth popup): shown at once. Our own
     // background tabs (read tabs, the held tab) join the strip without taking the view.
     const opener = await page.opener().catch(() => null);
     t.opener = tabs.find((x) => x.page === opener)?.id ?? null;
+    // it closed while it was sized: its `close` took the tab away
+    if (page.isClosed()) return;
     // a watched run: the tab the agent acts in comes first
     const front = opts.readOnly ? (tabFocusOf(context)?.active() ?? opts.main) : null;
     if (!shown || opener || page === front) await show(t);
@@ -1623,7 +1639,8 @@ export async function startLiveView(
   server.unref();
   port = (server.address() as AddressInfo).port;
 
-  context.on("page", (p) => void adding.set(p, add(p)));
+  const onPage = (p: Page) => void adding.set(p, add(p));
+  context.on("page", onPage);
   for (const p of context.pages()) await add(p);
   void app();
   idleSoon();
@@ -1690,7 +1707,12 @@ export async function startLiveView(
         return;
       }
       closed = true;
-      for (const t of tabs) t.unwatch();
+      context.off("page", onPage);
+      for (const t of tabs) {
+        t.unwatch();
+        for (const off of t.offs.splice(0)) off();
+        if (t.offRepaint) clearTimeout(t.offRepaint);
+      }
       clearTimeout(idleT);
       askDialogsWith(context, null);
       for (const [, done] of dialogs) done(null);

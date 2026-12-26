@@ -1512,6 +1512,72 @@ describe("live view session", () => {
     v.ws.close();
   });
 
+  it("a popup that closes during its setup never becomes a tab, or the shown one", async () => {
+    const lv = await start();
+    const v = await viewer(lv);
+    const tabs = () =>
+      (v.msgs.filter((m) => m.t === "tabs").at(-1)?.tabs ?? []) as Array<{ on: boolean }>;
+    await v.until(() => tabs().length === 1);
+    const make = context.newCDPSession.bind(context);
+    // gone before its CDP session is made
+    context.newCDPSession = async (p) => {
+      context.newCDPSession = make;
+      await (p as Page).close();
+      return make(p);
+    };
+    await page.evaluate(() => void window.open("about:blank"));
+    await expect.poll(() => context.pages().length).toBe(1);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(tabs()).toMatchObject([{ on: true }]);
+    // gone while it is sized
+    context.newCDPSession = async (p) => {
+      context.newCDPSession = make;
+      const size = (p as Page).setViewportSize.bind(p);
+      (p as Page).setViewportSize = async (s) => {
+        await size(s);
+        await (p as Page).close();
+      };
+      return make(p);
+    };
+    await page.evaluate(() => void window.open("about:blank"));
+    await expect.poll(() => context.pages().length).toBe(1);
+    await new Promise((r) => setTimeout(r, 1_000));
+    expect(tabs()).toMatchObject([{ on: true }]);
+  });
+
+  it("leaves no listener on the run's pages and context once closed", async () => {
+    context = await browser.newContext();
+    page = await context.newPage();
+    const names = [
+      "close",
+      "request",
+      "response",
+      "load",
+      "framenavigated",
+      "filechooser",
+      "download",
+    ];
+    const count = () => {
+      const on = (e: unknown, n: string) => (e as NodeJS.EventEmitter).listenerCount(n);
+      return [on(context, "page"), ...names.map((n) => on(page, n))];
+    };
+    const before = count();
+    const lv = await startLiveView(context, {
+      site: "example",
+      scale: 1,
+      dpr: 1,
+      screen: SCREEN,
+      main: page,
+      host: async () => fakeHost().host,
+      readOnly: true,
+      suggest: false,
+      log: () => undefined,
+    });
+    expect(count()).not.toEqual(before);
+    await lv.close();
+    expect(count()).toEqual(before);
+  });
+
   it("closes once: the socket, the app, the registry", async () => {
     const lv = await start();
     await lv.close();

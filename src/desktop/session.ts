@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { releasePort } from "../app/ports.js";
 import { cleanStrings } from "../browser/clean-text.js";
 import { codeVersion, skewWatch } from "../explore/code-version.js";
@@ -222,11 +222,14 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
     return f ? handle(f.id) : null;
   };
 
+  /** `close` was sent, with no `keep`. */
+  let closing = false;
   const journal = (a: Journaled) => {
     // a desktop row has no page (D8)
     const act = { ...a, t: tBase + now() - t0, url: "" } as Action;
     actions.push(act);
-    if (opts.journalFile) appendFileSync(opts.journalFile, `${JSON.stringify(act)}\n`);
+    // a queued command that lands after the close: nothing is left to resume
+    if (opts.journalFile && !closing) appendFileSync(opts.journalFile, `${JSON.stringify(act)}\n`);
   };
 
   /** Commands in flight. */
@@ -282,6 +285,7 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
       : {}),
     looksSecret: looksLikeSecretValue,
     shotsDir,
+    resumed: carried !== undefined,
     headed: (fn) => overlay.hidden(fn),
     ...(opts.sleep ? { sleep: opts.sleep } : {}),
     ...(opts.windowTries !== undefined ? { windowTries: opts.windowTries } : {}),
@@ -376,7 +380,8 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
       }
       case "close": {
         if (c.unlessPaused && steer.paused()) return { ok: false, paused: true };
-        if (opts.journalFile && !c.keep) rmSync(opts.journalFile, { force: true });
+        closing = !c.keep;
+        if (opts.journalFile && closing) rmSync(opts.journalFile, { force: true });
         const s = await surfaceNow();
         if (s) await overlay.remove(s);
         queueMicrotask(() => finish());
@@ -453,6 +458,8 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
       return;
     }
     let body = "";
+    // decoded as one stream: a character can be cut between two chunks
+    req.setEncoding("utf8");
     req.on("data", (chunk) => {
       body += chunk;
     });
@@ -534,6 +541,7 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
       driver: "console",
       held: idleMs === 0,
       startedAt,
+      ...(opts.journalFile ? { journal: resolve(opts.journalFile) } : {}),
       ...(opts.owner?.session ? { session: opts.owner.session } : {}),
       version: startedCode,
     };

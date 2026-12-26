@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -27,6 +27,7 @@ import { loadRecording } from "../src/recorder/store.js";
 import { clearRun, keepRun } from "../src/runs/capture.js";
 import { readRun } from "../src/runs/log.js";
 import { shipShots } from "../src/shots/ship.js";
+import { sendCut } from "./send-cut.js";
 
 const sink = memorySink();
 const desktop = fakeDesktop([
@@ -1322,7 +1323,96 @@ describe("a session nobody closes", () => {
   }, 30_000);
 });
 
+describe("a close with a verdict", () => {
+  it("ends the run with it at once, under a command that blocks the page", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "explore-verdict-"));
+    const journalFile = journalFileFor(join(dir, "recordings"), "scratch", "test");
+    const ex = await startExplore({
+      site: "scratch",
+      port: 0,
+      recordingsDir: join(dir, "recordings"),
+      runs: join(dir, "runs"),
+      journalFile,
+      idleMinutes: 0,
+      browser: {
+        tier: "local",
+        engine: "chromium",
+        profilesDir: join(dir, "profiles"),
+        artifactsDir: join(dir, "artifacts"),
+        headless: true,
+      },
+    });
+    try {
+      await ex.exec({ cmd: "open", url: PAGE });
+      // a character cut between two chunks of the request stays whole
+      await sendCut(ex, '{"cmd":"note","text":"é"}');
+      expect(readJournal(journalFile).at(-1)).toMatchObject({ text: "é" });
+      const long = ex
+        .exec({ cmd: "code_eval", js: "const t = Date.now(); while (Date.now() - t < 40000); 1" })
+        .catch(() => "cut");
+      const queued = ex.exec({ cmd: "done", outcome: "achieved" }).catch(() => "cut");
+      const note = ex.exec({ cmd: "note", text: "late" }).catch(() => "cut");
+      await new Promise((r) => setTimeout(r, 500));
+      const t0 = Date.now();
+      expect(await ex.exec({ cmd: "close", outcome: "achieved", summary: "3 invoices" })).toEqual({
+        ok: true,
+      });
+      await ex.done;
+      expect(Date.now() - t0).toBeLessThan(18_000);
+      await Promise.all([long, queued, note]);
+      expect(existsSync(journalFile)).toBe(false);
+      const runs = (await readdir(join(dir, "runs", "scratch"))).filter((f) =>
+        f.endsWith(".jsonl"),
+      );
+      // one run, ended once: nothing after the verdict opens another
+      expect(runs).toHaveLength(1);
+      const ends = readRun(join(dir, "runs", "scratch", runs[0] as string)).filter(
+        (r) => r.kind === "end",
+      );
+      expect(ends).toMatchObject([{ outcome: "achieved", summary: "3 invoices" }]);
+    } finally {
+      await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }, 60_000);
+});
+
 describe("a session that dies", () => {
+  it("resumed, it never writes over a screenshot it has, gaps and proofs counted", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "explore-shots-"));
+    const recordingsDir = join(dir, "recordings");
+    const journalFile = journalFileFor(recordingsDir, "scratch", "test");
+    const shots = join(recordingsDir, ".explore-scratch");
+    await mkdir(shots, { recursive: true });
+    const row = { t: 1, kind: "note", url: "about:blank", text: "x" };
+    await writeFile(journalFile, `${JSON.stringify(row)}\n`);
+    // 0000 and 0001 were dropped (unchanged shots); a proof took 0004; the desktop's own count
+    const kept = ["0002.png", "0003.png", "proof-0004-390.png", "proof-0004.json", "os-0001.png"];
+    for (const f of kept) await writeFile(join(shots, f), "kept");
+    const ex = await startExplore({
+      site: "scratch",
+      port: 0,
+      recordingsDir,
+      journalFile,
+      desktop: fakeDesktop([]),
+      browser: {
+        tier: "local",
+        engine: "chromium",
+        profilesDir: join(dir, "profiles"),
+        artifactsDir: join(dir, "artifacts"),
+        headless: true,
+      },
+    });
+    try {
+      for (let i = 0; i < 4; i++) await ex.exec({ cmd: "screenshot" });
+      await ex.exec({ cmd: "os", act: { op: "shot" } });
+      for (const f of kept) expect(await readFile(join(shots, f), "utf8")).toBe("kept");
+    } finally {
+      await ex.exec({ cmd: "close" });
+      await ex.done;
+      await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }, 30_000);
+
   it("leaves its journal; the next one resumes it on the last page; close drops it", async () => {
     const dir = await mkdtemp(join(tmpdir(), "explore-resume-"));
     const journalFile = journalFileFor(join(dir, "recordings"), "scratch", "test");

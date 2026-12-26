@@ -467,6 +467,18 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
       if (!deps.limits) throw new SiteError(409, "no limits file here");
       return { ...deps.limits.edit(name, fn), path: deps.limits.path };
     },
+    async limitNames(name, bucket, account) {
+      const s = site(name);
+      // the code's own names: a slip saved before is not one
+      const buckets = [s.caps, s.capsPerKey, ...Object.values(s.accountCaps ?? {})].flatMap((c) =>
+        Object.keys(c ?? {}),
+      );
+      const known =
+        !account ||
+        !deps.accountOf ||
+        (await deps.accountOf(deps.providerOf?.(s) ?? s.site, account)) !== null;
+      return { buckets: buckets.includes(bucket) ? null : [...new Set(buckets)], account: known };
+    },
     caps(day, only) {
       const today = new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10);
       const at = day ?? today;

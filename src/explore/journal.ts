@@ -1,5 +1,5 @@
 /** An explore session's files: the journal of acts that worked (a recording in the making) and the owner-only token file the CLI leaves for the session's life. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Action, parseSaved } from "../recorder/types.js";
@@ -39,6 +39,10 @@ export function readJournal(file: string): Action[] {
   }
   return out;
 }
+
+/** The number after the highest one `re` finds in `dir`'s file names; 1 with none. */
+export const nextShot = (dir: string, re: RegExp): number =>
+  Math.max(0, ...readdirSync(dir).map((f) => Number(re.exec(f)?.[1] ?? 0))) + 1;
 
 /** The token file the CLI uses for a port: `$TMPDIR/autobrowse/explore-<port>.token`. */
 export const tokenFileFor = (port: number): string =>

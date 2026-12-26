@@ -108,7 +108,8 @@ export async function postCmd(port, body) {
   }
 }
 
-async function main(argv) {
+async function main(args) {
+  const argv = args.flatMap((a) => (a.startsWith("--port=") ? ["--port", a.slice(7)] : [a]));
   // `--mine`: print the caller's one session's port (cmd.sh with no port)
   if (argv[0] === "--mine") {
     try {

@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 import { completeJson, type Llm, type LlmUsage } from "../llm/types.js";
-import type { Outline } from "./outline.js";
+import { HINT_TEXTS, type Outline } from "./outline.js";
 import { kebab } from "./structure.js";
 
 const proposalSchema = z.object({
@@ -32,22 +32,28 @@ const SYSTEM = `You review an outline of a browser chore recorded by a person, a
 
 const FIELD_KEY = /^[a-z][a-zA-Z0-9]*$/;
 
-/** A plan field under a new key, in the field list and in every op that reads it. */
+/** A plan field under a new key: in the field list, every op that reads it and every `{field}` text. */
 export function renameField(outline: Outline, from: string, to: string): Outline {
   const fields = outline.fields.map((f) => (f.key === from ? { ...f, key: to } : f));
+  const text = (s: string) => s.split(`{${from}}`).join(`{${to}}`);
   const value = <V extends { from: string }>(v: V): V =>
     v.from === "plan" && (v as { field?: string }).field === from ? { ...v, field: to } : v;
   const steps = outline.steps.map((s) => {
-    if (s.kind === "terminal") return s;
-    const url = "url" in s && s.url ? s.url.split(`{${from}}`).join(`{${to}}`) : null;
-    const ops = s.ops.map((op) => {
-      if (op.kind === "fill" || op.kind === "type") return { ...op, value: value(op.value) };
-      if (op.kind === "upload") return { ...op, file: value(op.file) };
-      return op;
+    const step = { ...s, description: text(s.description) };
+    if (step.kind === "terminal") return step;
+    const ops = step.ops.map((op) => {
+      const o = "goal" in op ? { ...op, goal: text(op.goal) } : { ...op };
+      if (step.kind === "browser" && "hints" in o && o.hints) {
+        o.hints = { ...o.hints };
+        for (const k of HINT_TEXTS) if (o.hints[k]) o.hints[k] = text(o.hints[k]);
+      }
+      if (o.kind === "fill" || o.kind === "type") return { ...o, value: value(o.value) };
+      if (o.kind === "upload") return { ...o, file: value(o.file) };
+      return o;
     });
-    return s.kind === "browser"
-      ? { ...s, url, ops: ops as typeof s.ops }
-      : { ...s, ops: ops as typeof s.ops };
+    return step.kind === "browser"
+      ? { ...step, url: step.url && text(step.url), ops: ops as typeof step.ops }
+      : { ...step, ops: ops as typeof step.ops };
   });
   return { ...outline, fields, steps };
 }
@@ -63,10 +69,19 @@ export async function polish(
     maxTokens: 1500,
   });
   let renamed = outline;
-  const keys = new Set(outline.fields.map((f) => f.key));
+  // a step's input holds its fields and its secrets side by side; `dryRun` is every plan's own
+  const keys = new Set([...outline.fields, ...outline.secrets].map((f) => f.key)).add("dryRun");
+  // the agent's code reads `plan.<field>` in its own text: that field keeps its key
+  const fixed = new Set([
+    ...outline.secrets.map((s) => s.key),
+    ...outline.steps.flatMap((s) =>
+      s.kind === "browser" ? s.ops.flatMap((op) => (op.kind === "code" ? op.plan : [])) : [],
+    ),
+  ]);
   for (const f of value.fields) {
     const to = camelOf(f.name);
-    if (!keys.has(f.key) || keys.has(to) || !FIELD_KEY.test(to) || to === f.key) continue;
+    if (fixed.has(f.key) || !keys.has(f.key) || keys.has(to) || !FIELD_KEY.test(to) || to === f.key)
+      continue;
     renamed = renameField(renamed, f.key, to);
     keys.delete(f.key);
     keys.add(to);
