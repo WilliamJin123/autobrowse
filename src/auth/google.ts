@@ -17,6 +17,8 @@ registerProvider({
     // Google Identity Services renders the button itself, cross-origin, so the
     // page's own locators never see it (LinkedIn, mapped 2026-09-22).
     { frame: 'iframe[src*="accounts.google.com/gsi/button"]', css: "div[role=button]" },
+    // An icon with no words: only the page's own attribute names it (Etsy, 2026-12-26).
+    { css: "button[data-google-button]" },
   ],
   signIn: signInToGoogle,
 });

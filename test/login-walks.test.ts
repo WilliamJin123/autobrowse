@@ -922,6 +922,10 @@ function fakeGoogle(back: () => void) {
 const realGoogle = providerOf("google");
 afterEach(() => registerProvider(realGoogle));
 
+it("google: a button that is only an icon is the last reading (Etsy)", () => {
+  expect(realGoogle.buttons.at(-1)).toEqual({ css: "button[data-google-button]" });
+});
+
 describe("linkedin walk", () => {
   const LOGIN = "https://www.linkedin.com/login";
   const HERE = "https://www.linkedin.com/uas/login?session_redirect=%2Foauth";
