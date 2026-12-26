@@ -54,8 +54,8 @@ importers:
         specifier: 4.4.0
         version: 4.4.0
       '@william_jin/durable':
-        specifier: 0.2.2
-        version: 0.2.2(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.3(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.7(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))
+        specifier: 0.2.3
+        version: 0.2.3(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.3(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.7(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -1037,8 +1037,8 @@ packages:
   '@vitest/spy@5.0.3':
     resolution: {integrity: sha512-XhFysQTB8AZ+P4gMi+Lpo99vg2AZi0qKpaB9yXQl37+CaMEAPO3iH/wGVnSyL5MPERiLezpqTVtrR6UZH5GCXg==}
 
-  '@william_jin/durable@0.2.2':
-    resolution: {integrity: sha512-ye2T7l0jon75YDMRMLcKqVBpSwMF7OgzEKLTTkjRgyuU1cr4jk8OO1kstUGQZ4jF+b7KgYCdWQE1ZTM56LLuIw==}
+  '@william_jin/durable@0.2.3':
+    resolution: {integrity: sha512-4wDqjzSDh3z7PEPY1CWSwd8+fODRBUqUcFjSJFC3psME3sVNIHSvdkfl50G4ZJNDQARGrpriYX94wxSCyZ8Tew==}
     engines: {node: '>=22.5'}
     hasBin: true
     peerDependencies:
@@ -1113,7 +1113,6 @@ packages:
   agent-desktop@1.3.1:
     resolution: {integrity: sha512-5pBKkFkdB/VIAWRfqoA8lYp5/fenfxUHI15Pc4k8Nn2LmLxxo1PkAb0WLypknyOCczuIwuzFp/rZHGGawEV+hw==}
     engines: {node: '>=18'}
-    cpu: [arm64, x64]
     os: [darwin, win32, linux]
     hasBin: true
 
@@ -2663,7 +2662,7 @@ snapshots:
 
   '@vitest/spy@5.0.3': {}
 
-  '@william_jin/durable@0.2.2(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.3(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.7(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))':
+  '@william_jin/durable@0.2.3(@restatedev/restate-sdk-clients@1.17.1)(@restatedev/restate-sdk@1.17.1)(croner@10.0.1)(postgres@3.4.9)(vitest@5.0.3(@opentelemetry/api@1.9.1)(@types/node@22.20.3)(happy-dom@21.0.4)(vite@8.3.7(@types/node@22.20.3)(esbuild@0.28.2)(tsx@4.23.13)(yaml@2.9.1)))':
     dependencies:
       '@restatedev/restate-sdk': 1.17.1
       commander: 15.0.0
