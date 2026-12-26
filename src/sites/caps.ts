@@ -68,6 +68,8 @@ export interface Slot {
   waitMs: number;
   /** Seconds until a slot this far out would be booked, when refused. */
   retryAfter?: number;
+  /** Frees the place when the call reached no page, unless a later one is booked behind it. */
+  cancel?: () => void;
 }
 
 export interface DailyCaps {
@@ -264,7 +266,13 @@ function capsOn(
       const gap = pace.gapMs + Math.round(random() * (pace.jitterMs ?? 0));
       d.next = { ...d.next, [key]: at + gap };
       save(d);
-      return { ok: true, waitMs };
+      const cancel = () => {
+        const later = current();
+        if (later.next?.[key] !== at + gap) return;
+        later.next = { ...later.next, [key]: at };
+        save(later);
+      };
+      return { ok: true, waitMs, cancel };
     },
     today: () => current().used,
     tried: () => triedOf(current()),

@@ -46,6 +46,9 @@ export function pubmedTerm(i: {
   return t.join(" AND ");
 }
 
+/** Drops inline markup, keeping its words: the XML parser loses the text around a child tag. */
+const plainInline = (xml: string) => xml.replace(/<\/?(?:i|b|u|sub|sup|mml:[\w-]+)\b[^>]*>/g, "");
+
 /** AbstractText parts (a string, or labeled `{#text, @Label}`) as one text. */
 export function abstractText(article: unknown): string | null {
   const a = (
@@ -129,7 +132,10 @@ export const pubmed: SiteApi = {
           label: "pubmed efetch",
           gapMs: gapOf(leg),
         });
-        const set = (parseXml(xml ?? "").PubmedArticleSet ?? {}) as Record<string, unknown>;
+        const set = (parseXml(plainInline(xml ?? "")).PubmedArticleSet ?? {}) as Record<
+          string,
+          unknown
+        >;
         const article = listOf(set.PubmedArticle)[0] ?? listOf(set.PubmedBookArticle)[0];
         return article
           ? { found: true, pmid, abstract: abstractText(article), article }

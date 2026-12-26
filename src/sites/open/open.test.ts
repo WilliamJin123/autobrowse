@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { challengeUrlOf } from "../../browser/flows/page-api.js";
+import { httpClient } from "../../clients/http.js";
 import { arxivFeed, arxivIdOf } from "./arxiv.js";
 import { postUri } from "./bluesky.js";
 import { type Item, threadOf } from "./hackernews.js";
@@ -8,7 +9,7 @@ import { pagePath } from "./lobsters.js";
 import { abstractOf } from "./openalex.js";
 import { noteKind, notesOf } from "./openreview.js";
 import { launchOf } from "./producthunt.js";
-import { abstractText, pubmedTerm } from "./pubmed.js";
+import { abstractText, pubmed, pubmedTerm } from "./pubmed.js";
 import { pubHost } from "./substack.js";
 
 const ATOM = `<?xml version="1.0" encoding="UTF-8"?>
@@ -76,6 +77,22 @@ describe("pubmed", () => {
       pubmedTerm({ q: "crispr", author: "Doudna J", from: 2020, type: "Review", free: true }),
     ).toBe("crispr AND Doudna J[Author] AND 2020:3000[PDAT] AND Review[PT] AND free full text[sb]");
     expect(pubmedTerm({ q: "x" })).toBe("x");
+  });
+  it("keeps the words of an abstract with italics, subscripts and formulas", async () => {
+    const xml = `<PubmedArticleSet><PubmedArticle><MedlineCitation><Article><Abstract>
+      <AbstractText Label="AIM">Loss of <i>BRCA1</i> raised CO<sub>2</sub> and H<sup>+</sup> in <b>E. coli</b>, <mml:math><mml:mi>p</mml:mi></mml:math> &lt; 0.05.</AbstractText>
+      </Abstract></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>`;
+    const read = pubmed.routes.find((r) => r.path === "/articles/{pmid}");
+    const out = await read?.api?.(
+      { pmid: "1" } as never,
+      {
+        http: httpClient({ fetch: async () => new Response(xml) }),
+        env: () => "key",
+      } as never,
+    );
+    expect(out).toMatchObject({
+      abstract: "AIM: Loss of BRCA1 raised CO2 and H+ in E. coli, p < 0.05.",
+    });
   });
   it("joins labeled abstract parts", () => {
     const a = (t: unknown) => ({ MedlineCitation: { Article: { Abstract: { AbstractText: t } } } });

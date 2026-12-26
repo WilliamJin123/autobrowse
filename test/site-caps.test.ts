@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -62,6 +63,56 @@ describe("a named account", () => {
     expect(await usernameOf(s, "linkedin", "LinkedIn@Research")).toBe("r@x.com");
     expect(await usernameOf(s, "linkedin", "google")).toBeNull();
     expect(await usernameOf(s, "linkedin", "linkedin@nobody")).toBeNull();
+  });
+
+  it("a call that never reaches the site leaves its pace place to the next one", async () => {
+    let busy = true;
+    const browser = fakeBrowser([]);
+    browser.on(linkedinCompanyJobs, async () => {
+      if (busy) throw new Error("browser down");
+      return { companyId: "1", jobs: [] };
+    });
+    const sites = siteFacade([{ ...linkedin, pace: { gapMs: 60_000, maxWaitMs: 90_000 } }], {
+      http: httpClient({ fetch: fakeFetch(() => ({ status: 500 })).fetch }),
+      env: () => undefined,
+      sink: memorySink(),
+      runner: browser,
+      flow: (n) => (n === "linkedin/company-jobs" ? (linkedinCompanyJobs as never) : null),
+      caps: memoryCaps(
+        () => noon,
+        () => 0,
+      ),
+      sleep: async () => {},
+      accountOf: async () => null,
+    });
+    const jobs = () => sites.call("linkedin", "GET", "/company/stripe/jobs", {}, "r@x.com");
+    for (let i = 0; i < 4; i++) await expect(jobs()).rejects.toThrow("browser down");
+    busy = false;
+    await expect(jobs()).resolves.toMatchObject({ companyId: "1" });
+  });
+
+  it("a call its cap refuses leaves its pace place to the next one", async () => {
+    const browser = fakeBrowser([]);
+    browser.on(linkedinCompanyJobs, async () => ({ companyId: "1", jobs: [] }));
+    const sites = siteFacade(
+      [{ ...linkedin, caps: { company: 0 }, pace: { gapMs: 60_000, maxWaitMs: 90_000 } }],
+      {
+        http: httpClient({ fetch: fakeFetch(() => ({ status: 500 })).fetch }),
+        env: () => undefined,
+        sink: memorySink(),
+        runner: browser,
+        flow: (n) => (n === "linkedin/company-jobs" ? (linkedinCompanyJobs as never) : null),
+        caps: memoryCaps(
+          () => noon,
+          () => 0,
+        ),
+        accountOf: async () => null,
+      },
+    );
+    for (let i = 0; i < 4; i++)
+      await expect(
+        sites.call("linkedin", "GET", "/company/stripe/jobs", {}, "r@x.com"),
+      ).rejects.toThrow("cap 0");
   });
 
   it("over its cap answers 429 with retryAfter and never runs the flow", async () => {
@@ -446,10 +497,10 @@ describe("pace", () => {
       () => 0.5,
     );
     const pace = { gapMs: 5_000, jitterMs: 10_000, maxWaitMs: 20_000 };
-    expect(caps.slot("x", "A@x.com", pace)).toEqual({ ok: true, waitMs: 0 });
+    expect(caps.slot("x", "A@x.com", pace)).toMatchObject({ ok: true, waitMs: 0 });
     // Next slot is 5s + half of 10s after the first.
-    expect(caps.slot("x", "a@x.com", pace)).toEqual({ ok: true, waitMs: 10_000 });
-    expect(caps.slot("x", "a@x.com", pace)).toEqual({ ok: true, waitMs: 20_000 });
+    expect(caps.slot("x", "a@x.com", pace)).toMatchObject({ ok: true, waitMs: 10_000 });
+    expect(caps.slot("x", "a@x.com", pace)).toMatchObject({ ok: true, waitMs: 20_000 });
     expect(caps.slot("x", "a@x.com", pace)).toEqual({ ok: false, waitMs: 30_000, retryAfter: 30 });
     // Another account, and the same account on another site, have their own slots.
     expect(caps.slot("x", "b@x.com", pace).waitMs).toBe(0);
@@ -459,7 +510,7 @@ describe("pace", () => {
     const late = caps.slot("x", "c@x.com", pace);
     expect(late.waitMs).toBe(0);
     t += 1_000;
-    expect(caps.slot("x", "c@x.com", pace)).toEqual({ ok: true, waitMs: 9_000 });
+    expect(caps.slot("x", "c@x.com", pace)).toMatchObject({ ok: true, waitMs: 9_000 });
   });
 
   it("the facade waits for the slot before the browser runs, and 429s a long queue", async () => {
@@ -489,6 +540,45 @@ describe("pace", () => {
     expect(err).toMatchObject({ status: 429, retryAfter: 120 });
     expect(order).toHaveLength(3);
     expect(String((err as Error).message)).toMatch(/retry after \d+s/);
+  });
+});
+
+describe("an API leg over its day", () => {
+  it("waits for its pace slot before the browser runs instead", async () => {
+    const order: string[] = [];
+    const browser = fakeBrowser([]);
+    browser.on(xSearch, async () => {
+      order.push("run");
+      return { data: [], meta: { result_count: 0 } };
+    });
+    const read = x.routes.find((r) => r.path === "/2/tweets/search/recent");
+    if (!read) throw new Error("no search route");
+    const { prefer: _, standing: __, ...apiFirst } = read;
+    const site = {
+      ...x,
+      auth: { token: "X_TEST_TOKEN" },
+      pace: { gapMs: 60_000, maxWaitMs: 90_000 },
+      routes: [apiFirst],
+    };
+    const caps = memoryCaps(
+      () => noon,
+      () => 0,
+    );
+    // An earlier call holds the current place.
+    caps.slot("x", "x", site.pace);
+    const sites = siteFacade([site], {
+      http: httpClient({ fetch: fakeFetch(() => ({ status: 429 })).fetch, retries: 0 }),
+      env: (n) => (n === "X_TEST_TOKEN" ? "t" : undefined),
+      sink: memorySink(),
+      runner: browser,
+      flow: (n) => (n === "x/search" ? (xSearch as never) : null),
+      caps,
+      sleep: async (ms) => {
+        order.push(`sleep ${ms}`);
+      },
+    });
+    await sites.call("x", "GET", "/2/tweets/search/recent", { query: "wren" });
+    expect(order).toEqual(["sleep 60000", "run"]);
   });
 });
 
@@ -840,5 +930,17 @@ describe("the caps ledger on disk", () => {
     expect(existsSync(join(log, "2026-09-20.jsonl"))).toBe(true);
     // A new instance (a restart) reads the same day.
     expect(fileCaps(join(dir, "caps.json"), () => noon).calls("2026-09-29")).toEqual([row]);
+  });
+});
+
+describe("a limits file that does not parse", () => {
+  it("is not written over: an edit says why and leaves the owner's limits", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "limits-")), "limits.json");
+    const typo = '{"linkedin":{"caps":{"connect":0}},}';
+    writeFileSync(path, typo);
+    expect(() => fileLimits(path).edit("reddit", () => ({ caps: { post: 3 } }))).toThrow(
+      /fix it by hand/,
+    );
+    expect(readFileSync(path, "utf8")).toBe(typo);
   });
 });

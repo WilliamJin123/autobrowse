@@ -89,12 +89,13 @@ export interface LimitStore {
 
 /** Limits kept in `path`; none when it is missing. */
 export function fileLimits(path: string): LimitStore {
-  let seen: { mtimeMs: number; limits: Limits } | null = null;
+  let seen: { mtimeMs: number; limits: Limits; bad?: string } | null = null;
   const read = (): Limits => {
     let mtimeMs: number;
     try {
       mtimeMs = statSync(path).mtimeMs;
     } catch {
+      seen = null;
       return {};
     }
     if (seen?.mtimeMs === mtimeMs) return seen.limits;
@@ -108,7 +109,7 @@ export function fileLimits(path: string): LimitStore {
     if (!parsed.success) {
       console.error(`${path}: not valid limits, the last good ones hold: ${parsed.error.message}`);
       // Said once per change of the file.
-      seen = { mtimeMs, limits: seen?.limits ?? {} };
+      seen = { mtimeMs, limits: seen?.limits ?? {}, bad: parsed.error.message };
       return seen.limits;
     }
     seen = { mtimeMs, limits: parsed.data };
@@ -127,6 +128,11 @@ export function fileLimits(path: string): LimitStore {
     write,
     edit(site, fn) {
       const all = read();
+      // Writing over a file that does not parse would drop every limit in it.
+      if (seen?.bad)
+        throw new Error(
+          `${path} is not valid limits, so nothing was written; fix it by hand: ${seen.bad}`,
+        );
       const before = all[site] ?? {};
       const after = fn(structuredClone(before));
       const { [site]: _, ...rest } = all;

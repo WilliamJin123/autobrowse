@@ -625,7 +625,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
           );
         }
         // Paced before counted: a refusal here spends none of the day's cap.
-        const slot =
+        let slot =
           byBrowser && lim.pace && deps.caps
             ? deps.caps.slot(s.site, chosen ?? s.site, lim.pace)
             : null;
@@ -647,6 +647,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
             lim.retryBuffer ?? (method === "GET" ? RETRY_BUFFER.read : RETRY_BUFFER.act);
           const t = deps.caps.take(s.site, chosen ?? s.site, use, limits, buffer);
           if (!t.ok) {
+            slot?.cancel?.();
             note("capped", t.bucket);
             const who = chosen ?? "the default account";
             throw new SiteError(
@@ -684,6 +685,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
         } catch (e) {
           // The profile was open elsewhere, the browser down, offline: nothing reached the site.
           const reached = reach.reached && !profileBusyOf(e);
+          if (!reached) slot?.cancel?.();
           // Only a use that worked counts to the cap; a failure that reached the site is a try.
           if (taken && use) deps.caps?.giveBack(s.site, chosen ?? s.site, use, reached);
           // The site undid the act: none of it for this account until the hold ends.
@@ -802,6 +804,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
                 `${s.site} pace for ${chosen ?? "the default account"}: the API's day is spent and the browser is busy; retry after ${late.retryAfter}s`,
                 late.retryAfter,
               );
+            slot = late;
           }
           if (r.browser) {
             // The same account the API leg would have used: its profile, so a browser

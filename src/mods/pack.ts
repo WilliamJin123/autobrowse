@@ -18,6 +18,7 @@ import { sha256 } from "./install.js";
 import { type DataLogin, dataLoginSchema } from "./login.js";
 import {
   hostOf,
+  KIND_DIRS,
   MOD_KEYWORD,
   type Mod,
   type ModKind,
@@ -389,7 +390,9 @@ export function packMod(o: {
 
   if (existsSync(o.out) && readdirSync(o.out).length && !existsSync(join(o.out, "mod.json")))
     throw new Error(`${o.out} is not empty and holds no mod: pick another --out`);
-  rmSync(o.out, { recursive: true, force: true });
+  // Only what a pack writes goes: a repo or README beside it stays.
+  for (const own of [...Object.values(KIND_DIRS), "mod.json", "package.json"])
+    rmSync(join(o.out, own), { recursive: true, force: true });
   for (const f of files) {
     mkdirSync(dirname(join(o.out, f.path)), { recursive: true });
     writeFileSync(join(o.out, f.path), f.body);

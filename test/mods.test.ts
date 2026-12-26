@@ -129,6 +129,20 @@ describe("mods pack", () => {
     expect(checkMod(p.dir, { version: "0.3.0" }).name).toBe("autobrowse-mod-scratch");
   });
 
+  it("packs again over its own folder without deleting what it did not write", async () => {
+    const o = await owner();
+    saveWalk(o.walks, walk());
+    const { dir } = pack(o);
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, ".git/HEAD"), "ref: main");
+    writeFileSync(join(dir, "README.md"), "mine");
+    writeFileSync(join(dir, "walks/stale.json"), "{}");
+    pack(o);
+    expect(readFileSync(join(dir, ".git/HEAD"), "utf8")).toBe("ref: main");
+    expect(readFileSync(join(dir, "README.md"), "utf8")).toBe("mine");
+    expect(existsSync(join(dir, "walks/stale.json"))).toBe(false);
+  });
+
   it("scrubs a login walk's account tile, ride and second-step ways", async () => {
     const o = await owner();
     const named = { text: `/${USER}/i` };
