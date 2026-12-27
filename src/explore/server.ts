@@ -2876,6 +2876,10 @@ async function serve(
         const card = cardSecret(c.secret);
         if (card) return placeCard(c, card, wait);
         const own = profileSecret(c.secret);
+        // a mailed or texted code is spent once read: the box must be there first (BAE 12-26: a wrong
+        // hint used up the only passcode, and every later ask found none)
+        if (/(^|\.)code$/.test(c.secret) || codeAddress(c.secret) !== null)
+          await find(c).waitFor({ state: "attached", timeout: actMs });
         const value = own ? await profileValue(c.secret, own) : await sessionSecret(c.secret);
         const host = new URL(page.url()).host;
         // profile field: the person's own. mailed code: minutes-long, good only where it was sent

@@ -943,6 +943,13 @@ describe("explore mode", () => {
       expect(
         (await send({ cmd: "place", hints: { css: "#p" }, secret: "code@me@uni.example" })).status,
       ).toBe(200);
+      // a box that is not there: refused before the code is read, so the code is not spent (BAE 12-26)
+      const gone = await send({
+        cmd: "place",
+        hints: { css: "#nope" },
+        secret: "code@x@y.example",
+      });
+      expect(JSON.stringify(gone.body)).toMatch(/no element matches/);
       const other = await send({ cmd: "place", hints: { css: "#p" }, secret: "code@x@y.example" });
       expect(other.status).not.toBe(200);
       expect(JSON.stringify(other.body)).toMatch(/no new code arrived/);
