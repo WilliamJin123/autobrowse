@@ -86,7 +86,7 @@ describe("two channels on one login: `address/Channel title`", () => {
         mints.push({ client: f.get("client_id"), refresh: f.get("refresh_token") });
         return { body: { access_token: `${f.get("refresh_token")}-${n}`, expires_in: 3600 } };
       }
-      const second = headers.get("authorization")?.startsWith("Bearer rt-2");
+      const second = headers.get("authorization")?.startsWith("Bearer rt-2-");
       if (url.pathname === "/youtube/v3/channels")
         return { body: { items: [{ id: second ? "UC-review" : "UC-wren" }] } };
       if (method !== "GET") wrote.push(second ? "UC-review" : "UC-wren");
