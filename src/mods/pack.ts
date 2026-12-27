@@ -413,6 +413,7 @@ export async function scrubFrom(store: CredentialStore): Promise<Scrub> {
     for (const v of [
       c.password,
       c.previousPassword,
+      c.tryingPassword,
       c.totpSecret,
       ...c.recoveryCodes,
       ...c.passkeys.flatMap((p) => [p.credentialId, p.privateKey, p.userHandle]),

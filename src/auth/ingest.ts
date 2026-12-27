@@ -8,6 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { type CredentialInput, type CredentialStore, credentialSchema } from "credvault";
+import { withPassword } from "./password.js";
 
 export interface IngestLine {
   site: string;
@@ -58,12 +59,8 @@ export async function ingest(store: CredentialStore, lines: IngestLine[]): Promi
     const handle = had.codesInbox === l.cred.username && had.username !== l.cred.username;
     // Only what a line can say: its parsed form has empty codes and passkeys too, which are not an edit.
     await store.put(l.site, {
-      ...had,
+      ...(l.cred.password ? withPassword(had, l.cred.password) : had),
       username: handle ? had.username : l.cred.username,
-      password: l.cred.password,
-      ...(had.password && had.password !== l.cred.password
-        ? { previousPassword: had.password }
-        : {}),
       totpSecret: l.cred.totpSecret ?? had.totpSecret,
     });
   }

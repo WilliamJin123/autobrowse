@@ -1,6 +1,11 @@
-import { memoryCredentials } from "credvault";
+import {
+  type LocalLogins,
+  memoryCredentials,
+  memoryLoginRemote,
+  vaultCredentials,
+} from "credvault";
 import { describe, expect, it } from "vitest";
-import { keepSignInVia, signInChoices } from "../src/auth/sign-in-via.js";
+import { keepSignInVia, signInChoices, signsInVia } from "../src/auth/sign-in-via.js";
 
 const google = { username: "ops@example.com", password: "x", recoveryCodes: [] };
 
@@ -40,6 +45,54 @@ describe("keepSignInVia", () => {
     };
     expect(await keepSignInVia(store, "instantly", "google@ops")).toBeNull();
     expect(await inner.get("instantly")).toBeNull();
+  });
+});
+
+describe("signsInVia", () => {
+  const machine = (remote: ReturnType<typeof memoryLoginRemote>, errors: unknown[] = []) => {
+    let now: LocalLogins = { format: 1, etag: null, doc: null, log: [], localOnly: {} };
+    const file = {
+      load: () => now,
+      change: async (next: (l: LocalLogins) => LocalLogins) => {
+        now = next(now);
+        return now;
+      },
+    };
+    return vaultCredentials({
+      file,
+      remote,
+      machine: "m",
+      onSharedError: (_site, err) => errors.push(err),
+    });
+  };
+
+  it("a password stays, and the provider is the second way in; without one the old login goes", () => {
+    const had = { username: "me", password: "p", recoveryCodes: [], passkeys: [], roles: ["alt"] };
+    const o = { via: "google" as const, address: "g@x.io" };
+    expect(signsInVia(had, o)).toEqual({ ...had, via: "google", codesInbox: "g@x.io" });
+    const { password: _p, ...none } = had;
+    expect(JSON.parse(JSON.stringify(signsInVia(none, o)))).toEqual({
+      username: "g@x.io",
+      via: "google",
+    });
+    expect(signsInVia(null, o)).toEqual({ username: "g@x.io", via: "google" });
+  });
+
+  it("a password another machine stored since the read is not written over", async () => {
+    for (const first of [null, { username: "g@x.io", via: "apple" as const }]) {
+      const remote = memoryLoginRemote();
+      const said: unknown[] = [];
+      const [a, b] = [machine(remote, said), machine(remote)];
+      await a.init({ logins: first ? { s: first } : {} });
+      const had = await a.get("s");
+      await b.put("s", { ...(await b.get("s")), username: "g@x.io", password: "new" });
+      await a
+        .put("s", signsInVia(had, { via: "google", address: "g@x.io" }))
+        .catch((err) => said.push(err));
+      // Onto a login made meanwhile: a refusal or a clash, never silent.
+      if (!first) expect(said).toHaveLength(1);
+      expect((await machine(remote).get("s"))?.password).toBe("new");
+    }
   });
 });
 

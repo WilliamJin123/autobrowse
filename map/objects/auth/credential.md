@@ -18,7 +18,8 @@ The vault is its own repo and npm package (public). Changing a name in `src/auth
 ## Shape
 
 - Names: Keychain service `autobrowse` (seal key; an owner's `autobrowse-owner-<owner>`), env prefix `AUTOBROWSE_CRED_`, secret prefix `AUTOBROWSE_` — `src/auth/keep.ts:9-20`; SSM path `/autobrowse/config` (an owner's `/autobrowse/owners/<owner>/config`) — `src/owner.ts:20-29`
-- Store: env layer first, then the sealed file `~/.config/autobrowse/credentials.json` (`src/app/config.ts:225`); armed with a canary whose read is refused and reported — `src/app/services-browser.ts:240`, `src/app/services-state.ts:58`
+- Store: with `CREDENTIALS_SHARED=s3`, every login is in one S3 file (`LOGINS_BUCKET`, `logins/v1.json.gz`; an owner's under `owners/<owner>/logins/`), with a sealed copy and the unsent changes in `credentials.vault/` — `vaultFor` `src/app/services-vault.ts` (credvault `vaultCredentials`). With `off`: env first, then the sealed file `credentials.json`. Armed with a canary whose read is refused and reported — `credentialsFor` `src/app/services-state.ts`
+- A password change: `tryingPassword` sits beside `password` until a sign-in types one that works — `src/auth/password.ts`, `settle` in `src/auth/login.ts`, `creds rotate`
 - A credential is keyed `<site>` or `<site>@<label>`; `via` names an identity provider instead of a password (`methodsOf`, `src/auth/login.ts`); `via: "email"` is a passwordless emailed-code login (`emailCodeLogin`)
 - Named by `<site>` (main or only), `<site>@<role>` or `<site>@<username>`: `resolveAccount` `src/auth/roles.ts:66`; `namedStore` `src/auth/roles.ts:120` wraps the store and names the browser profile (`profileName`, `src/browser/session.ts:135`); `giveRole`/`dropRole` `src/auth/roles.ts:160-201` behind `creds role` (`src/app/cli-auth.ts:542`)
 - `details` (credvault 0.16.0): fixed facts a site asks for besides the login (`memberNumber`, `deliveryPostal`, `warehouse`), sealed and synced with the rest. `creds detail <site> [name] [value] [--drop]` (`src/app/cli-auth.ts:334`); `place{secret:"<site>.<name>"}` (any stored login, no `--login` flag since WA-1543) types one under `--login <site>`, on that site's own hosts only (`loginSecrets`, `src/auth/signup.ts`) (WA-1233)
@@ -39,7 +40,7 @@ The vault is its own repo and npm package (public). Changing a name in `src/auth
 
 ## If you change this
 
-- **Hits:** `src/app/services-browser.ts:240`, `src/auth/keys.ts`, `src/sites/keys.ts`, wren `packages/core` Accounts rows (copied shapes), `src/auth/link.ts` and wren `apps/phone` (the link's sealed shape), `src/auth/roles.ts`, `src/auth/login.ts`, `src/auth/accounts.ts`, `src/auth/signup.ts`, `src/app/needs.ts`, `src/app/cli-auth.ts` (`creds`), the wren repo (reads the same SSM path through credvault).
+- **Hits:** `src/app/services-browser.ts:240`, `src/auth/keys.ts`, `src/sites/keys.ts`, wren `packages/core` Accounts rows (copied shapes), `src/auth/link.ts` and wren `apps/phone` (the link's sealed shape), `src/auth/roles.ts`, `src/auth/login.ts`, `src/auth/accounts.ts`, `src/auth/signup.ts`, `src/app/needs.ts`, `src/app/cli-auth.ts` (`creds`).
 - **Does not hit:** the wallet; site API tokens.
 
 ## Surfaces

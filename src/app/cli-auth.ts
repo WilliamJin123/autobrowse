@@ -18,6 +18,7 @@ import {
   PROVIDERS,
   parseCredentialLines,
   pasteCredential,
+  provePasswordFlow,
   resolveLogin,
   rotatePasswordFlow,
   SITE_LOGINS,
@@ -27,7 +28,9 @@ import {
 } from "../auth/index.js";
 import { type LinkField, linkLabel, linkTtl, mintCredentialLink } from "../auth/link.js";
 import { EMAIL_CODE, fileSignInHolds, liftHolds } from "../auth/login.js";
-import { dropRole, giveRole } from "../auth/roles.js";
+import { withPassword } from "../auth/password.js";
+import { changeLogins, dropRole, giveRole, keyFor } from "../auth/roles.js";
+import { signsInVia } from "../auth/sign-in-via.js";
 import { defineFlow, type FlowPage, flowRunner } from "../browser/flow.js";
 import { looksLikeWall } from "../browser/session.js";
 import { envFileSink } from "../deps/sink.js";
@@ -49,9 +52,12 @@ import { keyStoreFor, projectKeysFor, sinkFor } from "./services-keys.js";
 import { gmailFor } from "./services-reach.js";
 import { devicesFor, loginFor } from "./services-signin.js";
 import { auditFor, credentialsFor, screensFor } from "./services-state.js";
+import { loginCipher, vaultFor } from "./services-vault.js";
 
 /** `william@wrenautomation.com` → `w***@wrenautomation.com`: whose, without the address in a log. */
 const maskAddress = (u: string) => u.replace(/^(.)[^@]*@/, "$1***@");
+/** The fields alone, without the store's mark of what was read. */
+const plain = (c: Credential) => JSON.parse(JSON.stringify(c)) as Credential;
 /** Read at use: the repo's sign-in walks and data logins join `SITE_LOGINS` at boot, after import. */
 const knownSites = () =>
   `one of ${SITE_LOGINS.map((s) => s.site).join(", ")}, <site>@<label> for a second account, or an address (will@a.com) for its own Google account`;
@@ -167,6 +173,10 @@ export function registerAuthCommands(
     });
 
   const creds = program.command("creds").description("Site credentials for automated sign-in");
+  /** The key a name means; a removed login's old key is the name itself. */
+  const storedKey = async (name: string) =>
+    (await credentialsFor(settings, { armed: false }).keyOf(accountSite(name))) ??
+    accountSite(name);
   registerKeyCommands(creds, settings, {
     keys: () => keyStoreFor(settings),
     env: () => sinkFor(settings),
@@ -221,13 +231,17 @@ export function registerAuthCommands(
       const store = credentialsFor(settings);
       const had = await store.get(site);
       // A password joins the account's other ways in (its provider, passkeys); it does not replace them.
-      await store.put(site, {
-        ...parsed.data,
-        ...(had?.via && !raw.via
-          ? { via: had.via, codesInbox: parsed.data.codesInbox ?? had.codesInbox ?? had.username }
-          : {}),
-        ...(had?.passkeys.length && !raw.passkeys ? { passkeys: had.passkeys } : {}),
-      });
+      await store.put(
+        site,
+        {
+          ...parsed.data,
+          ...(had?.via && !raw.via
+            ? { via: had.via, codesInbox: parsed.data.codesInbox ?? had.codesInbox ?? had.username }
+            : {}),
+          ...(had?.passkeys.length && !raw.passkeys ? { passkeys: had.passkeys } : {}),
+        },
+        { replace: true },
+      );
       console.log(
         `stored credential for ${site}${had?.via && !raw.via ? ` (still signs in via ${had.via} too; the password goes first)` : ""}`,
       );
@@ -261,9 +275,7 @@ export function registerAuthCommands(
           const had = await store.get(site);
           await store.put(
             site,
-            had?.password
-              ? { ...had, via: EMAIL_CODE, codesInbox: o.account, url: o.url }
-              : { username: o.account, via: EMAIL_CODE, url: o.url },
+            signsInVia(had, { via: EMAIL_CODE, address: o.account, url: o.url }),
           );
           console.log(`${site} signs in with a code emailed to ${o.account} at ${o.url}`);
           return;
@@ -288,13 +300,7 @@ export function registerAuthCommands(
         }
         const address = account ?? providerCred.username;
         const had = await store.get(site);
-        // A stored password stays: the provider becomes the account's second way in.
-        await store.put(
-          site,
-          had?.password
-            ? { ...had, via: provider, codesInbox: address, ...(o.url ? { url: o.url } : {}) }
-            : { username: address, via: provider, ...(o.url ? { url: o.url } : {}) },
-        );
+        await store.put(site, signsInVia(had, { via: provider, address, url: o.url }));
         console.log(
           `${site} signs in via ${provider}${o.url ? ` at ${o.url}` : ""}${had?.password ? " (its password goes first)" : ""}`,
         );
@@ -307,15 +313,16 @@ export function registerAuthCommands(
     )
     .action(async (fromArg: string, toArg: string) => {
       const [from, to] = [accountSite(fromArg), accountSite(toArg)];
-      const store = credentialsFor(settings);
-      const cred = await store.get(from);
+      const store = credentialsFor(settings, { armed: false });
+      const key = (await store.keyOf(from)) ?? from;
+      const cred = await store.stored.get(key);
       if (!cred) throw new Error(`no credential stored for ${from}`);
       if (await store.get(to))
         throw new Error(`${to} is taken: \`creds same ${to} ${from}\` merges them`);
-      if (!store.remove) throw new Error("this store cannot remove; nothing moved");
-      await store.put(to, cred);
-      if (!(await store.get(to))) throw new Error(`${to} did not store; ${from} left as is`);
-      await store.remove(from);
+      await changeLogins(store.stored, [
+        { site: keyFor(to), cred },
+        { site: key, cred: null, was: cred },
+      ]);
       console.log(
         `${from} is now ${to}${moveProfile(from, to)}; creds history ${from} keeps the old one`,
       );
@@ -347,8 +354,10 @@ export function registerAuthCommands(
     .action(async (siteArg: string, otherArg: string) => {
       const site = accountSite(siteArg);
       const other = accountSite(otherArg);
-      const store = credentialsFor(settings);
-      const [a, b] = [await store.get(site), await store.get(other)];
+      const store = credentialsFor(settings, { armed: false });
+      const key = (await store.keyOf(site)) ?? site;
+      const otherKey = (await store.keyOf(other)) ?? other;
+      const [a, b] = [await store.stored.get(key), await store.stored.get(otherKey)];
       if (!a || !b) throw new Error(`both need a stored credential: ${!a ? site : other}`);
       // Two passwords that differ: one is stale, and which is not ours to guess.
       if (a.password && b.password && a.password !== b.password)
@@ -360,26 +369,22 @@ export function registerAuthCommands(
       const address = [a, b].find((c) => c.via)?.username;
       // What only the other holds (its url, when it was made) comes along; site's own wins.
       const rest = own === a ? b : a;
-      await store.put(site, {
-        ...rest,
-        ...own,
-        roles: a.roles ?? [],
+      const merged = {
+        ...a, // what was read under this name, so the store knows what changes
+        ...plain(rest),
+        ...plain(own),
+        roles: [...new Set([...(a.roles ?? []), ...(b.roles ?? [])])],
         username: own.password ? own.username : a.username,
         ...(via ? { via } : {}),
         ...(address && own.password ? { codesInbox: own.codesInbox ?? address } : {}),
         totpSecret: a.totpSecret ?? b.totpSecret,
         recoveryCodes: a.recoveryCodes.length ? a.recoveryCodes : b.recoveryCodes,
         passkeys: [...a.passkeys, ...b.passkeys],
-      });
-      if (!store.remove)
-        throw new Error("this store cannot remove; the merge is stored, remove the other by hand");
-      const back = await store.get(site);
-      if (!back || back.password !== own.password || back.via !== via)
-        throw new Error(`${site} did not read back as merged; ${other} left as is`);
-      await store.remove(other);
-      const key = (await store.keyOf(site)) ?? site;
-      for (const role of (b.roles ?? []).filter((r) => !(a.roles ?? []).includes(r)))
-        await giveRole(store.stored, key, role);
+      };
+      await changeLogins(store.stored, [
+        { site: key, cred: merged },
+        { site: otherKey, cred: null, was: b },
+      ]);
       const ways = [
         own.password && "password",
         via && `via ${via}`,
@@ -483,7 +488,7 @@ export function registerAuthCommands(
   creds
     .command("rotate <site>")
     .description(
-      "Change the site's password on the site itself: a new random one, or --ask to type it here; stored sealed, nothing printed",
+      "Change the site's password on the site itself: a new random one, or --ask to type it here. Both passwords stay stored until a sign-in in a clean browser proves which one works; run again to repeat that check. Nothing printed",
     )
     .option("--headed", "show the browser")
     .option(
@@ -493,16 +498,47 @@ export function registerAuthCommands(
     .action(async (siteArg: string, o: { headed?: boolean; ask?: boolean }) => {
       const site = accountSite(siteArg);
       const login = loginNamed(site);
+      const store = credentialsFor(settings);
+      const credName = login.credential ?? site;
+      // A change with no proof yet: check that one, never start a second.
+      const had = await store.get(credName);
+      const pending = !!had?.tryingPassword;
       // Asked for before the browser opens, so a typo costs nothing.
-      const chosen = o.ask ? await askSecretTwice(`new password for ${site}`) : null;
-      const runner = flowRunner(browserOptions(settings, o.headed ? headed : undefined), {
+      const chosen = o.ask && !pending ? await askSecretTwice(`new password for ${site}`) : null;
+      const deps = {
         login: loginFor(settings, gmailFor(settings)),
         captcha: captchaFor(settings),
-      });
-      const flow = chosen
-        ? rotatePasswordFlow(login, credentialsFor(settings), () => chosen)
-        : rotatePasswordFlow(login, credentialsFor(settings));
-      console.log(await runner.run(flow, undefined));
+      };
+      if (!pending) {
+        const runner = flowRunner(browserOptions(settings, o.headed ? headed : undefined), deps);
+        const flow = rotatePasswordFlow(login, store, chosen ? () => chosen : undefined);
+        console.log(await runner.run(flow, undefined));
+      }
+      // The proof: a browser with no session, so the site has to take a password.
+      const { signIns: _s, ...clean } = await browserFor(
+        settings,
+        site,
+        o.headed ? headed : undefined,
+      );
+      const prover = flowRunner({ ...clean, scratch: { cookies: [], origins: [] } }, deps);
+      const why = await prover.run(provePasswordFlow({ ...login, site }), undefined).then(
+        () => null,
+        (err: unknown) => (err instanceof Error ? err.message : String(err)),
+      );
+      const now = await store.get(credName);
+      if (now?.tryingPassword) {
+        console.log(
+          bad(
+            `${credName}: not proven yet, both passwords kept${why ? ` (${why})` : ""}. The next sign-in that types one settles it; to check now: autobrowse creds rotate ${site} --headed`,
+          ),
+        );
+        process.exitCode = 1;
+      } else
+        console.log(
+          now && now.password !== had?.password
+            ? good(`${credName}: the new password signs in; the old one is kept as previous`)
+            : bad(`${credName}: the site still takes the old password; the new one is dropped`),
+        );
     });
   creds
     .command("password <site> [account]")
@@ -516,11 +552,7 @@ export function registerAuthCommands(
       if (!cred) throw new Error(`no credential stored for ${site}`);
       // the site's own password (a reset mail's temp one can be 8 chars): no length floor
       const next = await askSecretTwice(`password for ${site}`, { minLength: 1 });
-      await store.put(site, {
-        ...cred,
-        password: next,
-        ...(cred.password ? { previousPassword: cred.password } : {}),
-      });
+      await store.put(site, withPassword(cred, next));
       console.log(`${site}: stored; copied to the store`);
       lifted(site, cred);
     });
@@ -529,7 +561,11 @@ export function registerAuthCommands(
     .description(
       "One field of a stored credential onto the clipboard (emptied after 5 minutes); nothing is ever printed. Several accounts on the site: name one (role, username, or part of it); `creds list <site>` shows them",
     )
-    .option("--field <what>", "password | username | totp | recovery | previous", "password")
+    .option(
+      "--field <what>",
+      "password | username | totp | recovery | previous | trying",
+      "password",
+    )
     .action(async (given: string, account: string | undefined, o: { field: string }) => {
       const site = await pickAccount(credentialsFor(settings, { armed: false }), given, account);
       const cred = await credentialsFor(settings).get(site);
@@ -540,6 +576,7 @@ export function registerAuthCommands(
         totp: cred.totpSecret,
         recovery: cred.recoveryCodes.join("\n") || undefined,
         previous: cred.previousPassword,
+        trying: cred.tryingPassword,
       };
       if (!(o.field in fields))
         throw new Error(`no field ${o.field}: ${Object.keys(fields).join(" | ")}`);
@@ -650,61 +687,63 @@ export function registerAuthCommands(
   creds
     .command("push [sites...]")
     .description(
-      "Send stored credentials to the env store (SSM) as AUTOBROWSE_CRED_<SITE>_*, every field; writes land there on their own, so with no site this sends the ones still waiting (`autobrowse doctor` counts them). A named site is sent as it is here, even over a later change there (its history keeps that one); --all for every site; nothing printed",
+      "Send the logins S3 did not take yet (writes go there on their own; `autobrowse doctor` counts the rest). A named site: this machine's login wins over another machine's change (its history keeps that one)",
     )
-    .option("--all", "every stored site (canaries never travel)")
-    .action(async (siteArgs: string[], o: { all?: boolean }) => {
-      const { syncedFor, waitingLogins } = await import("./services.js");
-      // Unarmed: this looks at every site to skip the canaries; an armed read of one would trip it.
-      const local = credentialsFor(settings, { armed: false, shared: false });
+    .action(async (siteArgs: string[]) => {
+      const vault = vaultFor(settings);
+      const store = credentialsFor(settings, { armed: false });
       const sites: string[] = [];
-      for (const name of o.all ? await local.list() : siteArgs.map((a) => accountSite(a))) {
-        const cred = await local.get(name);
-        if (!cred) throw new Error(`no credential stored here for ${name}`);
-        if (!cred.canary) sites.push((await local.keyOf(name)) ?? name);
+      for (const arg of siteArgs) {
+        const key = await store.keyOf(accountSite(arg));
+        if (!key) throw new Error(`no credential stored here for ${arg}`);
+        sites.push(key);
       }
-      const named = o.all || siteArgs.length > 0;
-      const asked = named ? sites : Object.keys(waitingLogins(settings).all());
-      if (!asked.length) return console.log("nothing is waiting: the shared store has every login");
-      const sent = await syncedFor(settings).share(named ? { sites } : {});
-      for (const site of sent) console.log(`pushed ${site}`);
-      if (sent.length < asked.length) {
-        console.log(`${asked.length - sent.length} not sent (why is above)`);
+      const waits = new Set(vault.status().waiting.flatMap((w) => w.sites));
+      const asked = sites.length ? sites : [...waits];
+      if (!asked.length) return console.log("nothing is waiting: S3 has every login");
+      const sent = await vault.share(sites.length ? { sites } : {});
+      for (const site of sent) console.log(`in S3: ${site}`);
+      const left = asked.filter((site) => !sent.includes(site)).length;
+      if (left) {
+        console.log(`${left} not sent (why is above)`);
         process.exitCode = 1;
       }
     });
   creds
     .command("pull [sites...]")
     .description(
-      "Credentials from the env store into this machine's sealed file (reads fill it on their own; this fills it all at once, e.g. before going offline); a site already here is kept unless --overwrite; passkeys here are never dropped",
+      "The logins in S3 into this machine's sealed copy (reads fill it on their own; this is for going offline). A login changed here and not sent yet is kept unless --overwrite",
     )
-    .option(
-      "--overwrite",
-      "replace what is here with the store's copy (its history keeps this one)",
-    )
+    .option("--overwrite", "give up this machine's unsent change (the history keeps it)")
     .action(async (siteArgs: string[], o: { overwrite?: boolean }) => {
-      const sites = siteArgs.map((a) => accountSite(a));
-      const { syncedFor } = await import("./services.js");
-      const r = await syncedFor(settings).take({
+      const store = credentialsFor(settings, { armed: false });
+      const sites: string[] = [];
+      for (const arg of siteArgs)
+        sites.push((await store.keyOf(accountSite(arg))) ?? accountSite(arg));
+      const r = await vaultFor(settings).take({
         ...(sites.length ? { sites } : {}),
         ...(o.overwrite ? { overwrite: true } : {}),
       });
-      if (r.written.length) console.log(`pulled ${r.written.join(", ")}`);
+      if (r.written.length)
+        console.log(
+          r.written.length > 20
+            ? `pulled ${r.written.length} logins`
+            : `pulled ${r.written.join(", ")}`,
+        );
       if (r.kept.length)
         console.log(
-          `kept (already here: --overwrite to replace; or changed here just now): ${r.kept.join(", ")}`,
+          `kept, changed here and not sent (--overwrite gives it up): ${r.kept.join(", ")}`,
         );
-      if (!r.written.length && !r.kept.length) console.log("nothing in the store");
+      if (!r.written.length && !r.kept.length) console.log("nothing in S3");
     });
   creds
     .command("history <site>")
     .description(
-      "Every state the site's credential has had (a version per change, kept in SSM): when, whose, which fields changed; never values",
+      "Every state the site's credential has had (a version per change, the last 100): when, whose, which fields changed; never values",
     )
     .action(async (siteArg: string) => {
-      const site = accountSite(siteArg);
-      const { credentialHistoryFor } = await import("./services.js");
-      const versions = await credentialHistoryFor(settings).versions(site);
+      const site = await storedKey(siteArg);
+      const versions = await vaultFor(settings).versions(site);
       if (!versions.length) console.log(`no history for ${site} yet (it starts at the next write)`);
       for (const v of versions)
         console.log(
@@ -714,31 +753,69 @@ export function registerAuthCommands(
   creds
     .command("restore <site> <version>")
     .description(
-      "Put a kept version of the site's credential back, here and in SSM (itself a new version, so it can be undone too); shows what would change, --yes writes",
+      "Put a kept version of the site's credential back (itself a new version, so it can be undone too); shows what would change, --yes writes",
     )
     .option("--yes", "write it")
     .action(async (siteArg: string, version: string, o: { yes?: boolean }) => {
-      const site = accountSite(siteArg);
+      const site = await storedKey(siteArg);
       const { changedFields } = await import("credvault");
-      const { credentialHistoryFor } = await import("./services.js");
       const n = Number(version);
       if (!Number.isInteger(n) || n < 1)
         throw new Error(`a version is a number (creds history ${site})`);
-      const store = credentialsFor(settings, { armed: false });
-      const kept = await credentialHistoryFor(settings).get(site, n);
+      const vault = vaultFor(settings);
+      const kept = await vault.version(site, n);
       if (!kept) throw new Error(`${site} has no version ${n} (creds history ${site})`);
-      const now = await store.get(site);
+      const now = await credentialsFor(settings, { armed: false }).stored.get(site);
       const changes = now ? changedFields(now, kept) : ["all"];
       if (!changes.length) return console.log(`${site} already is version ${n}`);
       console.log(`${site} → version ${n} (${maskAddress(kept.username)}): ${changes.join(", ")}`);
       if (!o.yes) return console.log("nothing written; --yes to write");
-      await store.put(site, kept);
+      await vault.restore(site, n);
       console.log("restored");
+    });
+  creds
+    .command("rollback [save]")
+    .description(
+      "Put ALL logins back as they were at an old save (30 days are kept; the histories stay). Alone: lists the saves. With one: shows which logins change, --yes writes",
+    )
+    .option("--yes", "write it")
+    .action(async (save: string | undefined, o: { yes?: boolean }) => {
+      const vault = vaultFor(settings);
+      if (!save) {
+        for (const v of (await vault.fileVersions()).slice(0, 50))
+          console.log(`${v.id}\t${v.at ?? "?"}\t${Math.ceil(v.bytes / 1024)} KB`);
+        return;
+      }
+      const r = await vault.rollback(save, o.yes ? { yes: true } : {});
+      for (const c of r.changes) console.log(`${c.site}: ${c.fields.join(", ")}`);
+      console.log(
+        r.written
+          ? `rolled back: ${r.changes.length} logins changed`
+          : r.changes.length
+            ? "nothing written; --yes to write"
+            : "the logins already are as they were then",
+      );
+    });
+  creds
+    .command("init")
+    .description(
+      "Once per owner: make the login file in LOGINS_BUCKET from the logins stored on this machine; refused when there is one",
+    )
+    .action(async () => {
+      const { fileCredentials } = await import("credvault");
+      const here = fileCredentials(settings.credentialsFile, loginCipher(settings));
+      const logins: Record<string, Credential> = {};
+      for (const site of await here.list()) {
+        const cred = await here.get(site);
+        if (cred) logins[site] = cred;
+      }
+      await vaultFor(settings).init({ logins });
+      console.log(`made: ${Object.keys(logins).length} logins`);
     });
   creds
     .command("rm <site>")
     .description(
-      "Forget a stored credential, here and in the shared store (an address means its Google account); its history stays, so `creds restore` brings it back",
+      "Forget a stored credential, here and in S3 (an address means its Google account); its history stays, so `creds restore` brings it back",
     )
     .action(async (siteArg: string) => {
       const site = accountSite(siteArg);

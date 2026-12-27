@@ -26,6 +26,7 @@ import type { WalkSpec } from "../walks/spec.js";
 import { type CodeKind, type CodeSource, inboxLock } from "./codes.js";
 import { guardedPage, hostNamed, hostUnder, registrable } from "./guard.js";
 import { pageLogin } from "./page-login.js";
+import { passwordTries, settledBy } from "./password.js";
 import { type IdentityProvider, type Provider, providerOf } from "./providers.js";
 import { claims, MAIN, siteOf } from "./roles.js";
 import {
@@ -888,6 +889,8 @@ export interface TryTrack {
   password: number;
   code: number;
   last: "password" | "code" | null;
+  /** The last password typed: what a sign-in that worked proves. */
+  value: string | null;
   /** The path the last password went in on. */
   passwordPath: string | null;
   /** A code went in, or an act ran on another path, after the password: the site took it. */
@@ -918,6 +921,7 @@ function typedSecret(fp: FlowPage, track: TryTrack, passwords: () => string[]): 
         if (isPassword(op.value) || passwords().includes(op.value)) {
           track.password++;
           track.last = "password";
+          track.value = String(op.value);
           track.passwordPath = pathOf(at);
           track.proven = false;
         } else {
@@ -1203,13 +1207,42 @@ export function loginProvider(sites: readonly SiteLogin[], opts: LoginOptions) {
     let first: unknown = null;
     let failedIn: SiteLogin | null = null;
     let failedVia: string | undefined;
-    const track: TryTrack = { password: 0, code: 0, last: null, passwordPath: null, proven: false };
-    const passwords = [cred.password, cred.previousPassword].filter((p): p is string => !!p);
+    const track: TryTrack = {
+      password: 0,
+      code: 0,
+      last: null,
+      value: null,
+      passwordPath: null,
+      proven: false,
+    };
+    const passwords = [cred.password, cred.previousPassword, cred.tryingPassword].filter(
+      (p): p is string => !!p,
+    );
+    // A changed password on trial: the sign-in that just worked says which one is the site's now.
+    const settle = async () => {
+      const key = known?.credential ?? name;
+      if (!cred.tryingPassword || !settledBy(cred, track.value)) return;
+      try {
+        // read again: the sign-in itself may have used up a recovery code
+        const now = await opts.credentials.get(key);
+        if (!now || now.tryingPassword !== cred.tryingPassword) return;
+        const next = settledBy(now, track.value);
+        if (next) await opts.credentials.put(key, next);
+      } catch (err) {
+        console.warn(`${name}: the proven password was not stored: ${errText(err)}`);
+      }
+    };
     const watched = typedSecret(fp, track, () => passwords);
     const typed = () => ({ password: track.password, code: track.code });
     const steps: string[] = [];
     let healAsk: SignInHealAsk | null = null;
     for (const method of methodsOf(cred)) {
+      // The old password is for a new one the site refused: not when the new one got past its page.
+      if (first && cred.tryingPassword && method.password === cred.password) {
+        const why = first instanceof LoginFailed ? caseOf(first, track) : null;
+        if (why !== "password" && why !== "unproven") continue;
+        if (why === "unproven" && known && (await signedInAnyway(fp, known))) break;
+      }
       // A method via a provider takes the generic provider path when the
       // site's own spec does not know that provider (or there is no spec at all).
       // No spec, a password: the boxes the page shows (WA-1349).
@@ -1234,6 +1267,7 @@ export function loginProvider(sites: readonly SiteLogin[], opts: LoginOptions) {
       const via = method.via ? `via:${method.via}` : "password";
       try {
         await signInWith(name, login, ctx);
+        await settle();
         opts.holds?.clear(name);
         log({
           method: via,
@@ -1281,6 +1315,7 @@ export function loginProvider(sites: readonly SiteLogin[], opts: LoginOptions) {
       const misread = fp.url();
       const shot = await shotOf(fp, opts.shots, name, now());
       if (await signedInAnyway(fp, known)) {
+        await settle();
         opts.holds?.clear(name);
         log({
           ...viaOf(failedVia),
@@ -1375,14 +1410,15 @@ const isUser = (cred: Credential, account: string) =>
 
 /**
  * The ways one account signs in, in the order tried: its own password
- * first, then the provider's button (as the account's address there).
+ * first (one on trial, then the one before it), then the provider's button (as the account's
+ * address there).
  * A credential with one of them has one method.
  */
 export function methodsOf(cred: Credential): Credential[] {
-  if (!cred.password || !cred.via) return [cred];
+  if (!cred.password || !cred.via) return passwordTries(cred);
   const { via: _v, ...own } = cred;
-  const { password: _p, previousPassword: _pp, ...viaOnly } = cred;
-  return [own, { ...viaOnly, username: addressOf(cred) }];
+  const { password: _p, previousPassword: _pp, tryingPassword: _tp, ...viaOnly } = cred;
+  return [...passwordTries(own as Credential), { ...viaOnly, username: addressOf(cred) }];
 }
 
 export type LoginProvider = ReturnType<typeof loginProvider>;

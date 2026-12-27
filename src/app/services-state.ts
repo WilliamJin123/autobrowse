@@ -1,26 +1,15 @@
 /** The owner's state folder: identities and credentials, the ledgers and dirs beside them, shots and traces, the timers that keep them. */
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import type { SSMClient } from "@aws-sdk/client-ssm";
 import {
-  aesGcmCipher,
   type CanaryOptions,
-  type CredentialHistory,
+  type CredentialStore,
   canaryStore,
   envCredentials,
   fileAudit,
   fileCredentials,
-  keychainKey,
-  type LocalCredentialStore,
   layeredCredentials,
-  plainCipher,
   type SecretAudit,
-  SharedMoved,
-  type SyncedCredentialStore,
-  ssmCredentialHistory,
-  syncedCredentials,
-  versionsFile,
-  waitingFile,
 } from "credvault";
 import type { Logger } from "pino";
 import { fileStepLedger, type StepLedger } from "../agent/ledger.js";
@@ -30,7 +19,7 @@ import {
   type IdentityStore,
   layeredIdentities,
 } from "../auth/identities.js";
-import { CRED_ENV, keychainOf } from "../auth/keep.js";
+import { CRED_ENV } from "../auth/keep.js";
 import { type NamedStore, namedStore } from "../auth/roles.js";
 import { s3TrackStore } from "../autotrack/store.js";
 import { type Fixes, fileFixes } from "../browser/fixes.js";
@@ -64,9 +53,8 @@ import type { Settings } from "./config.js";
 import { holding } from "./metered.js";
 import { type OpsLane, opsLane } from "./ops.js";
 import { awsFor } from "./owner.js";
-import { envStoreFor, ssmFor } from "./services-keys.js";
+import { loginCipher, vaultFor } from "./services-vault.js";
 
-/** Env credentials first (a Secret in k8s), then the sealed 0600 file; writes go to the file. */
 /**
  * The credential store, armed: a read of a canary credential is refused,
  * written to the ledger and, with `notify`, told to a person. `armed:
@@ -77,67 +65,23 @@ export function identitiesFor(settings: Settings): IdentityStore {
   return layeredIdentities(fileIdentities(settings.accountsFile), envIdentities(settings.accounts));
 }
 
-const syncedStores = new Map<string, SyncedCredentialStore>();
-
-/** The logins whose last write is only on this machine, and the lock a login is sent under. Names, never values. */
-export const waitingLogins = (settings: Settings) =>
-  waitingFile(`${expandHome(settings.credentialsFile)}.waiting.json`);
-
-/** The local file in front of the shared store: one per process, so its cache keeps KMS reads down. */
-export function syncedFor(
-  settings: Settings,
-  file: () => LocalCredentialStore = () => credentialsFileFor(settings),
-): SyncedCredentialStore {
-  const key = `${settings.owner}|${settings.credentialsFile}|${settings.credentialsCipher}|${settings.awsRegion}`;
-  const made = syncedStores.get(key);
-  if (made) return made;
-  const synced = syncedCredentials(file(), envStoreFor(settings), {
-    ...CRED_ENV,
-    history: credentialHistoryFor(settings),
-    // Which SSM version the file holds per site, so the next CLI run trusts the file.
-    versions: versionsFile(`${expandHome(settings.credentialsFile)}.versions.json`),
-    // A write SSM did not take: no read replaces it, and the next write sends it (WA-1894).
-    waiting: waitingLogins(settings),
-    onSharedError: (site, err, during) => {
-      if (during === "write")
-        console.error(
-          err instanceof SharedMoved
-            ? `${site}: not sent, another machine changed it too. Keep this one: autobrowse creds push ${site}. Take that one: autobrowse creds pull ${site} --overwrite`
-            : `${site}: kept here, not yet in the shared store (${err instanceof Error ? err.message : String(err)}); the next stored login sends it, or autobrowse creds push`,
-        );
-    },
-  });
-  syncedStores.set(key, synced);
-  return synced;
-}
-
-const credentialsFileFor = (settings: Settings): LocalCredentialStore =>
-  fileCredentials(
-    settings.credentialsFile,
-    settings.credentialsCipher === "keychain"
-      ? aesGcmCipher(keychainKey(keychainOf(settings.owner)))
-      : plainCipher,
-  );
-
 export function credentialsFor(
   settings: Settings,
   o: {
     armed?: boolean;
     notify?: CanaryOptions["notify"];
     by?: string;
-    /** Off: this machine's copy, the shared store not asked. */
-    shared?: boolean;
   } = {},
 ): NamedStore {
-  const file = credentialsFileFor(settings);
-  const env = envCredentials(process.env, CRED_ENV);
-  // SSM is the truth: reads ask it first and refresh the file, writes land in both.
-  // Env baked in at deploy is only the fallback, so a changed password is never stale on the box.
-  const mine = () => (o.shared === false ? file : syncedFor(settings, () => file));
-  const store =
-    settings.credentialsShared === "ssm"
-      ? ((own) => layeredCredentials([own, env], own))(mine())
-      : layeredCredentials([env, file]);
+  // In S3 there is one truth, so an old value in the process env is never read. Without it, env
+  // first (a Secret in a container), then the sealed file; writes go to the file.
+  const store: CredentialStore =
+    settings.credentialsShared === "s3"
+      ? vaultFor(settings)
+      : layeredCredentials([
+          envCredentials(process.env, CRED_ENV),
+          fileCredentials(settings.credentialsFile, loginCipher(settings)),
+        ]);
   // Addressed by account names (`x`, `x@wren`, `x@<username>`); roles are read below the canary layer.
   if (o.armed === false) return namedStore(store);
   const armed = canaryStore(store, {
@@ -524,16 +468,4 @@ export function stepLedgerFor(settings: Settings): StepLedger {
 
 export function auditFor(settings: Settings): SecretAudit {
   return fileAudit(ledgerPath(settings, "audit"));
-}
-
-/**
- * Every state each credential has had: a version per change, one SSM
- * parameter per site under <owner's path>/history (one level down, so
- * env listings and the box's deploy never see it). `creds history`, `creds restore`.
- */
-export function credentialHistoryFor(
-  settings: Settings,
-  ssm: SSMClient = ssmFor(settings),
-): CredentialHistory {
-  return ssmCredentialHistory(ssm, `${ownerKeys(settings.owner).ssm}/history`);
 }

@@ -4,10 +4,25 @@
  * provider account's passkey (a "Continue with Google" popup): the site then signs in via that
  * provider as that account, so its next session opens in that account's profile.
  */
-import type { CredentialStore } from "credvault";
+import type { Credential, CredentialInput, CredentialStore } from "credvault";
 import type { SignInChoices } from "../browser/live-view.js";
 import { accountsOn } from "./accounts.js";
 import { PROVIDERS, type Provider } from "./providers.js";
+
+/**
+ * `had` (null: none), signing in through `via` as `address`. A stored password stays: the provider
+ * becomes the second way in. Else nothing of the old login stays. Made from `had` as it was read,
+ * so a password stored since is not written over.
+ */
+export function signsInVia(
+  had: Credential | null,
+  o: { via: NonNullable<Credential["via"]>; address: string; url?: string | undefined },
+): CredentialInput {
+  const url = o.url ? { url: o.url } : {};
+  if (had?.password) return { ...had, via: o.via, codesInbox: o.address, ...url };
+  const none = Object.fromEntries(Object.keys(had ?? {}).map((f) => [f, undefined]));
+  return { ...had, ...none, username: o.address, via: o.via, ...url };
+}
 
 /** The line to log when it stored one; null when nothing changed. Never overwrites. */
 export async function keepSignInVia(

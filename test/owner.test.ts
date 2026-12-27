@@ -52,12 +52,14 @@ describe("names", () => {
       shots: "",
       inputs: "inputs/",
       signins: "signins/",
+      logins: "logins/",
     });
     expect(ownerKeys("acme")).toEqual({
       ssm: "/autobrowse/owners/acme/config",
       shots: "owners/acme/",
       inputs: "inputs/owners/acme/",
       signins: "owners/acme/signins/",
+      logins: "owners/acme/logins/",
     });
   });
 

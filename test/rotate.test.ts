@@ -49,41 +49,42 @@ const login = {
 };
 
 describe("rotatePasswordFlow", () => {
-  it("types the new password, stores it with the old as fallback, reports the confirmation", async () => {
+  it("saves the new password beside the old one before the click, and moves nothing itself", async () => {
     const store = memoryCredentials({ site: { username: "u", password: "old" } });
     const { fp, acts } = fakePage({ text: ["Change your password", "Password changed"] });
+    const act = fp.act.bind(fp);
+    let atClick: unknown;
+    fp.act = async (op, hints, o) => {
+      if (op.kind === "click") atClick = (await store.get("site"))?.tryingPassword;
+      return act(op, hints, o);
+    };
     const out = await rotatePasswordFlow(login, store, () => "NEW-pass-1234").run(fp, undefined);
-    expect(out).toBe("password rotated for site");
-    const cred = await store.get("site");
-    expect(cred?.password).toBe("NEW-pass-1234");
-    expect(cred?.previousPassword).toBe("old");
-    expect(acts.map((a) => `${a.op.kind} ${a.hints.name}`)).toEqual([
-      "fill Current password",
-      "fill New password",
-      "fill Confirm",
-      "click Change",
-    ]);
-    const fills = acts
-      .filter((a) => a.op.kind === "fill")
-      .map((a) => (a.op.kind === "fill" ? a.op.value : ""));
-    expect(fills).toEqual(["old", "NEW-pass-1234", "NEW-pass-1234"]);
+    expect(out).toMatch(/says the password changed/);
+    expect(atClick).toBe("NEW-pass-1234");
+    expect(await store.get("site")).toMatchObject({
+      password: "old",
+      tryingPassword: "NEW-pass-1234",
+    });
+    const fills = acts.map((a) => (a.op.kind === "fill" ? a.op.value : `click ${a.hints.name}`));
+    expect(fills).toEqual(["old", "NEW-pass-1234", "NEW-pass-1234", "click Change"]);
   });
-  it("keeps the old password when the site refuses the new one", async () => {
+  it("words like 'too weak' or 'incorrect' decide nothing: both passwords stay", async () => {
     const store = memoryCredentials({ site: { username: "u", password: "old" } });
     const { fp } = fakePage({ text: ["Change your password", "That password is too weak"] });
-    await expect(rotatePasswordFlow(login, store, () => "x").run(fp, undefined)).rejects.toThrow(
-      /refused the new password/,
+    expect(await rotatePasswordFlow(login, store, () => "x").run(fp, undefined)).toMatch(
+      /did not confirm/,
     );
-    expect((await store.get("site"))?.password).toBe("old");
-    expect((await store.get("site"))?.previousPassword).toBeUndefined();
+    expect(await store.get("site")).toMatchObject({ password: "old", tryingPassword: "x" });
   });
-  it("says so when the page neither confirms nor refuses; both passwords kept", async () => {
-    const store = memoryCredentials({ site: { username: "u", password: "old" } });
-    const { fp } = fakePage({ text: ["Change your password", "Something else"] });
-    const out = await rotatePasswordFlow(login, store, () => "new").run(fp, undefined);
-    expect(out).toMatch(/did not confirm/);
-    expect((await store.get("site"))?.password).toBe("new");
-    expect((await store.get("site"))?.previousPassword).toBe("old");
+  it("starts no second change while one is not proven", async () => {
+    const store = memoryCredentials({
+      site: { username: "u", password: "old", tryingPassword: "new" } as never,
+    });
+    const { fp, acts } = fakePage({ text: ["Change your password"] });
+    await expect(rotatePasswordFlow(login, store, () => "x").run(fp, undefined)).rejects.toThrow(
+      /no sign-in has proven/,
+    );
+    expect(acts).toEqual([]);
   });
   it("needs a known change-password page", () => {
     expect(() => rotatePasswordFlow({ site: "x" }, memoryCredentials())).toThrow(

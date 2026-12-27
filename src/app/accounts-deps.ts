@@ -1,6 +1,7 @@
 /** What `autobrowse accounts` works on: the policy, the credential store and the mail of the owner. */
 import { readFile } from "node:fs/promises";
 import { fileSignInHolds, liftHolds } from "../auth/login.js";
+import { withPassword } from "../auth/password.js";
 import { expandHome } from "../google/auth.js";
 import { legacyForwards } from "../mail/forwards.js";
 import type { AccountsCliDeps } from "./cli-accounts.js";
@@ -33,11 +34,7 @@ export const accountsDepsFor = (settings: Settings): AccountsCliDeps => ({
     const store = credentialsFor(settings);
     const cred = await store.get(site);
     if (!cred) throw new Error(`no credential stored for ${site}`);
-    await store.put(site, {
-      ...cred,
-      password,
-      ...(cred.password ? { previousPassword: cred.password } : {}),
-    });
+    await store.put(site, withPassword(cred, password));
     liftHolds(fileSignInHolds(expandHome(settings.signInHoldsFile)), site, cred);
   },
   legacy: {

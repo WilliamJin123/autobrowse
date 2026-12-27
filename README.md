@@ -504,7 +504,7 @@ autobrowse accounts                          # each account's purposes and readi
 autobrowse needs                             # what only you can give (logins, keys, consents, phone, money, decisions), each with its check + command
                                                   # (the UI has the same list on its Needs page, and the account policy on Accounts)
 autobrowse needs do login-linkedin           # runs the row's ingestion (clipboard creds, a consent, a setup step); `needs done <id>` for decisions
-autobrowse creds copy google                 # one stored field onto the clipboard for 5 minutes (--field password|username|totp|recovery|previous); never printed
+autobrowse creds copy google                 # one stored field onto the clipboard for 5 minutes (--field password|username|totp|recovery|previous|trying); never printed
 autobrowse creds key add exa@main --clipboard --purpose default   # an API key as an account: vendor@label, value from the clipboard or stdin, never an argument; --cap 1000 --cap-unit calls
 autobrowse creds key ls [--all]                # address, owner, status, id, purposes, cap, uses; never a value
 autobrowse creds key spend exa@main [--until 2026-11-01]   # out of credit: skipped until the 1st (or the date)
@@ -518,11 +518,13 @@ autobrowse creds key migrate [--apply]         # env keys into the vault: dry ru
 autobrowse creds link npm                    # one-time link for the phone: Wren sign-in, then Copy username / Copy password; 15 min
 autobrowse creds link --keys A_KEY,A_SECRET --open   # one-time link for someone outside Wren: no sign-in, 24h (--ttl 7d max)
 autobrowse creds password google             # you changed it on the site: type it here twice, echo off; only the store is touched
-autobrowse creds rotate google --ask         # change it on the site itself, to one you type here (no --ask: a random 24-char one)
-autobrowse creds push                        # the logins SSM did not take yet (doctor counts them)
-autobrowse creds push linkedin               # that stored credential into SSM as AUTOBROWSE_CRED_LINKEDIN_*: the box signs in too
-autobrowse creds push --all                  # every stored site (canaries never travel)
-autobrowse creds pull [sites...]             # the other way, on a second laptop; --overwrite to replace what is here
+autobrowse creds rotate google --ask         # change it on the site itself, to one you type here (no --ask: a random 24-char one); both passwords stay until a clean browser signs in with one. Run it again to repeat that check
+autobrowse creds init                        # once: every login into one file in LOGINS_BUCKET (CREDENTIALS_SHARED=s3; deploy/terraform/logins.tf)
+autobrowse creds push                        # the logins S3 did not take yet (doctor counts them)
+autobrowse creds push linkedin               # two machines changed it: this one's login wins
+autobrowse creds pull [sites...]             # the logins in S3 into this machine's copy; --overwrite gives up a change made here
+autobrowse creds history linkedin            # its last 100 states; `creds restore linkedin 3 --yes` puts one back
+autobrowse creds rollback                    # the saves of the last 30 days; `creds rollback <save>` shows what goes back, --yes writes
 autobrowse signup instagram --email hello@wrenautomation.com --name "Wren Automation" --handle wrenautomation --headed
 autobrowse workspace inbox accounts will@new.com       # the free accounts in src/auth/free-accounts.ts for one inbox (email signups + Google logins); skips what it holds
 autobrowse record buy-domain --site cloudflare --url https://dash.cloudflare.com/ --terminal

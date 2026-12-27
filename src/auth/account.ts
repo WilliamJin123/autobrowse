@@ -19,6 +19,7 @@ import type { CodeSource } from "./codes.js";
 import { guardedPage } from "./guard.js";
 import { LoginFailed, passwordOf } from "./login.js";
 import type { PageField } from "./page-login.js";
+import { withPassword } from "./password.js";
 import type { SignInHolds } from "./sign-in-holds.js";
 import { MINTED, mint, mintCredential } from "./signup.js";
 
@@ -301,11 +302,7 @@ export function accountProvider(o: AccountOptions): AccountHook {
       }
       const had = await o.store.get(login);
       if (!had) return refused(`${why}; ${login} is no longer stored`);
-      const cred: Credential = {
-        ...had,
-        password: draw(),
-        ...(had.password ? { previousPassword: had.password } : {}),
-      };
+      const cred: Credential = withPassword(had, draw());
       await o.store.put(login, cred);
       await fp.open(link, { allowWall: true });
       const page = await fields();

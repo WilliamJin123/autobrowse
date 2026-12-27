@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { enrollTotpFlow } from "../../auth/enroll.js";
 import { resolveLogin } from "../../auth/login.js";
+import { withPassword } from "../../auth/password.js";
 import { SITE_LOGINS } from "../../auth/sites.js";
 import {
   type DkimRecord,
@@ -332,10 +333,8 @@ export const inboxes: Step<"inboxes"> = {
         const site = inboxSite(email);
         const had = await deps.credentials.get(site);
         await deps.credentials.put(site, {
-          ...had,
+          ...withPassword(had ?? {}, password),
           username: email,
-          password,
-          ...(had?.password ? { previousPassword: had.password } : {}),
         });
         return existing ? "password reset" : "created";
       });

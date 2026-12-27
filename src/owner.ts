@@ -29,6 +29,7 @@ export function ownerKeys(owner: string) {
       shots: "",
       inputs: "inputs/",
       signins: "signins/",
+      logins: "logins/",
     } as const;
   checkOwner(owner);
   return {
@@ -36,6 +37,7 @@ export function ownerKeys(owner: string) {
     shots: `owners/${owner}/`,
     inputs: `inputs/owners/${owner}/`,
     signins: `owners/${owner}/signins/`,
+    logins: `owners/${owner}/logins/`,
   } as const;
 }
 

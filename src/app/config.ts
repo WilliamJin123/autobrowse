@@ -374,8 +374,12 @@ const schema = z.object({
   credentialsCipher: z
     .enum(["keychain", "none"])
     .default(process.platform === "darwin" ? "keychain" : "none"),
-  /** The shared credential store (SSM, the env store): the truth every read asks first and every write lands in; the file here is the offline copy. Off unless set: a fresh install has no AWS. */
-  credentialsShared: z.enum(["ssm", "off"]).default("off"),
+  /** s3: every login in one file in `loginsBucket`, with an offline copy here. Off unless set: a fresh install has no AWS. */
+  credentialsShared: z.enum(["s3", "off"]).default("off"),
+  /** The logins' own bucket (deploy/terraform logins.tf): versioned, conditional writes only. */
+  loginsBucket: z.string().min(1).optional(),
+  /** More saves of the login file than this in an hour tell a person. */
+  loginsBusyAbove: z.coerce.number().int().min(20).max(1000).default(100),
   /** Inbox that receives email one-time codes when a credential does not name one. */
   codesInbox: z.string().email().optional(),
   /** The person's accounts and what each is for (`autobrowse accounts`); addresses only. */
@@ -562,6 +566,8 @@ export const ENV_KEYS = {
   walletDebitHosts: "WALLET_DEBIT_HOSTS",
   credentialsCipher: "CREDENTIALS_CIPHER",
   credentialsShared: "CREDENTIALS_SHARED",
+  loginsBucket: "LOGINS_BUCKET",
+  loginsBusyAbove: "LOGINS_BUSY_ABOVE",
   codesInbox: "CODES_INBOX",
   accountsFile: "ACCOUNTS_FILE",
   accounts: "AUTOBROWSE_ACCOUNTS",

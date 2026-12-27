@@ -105,7 +105,19 @@ export interface NamedStore extends CredentialStore {
   /** The stored key a name means, or null when nothing is stored under it. */
   keyOf(name: string): Promise<string | null>;
   /** The store under the names, by key: what `giveRole` moves entries in. */
-  stored: CredentialStore;
+  stored: MovableStore;
+}
+
+/** `was`, for a removal: the login as it was read. A newer one there by now stays. */
+export interface LoginEdit {
+  site: string;
+  cred: CredentialInput | null;
+  was?: CredentialInput;
+}
+
+/** A store that may save several logins as one change: all of them or none. */
+export interface MovableStore extends CredentialStore {
+  change?(edits: LoginEdit[]): Promise<unknown>;
 }
 
 /**
@@ -117,7 +129,7 @@ export interface NamedStore extends CredentialStore {
  * per role per site (`creds role` moves one). `raw` reads usernames and
  * roles; pass the store below any canary layer.
  */
-export function namedStore(store: CredentialStore, raw: CredentialStore = store): NamedStore {
+export function namedStore(store: MovableStore, raw: CredentialStore = store): NamedStore {
   const remove = store.remove?.bind(store);
   const keyOf = async (name: string) => resolveAccount(await heldOn(raw, siteOf(name)), name);
   return {
@@ -126,7 +138,7 @@ export function namedStore(store: CredentialStore, raw: CredentialStore = store)
     async get(name) {
       return store.get((await keyOf(name)) ?? name);
     },
-    async put(name, cred: CredentialInput) {
+    async put(name, cred: CredentialInput, o?: { replace?: boolean }) {
       const held = await heldOn(raw, siteOf(name));
       const key = resolveAccount(held, name) ?? keyFor(name);
       // Roles stay unless the write names them: a new password is not a new purpose.
@@ -136,7 +148,7 @@ export function namedStore(store: CredentialStore, raw: CredentialStore = store)
         throw new Error(
           `${siteOf(key)}@${taken[0].role} is ${taken[0].username}: \`autobrowse creds role ${siteOf(key)} ${taken[0].role} <account>\` moves it`,
         );
-      await store.put(key, roles.length ? { ...cred, roles: [...roles] } : cred);
+      await store.put(key, roles.length ? { ...cred, roles: [...roles] } : cred, o);
     },
     list: () => store.list(),
     ...(remove ? { remove: async (name: string) => remove((await keyOf(name)) ?? name) } : {}),
@@ -154,14 +166,10 @@ export interface RoleMove {
 /**
  * Give `role` to the account stored under `key`, taking it off any other
  * account on the site. An account that answers to the role through its key
- * (`reddit@alt`, a bare `x` for main) moves to `site@<username>`: copied,
- * read back, then removed (history keeps the old entry).
+ * (`reddit@alt`, a bare `x` for main) moves to `site@<username>` (history keeps
+ * the old entry). One change where the store can, so a role is never on two or none.
  */
-export async function giveRole(
-  store: CredentialStore,
-  key: string,
-  role: string,
-): Promise<RoleMove> {
+export async function giveRole(store: MovableStore, key: string, role: string): Promise<RoleMove> {
   if (!ROLE_NAME.test(role))
     throw new Error(`not a role: ${role} (a lowercase word: a-z, 0-9, . and -)`);
   const site = siteOf(key);
@@ -169,13 +177,14 @@ export async function giveRole(
   const target = held.find((h) => h.key === key);
   if (!target) throw new Error(`no account stored as ${key}`);
   const move: RoleMove = { key, took: [], renamed: [] };
+  const edits: LoginEdit[] = [];
   for (const h of held) {
     if (h.key === key || !claims(h).includes(role)) continue;
     const cred = await store.get(h.key);
     if (!cred) continue;
     const roles = h.roles.filter((r) => r !== role);
     if ((labelOf(h.key) ?? MAIN).toLowerCase() !== role) {
-      await store.put(h.key, { ...cred, roles });
+      edits.push({ site: h.key, cred: { ...cred, roles } });
       move.took.push(h.username);
       continue;
     }
@@ -183,18 +192,35 @@ export async function giveRole(
     if (!store.remove) throw new Error(`this store cannot remove; ${h.key} keeps ${role}`);
     if (held.some((o) => o.key === to) || (await store.get(to)))
       throw new Error(`${h.key} answers to ${role} by its name, and ${to} is taken: nothing moved`);
-    await store.put(to, { ...cred, roles });
-    const back = await store.get(to);
-    if (back?.username !== cred.username || back.password !== cred.password)
-      throw new Error(`${to} did not read back as ${h.key}; ${h.key} left as is`);
-    await store.remove(h.key);
+    edits.push({ site: to, cred: { ...cred, roles } }, { site: h.key, cred: null, was: cred });
     move.renamed.push({ from: h.key, to });
   }
   const cred = await store.get(key);
   if (!cred) throw new Error(`no account stored as ${key}`);
   if (!target.roles.includes(role))
-    await store.put(key, { ...cred, roles: [...target.roles, role] });
+    edits.push({ site: key, cred: { ...cred, roles: [...target.roles, role] } });
+  await changeLogins(store, edits);
   return move;
+}
+
+/**
+ * Several logins as one change where the store can. Where it cannot: one by one, and a login goes
+ * only after the copy before it read back.
+ */
+export async function changeLogins(store: MovableStore, edits: LoginEdit[]): Promise<void> {
+  if (store.change) return void (await store.change(edits));
+  let copy: { site: string; cred: CredentialInput } | null = null;
+  for (const { site, cred } of edits) {
+    if (cred) {
+      await store.put(site, cred);
+      copy = { site, cred };
+      continue;
+    }
+    const back = copy && (await store.get(copy.site));
+    if (!copy || back?.username !== copy.cred.username || back.password !== copy.cred.password)
+      throw new Error(`${copy?.site} did not read back as ${site}; ${site} left as is`);
+    await store.remove?.(site);
+  }
 }
 
 /** Take `role` off the account that holds it in its roles; a key's own name stays (rename the key instead). */

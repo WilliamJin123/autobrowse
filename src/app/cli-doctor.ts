@@ -95,20 +95,29 @@ export function registerDoctorCommand(
           name: x.profile,
           why: "signed out (`autobrowse auth status`)",
         });
-      const { waitingLogins } = await import("./services.js");
-      const waits = Object.entries(waitingLogins(settings).all());
-      rows.push([
-        bold("logins"),
-        waits.length
-          ? warn(`${waits.length} not yet in the shared store: ${waits.map(([s]) => s).join(" ")}`)
-          : good("none waiting for the shared store"),
-      ]);
-      for (const [name, w] of waits)
-        issues.push({
-          kind: "login",
-          name,
-          why: `only on this machine since ${w.at.slice(0, 16)}Z (\`autobrowse creds push\`)`,
-        });
+      if (settings.credentialsShared === "s3") {
+        const { vaultFor } = await import("./services-vault.js");
+        const { logins, bytes, waiting } = vaultFor(settings).status();
+        const sites = [...new Set(waiting.flatMap((w) => w.sites))];
+        rows.push([
+          bold("logins"),
+          sites.length
+            ? warn(`${sites.length} not yet in S3: ${sites.join(" ")}`)
+            : good(`${logins} in S3 (${Math.ceil(bytes / 1024)} KB), none waiting`),
+        ]);
+        for (const site of sites) {
+          const w =
+            waiting.find((x) => x.sites.includes(site) && x.clash) ??
+            waiting.find((x) => x.sites.includes(site));
+          issues.push({
+            kind: "login",
+            name: site,
+            why: w?.clash
+              ? `another machine changed it too: \`autobrowse creds push ${site}\` keeps this one, \`creds pull ${site} --overwrite\` takes that one`
+              : `only on this machine since ${w?.at.slice(0, 16)}Z (\`autobrowse creds push\`)`,
+          });
+        }
+      }
       const { browsersNow, warnings } = await import("../browser/browsers.js");
       const v = await browsersNow(profilesDir);
       rows.push([

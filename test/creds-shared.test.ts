@@ -1,76 +1,68 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/** SSM over HTTP, as much of it as the login commands use. `down`: it refuses every write. */
-const rows = new Map<string, { value: string; at: number }[]>();
-const ssm = { down: false };
+/** One S3 object over HTTP, with versions and conditional writes. `mode` down: it refuses; hang: it never answers. */
+const kept: { id: string; etag: string; body: Buffer; at: Date }[] = [];
+const s3 = { mode: "up" as "up" | "down" | "hang" };
 let server: Server;
-
-function answer(op: string, i: Record<string, unknown>): [number, unknown] {
-  const no = (t: string): [number, unknown] => [400, { __type: t, message: t }];
-  const row = (Name: string, at = rows.get(Name)?.length ?? 0) => {
-    const v = rows.get(Name)?.[at - 1];
-    return v
-      ? { Name, Type: "SecureString", Value: v.value, Version: at, LastModifiedDate: v.at / 1000 }
-      : null;
-  };
-  const name = String(i.Name);
-  if (ssm.down && /^(Put|Delete)/.test(op)) return no("ExpiredTokenException");
-  if (op === "PutParameter") {
-    const had = rows.get(name) ?? [];
-    if (had.length && !i.Overwrite) return no("ParameterAlreadyExists");
-    rows.set(name, [...had, { value: String(i.Value), at: Date.now() }]);
-    return [200, { Version: had.length + 1 }];
-  }
-  if (op === "DeleteParameter") return rows.delete(name) ? [200, {}] : no("ParameterNotFound");
-  if (op === "GetParameters")
-    return [200, { Parameters: (i.Names as string[]).map((n) => row(n)).filter(Boolean) }];
-  if (op === "GetParameter") {
-    const [n = "", v] = name.split(":");
-    const Parameter = row(n, v ? Number(v) : undefined);
-    return Parameter ? [200, { Parameter }] : no("ParameterNotFound");
-  }
-  if (op === "GetParameterHistory")
-    return rows.has(name)
-      ? [200, { Parameters: rows.get(name)?.map((_, k) => row(name, k + 1)) }]
-      : no("ParameterNotFound");
-  if (op === "DescribeParameters") {
-    const at = `${(i.ParameterFilters as { Values: string[] }[])[0]?.Values[0]}/`;
-    const here = [...rows.keys()].filter(
-      (n) => n.startsWith(at) && !n.slice(at.length).includes("/"),
-    );
-    return [200, { Parameters: here.map((n) => row(n)) }];
-  }
-  return no(`Unknown${op}`);
-}
-
 beforeAll(async () => {
   server = createServer((q, r) => {
-    let body = "";
-    q.on("data", (d) => {
-      body += d;
-    });
+    const parts: Buffer[] = [];
+    q.on("data", (d: Buffer) => parts.push(d));
     q.on("end", () => {
-      const op = String(q.headers["x-amz-target"]).split(".")[1] ?? "";
-      const [code, out] = answer(op, JSON.parse(body || "{}"));
-      r.writeHead(code, { "content-type": "application/x-amz-json-1.1" });
-      r.end(JSON.stringify(out));
+      if (s3.mode === "hang") return;
+      const say = (code: number, body: Buffer | string = "", head = {}) =>
+        r.writeHead(code, head).end(body);
+      const no = (code: number, name: string) =>
+        say(code, `<Error><Code>${name}</Code><Message>${name}</Message></Error>`);
+      if (s3.mode === "down") return no(403, "ExpiredToken");
+      const url = new URL(q.url ?? "/", "http://x");
+      const now = kept[0];
+      if (q.method === "PUT") {
+        const { "if-match": is, "if-none-match": none } = q.headers;
+        if (!is && !none) return no(403, "AccessDenied");
+        if (none ? now : now?.etag !== is) return no(412, "PreconditionFailed");
+        const id = `v${kept.length + 1}`;
+        kept.unshift({ id, etag: `"${id}"`, body: Buffer.concat(parts), at: new Date() });
+        return say(200, "", { etag: `"${id}"` });
+      }
+      if (url.searchParams.has("versions"))
+        return say(
+          200,
+          `<ListVersionsResult><IsTruncated>false</IsTruncated>${kept
+            .map(
+              (v) =>
+                `<Version><Key>logins/v1.json.gz</Key><VersionId>${v.id}</VersionId><LastModified>${v.at.toISOString()}</LastModified><Size>${v.body.length}</Size></Version>`,
+            )
+            .join("")}</ListVersionsResult>`,
+          { "content-type": "application/xml" },
+        );
+      const id = url.searchParams.get("versionId");
+      const one = id ? kept.find((v) => v.id === id) : now;
+      if (!one) return no(404, "NoSuchKey");
+      if (q.headers["if-none-match"] === one.etag) return say(304);
+      return say(200, one.body, { etag: one.etag });
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 });
-afterAll(() => server.close());
+afterAll(() => {
+  server.closeAllConnections();
+  server.close();
+});
 
-/** One Mac: its own credentials file, the same shared store. */
+/** One Mac: its own sealed copy, the same bucket. */
 function mac() {
   const file = join(mkdtempSync(join(tmpdir(), "ab-shared-")), "credentials.json");
   const run = (args: string[], stdin = "") =>
-    new Promise<{ code: number; out: string }>((done) => {
+    new Promise<{ code: number; out: string; ms: number }>((done) => {
+      const from = performance.now();
       const child = execFile(
         join(import.meta.dirname, "../bin/autobrowse"),
         ["creds", ...args],
@@ -79,63 +71,114 @@ function mac() {
             ...process.env,
             CREDENTIALS_FILE: file,
             CREDENTIALS_CIPHER: "none",
-            CREDENTIALS_SHARED: "ssm",
+            CREDENTIALS_SHARED: "s3",
+            LOGINS_BUCKET: "logins",
+            AUTOBROWSE_NOTIFY: "off",
             AWS_ENDPOINT_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
             AWS_ACCESS_KEY_ID: "x",
             AWS_SECRET_ACCESS_KEY: "x",
           },
         },
         (err, stdout, stderr) =>
-          done({ code: err ? Number(err.code ?? 1) : 0, out: stdout + stderr }),
+          done({
+            code: err ? Number(err.code ?? 1) : 0,
+            out: stdout + stderr,
+            ms: performance.now() - from,
+          }),
       );
       child.stdin?.end(stdin);
     });
   return {
     run,
-    set: (site: string, password: string) =>
-      run(["set", site], JSON.stringify({ username: "u@x.co", password })),
-    holds: (site: string) =>
-      JSON.parse(readFileSync(file, "utf8")).sites[site]?.password as string | undefined,
-    waiting: () => Object.keys(JSON.parse(readFileSync(`${file}.waiting.json`, "utf8"))),
+    set: (site: string, password: string, username = "u@x.co") =>
+      run(["set", site], JSON.stringify({ username, password })),
   };
 }
-const shared = (site: string) =>
-  [...rows]
-    .find(([n]) => n.endsWith(`/AUTOBROWSE_CRED_${site}_PASSWORD`) && !n.includes("removed"))?.[1]
-    .at(-1)?.value;
+const doc = () => JSON.parse(gunzipSync((kept[0] as (typeof kept)[0]).body).toString("utf8"));
+const inS3 = (site: string) => doc().logins[site]?.cred.password as string | undefined;
 
-describe("logins and the shared store", () => {
-  it("keeps a login the shared store refused, says so, and sends it with the next one", async () => {
+describe("logins in one S3 file", () => {
+  it("keeps a login S3 refused, says so, and sends it with the next one", async () => {
     const a = mac();
+    expect((await a.run(["init"])).out).toContain("made: 0 logins");
+    expect((await a.run(["init"])).code).not.toBe(0);
     await a.set("one", "P1");
-    expect(shared("ONE")).toBe("P1");
-    ssm.down = true;
+    expect(inS3("one")).toBe("P1");
+    s3.mode = "down";
     const refused = await a.set("one", "P2");
-    ssm.down = false;
-    expect(refused.out).toContain("one: kept here, not yet in the shared store");
+    s3.mode = "up";
+    expect(refused.out).toContain("one: kept here, not yet in S3");
     expect(refused.out).not.toContain("P2");
-    expect([a.holds("one"), shared("ONE"), a.waiting()]).toEqual(["P2", "P1", ["one"]]);
+    expect(inS3("one")).toBe("P1");
     await a.set("other", "O1");
-    expect([shared("ONE"), a.waiting()]).toEqual(["P2", []]);
+    expect(inS3("one")).toBe("P2");
     expect((await a.run(["push"])).out).toContain("nothing is waiting");
   }, 60_000);
 
-  it("never sends over another machine's later login; push by name or pull decides", async () => {
+  it("never sends over another machine's change; push by name or pull decides, and all of it can be undone", async () => {
     const [a, b] = [mac(), mac()];
-    ssm.down = true;
+    await a.set("two", "P0");
+    await b.run(["list"]);
+    s3.mode = "down";
     await a.set("two", "MINE");
-    ssm.down = false;
+    s3.mode = "up";
     await b.set("two", "THEIRS");
     const r = await a.run(["push"]);
     expect(r.code).toBe(1);
     expect(r.out).toContain("two: not sent, another machine changed it too");
-    expect([a.holds("two"), shared("TWO"), a.waiting()]).toEqual(["MINE", "THEIRS", ["two"]]);
+    expect(inS3("two")).toBe("THEIRS");
 
+    expect((await a.run(["pull", "two"])).out).toContain("kept, changed here");
     await a.run(["pull", "two", "--overwrite"]);
-    expect([a.holds("two"), a.waiting()]).toEqual(["THEIRS", []]);
-    // What the pull replaced can be put back, and by name it goes over the other.
-    const mine = (await a.run(["history", "two"])).out.trim().split("\n").length - 1;
-    await a.run(["restore", "two", String(mine), "--yes"]);
-    expect([a.holds("two"), shared("TWO")]).toEqual(["MINE", "MINE"]);
+    expect((await a.run(["push"])).out).toContain("nothing is waiting");
+    // The login as it first was, by its history.
+    const first = (await a.run(["history", "two"])).out.split("\t")[0] as string;
+    expect((await a.run(["restore", "two", first])).out).toContain("nothing written");
+    await a.run(["restore", "two", first, "--yes"]);
+    expect(inS3("two")).toBe("P0");
+  }, 60_000);
+
+  it("rolls every login back to an old save, and shows it first", async () => {
+    const a = mac();
+    await a.set("three", "GOOD");
+    const good = kept[0]?.id as string;
+    await a.set("three", "BAD");
+    expect((await a.run(["rollback"])).out).toContain(`${good}\t`);
+    expect((await a.run(["rollback", good])).out).toMatch(
+      /three: password.*[\s\S]*nothing written/,
+    );
+    expect(inS3("three")).toBe("BAD");
+    await a.run(["rollback", good, "--yes"]);
+    expect(inS3("three")).toBe("GOOD");
+  }, 60_000);
+
+  it("moves a role in one save", async () => {
+    const a = mac();
+    await a.set("site", "A", "a@x.co");
+    await a.set("site@b", "B", "b@x.co");
+    const before = doc().version as number;
+    const r = await a.run(["role", "site", "main", "b@x.co"]);
+    expect(r.code).toBe(0);
+    expect(doc().version).toBe(before + 1);
+    expect(doc().logins.site).toBeUndefined();
+    expect(doc().logins["site@a@x.co"].cred.password).toBe("A");
+    expect(doc().logins["site@b"].cred.roles).toContain("main");
+  }, 60_000);
+
+  it("S3 that never answers: a read (3 s limit) and a write (10 s limit) both end, from here", async () => {
+    const a = mac();
+    await a.set("four", "P1");
+    const quick = (await a.run(["list"])).ms;
+    s3.mode = "hang";
+    const read = await a.run(["list"]);
+    const write = await a.set("four", "P2");
+    s3.mode = "up";
+    expect(read.out).toContain("four");
+    // loose: a busy machine adds to both; without the limits they never end
+    expect(read.ms - quick).toBeLessThan(9_000);
+    expect(write.out).toContain("four: kept here, not yet in S3");
+    expect(write.ms - quick).toBeLessThan(18_000);
+    await a.run(["push"]);
+    expect(inS3("four")).toBe("P2");
   }, 60_000);
 });

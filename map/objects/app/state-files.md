@@ -43,6 +43,8 @@ Plain files a person can open, one concern each; secrets sealed; shared truth in
 | `src/workflows/<name>/` (repo, committed) | compiled modules, outline, proof | [[compiled-workflow]] |
 | SSM `/autobrowse/config` | site tokens, env store (credvault `EnvStore`) | [[token]] |
 | SSM `/autobrowse/owners/<o>/config` | the same, for owner `<o>` (`src/owner.ts:25`) | [[owner]], [[token]] |
+| `~/.config/autobrowse/credentials.vault/` | this Mac's sealed copy of every login, and the changes S3 has not taken yet; deleting it loses those (`src/app/services-vault.ts`) | [[credential]] |
+| S3 `LOGINS_BUCKET` `logins/v1.json.gz` | every login and its last 100 states in one file; old saves 30 days (`autobrowse creds rollback`) | [[credential]] |
 | SSM `/wallet/cards`, `/wallet/profiles` | wallet backup (`src/money/wallet.ts:244`, `src/money/profile.ts:184`) | [[card]] |
 | S3 `PAPERS_BUCKET` `files/<name>`, `files.sets` | files backup (`src/files/store.ts:333`); the old `papers/` objects stay | [[file]] |
 | S3 shots bucket | shipped screenshots (`src/shots/ship.ts:109`); owner `<o>` under `owners/<o>/` (`src/owner.ts:26`) | [[owner]] |

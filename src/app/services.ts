@@ -166,7 +166,6 @@ export {
 } from "./services-signin.js";
 export {
   auditFor,
-  credentialHistoryFor,
   credentialsFor,
   diskUpkeep,
   fixesFor,
@@ -188,10 +187,8 @@ export {
   siteCallsDirFor,
   stateDirFor,
   stepLedgerFor,
-  syncedFor,
   tracesFor,
   upstreamUpkeep,
-  waitingLogins,
   walksDirFor,
 } from "./services-state.js";
 export {

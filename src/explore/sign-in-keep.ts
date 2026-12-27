@@ -160,19 +160,25 @@ export async function planKeep(
   return { name, outcome: "new" };
 }
 
-/** Writes what `planKeep` said; an `added` keeps the account's other ways in. */
+/**
+ * Keeps the sign-in and says where; an `added` keeps the account's other ways in. Planned again
+ * here: a password stored while the person was asked is not written over.
+ */
 export async function applyKeep(
   store: KeepStore,
-  plan: KeepPlan,
+  site: string,
   h: HeldSignIn & { username: string },
-): Promise<void> {
-  if (plan.outcome === "same") return;
+  today: string,
+): Promise<KeepPlan> {
+  const plan = await planKeep(store, site, h, today);
+  if (plan.outcome === "same") return plan;
   const had = plan.outcome === "added" ? await store.get(plan.name) : null;
   await store.put(plan.name, {
     ...(had ?? {}),
     username: h.username,
     password: h.password,
   } as Parameters<CredentialStore["put"]>[1]);
+  return plan;
 }
 
 /** The overlay's question, one line. */

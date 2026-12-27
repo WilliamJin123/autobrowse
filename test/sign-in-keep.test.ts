@@ -103,7 +103,7 @@ describe("planKeep", () => {
     const s = memStore();
     const plan = await planKeep(s, "instagram", held, today);
     expect(plan).toEqual({ name: "instagram@w.jin1", outcome: "new" });
-    await applyKeep(s, plan, held);
+    await applyKeep(s, "instagram", held, today);
     expect(s.m.get("instagram@w.jin1")).toMatchObject({ username: "W.Jin1", password: "pw" });
     expect(askLine(plan)).toBe("Keep this sign-in for instagram@w.jin1?");
   });
@@ -117,7 +117,7 @@ describe("planKeep", () => {
     const other = { ...held, password: "new" };
     const plan = await planKeep(s, "instagram", other, today);
     expect(plan).toEqual({ name: "instagram@main-2026-11-11", outcome: "dated" });
-    await applyKeep(s, plan, other);
+    await applyKeep(s, "instagram", other, today);
     expect(s.m.get("instagram@main")?.password).toBe("pw");
     expect(s.m.get("instagram@main-2026-11-11")?.password).toBe("new");
     // a second change the same day: never over the first
@@ -132,8 +132,21 @@ describe("planKeep", () => {
     const h = { host: "github.com", username: "ada@site.test", password: "pw" };
     const plan = await planKeep(s, "github", h, today);
     expect(plan).toEqual({ name: "github", outcome: "added" });
-    await applyKeep(s, plan, h);
+    await applyKeep(s, "github", h, today);
     expect(s.m.get("github")).toMatchObject({ via: "google", password: "pw" });
+  });
+
+  it("a password stored while the person was asked stays; the typed one goes under a dated name", async () => {
+    const s = memStore({ github: { username: "ada@site.test", via: "google" } });
+    const h = { host: "github.com", username: "ada@site.test", password: "typed" };
+    expect((await planKeep(s, "github", h, today)).outcome).toBe("added");
+    await s.put("github", { username: "ada@site.test", password: "newer" });
+    expect(await applyKeep(s, "github", h, today)).toEqual({
+      name: "github-2026-11-11",
+      outcome: "dated",
+    });
+    expect(s.m.get("github")?.password).toBe("newer");
+    expect(s.m.get("github-2026-11-11")?.password).toBe("typed");
   });
 
   it("another address with the same local part gets the whole address as its label", async () => {

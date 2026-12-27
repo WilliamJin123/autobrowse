@@ -197,6 +197,7 @@ describe("an owner's env", () => {
       "SECRET_SINK",
       "CREDENTIALS_CIPHER",
       "CREDENTIALS_SHARED",
+      "LOGINS_BUCKET",
       "UI_TOKEN",
       "UI_HOST",
       "DURABLE_DOOR_URL",

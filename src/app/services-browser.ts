@@ -128,7 +128,7 @@ export function browserOptions(
     // Every stored passkey (a Google popup signs in here too); each answers its own rpId only.
     passkeys: async (site) => {
       const { sessionPasskeys } = await import("../auth/session-passkeys.js");
-      const local = credentialsFor(settings, { armed: false, shared: false });
+      const local = credentialsFor(settings, { armed: false });
       return sessionPasskeys(store, credentialFor(SITE_LOGINS, site), local);
     },
     // `x@<username>` opens the profile of the account it names (`x@wren`); so does a

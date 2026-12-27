@@ -174,7 +174,16 @@ export function loginSecrets(
 ): { secrets: SecretValues; hosts: (host: string, secret: string) => boolean } {
   const { codes, phone } = o;
   // previousPassword: a forced change page's "current" box after a mailed temp one was replaced (saashr 12-21)
-  const fields = ["username", "password", "previousPassword", "code", "phone", "phoneLocal"];
+  // tryingPassword: a changed one no sign-in has proven yet
+  const fields = [
+    "username",
+    "password",
+    "previousPassword",
+    "tryingPassword",
+    "code",
+    "phone",
+    "phoneLocal",
+  ];
   const inboxCodes = new Map<string, SecretValues>();
   const own = (name: string) => {
     if (!name.includes(".")) return null; // bare `email`/`code`: the session's own, not <site>.<field>
@@ -210,7 +219,9 @@ export function loginSecrets(
             ? cred?.username
             : hit.field === "previousPassword"
               ? cred?.previousPassword
-              : cred?.password) ?? null
+              : hit.field === "tryingPassword"
+                ? cred?.tryingPassword
+                : cred?.password) ?? null
         );
       // An authenticator the store holds answers first; a mailed code is the fallback.
       if (cred?.totpSecret)

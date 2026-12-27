@@ -1199,7 +1199,8 @@ async function serve(
   const offerSignIn = async (p: Page, h: HeldSignIn & { username: string }) => {
     const store = opts.credentials;
     if (!store) return;
-    const plan = await planKeep(store, siteFor(h.host), h, new Date().toISOString().slice(0, 10));
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = await planKeep(store, siteFor(h.host), h, today);
     if (plan.outcome === "same") return;
     const yes = await overlay.ask(p, askLine(plan));
     if (yes === null) {
@@ -1207,8 +1208,8 @@ async function serve(
       return;
     }
     if (!yes) return signIns.decline(h.host);
-    await applyKeep(store, plan, h);
-    console.error(`kept the sign-in typed by hand as ${plan.name}`);
+    const kept = await applyKeep(store, siteFor(h.host), h, today);
+    console.error(`kept the sign-in typed by hand as ${kept.name}`);
   };
   /** After the submit settles: the password field gone means it signed in. */
   const checkSignIn = async (p: Page) => {
@@ -3986,7 +3987,7 @@ async function serve(
         const held = { ...h, username: h.username };
         const plan = await planKeep(store, siteFor(h.host), held, today);
         if (plan.name !== name) continue;
-        await applyKeep(store, plan, held);
+        await applyKeep(store, siteFor(h.host), held, today);
         signIns.unpark(h.host);
         return true;
       }

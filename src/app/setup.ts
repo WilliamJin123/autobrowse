@@ -7,7 +7,7 @@
  */
 
 import type { Interface } from "node:readline/promises";
-import type { CredentialStore } from "credvault";
+import type { CredentialInput, CredentialStore } from "credvault";
 import type { SiteLogin } from "../auth/login.js";
 import type { Provider } from "../auth/providers.js";
 
@@ -185,6 +185,18 @@ export async function runSetup(
   const have = new Set(await store.list());
   // The operator's roster asks for google up front; a picked few ask for a provider only when a site uses its button.
   const needs = needsFor(picked, opts.all ? {} : { providers: [] });
+  /** Refused when a login came under this name while a person typed: that one stays. */
+  const keep = async (name: string, cred: CredentialInput): Promise<boolean> => {
+    try {
+      await store.put(name, cred);
+      stored.push(name);
+      return true;
+    } catch (err) {
+      io.say(`  not stored: ${err instanceof Error ? err.message : String(err)}`);
+      skipped.push(name);
+      return false;
+    }
+  };
   for (const need of needs) {
     if (have.has(need.name)) {
       io.say(`${need.name}: stored`);
@@ -201,8 +213,7 @@ export async function runSetup(
       if (via === "y" || via === "yes") {
         const username = (await io.ask(`  which ${provider} account (email): `)).trim();
         // A via credential carries no password of its own; the provider's does the work.
-        await store.put(need.name, { username: username || "-", via: provider });
-        stored.push(need.name);
+        if (!(await keep(need.name, { username: username || "-", via: provider }))) continue;
         if (!have.has(provider) && !needs.some((n) => n.name === provider))
           needs.push({
             name: provider,
@@ -228,17 +239,7 @@ export async function runSetup(
         "  already using an authenticator app there? paste its setup key, else empty (mfa totp turns one on later): ",
       )
     ).trim();
-    try {
-      await store.put(need.name, {
-        username,
-        password,
-        ...(totp ? { totpSecret: totp } : {}),
-      });
-      stored.push(need.name);
-    } catch (err) {
-      io.say(`  not stored: ${err instanceof Error ? err.message : String(err)}`);
-      skipped.push(need.name);
-    }
+    await keep(need.name, { username, password, ...(totp ? { totpSecret: totp } : {}) });
   }
   await askCodes(io, opts);
   for (const d of opts.devices ?? []) {

@@ -128,7 +128,7 @@ export function boundPage(fp: FlowPage, b: BindOptions): FlowPage {
           );
       }
       // a password goes only into a password box, whoever wrote the fill
-      const isPassword = match?.field === "password" || match?.field === "previousPassword";
+      const isPassword = !!match && /password$/i.test(match.field);
       if (isPassword && op.kind === "fill" && !op.into)
         return fp.act({ ...op, into: "password" }, hints, opts);
       return fp.act(op, hints, opts);
@@ -145,6 +145,7 @@ export function guardedPage(fp: FlowPage, g: GuardOptions): FlowPage {
   const secrets: [SecretUse["field"], string | undefined][] = [
     ["password", g.cred.password],
     ["previousPassword", g.cred.previousPassword],
+    ["tryingPassword", g.cred.tryingPassword],
   ];
   return boundPage(fp, {
     secretOf: (value) => {

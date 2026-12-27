@@ -1,16 +1,17 @@
 /**
- * Change a site's password ourselves: a new one is drawn here, typed into
- * the site's change-password page, and stored sealed; it never leaves the
- * process. The old one stays as `previousPassword` for one sign-in, in
- * case the page accepted the change without saying so.
+ * Change a site's password ourselves, in three steps: the new one is drawn here and saved as
+ * `tryingPassword` beside the old one; it is typed into the site's change-password page; then a
+ * sign-in in a clean browser proves which of the two works (`password.ts`). A page's words never
+ * decide it. Neither value leaves the process.
  */
 
 import type { CredentialStore } from "credvault";
 import { newPassword } from "credvault";
 import { defineFlow } from "../browser/flow.js";
+import { looksLikeWall } from "../browser/session.js";
 import { LoginFailed, passwordOf, type SiteLogin } from "./login.js";
 
-/** The rotation as a flow; the result says what the page confirmed. */
+/** Steps 1 and 2; the result says what the page answered, for a person. */
 export function rotatePasswordFlow(
   login: Pick<SiteLogin, "site" | "credential" | "passwordChange">,
   store: CredentialStore,
@@ -26,6 +27,11 @@ export function rotatePasswordFlow(
     async run(fp) {
       const cred = await store.get(credName);
       if (!cred) throw new LoginFailed(login.site, `rotate: no credential stored for ${credName}`);
+      if (cred.tryingPassword)
+        throw new LoginFailed(
+          login.site,
+          `rotate: ${credName} has a new password no sign-in has proven yet: autobrowse creds rotate ${login.site}`,
+        );
       const current = passwordOf(login.site, cred);
       const next = draw();
       await fp.open(typeof spec.url === "string" ? spec.url : spec.url(cred));
@@ -38,25 +44,32 @@ export function rotatePasswordFlow(
         await fp.act({ kind: "fill", value: next }, spec.confirm, {
           goal: "confirm the new password",
         });
-      // Stored before the click: if the site takes it and we crash right after, the store is right.
-      await store.put(credName, { ...cred, password: next, previousPassword: current });
+      // Saved before the click: whatever the site does with it, both are on disk.
+      await store.put(credName, { ...cred, tryingPassword: next });
       await fp.act({ kind: "click" }, spec.submit, {
         goal: "change the password",
         irreversible: true,
       });
       await fp.wait(3_000);
       const text = (await fp.text()).replace(/\s+/g, " ");
-      const confirmed = spec.done.test(text) || spec.done.test(fp.url());
-      if (/too weak|already used|try another|incorrect|wrong password|didn.t match/i.test(text)) {
-        await store.put(credName, cred);
-        throw new LoginFailed(
-          login.site,
-          `rotate: the site refused the new password: ${text.slice(0, 160)}`,
-        );
-      }
-      return confirmed
-        ? `password rotated for ${credName}`
-        : `password typed for ${credName}; page did not confirm (previous kept as fallback): ${text.slice(0, 160)}`;
+      return spec.done.test(text) || spec.done.test(fp.url())
+        ? `${credName}: the page says the password changed`
+        : `${credName}: the page did not confirm the change: ${text.slice(0, 160)}`;
+    },
+  });
+}
+
+/** Step 3, in a browser with no session: the sign-in itself stores what it proved. */
+export function provePasswordFlow(login: Pick<SiteLogin, "site" | "home" | "loggedIn">) {
+  return defineFlow<undefined, void>({
+    site: login.site,
+    name: "prove-password",
+    async run(fp) {
+      if (!login.home) fp.human(`no home page known for ${login.site}`);
+      await fp.open(login.home); // a wall here signs in
+      if (await login.loggedIn(fp)) return;
+      if (await looksLikeWall(fp.page)) await fp.signIn();
+      if (!(await login.loggedIn(fp))) fp.human("not signed in after opening the home page");
     },
   });
 }

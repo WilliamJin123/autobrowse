@@ -74,7 +74,7 @@ export function registerModsCommands(program: Command, settings: Settings): void
             .filter((w) => w.site === site && !w.mod)
             .map((w) => w.name);
         // Every stored value, canaries too (unarmed, so none trips): masked, and refused if any is left.
-        const scrub = await scrubFrom(credentialsFor(settings, { armed: false, shared: false }));
+        const scrub = await scrubFrom(credentialsFor(settings, { armed: false }));
         const p = packMod({
           site,
           walksDir,
