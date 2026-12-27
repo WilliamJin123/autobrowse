@@ -25,7 +25,6 @@ import {
   takeFile,
   viaLogin,
 } from "../auth/index.js";
-import { CRED_ENV } from "../auth/keep.js";
 import { type LinkField, linkLabel, linkTtl, mintCredentialLink } from "../auth/link.js";
 import { EMAIL_CODE, fileSignInHolds, liftHolds } from "../auth/login.js";
 import { dropRole, giveRole } from "../auth/roles.js";
@@ -651,43 +650,50 @@ export function registerAuthCommands(
   creds
     .command("push [sites...]")
     .description(
-      "This machine's stored credentials into the env store (SSM) as AUTOBROWSE_CRED_<SITE>_*, every field; writes already land there, so this repairs a missed one; --all for every site; nothing printed",
+      "Send stored credentials to the env store (SSM) as AUTOBROWSE_CRED_<SITE>_*, every field; writes land there on their own, so with no site this sends the ones still waiting (`autobrowse doctor` counts them). A named site is sent as it is here, even over a later change there (its history keeps that one); --all for every site; nothing printed",
     )
     .option("--all", "every stored site (canaries never travel)")
     .action(async (siteArgs: string[], o: { all?: boolean }) => {
-      const sites = siteArgs.map((a) => accountSite(a));
-      if (sites.length === 0 && !o.all) throw new Error("name sites, or --all");
-      const { pushCredentials } = await import("credvault");
-      const { credentialHistoryFor, envStoreFor } = await import("./services.js");
-      // Unarmed: the push reads every site to skip the canaries; an armed read of one would trip it.
-      const pushed = await pushCredentials(
-        credentialsFor(settings, { armed: false, shared: false }),
-        envStoreFor(settings),
-        sites,
-        { ...CRED_ENV, history: credentialHistoryFor(settings) },
-      );
-      for (const p of pushed) console.log(`pushed ${p.site}: ${p.names.join(", ")}`);
-      console.log("the box reads the store on its next deploy (push to main)");
+      const { syncedFor, waitingLogins } = await import("./services.js");
+      // Unarmed: this looks at every site to skip the canaries; an armed read of one would trip it.
+      const local = credentialsFor(settings, { armed: false, shared: false });
+      const sites: string[] = [];
+      for (const name of o.all ? await local.list() : siteArgs.map((a) => accountSite(a))) {
+        const cred = await local.get(name);
+        if (!cred) throw new Error(`no credential stored here for ${name}`);
+        if (!cred.canary) sites.push((await local.keyOf(name)) ?? name);
+      }
+      const named = o.all || siteArgs.length > 0;
+      const asked = named ? sites : Object.keys(waitingLogins(settings).all());
+      if (!asked.length) return console.log("nothing is waiting: the shared store has every login");
+      const sent = await syncedFor(settings).share(named ? { sites } : {});
+      for (const site of sent) console.log(`pushed ${site}`);
+      if (sent.length < asked.length) {
+        console.log(`${asked.length - sent.length} not sent (why is above)`);
+        process.exitCode = 1;
+      }
     });
   creds
     .command("pull [sites...]")
     .description(
       "Credentials from the env store into this machine's sealed file (reads fill it on their own; this fills it all at once, e.g. before going offline); a site already here is kept unless --overwrite; passkeys here are never dropped",
     )
-    .option("--overwrite", "replace what is here with the store's copy")
+    .option(
+      "--overwrite",
+      "replace what is here with the store's copy (its history keeps this one)",
+    )
     .action(async (siteArgs: string[], o: { overwrite?: boolean }) => {
       const sites = siteArgs.map((a) => accountSite(a));
-      const { pullCredentials } = await import("credvault");
-      const { envStoreFor } = await import("./services.js");
-      const r = await pullCredentials(
-        envStoreFor(settings),
-        credentialsFor(settings, { armed: false, shared: false }),
-        sites,
-        { ...CRED_ENV, ...(o.overwrite ? { overwrite: true } : {}) },
-      );
+      const { syncedFor } = await import("./services.js");
+      const r = await syncedFor(settings).take({
+        ...(sites.length ? { sites } : {}),
+        ...(o.overwrite ? { overwrite: true } : {}),
+      });
       if (r.written.length) console.log(`pulled ${r.written.join(", ")}`);
       if (r.kept.length)
-        console.log(`kept (already here; --overwrite to replace): ${r.kept.join(", ")}`);
+        console.log(
+          `kept (already here: --overwrite to replace; or changed here just now): ${r.kept.join(", ")}`,
+        );
       if (!r.written.length && !r.kept.length) console.log("nothing in the store");
     });
   creds

@@ -39,6 +39,7 @@ describe("credential ingest", () => {
       codesInbox: "a@x.co",
       password: "old",
       madeAt: "2026-09-23T00:00:00.000Z",
+      recoveryCodes: ["code-1"],
     });
     await ingest(store, parseCredentialLines("a@x.co new", "x@wren"));
     expect(await store.get("x@wren")).toMatchObject({
@@ -47,6 +48,7 @@ describe("credential ingest", () => {
       password: "new",
       previousPassword: "old",
       madeAt: "2026-09-23T00:00:00.000Z",
+      recoveryCodes: ["code-1"],
     });
   });
   it("shreds the scratch file after reading it", () => {

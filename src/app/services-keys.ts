@@ -11,6 +11,7 @@ import {
   ssmEnvStore,
   syncedEnvStore,
   unsharedFile,
+  type VersionedEnvStore,
 } from "credvault";
 import { envNameKey } from "../auth/keys.js";
 import { httpClient } from "../clients/http.js";
@@ -73,8 +74,11 @@ export function ssmFor(settings: Settings): SSMClient {
  * for the process: it remembers each value by version, and every value read
  * from SSM is a KMS decrypt (billed past 20k a month).
  */
-const envStores = new WeakMap<SSMClient, Map<string, EnvStore>>();
-export function envStoreFor(settings: Settings, ssm: SSMClient = ssmFor(settings)): EnvStore {
+const envStores = new WeakMap<SSMClient, Map<string, VersionedEnvStore>>();
+export function envStoreFor(
+  settings: Settings,
+  ssm: SSMClient = ssmFor(settings),
+): VersionedEnvStore {
   const path = ownerKeys(settings.owner).ssm;
   let byPath = envStores.get(ssm);
   if (!byPath) {

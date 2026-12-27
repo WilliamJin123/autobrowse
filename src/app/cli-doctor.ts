@@ -41,7 +41,7 @@ export function registerDoctorCommand(
   program
     .command("doctor")
     .description(
-      "What answers now: search keys, the Maps scraper, browser exits, one live call per site, sign-ins, this machine's browsers, and what filming needs; exits 1 on any issue",
+      "What answers now: search keys, the Maps scraper, browser exits, one live call per site, sign-ins, logins not yet shared, this machine's browsers, and what filming needs; exits 1 on any issue",
     )
     .option("--json", "{ checks, sessions, browsers, issues[] }")
     .action(async (o: { json?: boolean }) => {
@@ -94,6 +94,20 @@ export function registerDoctorCommand(
           kind: "sign-in",
           name: x.profile,
           why: "signed out (`autobrowse auth status`)",
+        });
+      const { waitingLogins } = await import("./services.js");
+      const waits = Object.entries(waitingLogins(settings).all());
+      rows.push([
+        bold("logins"),
+        waits.length
+          ? warn(`${waits.length} not yet in the shared store: ${waits.map(([s]) => s).join(" ")}`)
+          : good("none waiting for the shared store"),
+      ]);
+      for (const [name, w] of waits)
+        issues.push({
+          kind: "login",
+          name,
+          why: `only on this machine since ${w.at.slice(0, 16)}Z (\`autobrowse creds push\`)`,
         });
       const { browsersNow, warnings } = await import("../browser/browsers.js");
       const v = await browsersNow(profilesDir);

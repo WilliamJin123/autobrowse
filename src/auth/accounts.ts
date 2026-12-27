@@ -5,7 +5,12 @@
  * Accounts page are the same code.
  */
 
-import { type Credential, type CredentialStore, credentialSchema } from "credvault";
+import {
+  type Credential,
+  type CredentialInput,
+  type CredentialStore,
+  credentialSchema,
+} from "credvault";
 import { z } from "zod";
 import { defineFlow, type FlowPage, type FlowRunner } from "../browser/flow.js";
 import { runLeg } from "../engine/leg.js";
@@ -122,9 +127,11 @@ export function accountsOf(opts: {
       // read-merge-write per site in turn: two saves never drop each other's fields
       const prev = saving.get(site) ?? Promise.resolve();
       const turn = prev.then(async () => {
-        const parsed = credentialSchema.safeParse(merged(await store.get(site), edit));
+        const next = merged(await store.get(site), edit);
+        const parsed = credentialSchema.safeParse(next);
         if (!parsed.success) throw new Error(parsed.error.issues.map((i) => i.message).join("; "));
-        await store.put(site, parsed.data);
+        // The merged login, not the parsed copy: it still says what was read, so only the edit is written.
+        await store.put(site, next as CredentialInput);
       });
       const tail = turn.catch(() => {});
       saving.set(site, tail);

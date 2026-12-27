@@ -6,18 +6,21 @@ import {
   aesGcmCipher,
   type CanaryOptions,
   type CredentialHistory,
-  type CredentialStore,
   canaryStore,
   envCredentials,
   fileAudit,
   fileCredentials,
   keychainKey,
+  type LocalCredentialStore,
   layeredCredentials,
   plainCipher,
   type SecretAudit,
+  SharedMoved,
+  type SyncedCredentialStore,
   ssmCredentialHistory,
   syncedCredentials,
   versionsFile,
+  waitingFile,
 } from "credvault";
 import type { Logger } from "pino";
 import { fileStepLedger, type StepLedger } from "../agent/ledger.js";
@@ -74,7 +77,47 @@ export function identitiesFor(settings: Settings): IdentityStore {
   return layeredIdentities(fileIdentities(settings.accountsFile), envIdentities(settings.accounts));
 }
 
-const syncedStores = new Map<string, CredentialStore>();
+const syncedStores = new Map<string, SyncedCredentialStore>();
+
+/** The logins whose last write is only on this machine, and the lock a login is sent under. Names, never values. */
+export const waitingLogins = (settings: Settings) =>
+  waitingFile(`${expandHome(settings.credentialsFile)}.waiting.json`);
+
+/** The local file in front of the shared store: one per process, so its cache keeps KMS reads down. */
+export function syncedFor(
+  settings: Settings,
+  file: () => LocalCredentialStore = () => credentialsFileFor(settings),
+): SyncedCredentialStore {
+  const key = `${settings.owner}|${settings.credentialsFile}|${settings.credentialsCipher}|${settings.awsRegion}`;
+  const made = syncedStores.get(key);
+  if (made) return made;
+  const synced = syncedCredentials(file(), envStoreFor(settings), {
+    ...CRED_ENV,
+    history: credentialHistoryFor(settings),
+    // Which SSM version the file holds per site, so the next CLI run trusts the file.
+    versions: versionsFile(`${expandHome(settings.credentialsFile)}.versions.json`),
+    // A write SSM did not take: no read replaces it, and the next write sends it (WA-1894).
+    waiting: waitingLogins(settings),
+    onSharedError: (site, err, during) => {
+      if (during === "write")
+        console.error(
+          err instanceof SharedMoved
+            ? `${site}: not sent, another machine changed it too. Keep this one: autobrowse creds push ${site}. Take that one: autobrowse creds pull ${site} --overwrite`
+            : `${site}: kept here, not yet in the shared store (${err instanceof Error ? err.message : String(err)}); the next stored login sends it, or autobrowse creds push`,
+        );
+    },
+  });
+  syncedStores.set(key, synced);
+  return synced;
+}
+
+const credentialsFileFor = (settings: Settings): LocalCredentialStore =>
+  fileCredentials(
+    settings.credentialsFile,
+    settings.credentialsCipher === "keychain"
+      ? aesGcmCipher(keychainKey(keychainOf(settings.owner)))
+      : plainCipher,
+  );
 
 export function credentialsFor(
   settings: Settings,
@@ -86,38 +129,14 @@ export function credentialsFor(
     shared?: boolean;
   } = {},
 ): NamedStore {
-  const cipher =
-    settings.credentialsCipher === "keychain"
-      ? aesGcmCipher(keychainKey(keychainOf(settings.owner)))
-      : plainCipher;
-  const file = fileCredentials(settings.credentialsFile, cipher);
+  const file = credentialsFileFor(settings);
   const env = envCredentials(process.env, CRED_ENV);
   // SSM is the truth: reads ask it first and refresh the file, writes land in both.
   // Env baked in at deploy is only the fallback, so a changed password is never stale on the box.
-  // One synced store per file for the whole process: its cache is what keeps KMS reads down.
-  const key = `${settings.owner}|${settings.credentialsFile}|${settings.credentialsCipher}|${settings.awsRegion}`;
-  const syncedNow = () => {
-    const made = syncedStores.get(key);
-    if (made) return made;
-    const synced = syncedCredentials(file, envStoreFor(settings), {
-      ...CRED_ENV,
-      history: credentialHistoryFor(settings),
-      // Which SSM version the file holds per site, so the next CLI run trusts the file.
-      versions: versionsFile(`${expandHome(settings.credentialsFile)}.versions.json`),
-      onSharedError: (site, err, during) => {
-        if (during === "write")
-          console.error(
-            `${site}: kept here, not in the shared store (${err instanceof Error ? err.message : String(err)}); autobrowse creds push ${site}`,
-          );
-      },
-    });
-    syncedStores.set(key, synced);
-    return synced;
-  };
   const store =
     settings.credentialsShared === "ssm" && o.shared !== false
       ? (() => {
-          const synced = syncedNow();
+          const synced = syncedFor(settings, () => file);
           return layeredCredentials([synced, env], synced);
         })()
       : layeredCredentials([env, file]);

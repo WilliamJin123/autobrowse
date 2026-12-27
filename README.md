@@ -519,6 +519,7 @@ autobrowse creds link npm                    # one-time link for the phone: Wren
 autobrowse creds link --keys A_KEY,A_SECRET --open   # one-time link for someone outside Wren: no sign-in, 24h (--ttl 7d max)
 autobrowse creds password google             # you changed it on the site: type it here twice, echo off; only the store is touched
 autobrowse creds rotate google --ask         # change it on the site itself, to one you type here (no --ask: a random 24-char one)
+autobrowse creds push                        # the logins SSM did not take yet (doctor counts them)
 autobrowse creds push linkedin               # that stored credential into SSM as AUTOBROWSE_CRED_LINKEDIN_*: the box signs in too
 autobrowse creds push --all                  # every stored site (canaries never travel)
 autobrowse creds pull [sites...]             # the other way, on a second laptop; --overwrite to replace what is here

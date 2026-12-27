@@ -44,7 +44,20 @@ export function later<T extends object>(make: () => Promise<T>): T {
   });
 }
 
+/** The SDK waits without end by default: a dead network then holds a login's write, and its lock. */
+const SSM_TIMEOUTS = {
+  connectionTimeout: 5_000,
+  requestTimeout: 10_000,
+  throwOnRequestTimeout: true,
+};
+
 /** The owner's SSM client; the SDK loads at its first `send`. */
 export function lateSsm(config: () => AwsConfig): SSMClient {
-  return later(async () => new (await import("@aws-sdk/client-ssm")).SSMClient(config()));
+  return later(
+    async () =>
+      new (await import("@aws-sdk/client-ssm")).SSMClient({
+        ...config(),
+        requestHandler: SSM_TIMEOUTS,
+      }),
+  );
 }

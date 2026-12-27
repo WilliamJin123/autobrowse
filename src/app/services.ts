@@ -188,8 +188,10 @@ export {
   siteCallsDirFor,
   stateDirFor,
   stepLedgerFor,
+  syncedFor,
   tracesFor,
   upstreamUpkeep,
+  waitingLogins,
   walksDirFor,
 } from "./services-state.js";
 export {
