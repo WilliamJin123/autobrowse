@@ -3,12 +3,14 @@
  * (durable `deploy/mac/host.json`, `workers`). So a deploy is: see a new commit, check that it
  * loads, exit. Why: decisions/2026-12-21-worker-under-durables-host.md.
  * - Only a committed tree on `main` ships: edits under SHIPPED hold it until they land.
- * - A commit that does not load never replaces the running worker; #ops hears of it once.
+ * - A commit that does not load never replaces the running worker; #ops hears of it once. It is
+ *   tried again every 10 minutes: the cause can be outside the commit (a setting, a network).
  * - No pull: commits are made in this checkout.
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
+const RETRY_MS = 10 * 60_000;
 const SHIPPED = ["src", "package.json", "pnpm-lock.yaml"];
 
 export interface UpdateDeps {
@@ -22,13 +24,16 @@ export interface UpdateDeps {
   say: (msg: string, extra?: Record<string, unknown>) => void;
   /** A commit was refused: a person has to look. */
   alert: (text: string) => Promise<void>;
+  /** The clock, in ms; a test sets it. */
+  now?: () => number;
 }
 
 /** Each call looks once. The first remembers the commit this worker runs. */
 export function selfUpdate(d: UpdateDeps): () => Promise<void> {
   let runs: string | undefined;
   let told: string | undefined;
-  let refused: string | undefined;
+  let refused: { head: string; at: number } | undefined;
+  const now = d.now ?? Date.now;
   let busy = false;
   const same = (...args: string[]) =>
     d.run("git", ["diff", "--quiet", ...args]).then(
@@ -38,7 +43,9 @@ export function selfUpdate(d: UpdateDeps): () => Promise<void> {
   const look = async () => {
     const head = (await d.run("git", ["rev-parse", "HEAD"])).trim();
     runs ??= head;
-    if (head === runs || head === refused) return;
+    if (head === runs) return;
+    const again = refused?.head === head;
+    if (again && refused && now() - refused.at < RETRY_MS) return;
     if ((await d.run("git", ["symbolic-ref", "--short", "HEAD"])).trim() !== "main") return;
     const commit = head.slice(0, 8);
     if (await same(runs, head, "--", ...SHIPPED)) {
@@ -56,9 +63,10 @@ export function selfUpdate(d: UpdateDeps): () => Promise<void> {
         await d.run("pnpm", ["install", "--frozen-lockfile"]);
       await d.loads();
     } catch (err) {
-      refused = head;
+      refused = { head, at: now() };
       const why = String((err as { stderr?: string }).stderr || (err as Error).message);
       d.say("update refused: the commit does not load", { commit, why: why.slice(-1_000) });
+      if (again) return;
       await d.alert(`autobrowse worker: ${commit} does not load, still on ${runs.slice(0, 8)}`);
       return;
     }

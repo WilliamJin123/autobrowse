@@ -81,6 +81,28 @@ it("keeps running and alerts once when a commit does not load, then takes the fi
   expect(d.exit).toHaveBeenCalledOnce();
 });
 
+it("tries a refused commit again after 10 minutes, with no second alert", async () => {
+  let good = false;
+  let now = 0;
+  const loads = vi.fn(async () => {
+    if (!good) throw new Error("invalid settings");
+  });
+  const d = await worker({ loads, now: () => now });
+  commit("src/a.ts", "2");
+  await d.look();
+  now += 9 * 60_000;
+  await d.look();
+  expect(loads).toHaveBeenCalledTimes(1);
+  now += 60_000;
+  await d.look();
+  expect(loads).toHaveBeenCalledTimes(2);
+  expect(d.alert).toHaveBeenCalledOnce();
+  good = true; // the setting is fixed, the commit is the same
+  now += 10 * 60_000;
+  await d.look();
+  expect(d.exit).toHaveBeenCalledOnce();
+});
+
 it("waits on a metered network", async () => {
   const d = await worker({ held: async () => true });
   commit("src/a.ts", "2");
