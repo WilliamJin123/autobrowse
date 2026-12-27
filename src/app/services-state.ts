@@ -125,7 +125,7 @@ export function credentialsFor(
     armed?: boolean;
     notify?: CanaryOptions["notify"];
     by?: string;
-    /** Off for a pull or a push: the file alone, not the shared store. */
+    /** Off: this machine's copy, the shared store not asked. */
     shared?: boolean;
   } = {},
 ): NamedStore {
@@ -133,12 +133,10 @@ export function credentialsFor(
   const env = envCredentials(process.env, CRED_ENV);
   // SSM is the truth: reads ask it first and refresh the file, writes land in both.
   // Env baked in at deploy is only the fallback, so a changed password is never stale on the box.
+  const mine = () => (o.shared === false ? file : syncedFor(settings, () => file));
   const store =
-    settings.credentialsShared === "ssm" && o.shared !== false
-      ? (() => {
-          const synced = syncedFor(settings, () => file);
-          return layeredCredentials([synced, env], synced);
-        })()
+    settings.credentialsShared === "ssm"
+      ? ((own) => layeredCredentials([own, env], own))(mine())
       : layeredCredentials([env, file]);
   // Addressed by account names (`x`, `x@wren`, `x@<username>`); roles are read below the canary layer.
   if (o.armed === false) return namedStore(store);
