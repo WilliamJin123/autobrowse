@@ -22,3 +22,8 @@ output "track_bucket" {
   description = "TRACK_BUCKET: where wren-track sessions land (`autobrowse env set TRACK_BUCKET <it>`); devices write their own prefix only."
   value       = aws_s3_bucket.track.bucket
 }
+
+output "logins_bucket" {
+  description = "LOGINS_BUCKET: the one login file (`autobrowse settings set LOGINS_BUCKET <it>`)."
+  value       = aws_s3_bucket.logins.bucket
+}

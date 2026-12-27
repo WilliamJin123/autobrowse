@@ -90,6 +90,22 @@ data "aws_iam_policy_document" "owners" {
     actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["${aws_s3_bucket.shots.arn}/inputs/owners/${local.owner_tag}/*"]
   }
+  # its own login file, and the old versions of it
+  statement {
+    sid       = "OwnLogins"
+    actions   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"]
+    resources = ["${aws_s3_bucket.logins.arn}/owners/${local.owner_tag}/logins/*"]
+  }
+  statement {
+    sid       = "ListOwnLogins"
+    actions   = ["s3:ListBucket", "s3:ListBucketVersions"]
+    resources = [aws_s3_bucket.logins.arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["owners/${local.owner_tag}/logins/*"]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "owners" {
