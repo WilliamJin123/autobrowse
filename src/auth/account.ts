@@ -278,14 +278,17 @@ export function accountProvider(o: AccountOptions): AccountHook {
       resetTried = true;
       if (!o.mail) return refused(`${why}; no mail reader for a reset`);
       await back();
-      if (!(await press(ask.forgot ? [ask.forgot] : FORGOT, "open forgot password")))
+      const forgot = ask.forgot ? [ask.forgot] : FORGOT;
+      if (!(await press(forgot, "open forgot password")))
         return refused(`${why}; no forgot-password control on ${hostOf(fp.url())}`);
       const form = await fields();
       const box = form.emails[0];
       if (!box) return refused(`${why}; no address box on the reset page`);
       const since = new Date(now().getTime() - 5_000);
       await fp.act({ kind: "fill", value: email }, at(box), { goal: "type the email" });
-      await submit(box, "ask for the reset mail");
+      // still the sign-in form: its link mails the address typed there (SuccessFactors), and a submit would sign in
+      if (form.passwords.length) await press(forgot, "ask for the reset mail");
+      else await submit(box, "ask for the reset mail");
       await stopOnLock();
       const link = await o.mail.link({
         kind: "reset",

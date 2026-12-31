@@ -77,11 +77,18 @@ describe("fp.account on a real page", () => {
       const go = (to: string) => res.writeHead(302, { location: to }).end();
       const form = new URLSearchParams(body);
       const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/signin" && req.method === "GET" && dialog)
-        return html(`<form><label>Email <input name=email></label><label>Choose password <input name=p1 type=password></label>
-          <label>Retype <input name=p2 type=password></label></form>
-          <div role=dialog style="position:fixed;inset:0;background:#fff"><form method=post action=/session>
-          <label>Email <input name=email></label><label>Password <input name=password type=password></label><button>Sign in</button></form></div>`);
+      // SuccessFactors: a dialog over the sign-up form, a plain Sign In button, Enter posts the page's own form,
+      // and "Forgot" mails the address typed in the dialog
+      if (url.pathname === "/signin" && dialog)
+        return html(`<form method=post action=/signin><label>Email <input name=email></label><label>Choose password <input name=p1 type=password></label>
+          <label>Retype <input name=p2 type=password></label><button type=submit>Apply</button>
+          <div role=dialog style="position:fixed;inset:0;background:#fff">
+          <label>* Email Address: <input id=username></label><label>* Password: <input id=password type=password></label>
+          <button type=button onclick="go('/session', { email: username.value, password: password.value })">Sign In</button>
+          <a href="#" onclick="const to = document.getElementById('username').value; if (to) go('/forgot', { email: to }); return false">Forgot your password?</a></div></form>
+          <script>function go(to, v) { const f = document.createElement("form"); f.method = "post"; f.action = to;
+            for (const k in v) { const i = document.createElement("input"); i.name = k; i.value = v[k]; f.append(i); }
+            document.body.append(f); f.submit(); }</script>`);
       if (url.pathname === "/signin" && req.method === "GET")
         return html(`<form method=post action=/session><label>Email <input name=email type=email></label>
           <label>Password <input name=password type=password></label><button>Sign in</button></form>
@@ -242,6 +249,16 @@ describe("fp.account on a real page", () => {
     dialog = true;
     const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "right-one" } });
     expect(await run(store)).toBe("signed-in");
+    expect(session).toBe(true);
+  }, 60_000);
+
+  it("that dialog, a stale password: its Forgot link gets the address, and the reset signs in", async () => {
+    accounts.set(EMAIL, "theirs");
+    dialog = true;
+    const asked: MailAsk[] = [];
+    const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "stale" } });
+    expect(await run(store, asked)).toBe("reset");
+    expect(asked.map((a) => a.kind)).toEqual(["reset"]);
     expect(session).toBe(true);
   }, 60_000);
 

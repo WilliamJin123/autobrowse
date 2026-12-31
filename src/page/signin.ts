@@ -57,17 +57,34 @@ export function fields(mark: string): PageField[] {
   return out;
 }
 
-/** Marks the submit control of field `i`'s form (`mark`="submit"); false: none shows. */
+/**
+ * Marks the submit control of field `i`'s form (`mark`="submit"); false: none shows.
+ * In a dialog only the dialog's own controls count. No submit button there: with one password box, a plain button
+ * that says "Sign in" (SuccessFactors: Enter does not sign in).
+ */
 export function markSubmit(a: { mark: string; i: number }): boolean {
-  const f = document.querySelector<HTMLInputElement>(`[${a.mark}="${a.i}"]`)?.form;
-  if (!f) return false;
+  const box = document.querySelector<HTMLInputElement>(`[${a.mark}="${a.i}"]`);
+  const dialog = box?.closest("dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]");
+  const scope = dialog ?? box?.form;
+  if (!scope) return false;
   const shown = (e: Element) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
-  const b = [
-    ...f.querySelectorAll("button[type=submit],input[type=submit],button:not([type])"),
-  ].find(shown);
+  const words = (e: HTMLElement) =>
+    ((e as HTMLInputElement).value || e.innerText || e.getAttribute("aria-label") || "").trim();
+  const one = [...scope.querySelectorAll("input[type=password]")].filter(shown).length === 1;
+  const b =
+    [...scope.querySelectorAll("button[type=submit],input[type=submit],button:not([type])")].find(
+      shown,
+    ) ??
+    (one
+      ? [
+          ...scope.querySelectorAll<HTMLElement>(
+            "button[type=button],input[type=button],[role=button]",
+          ),
+        ].find((e) => shown(e) && /^(sign|log)[ -]?(in|on)$/i.test(words(e)))
+      : undefined);
   if (!b) return false;
   b.setAttribute(a.mark, "submit");
   return true;
