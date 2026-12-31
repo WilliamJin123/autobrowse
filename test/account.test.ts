@@ -77,14 +77,15 @@ describe("fp.account on a real page", () => {
       const go = (to: string) => res.writeHead(302, { location: to }).end();
       const form = new URLSearchParams(body);
       const url = new URL(req.url ?? "/", "http://x");
-      // SuccessFactors: a dialog over the sign-up form, a plain Sign In button, Enter posts the page's own form,
+      // SuccessFactors: a dialog over the sign-up form, closed at the click and answered late; a plain Sign In button, Enter posts the page's own form,
       // and "Forgot" mails the address typed in the dialog
       if (url.pathname === "/signin" && dialog)
         return html(`<form method=post action=/signin><label>Email <input name=email></label><label>Choose password <input name=p1 type=password></label>
           <label>Retype <input name=p2 type=password></label><button type=submit>Apply</button>
-          <div role=dialog style="position:fixed;inset:0;background:#fff">
+          <a href="#" onclick="d.style.display = 'block'; return false">Please sign in</a>
+          <div role=dialog id=d style="display:${url.search ? "none" : "block"};position:fixed;inset:0;background:#fff">
           <label>* Email Address: <input id=username></label><label>* Password: <input id=password type=password></label>
-          <button type=button onclick="go('/session', { email: username.value, password: password.value })">Sign In</button>
+          <button type=button onclick="d.style.display = 'none'; setTimeout(() => go('/session', { email: username.value, password: password.value }), 1500)">Sign In</button>
           <a href="#" onclick="const to = document.getElementById('username').value; if (to) go('/forgot', { email: to }); return false">Forgot your password?</a></div></form>
           <script>function go(to, v) { const f = document.createElement("form"); f.method = "post"; f.action = to;
             for (const k in v) { const i = document.createElement("input"); i.name = k; i.value = v[k]; f.append(i); }
@@ -99,6 +100,7 @@ describe("fp.account on a real page", () => {
           session = true;
           return go("/home");
         }
+        if (dialog) return go("/signin?again");
         if (slow)
           return html(
             `<p>One moment</p><script>setTimeout(() => { location.href = "/signin"; }, 1200)</script>`,

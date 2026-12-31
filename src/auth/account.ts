@@ -89,6 +89,8 @@ const named = (re: string): Hints[] => [
   { role: "button", name: re },
 ];
 const FORGOT = named("/forgot|reset (your )?password/i");
+/** Opens the sign-in view where a sign-up form shows first. */
+const SIGN_IN = named("/^(please )?(sign|log) ?in$/i");
 const SIGN_UP = named("/create (an |your )?account|sign ?up|register|new (user|candidate)/i");
 
 const MARK = "data-ab-account";
@@ -279,8 +281,11 @@ export function accountProvider(o: AccountOptions): AccountHook {
       if (!o.mail) return refused(`${why}; no mail reader for a reset`);
       await back();
       const forgot = ask.forgot ? [ask.forgot] : FORGOT;
-      if (!(await press(forgot, "open forgot password")))
-        return refused(`${why}; no forgot-password control on ${hostOf(fp.url())}`);
+      const opened =
+        (await press(forgot, "open forgot password")) ||
+        ((await press(SIGN_IN, "show the sign-in form")) &&
+          (await press(forgot, "open forgot password")));
+      if (!opened) return refused(`${why}; no forgot-password control on ${hostOf(fp.url())}`);
       const form = await fields();
       const box = form.emails[0];
       if (!box) return refused(`${why}; no address box on the reset page`);

@@ -141,7 +141,13 @@ export function pageSignIn(site: string): (ctx: SignInContext) => Promise<void> 
     let typedCode = false;
     let askedAt = new Date();
     for (let n = 0; n < PAGES; n++) {
-      const got = signInFields(await fieldsOf(fp));
+      let got = signInFields(await fieldsOf(fp));
+      // a sign-in dialog closes on the click and shows the sign-up form it covered while the site still answers
+      // (SuccessFactors 12-31): only a form that stays is the refusal
+      for (let t = 0; typedPassword && "not" in got && t < SETTLE_MS; t += 500) {
+        await fp.wait(500);
+        got = signInFields(await fieldsOf(fp));
+      }
       if ("not" in got) throw new LoginFailed(site, got.not);
       const url = fp.url();
       if (got.password) {
