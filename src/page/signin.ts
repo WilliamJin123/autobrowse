@@ -17,7 +17,11 @@ export interface PageField {
 
 const SKIP = ["hidden", "submit", "button", "checkbox", "radio", "file", "image", "reset"];
 
-/** Marks each visible, editable input by index (`mark`=`i`); returns their words. */
+/**
+ * Marks each visible, editable input by index (`mark`=`i`); returns their words.
+ * An open dialog that holds a password box is the sign-in: only its inputs count, not the form it covers (SuccessFactors
+ * opens "Sign In" over a sign-up form).
+ */
 export function fields(mark: string): PageField[] {
   for (const e of document.querySelectorAll(`[${mark}]`)) e.removeAttribute(mark);
   const shown = (e: Element) => {
@@ -27,7 +31,10 @@ export function fields(mark: string): PageField[] {
   };
   const forms = [...document.forms];
   const out: PageField[] = [];
-  for (const e of document.querySelectorAll("input")) {
+  const dialog = [
+    ...document.querySelectorAll("dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]"),
+  ].findLast((d) => [...d.querySelectorAll("input[type=password]")].some(shown));
+  for (const e of (dialog ?? document).querySelectorAll("input")) {
     if (e.disabled || e.readOnly || SKIP.includes(e.type) || !shown(e)) continue;
     const i = out.length;
     e.setAttribute(mark, String(i));

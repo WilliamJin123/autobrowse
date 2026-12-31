@@ -65,6 +65,7 @@ describe("fp.account on a real page", () => {
   let session = false;
   let named = "";
   let slow = false;
+  let dialog = false;
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => {
@@ -76,6 +77,11 @@ describe("fp.account on a real page", () => {
       const go = (to: string) => res.writeHead(302, { location: to }).end();
       const form = new URLSearchParams(body);
       const url = new URL(req.url ?? "/", "http://x");
+      if (url.pathname === "/signin" && req.method === "GET" && dialog)
+        return html(`<form><label>Email <input name=email></label><label>Choose password <input name=p1 type=password></label>
+          <label>Retype <input name=p2 type=password></label></form>
+          <div role=dialog style="position:fixed;inset:0;background:#fff"><form method=post action=/session>
+          <label>Email <input name=email></label><label>Password <input name=password type=password></label><button>Sign in</button></form></div>`);
       if (url.pathname === "/signin" && req.method === "GET")
         return html(`<form method=post action=/session><label>Email <input name=email type=email></label>
           <label>Password <input name=password type=password></label><button>Sign in</button></form>
@@ -143,6 +149,7 @@ describe("fp.account on a real page", () => {
     session = false;
     named = "";
     slow = false;
+    dialog = false;
   });
 
   const mail = (asked: MailAsk[]) => ({
@@ -227,6 +234,14 @@ describe("fp.account on a real page", () => {
     expect(cred?.previousPassword).toBe("stale");
     expect(accounts.get(EMAIL)).toBe("fresh-Pass-1234567890");
     expect(asked.map((a) => [a.kind, a.company])).toEqual([["reset", "acme"]]);
+    expect(session).toBe(true);
+  }, 60_000);
+
+  it("a sign-in dialog over a sign-up form: the dialog's boxes are the sign-in", async () => {
+    accounts.set(EMAIL, "right-one");
+    dialog = true;
+    const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "right-one" } });
+    expect(await run(store)).toBe("signed-in");
     expect(session).toBe(true);
   }, 60_000);
 
