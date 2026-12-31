@@ -3,7 +3,15 @@
  * journal kept per resume key, the page's fields filled again, and the hand-off block the fresh
  * Claude session reads. Pure parts; cli-task.ts and task.ts wire them.
  */
-import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe } from "../compiler/structure.js";
 import { readJournal } from "../explore/journal.js";
@@ -12,6 +20,8 @@ import type { Action, LocatorHints } from "../recorder/types.js";
 import type { SendRecord } from "../sites/send-journal.js";
 
 export const JOURNAL = "journal.jsonl";
+/** A done task's journal, in its task dir: the record careers' compile reads. Never resumed. */
+export const TRACE = "trace.jsonl";
 export const STOPS = "stops.jsonl";
 /** The once records (`explore/once`), one file per act id. */
 export const SENDS = "sends";
@@ -172,9 +182,13 @@ export function readOnce(dir: string): SendRecord[] {
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }
 
-/** A done task leaves nothing to resume; its once records stay, so no rerun sends twice. */
-export function clearMemory(dir: string): void {
-  for (const f of [JOURNAL, `${JOURNAL}.run`, `${JOURNAL}.code`, STOPS])
+/**
+ * A done task leaves nothing to resume: its journal moves to the task dir as `trace.jsonl`; its once
+ * records stay, so no rerun sends twice.
+ */
+export function clearMemory(dir: string, taskDir: string): void {
+  if (existsSync(join(dir, JOURNAL))) renameSync(join(dir, JOURNAL), join(taskDir, TRACE));
+  for (const f of [`${JOURNAL}.run`, `${JOURNAL}.code`, STOPS])
     rmSync(join(dir, f), { force: true });
 }
 

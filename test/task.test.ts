@@ -418,6 +418,8 @@ describe("a task run", () => {
     expect(prompt).toMatch(/- open https:\/\/a.test\/apply/);
     expect(existsSync(join(mem, "journal.jsonl"))).toBe(false);
     expect(existsSync(join(mem, "stops.jsonl"))).toBe(false);
+    // the record stays with the run: careers' compile learns the site from it
+    expect(readFileSync(join(second.r.root, "p-x-2", "trace.jsonl"), "utf8")).toMatch(/a.test/);
   });
 
   it("safe: a retry runs", async () => {

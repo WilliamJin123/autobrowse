@@ -541,7 +541,7 @@ export async function runTask(
       status: end.kind === "result" ? end.result.status : "failed",
       why: end.kind === "result" ? (end.result.why ?? null) : end.why,
     });
-  if (end.kind === "result" && end.result.status === "done") clearMemory(memDir);
+  if (end.kind === "result" && end.result.status === "done") clearMemory(memDir, taskDir);
   return out;
 
   async function drive(): Promise<{ id: string | null; end: TaskEnd }> {
