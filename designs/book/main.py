@@ -8,7 +8,7 @@ from board import arrow, choices, done, mark, promises, shape, text, top
 
 T = top('Architecture/Autobrowse/Main diagram', 'autobrowse: do a chore on a website once, then again with no model', 'Chores on sites, in signed-in accounts and in Mac apps, for a person and their agents. Each part shows only what it promises.',
  ('It must', '1. turn a chore done once into code that runs again\n2. answer calls in the shape of the site\'s own API\n3. sign in by itself: password, code, passkey, captcha\n4. stop for a person, and go on when they answer\n5. let a person watch a run and take over'),
- ('It must hold', '- one browser for each profile on this Mac\n- a retry never posts twice\n- an unclear send is read back, never sent again\n- the model types no secret, and clicks no "buy"\n- no money is spent without a yes'),
+ ('It must hold', '- one browser for each profile on this Mac\n- a retry with its key never posts twice\n- an unclear send is read back, never sent again\n- the model types no secret, and clicks no "buy"\n- no money is spent without a yes'),
  ('Entities', 'Profile   a Chrome folder, one for each account\nFlow      code that works a page\nWalk      a goal as screens, in JSON\nSite API  routes, caps and pace of one site\nSend      what we know of one keyed write\nHold      why an account waits, and until when'),
  ('Load', '47 sites, 665 profiles\nabout 65 queued calls a day (Dec 8 to 21)\n4 at once: a browser takes 0.8 to 2.4 GB\nLinkedIn: 20 connects, 25 messages a day,\none act each 10 to 30 s. Accounts are the limit')) + 60
 
