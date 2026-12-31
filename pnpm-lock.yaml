@@ -69,8 +69,8 @@ importers:
         specifier: 15.0.0
         version: 15.0.0
       credvault:
-        specifier: 0.22.0
-        version: 0.22.0
+        specifier: 0.23.0
+        version: 0.23.0
       croner:
         specifier: 10.0.1
         version: 10.0.1
@@ -1157,8 +1157,8 @@ packages:
   core-util-is@1.0.3:
     resolution: {integrity: sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==}
 
-  credvault@0.22.0:
-    resolution: {integrity: sha512-DosEnI0SAv7M0rtO7dPBaRwns2VnDCYIP5gEhfb739tNI4MHEfjK8JyYgnKQF2AdarrJvi1y2efOpFEZo1+wcw==}
+  credvault@0.23.0:
+    resolution: {integrity: sha512-d89Ntxj1SvcQPgRct5Zg58VvSdL+xycpE1vj8ynTd65jt25cmhx6cuzqMuEvnje8cMBIBTUUgQjoy1Mku76uRw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2742,7 +2742,7 @@ snapshots:
 
   core-util-is@1.0.3: {}
 
-  credvault@0.22.0:
+  credvault@0.23.0:
     dependencies:
       '@aws-sdk/client-s3': 3.1136.0
       '@aws-sdk/client-ssm': 3.1136.0
