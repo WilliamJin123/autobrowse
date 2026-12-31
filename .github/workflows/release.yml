@@ -4,7 +4,7 @@
 #
 # Version: package.json's when it is ahead of npm (a minor or major bump by hand), else the
 # higher of npm latest and the newest v* tag, + 1 patch. Nothing is committed back; the tag v<version> marks the released commit.
-# No package file changed since the last released tag: no release.
+# No package file changed since the last released tag, and npm has it: no release. Never push a v* tag by hand.
 name: release
 on:
   workflow_run:
@@ -43,8 +43,10 @@ jobs:
             console.log(ahead > 0 ? a.join(".") : [b[0], b[1], b[2] + 1].join("."));
           ' "$mine" "$latest")"
           release=true
-          # paths that reach the package (build inputs included); tests, docs and CI do not
+          # paths that reach the package (build inputs included); tests, docs and CI do not. npm must hold that version:
+          # a tag pushed by hand (v0.8.198) said "released", and nothing was
           if git rev-parse -q --verify "refs/tags/v$latest" >/dev/null &&
+            [ "$(npm view "$name@$latest" version 2>/dev/null)" = "$latest" ] &&
             git diff --quiet "v$latest" "$sha" -- src ui assets vendor evals native scripts bin .claude/skills package.json pnpm-lock.yaml tsconfig.json README.md LICENSE.md; then
             release=false
           fi
