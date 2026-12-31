@@ -21,7 +21,7 @@ Some browser work needs agent judgment for a whole task, queued like any job, wa
 
 ## Choice
 
-One task = one `autobrowse task` command: Claude Code (owner 12-01: "full control") in tmux on an explore session with live view. `--permission-mode bypassPermissions` by default, with only the `Bash` and `Read` tools. Exits feed durable's DLQ: 75 = glitch, no strike; 1 + `job:fingerprint` = a strike; known ends exit 0 with `job:result`. Pool size 1 is durable's host-agent pool, not the worker's claim slots. Hub terminal: `@xterm/xterm` + `node-pty` over the live view server.
+One task = one `autobrowse task` command: Claude Code (owner 12-01: "full control") in tmux on an explore session with live view. `--permission-mode bypassPermissions` by default, with only the `Bash` and `Read` tools. The design doc says `dontAsk`; asked again on 2026-12-31, the owner said no: it stays `bypassPermissions`. Exits feed durable's DLQ: 75 = glitch, no strike; 1 + `job:fingerprint` = a strike; known ends exit 0 with `job:result`. Pool size 1 is durable's host-agent pool, not the worker's claim slots. Hub terminal: `@xterm/xterm` + `node-pty` over the live view server.
 
 ## When to switch
 
