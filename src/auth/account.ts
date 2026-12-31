@@ -286,14 +286,17 @@ export function accountProvider(o: AccountOptions): AccountHook {
         ((await press(SIGN_IN, "show the sign-in form")) &&
           (await press(forgot, "open forgot password")));
       if (!opened) return refused(`${why}; no forgot-password control on ${hostOf(fp.url())}`);
-      const form = await fields();
+      let form = await fields();
+      // a click that only left the address box: its error line moved the link away (SuccessFactors 12-31), so once more
+      if (form.passwords.length && (await press(forgot, "open forgot password")))
+        form = await fields();
+      if (form.passwords.length && fp.url() === start)
+        return refused(`${why}; the forgot-password control opened nothing on ${hostOf(start)}`);
       const box = form.emails[0];
       if (!box) return refused(`${why}; no address box on the reset page`);
       const since = new Date(now().getTime() - 5_000);
       await fp.act({ kind: "fill", value: email }, at(box), { goal: "type the email" });
-      // still the sign-in form: its link mails the address typed there (SuccessFactors), and a submit would sign in
-      if (form.passwords.length) await press(forgot, "ask for the reset mail");
-      else await submit(box, "ask for the reset mail");
+      await submit(box, "ask for the reset mail");
       await stopOnLock();
       const link = await o.mail.link({
         kind: "reset",
