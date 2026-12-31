@@ -66,6 +66,7 @@ describe("fp.account on a real page", () => {
   let named = "";
   let slow = false;
   let dialog = false;
+  let covered = false;
   let dropped = false;
   const server = createServer((req, res) => {
     let body = "";
@@ -79,13 +80,14 @@ describe("fp.account on a real page", () => {
       const form = new URLSearchParams(body);
       const url = new URL(req.url ?? "/", "http://x");
       // SuccessFactors: a dialog over the sign-up form, closed at the click and answered late; a plain Sign In button, Enter posts the page's own form,
-      // its close button has no type (a submit button to the browser),
+      // its close button and its hidden focus markers have no type (a submit button to the browser),
       // and an error line that shows as the address box is left moves the Forgot link from under the click
       if (url.pathname === "/signin" && dialog)
         return html(`<form method=post action=/signin><label>Email <input name=email></label><label>Choose password <input name=p1 type=password></label>
           <label>Retype <input name=p2 type=password></label><button type=submit>Apply</button>
           <a href="#" onclick="d.style.display = 'block'; document.getElementById('username').focus(); return false">Please sign in</a>
           <div role=dialog id=d style="display:${url.search ? "none" : "block"};position:fixed;inset:0;background:#fff">
+          <button role=tab aria-hidden=true style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></button>
           <label>* Email Address: <input id=username onblur="e.style.display = this.value ? 'none' : 'block'"></label>
           <div id=e style="display:none;height:32px">An email address is required.</div><label>* Password: <input id=password type=password></label>
           <button type=button onclick="d.style.display = 'none'; setTimeout(() => go('/session', { email: username.value, password: password.value }), 1500)">Sign In</button>
@@ -95,6 +97,12 @@ describe("fp.account on a real page", () => {
             function go(to, v) { const f = document.createElement("form"); f.method = "post"; f.action = to;
             for (const k in v) { const i = document.createElement("input"); i.name = k; i.value = v[k]; f.append(i); }
             document.body.append(f); f.submit(); }</script>`);
+      // Workday: the real submit is aria-hidden, under a [role=button] that takes the click
+      if (url.pathname === "/signin" && covered && req.method === "GET")
+        return html(`<form method=post action=/session><label>Email <input name=email type=email></label>
+          <label>Password <input name=password type=password></label><div style="position:relative;width:120px;height:40px">
+          <button type=submit tabindex=-2 aria-hidden=true style="width:120px;height:40px">Sign In</button>
+          <div role=button tabindex=0 aria-label="Sign In" style="position:absolute;inset:0" onclick="this.closest('form').submit()"></div></div></form>`);
       if (url.pathname === "/signin" && req.method === "GET")
         return html(`<form method=post action=/session><label>Email <input name=email type=email></label>
           <label>Password <input name=password type=password></label><button>Sign in</button></form>
@@ -169,6 +177,7 @@ describe("fp.account on a real page", () => {
     named = "";
     slow = false;
     dialog = false;
+    covered = false;
     dropped = false;
   });
 
@@ -260,6 +269,14 @@ describe("fp.account on a real page", () => {
   it("a sign-in dialog over a sign-up form: the dialog's boxes are the sign-in", async () => {
     accounts.set(EMAIL, "right-one");
     dialog = true;
+    const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "right-one" } });
+    expect(await run(store)).toBe("signed-in");
+    expect(session).toBe(true);
+  }, 60_000);
+
+  it("a submit hidden under a role=button: the button over it is clicked", async () => {
+    accounts.set(EMAIL, "right-one");
+    covered = true;
     const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "right-one" } });
     expect(await run(store)).toBe("signed-in");
     expect(session).toBe(true);

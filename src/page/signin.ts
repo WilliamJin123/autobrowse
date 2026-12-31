@@ -62,6 +62,8 @@ export function fields(mark: string): PageField[] {
  * In a dialog only the dialog's own controls count. No submit button there: with one password box, a plain button
  * that says "Sign in" (SuccessFactors: Enter does not sign in). A close, cancel or show-password button never counts:
  * one with no type is a submit button to the browser (SuccessFactors' dialog closed and nothing was sent, 12-31).
+ * Nor does one hidden from readers (aria-hidden): SuccessFactors' focus markers, and Workday's real submit, which lies
+ * under a [role=button] that takes the click.
  */
 export function markSubmit(a: { mark: string; i: number }): boolean {
   const box = document.querySelector<HTMLInputElement>(`[${a.mark}="${a.i}"]`);
@@ -70,7 +72,8 @@ export function markSubmit(a: { mark: string; i: number }): boolean {
   if (!scope) return false;
   const shown = (e: Element) => {
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
+    const hid = e.closest("[aria-hidden=true]");
+    return r.width > 0 && r.height > 0 && !(hid && hid !== scope && scope.contains(hid));
   };
   const words = (e: HTMLElement) =>
     ((e as HTMLInputElement).value || e.innerText || e.getAttribute("aria-label") || "").trim();
