@@ -79,6 +79,7 @@ describe("fp.account on a real page", () => {
       const form = new URLSearchParams(body);
       const url = new URL(req.url ?? "/", "http://x");
       // SuccessFactors: a dialog over the sign-up form, closed at the click and answered late; a plain Sign In button, Enter posts the page's own form,
+      // its close button has no type (a submit button to the browser),
       // and an error line that shows as the address box is left moves the Forgot link from under the click
       if (url.pathname === "/signin" && dialog)
         return html(`<form method=post action=/signin><label>Email <input name=email></label><label>Choose password <input name=p1 type=password></label>
@@ -88,7 +89,8 @@ describe("fp.account on a real page", () => {
           <label>* Email Address: <input id=username onblur="e.style.display = this.value ? 'none' : 'block'"></label>
           <div id=e style="display:none;height:32px">An email address is required.</div><label>* Password: <input id=password type=password></label>
           <button type=button onclick="d.style.display = 'none'; setTimeout(() => go('/session', { email: username.value, password: password.value }), 1500)">Sign In</button>
-          <br><a href=/forgot>Forgot your password?</a></div></form>
+          <br><a href=/forgot>Forgot your password?</a>
+          <button title=Close aria-label=Close onclick="d.style.display = 'none'; return false"><span>&nbsp;</span></button></div></form>
           <script>if (d.style.display === "block") document.getElementById("username").focus();
             function go(to, v) { const f = document.createElement("form"); f.method = "post"; f.action = to;
             for (const k in v) { const i = document.createElement("input"); i.name = k; i.value = v[k]; f.append(i); }
