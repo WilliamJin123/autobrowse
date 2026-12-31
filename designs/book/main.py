@@ -14,20 +14,20 @@ T = top('Architecture/Autobrowse/Main diagram', 'autobrowse: do a chore on a web
 
 shape('mac', 'zone', 0, T, 'This Mac', width=2560, height=1200)
 shape('ag', 'agent', 80, T + 90, 'agents'); shape('cli', 'terminal', 270, T + 90, 'autobrowse'); arrow('ag', 'cli')
-text(50, T + 235, 'site x POST /tweets\nrun, explore, login, task', 18)
+text(50, T + 235, 'site call x POST /2/tweets\nrun, explore, login, task', 18)
 shape('apps', 'servers', 60, T + 350, 'careers', width=150); shape('dur', 'queue', 290, T + 360, 'durable'); arrow('apps', 'dur')
 text(50, T + 480, 'A call that must survive a restart\ngoes through the queue.', 18)
 
 W = T + 60
 end = promises('work', 620, W, 'A site call', 'src/sites/facade.ts. The caller does not say how it is done.', [
- ('may', 'may it act now?', 'under the cap, its pace slot is near', 'counted, before anything is sent'),
  ('way', 'pick a way', 'a token and the grants are there?', 'one HTTP call, or a flow in a browser'),
+ ('may', 'may it act now?', 'under the cap, its pace slot is near', 'counted, before anything is sent'),
  ('prof', 'take the profile', 'no other browser has it open', '3 readers, or 1 writer alone'),
  ('sign', 'sign in', 'the page is a login page', 'signed in, or a person is asked'),
  ('flow', 'run the flow', 'the page is a screen it knows', 'done at a human pace, or repaired'),
- ('set', 'settle', 'the act is over, or the answer is lost', 'a result, or: sent, not_sent, unknown')], w=1080, a=260, b=660)
+ ('set', 'settle', 'the act is over, or the answer is lost', 'a result. Keyed: sent, not, unknown')], w=1080, a=260, b=660)
 arrow('cli', 'work'); arrow('dur', 'work', 'claim'); mark('D', 380, T + 330)
-mark('A', 596, W + 170)
+mark('A', 596, W + 94)
 
 shape('site', 'internet', 2830, W + 130, 'the site')
 shape('vault', 'lock', 1910, W + 280, 'credvault')
@@ -48,11 +48,11 @@ for i, (k, n, x, t, w) in enumerate([('exp', 'agent', 60, 'explore', None), ('re
 arrow('exp', 'rec', 'each act'); arrow('rec', 'comp'); arrow('comp', 'lib', 'by rules'); arrow('lib', 'proof', 'once'); arrow('lib', 'work', 'runs it again')
 text(50, C + 200, 'A model, or a person who\nshows it once.', 18); text(400, C + 200, 'Every act that worked,\nand what the page looked like.', 18); text(790, C + 200, 'Rules, no model. A model\nmay clean up the names.', 18)
 text(1190, C + 200, 'A walk is JSON: the page picks\nthe next screen. A module is\nTypeScript with fixed steps.', 18); text(1600, C + 200, 'Its output is checked against\nthe first good one.', 18)
-shape('up', 'clock', 2030, C + 60, 'every 6 h: probe'); arrow('up', 'proof'); text(1990, C + 200, 'Runs the shipped flows once\na week. A broken one alerts.', 18)
+shape('up', 'clock', 2030, C + 60, 'every 6 h: probe'); arrow('up', 'proof'); text(1990, C + 200, 'Once a week: the sites, and the\nflows with a plan file. Broken:\na row and a log line.', 18)
 mark('B', -24, T + 60)
 
 shape('out', 'zone', 2700, T, 'Outside', width=440, height=1200)
-shape('llm', 'model', 2810, C + 50, 'a model', width=170); text(2740, C + 200, 'Explore, name an unknown\npage, repair one act.\nAt most 3,000,000 tokens a day.', 18)
+shape('llm', 'model', 2810, C + 50, 'a model', width=170); text(2740, C + 200, 'Explore, name an unknown\npage, repair one act.\nAt most 3,000,000 tokens a day,\nClaude Code sessions not counted.', 18)
 
 y = T + 1260
 text(0, y, 'Choices', 32)

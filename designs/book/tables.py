@@ -15,10 +15,10 @@ a = table(0, Y + 70, [330, 960], [
  ('', 'any -> paused -> back. The step in flight ends first'),
  ('a send', 'started -> submitted -> sent, not_sent, unknown. Only unknown can change'),
  ('a breaker', 'closed -> open -> one probe -> closed, or open for twice as long'),
- ('a sign-in', 'free -> held 1 to 60 min -> held 24 h, ask a person')], ('what', 'its states'))
+ ('a sign-in', 'free -> held 1 to 30 min -> held 24 h, ask a person')], ('what', 'its states'))
 table(1340, Y + 70, [330, 900], [
  ('a profile', 'idle, 1 to 3 readers, or 1 writer. Its browser: live, parked, closed'),
- ('a learned screen', 'trial -> kept when a sign-in passed it, dropped when one failed'),
+ ('a repaired sign-in screen', 'trial -> kept when a sign-in passed it, dropped when one failed'),
  ('a bucket', 'free -> held 1, 3, 8, 12 h as the site takes acts back'),
  ('an explore session', 'open -> closed by stop, or idle: 10 min, 40 when paused'),
  ('a backed-up sign-in', 'version n -> n + 1. Its pointer names one holder')], ('what', 'its states'))
@@ -26,10 +26,10 @@ table(1340, Y + 70, [330, 900], [
 Y = a + 60
 head(Y, 'Commands, and code')
 a = table(0, Y + 70, [560, 580], [
- ('autobrowse site x POST /tweets', 'One call, in the shape of the site\'s API'),
- ('autobrowse explore <site> --goal', 'Work a page, and record it'),
- ('autobrowse task "<goal>"', 'An agent does a chore'),
- ('autobrowse run <workflow>', 'Run a compiled chore'),
+ ('autobrowse site call x POST /2/tweets', 'One call, in the shape of the site\'s API'),
+ ('autobrowse explore <site>', 'Work a page, and record it'),
+ ('autobrowse task < goal.json', 'An agent does a chore'),
+ ('autobrowse run <workflow> <key>', 'Run a compiled chore'),
  ('autobrowse login <site>', 'Sign in now'),
  ('autobrowse runs', 'What ran, newest first')], ('command', 'what it does'))
 table(1340, Y + 70, [480, 700], [
@@ -44,9 +44,9 @@ table(1340, Y + 70, [480, 700], [
 Y = a + 95
 head(Y, 'Settings', '$: can be set. The rest is fixed in the code.')
 a = table(0, Y + 100, [400, 190, 540], [
- ('$BROWSER_KEEP', '10 min, 2', 'A parked browser, and how many'),
- ('$BROWSER_CAP_MB', 'RAM / 4', '2 to 6 GB. Over it the browser is closed'),
- ('$LLM_DAILY_TOKENS', '3,000,000', 'For all models, in a UTC day'),
+ ('$BROWSER_KEEP_MINUTES, _MAX', '10 min, 2', 'A parked browser, and how many'),
+ ('$AUTOBROWSE_BROWSER_CAP_MB', 'RAM / 4', '2 to 6 GB. Over it the browser is closed'),
+ ('$LLM_DAILY_TOKENS', '3,000,000', 'In a UTC day. Claude Code sessions do not count'),
  ('$AUTO_HEAL', 'off', 'Repair the source after a failed run'),
  ('$caps, $pace', 'per site', 'limits.json changes them'),
  ('$LIVE_VIEW_SCALE', '2', 'Sharper frames, more CPU: 1.25 cores')], ('name', 'default', 'what it does'))
@@ -56,7 +56,7 @@ table(1340, Y + 100, [400, 230, 560], [
  ('wait for a profile', '5 min', '15, 30, then 60 s apart'),
  ('take an idle explore', '3 min', 'Only a write may'),
  ('a control on a page', '15 s', 'Then repair starts'),
- ('read cache', '60 s', '2,000 answers, 64 MB'),
+ ('read cache', '60 s', '3 routes: 1 h. 2,000 answers, 64 MB'),
  ('pace of LinkedIn', '10 to 30 s', 'X 5 to 15, Instagram 8 to 20, Reddit 20 to 60'),
  ('read after a send', '30 s', 'Then 30 min, 10 min or 1 h')], ('fixed', 'now', ''))
 
@@ -70,7 +70,7 @@ a = table(0, Y + 70, [430, 740], [
  ('The page says: account limited', 'Every call of the account waits: 1 h, or 12 h for a ban')], ('what', 'then'))
 table(1340, Y + 70, [430, 820], [
  ('A button moved', 'Kept fix, second look, model. An act nobody can undo: a person'),
- ('The network drops', 'Before the act: try again. After it began: a person'),
+ ('The network drops', 'A step of a workflow: again, or a person. A post: not sent, or read back'),
  ('A token is refused', 'It is made again, and the call tries once more'),
  ('A browser eats the memory', 'Its addresses are logged, then it is closed'),
  ('A bad commit', 'It is loaded in a second process first. The old worker stays')], ('what', 'then'))
@@ -85,9 +85,9 @@ Y = a
 head(Y, 'Weak today', 'What I would work on next.')
 a = table(0, Y + 100, [620, 1300], [
  ('The big repair never starts by itself', 'Only main.ts starts it. This Mac runs worker.ts, so a broken flow waits for someone'),
- ('caps.json has no lock', 'Two processes in the same instant can lose one count. The worker, a command and explore all write it'),
- ('A click that landed, then timed out', 'In an agent\'s own code it counts as a miss, and is tried again. Flows and sends are safe from this'),
- ('The model can end a walk', 'When it says "this is the goal", the walk ends. Nothing checks it'),
+ ('A post from the command line has no key', 'Run it again after a lost answer, and it posts again. Only a call with a sendKey is read back'),
+ ('A click that landed, then timed out', 'In an agent\'s own code it counts as a miss, and is tried again. A flow does so for acts it does not mark'),
+ ('The model can end a walk', 'When it says "this is the goal", the walk ends. Only a sign-in is checked after that'),
  ('One Mac', 'Sends, caps, done acts and the profile lock are local files. A second worker sees none of them')], ('what', 'why it matters'))
 
 answers(a + 60,
@@ -98,7 +98,7 @@ answers(a + 60,
  ('Replay and heal', [
   ('A site changes its page', 'A kept fix is free. The model is one call for each try. The big repair is an agent session, types, tests and a proof run, for one act.'),
   ('Why wait for the end of the run', 'A wrong button can take a click too. Only the end of the chore shows that it was the right one.'),
-  ('A click that may happen twice', 'In an agent\'s own code: an act that threw is tried again. A flow marks its act before the click, so it asks a person.')]),
+  ('A click that may happen twice', 'An agent\'s own code: an act that threw is tried again. A flow puts a mark on disk before an act that nobody can undo, so its next try asks a person. An act without that mark may run twice.')]),
  ('Calls, limits, sign-in', [
   ('LinkedIn\'s API is down for an hour', 'After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait. The pace fills up next: a slot more than 120 s away is a 429. A restart of the worker closes the breaker and pays the 5 faults again.'),
   ('Ten times the traffic', 'The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace refuse first, then the 3 readers, then memory. More accounts scale. More workers on one account do not.'),
