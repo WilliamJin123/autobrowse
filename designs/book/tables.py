@@ -102,5 +102,9 @@ answers(a + 60,
  ('Calls, limits, sign-in', [
   ('LinkedIn\'s API is down for an hour', 'After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait. The pace fills up next: a slot more than 120 s away is a 429. A restart of the worker closes the breaker and pays the 5 faults again.'),
   ('Ten times the traffic', 'The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace refuse first, then the 3 readers, then memory. More accounts scale. More workers on one account do not.'),
-  ('24 h for a password, a minute for a code', 'A wrong password will be wrong again, and more tries can lock the account. A code was only late.')]))
+  ('24 h for a password, a minute for a code', 'A wrong password will be wrong again, and more tries can lock the account. A code was only late.')]),
+ ('A code by text', [
+  ('The first code is not typed again', 'A hash of each typed code is kept for an hour. The next look goes past it, to the next text. So a site that sends a code late cannot make us type the old one two times.'),
+  ('A sign-in dies with the lock', 'The next one that waits. It sees that the folder is over 5 min old, and takes it. So the wait is 5 min at most, and nobody has to clean up. The weak part: two that wait can both take it.'),
+  ('The lock is on the number', 'The texts of all sites come to one phone, and a text may name no site. With a lock for each site, a bank and a shop could still ask at once, and one would type the code of the other.')]))
 done()
