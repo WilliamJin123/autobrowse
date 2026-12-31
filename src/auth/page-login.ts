@@ -119,6 +119,16 @@ async function moved(fp: FlowPage, from: string, box: PageField): Promise<void> 
   await Promise.race([left, gone]);
 }
 
+/** After the password: no sign-in box for 3 s. A page still loading shows none either, then the refused form (SuccessFactors 12-31). */
+async function through(fp: FlowPage): Promise<boolean> {
+  for (let t = 0; t < 3_000; t += 500) {
+    const got = signInFields(await fieldsOf(fp));
+    if (!("not" in got) && (got.password || got.code)) return false;
+    await fp.wait(500);
+  }
+  return true;
+}
+
 /** Signs in on the page as it is (a wall), else at the credential's url. */
 export function pageSignIn(site: string): (ctx: SignInContext) => Promise<void> {
   return async (ctx) => {
@@ -181,7 +191,10 @@ export function pageSignIn(site: string): (ctx: SignInContext) => Promise<void> 
         await moved(fp, url, got.name);
         continue;
       }
-      if (typedPassword) return;
+      if (typedPassword) {
+        if (await through(fp)) return;
+        continue;
+      }
       throw new LoginFailed(site, `no sign-in boxes on the page: ${url}`);
     }
     throw new LoginFailed(site, `still on a sign-in page after ${PAGES} pages: ${fp.url()}`);

@@ -39,6 +39,15 @@ describe("account form boxes", () => {
     expect(got.passwords.map((f) => f.i)).toEqual([2, 3]);
     expect(got.code).toBeNull();
   });
+  it("an address box named userName counts by its label (SuccessFactors)", () => {
+    const got = accountFields([
+      field(0, { name: "fbclc_userName", label: "Email Address: *" }),
+      field(1, { name: "fbclc_emailConf", label: "Retype Email Address: *" }),
+      field(2, { name: "fbclc_pwd", inputType: "password" }),
+      field(3, { name: "userName", label: "User name" }),
+    ]);
+    expect(got.emails.map((f) => f.i)).toEqual([0, 1]);
+  });
   it("a code box is a code, not an address", () => {
     const got = accountFields([field(0, { name: "verificationCode" })]);
     expect(got.code?.i).toBe(0);
@@ -55,6 +64,7 @@ describe("fp.account on a real page", () => {
   let verify = false;
   let session = false;
   let named = "";
+  let slow = false;
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => {
@@ -76,6 +86,10 @@ describe("fp.account on a real page", () => {
           session = true;
           return go("/home");
         }
+        if (slow)
+          return html(
+            `<p>One moment</p><script>setTimeout(() => { location.href = "/signin"; }, 1200)</script>`,
+          );
         return go("/signin");
       }
       if (url.pathname === "/register" && req.method === "GET")
@@ -128,6 +142,7 @@ describe("fp.account on a real page", () => {
     verify = false;
     session = false;
     named = "";
+    slow = false;
   });
 
   const mail = (asked: MailAsk[]) => ({
@@ -213,6 +228,13 @@ describe("fp.account on a real page", () => {
     expect(accounts.get(EMAIL)).toBe("fresh-Pass-1234567890");
     expect(asked.map((a) => [a.kind, a.company])).toEqual([["reset", "acme"]]);
     expect(session).toBe(true);
+  }, 60_000);
+
+  it("refused, but the form comes back late: still a refusal, so a reset", async () => {
+    accounts.set(EMAIL, "theirs");
+    slow = true;
+    const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "stale" } });
+    expect(await run(store)).toBe("reset");
   }, 60_000);
 
   it("none stored, the portal says it exists: a reset", async () => {

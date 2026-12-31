@@ -115,7 +115,9 @@ export function accountFields(fields: readonly PageField[]): {
     (f) =>
       f !== code &&
       !passwords.includes(f) &&
-      (f.inputType === "email" || f.autocomplete.includes("email") || /e-?mail/i.test(words(f))) &&
+      (f.inputType === "email" ||
+        f.autocomplete.includes("email") ||
+        /e-?mail/i.test(`${words(f)} ${f.label ?? ""}`)) &&
       isNameField(f),
   );
   return { emails, passwords, code };

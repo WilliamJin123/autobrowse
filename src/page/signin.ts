@@ -11,6 +11,8 @@ export interface PageField {
   maxLength: number;
   /** Index of its form on the page; -1 outside one. */
   form: number;
+  /** Its label's words, for a box whose name says something else (SuccessFactors: "Email Address" is `userName`). */
+  label?: string | null;
 }
 
 const SKIP = ["hidden", "submit", "button", "checkbox", "radio", "file", "image", "reset"];
@@ -38,6 +40,11 @@ export function fields(mark: string): PageField[] {
       autocomplete: (e.getAttribute("autocomplete") || "").toLowerCase(),
       maxLength: e.maxLength,
       form: e.form ? forms.indexOf(e.form) : -1,
+      label:
+        (e.labels?.[0]?.textContent || e.getAttribute("aria-label") || "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 80) || null,
     });
   }
   return out;
