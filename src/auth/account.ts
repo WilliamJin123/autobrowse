@@ -174,6 +174,9 @@ export function accountProvider(o: AccountOptions): AccountHook {
         await fp.act({ kind: "click" }, { css: `[${MARK}="submit"]` }, { goal });
       else await fp.act({ kind: "press", key: "Enter" }, at(box), { goal });
       await settle(from, box);
+      // the browser's own error page is no answer: no account made, no reset mail asked
+      if (fp.url().startsWith("chrome-error:"))
+        fp.human(`account: the page failed to load at "${goal}" for ${login}`);
     };
     /** Each password box gets the credential's password, through the guard (audited, password boxes only). */
     const typePasswords = async (cred: Credential, boxes: readonly PageField[]) => {

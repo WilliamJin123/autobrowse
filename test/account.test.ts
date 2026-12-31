@@ -66,6 +66,7 @@ describe("fp.account on a real page", () => {
   let named = "";
   let slow = false;
   let dialog = false;
+  let dropped = false;
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => {
@@ -117,6 +118,7 @@ describe("fp.account on a real page", () => {
         return html(`<form method=post action=/register><label>First name <input name=first></label>
           <label>Email <input name=email type=email></label><label>Password <input name=pw type=password></label>
           <label>Confirm password <input name=pw2 type=password></label><button type=submit>Create account</button></form>`);
+      if (url.pathname === "/register" && dropped) return res.destroy();
       if (url.pathname === "/register") {
         const email = form.get("email") ?? "";
         named = form.get("first") ?? "";
@@ -165,6 +167,7 @@ describe("fp.account on a real page", () => {
     named = "";
     slow = false;
     dialog = false;
+    dropped = false;
   });
 
   const mail = (asked: MailAsk[]) => ({
@@ -288,6 +291,14 @@ describe("fp.account on a real page", () => {
     const store = memoryCredentials({ "acme@co": { username: EMAIL, password: "shared-one" } });
     expect(await run(store)).toBe("made");
     expect(accounts.get(EMAIL)).toBe("shared-one");
+  }, 60_000);
+
+  it("a sign-up whose request fails made no account", async () => {
+    dropped = true;
+    const store = memoryCredentials({});
+    const err = await run(store).catch((e: unknown) => e);
+    expect(String(err)).toContain('failed to load at "create the account"');
+    expect((await store.get("acme@co"))?.madeAt).toBeUndefined();
   }, 60_000);
 
   it("a verify mail after the sign-up: the link, then one sign-in", async () => {
