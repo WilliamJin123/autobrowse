@@ -39,7 +39,7 @@ import { loadWalk, saveWalk, type WalkSpec } from "../walks/spec.js";
 import type { Settings } from "./config.js";
 import { llmFor } from "./services-browser.js";
 import { sinkFor } from "./services-keys.js";
-import { mailboxFor } from "./services-mail.js";
+import { mailboxFor, typedCodesFor } from "./services-mail.js";
 import { profilesForPlace } from "./services-money.js";
 import { channelsFor, gmailFor } from "./services-reach.js";
 import { auditFor, credentialsFor, stateDirFor, walksDirFor } from "./services-state.js";
@@ -207,19 +207,25 @@ export function codesFor(
       settings.codesInbox ? { inbox: settings.codesInbox } : {},
     ),
   ];
+  const typed = typedCodesFor(settings);
   const phone = phoneFor(settings);
   if (phone)
-    sources.push(messageSource({ kind: "sms", inbox: phone.number, reader: phoneReader(phone) }));
+    sources.push(
+      messageSource({ kind: "sms", inbox: phone.number, reader: phoneReader(phone), typed }),
+    );
   // The operator's lines (Linq, Twilio) carry only the operator's codes.
   const operators = isDefaultOwner(settings.owner);
   const linq = operators ? linqFor(settings, http) : null;
   if (linq)
-    sources.push(messageSource({ kind: "sms", inbox: linq.to, reader: linq.client.reader() }));
+    sources.push(
+      messageSource({ kind: "sms", inbox: linq.to, reader: linq.client.reader(), typed }),
+    );
   if (operators && settings.twilioAccountSid && settings.twilioAuthToken && settings.twilioNumber)
     sources.push(
       messageSource({
         kind: "sms",
         inbox: settings.twilioNumber,
+        typed,
         reader: twilioReader({
           accountSid: settings.twilioAccountSid,
           authToken: settings.twilioAuthToken,

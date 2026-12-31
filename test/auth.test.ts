@@ -2,9 +2,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryCredentials, totp } from "credvault";
-import { describe, expect, it } from "vitest";
-import type { Settings } from "../src/app/config.js";
-import { credentialsFor } from "../src/app/services.js";
+import { describe, expect, it, vi } from "vitest";
+import { loadSettings, type Settings } from "../src/app/config.js";
+import { codesFor, credentialsFor } from "../src/app/services.js";
 import {
   codeSources,
   credentialFor,
@@ -180,6 +180,29 @@ describe("code sources", () => {
     const req = { site: "google", kind: "sms" as const, since: new Date(0) };
     expect(await src.get(req, cred)).toBe("111111");
     expect(await src.get(req, cred)).toBeNull();
+  });
+  it("a texted code typed by one process is spent for the next one too", async () => {
+    vi.useFakeTimers();
+    try {
+      const settings = loadSettings({
+        DURABLE_DOOR_URL: "http://127.0.0.1:4780",
+        CREDENTIALS_FILE: join(mkdtempSync(join(tmpdir(), "typed-")), "credentials.json"),
+        TWILIO_ACCOUNT_SID: "AC0",
+        TWILIO_AUTH_TOKEN: "t",
+        TWILIO_NUMBER: "+15555550182",
+      });
+      const text = { from: "Google", body: "G-111111", date_created: new Date().toISOString() };
+      const http = { json: async () => ({ status: 200, body: { messages: [text] } }) } as never;
+      const gmail = { recent: async () => [] } as never;
+      const req = { site: "google", kind: "sms" as const, since: new Date(Date.now() - 1_000) };
+      // two `codesFor`: what two processes hold
+      expect(await codesFor(settings, gmail, http).get(req, cred)).toBe("111111");
+      const second = codesFor(settings, gmail, http).get(req, cred);
+      await vi.advanceTimersByTimeAsync(95_000);
+      expect(await second).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("asks on one inbox queue: the second waits for the first to let go", async () => {
     const dir = mkdtempSync(join(tmpdir(), "locks-"));

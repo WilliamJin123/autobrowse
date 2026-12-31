@@ -1,6 +1,6 @@
 /** The mail module (src/mail) wired from settings: accounts.json lists, Gmail tokens, the Outlook browser. */
 import { dirname, join } from "node:path";
-import { type Message, typedInFile } from "../auth/codes.js";
+import { type Message, type TypedCodes, typedInFile } from "../auth/codes.js";
 import { identitiesNow } from "../auth/identities.js";
 import type { FlowRunner } from "../browser/flow.js";
 import { httpClient } from "../clients/http.js";
@@ -103,7 +103,11 @@ export function mailboxFor(
       gmail,
       outlook: (profile, since) => outlookFor(settings, gmail, http)(profile, since),
     }),
-    // every process on this Mac: one session never types the code another already did
-    spent: typedInFile(join(dirname(expandHome(settings.credentialsFile)), "codes-typed.json")),
+    spent: typedCodesFor(settings),
   });
+}
+
+/** Codes typed already, mailed or texted, for every process on this Mac: one session never types the code another did. */
+export function typedCodesFor(settings: Settings): TypedCodes {
+  return typedInFile(join(dirname(expandHome(settings.credentialsFile)), "codes-typed.json"));
 }
