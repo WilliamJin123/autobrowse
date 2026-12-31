@@ -18,7 +18,7 @@ gate('cache', 370, A + 90, 'known already?', 'a GET, 60 s old at most (3\nroutes
 gate('api', 800, A + 90, 'may the API do it?', '1. the route has an API way, and\n   does not prefer the browser\n2. the token has its grants\n3. the breakers are closed:\n   app, quota, fault\nA no: the browser. No browser way:\n501. A write at 3: 429 or 503', 18); dot(2, 760, A - 4)
 arrow('call', 'cache'); arrow('cache', 'api', 'no')
 r, b = box('brk', 1180, A - 20, 'a breaker', '5 faults in a row on a route:\n  open 30 s, then x 2, up to 15 min\nafter that, one call is the probe.\n  The others wait 5 s. Only its own\n  fault opens it again\nany answer closes it\na 429: the browser until midnight\n  UTC. No browser way: 15 min', width=440); arrow('brk', 'api')
-text(1680, A - 20, 'A 429 in the middle of a read:\nthe same call goes on in the\nbrowser. The caller sees only\nthe answer.\n\nA write never changes its way in\nthe middle: 429 or 503, and the\nseconds to wait.', 18)
+text(1680, A - 20, 'A 429 in the middle of a read:\nthe same call goes on in the\nbrowser. The caller sees only\nthe answer.\n\nA write waits: 429 or 503, and the\nseconds. The call that failed may\nhave posted, so the browser could\nmake a double.', 18)
 y = choice('A', 2210, A - 20, 'Where do the cache and the breakers live?', 'in the memory of the worker. The counts of the day are in one local file', 'nothing to run, and a restart clears a wrong breaker', 'a restart forgets that an API is down. Two processes share neither', 'the libraries cockatiel or opossum: they hide the time it opens again, and the caller needs it', 'it runs on a server: the state goes to Postgres')
 mark('A', r - 30, A - 44)
 
@@ -27,7 +27,7 @@ Y = max(b, A + 330, y) + 60
 head(Y, '2. May the account act now?', 'Asked before anything is sent. Each no is a 429 with the seconds to wait. A pace slot is only for the browser way.')
 B = Y + 150
 entity('day', 0, B, 'Bucket (caps.json)', 'site, account, bucket', 'used: acts that count today', 'tried: every try', 'held until, and its step', 'next free slot: per account', width=340)
-gate('may', 660, B + 90, 'may it act?', '1. the account is not held\n2. its pace slot is under $wait=120 s away\n3. no bucket of the call is held\n4. used + n <= $cap (connect 20, message 25)\n5. tried + n <= $cap + 1/4 for acts,\n   + 1/2 for reads', 18); dot(3, 620, B - 4); arrow('day', 'may')
+gate('may', 660, B + 90, 'may it act?', '1. the account is not held\n2. its pace slot is under $wait=120 s away\n3. no bucket of the call is held\n4. used + n <= $cap (connect 20, message 25)\n5. tried + n <= $cap x 1.25 for acts,\n   x 1.5 for reads', 18); dot(3, 620, B - 4); arrow('day', 'may')
 r, b = box('settle', 1180, B - 20, 'then the count is settled', 'worked               used stays\nalready there        a try, not a use\nfailed on the site   used back, tried stays\nnever got there      both back, slot free\nsite took it back    held 1, 3, 8, 12 h\naccount banned       all held, from 12 h', width=560); dot(4, 1156, B - 44); arrow('may', 'settle', 'yes, count it')
 text(1180, b + 20, 'Pace is asked before the count, so a refusal costs no quota.\nused and tried are two numbers, so a failing loop cannot\nbang on the site all day "for free".', 18)
 y = choice('B', 2210, B - 20, 'How is the limit of an account counted?', 'a bucket for each kind of act, with its own cap, and two counts: used and tried', 'a failed try gives its use back, but tries still have an end', 'one local file under a lock: a second machine sees none of it', 'one number for each site: one kind of act eats the day of all others', 'a second worker', mine=True)
@@ -37,7 +37,7 @@ mark('B', 330, B - 24)
 Y = max(b + 110, B + 330, y) + 60
 head(Y, '3. It signs in by itself', 'A flow notices a login page when it opens an address. It signs in, opens the address again, and goes on. After a click it does not look.')
 C = Y + 150
-S = [('s1', 'login page seen', 'a shared read stops and\ncomes back alone, so one\ncall signs in, not three'), ('s2', 'is it on hold?', 'a short hold: try later.\nA strict one, 24 h:\nask a person'), ('s3', 'its own password', 'credvault fills it in. The\nmodel never sees it. Or the\nGoogle, GitHub button'), ('s4', 'second step', 'one kind: seed, mail or text.\nThe readers of one mailbox\nrace for the code'), ('s5', 'only a person can', 'once more with a window\nand a note on the screen,\nfor up to 5 min')]
+S = [('s1', 'login page seen', 'a shared read stops and\ncomes back alone, so one\ncall signs in, not three'), ('s2', 'is it on hold?', 'a short hold: try later.\nA strict one, 24 h: a\nperson signs in'), ('s3', 'its own password', 'credvault fills it in. The\nmodel never sees it. Or the\nGoogle, GitHub button'), ('s4', 'second step', 'one kind: seed, mail or text.\nThe readers of one mailbox\nrace for the code'), ('s5', 'only a person can', 'once more with a window\nand a note on the screen,\nfor up to 5 min')]
 for i, (k, t, d) in enumerate(S):
     x = i * 425; box(k, x, C, t, d, width=345, height=165)
     if i: arrow(S[i - 1][0], k)
@@ -45,9 +45,9 @@ mark('C', 1165, C - 24); dot(5, 1251, C - 24)
 D = C + 215
 text(0, D, 'It failed: how long is the next one held?', 24)
 table(0, D + 46, [420, 760], [
- ('wrong password, or locked', 'at once 24 h, then a person. More tries could lock the account'),
- ('no proof that it worked', '10, then 30 min. The third in a day: 24 h, then a person'),
- ('no code came', '1, 3, 5, 10, 30 min. The sixth in a day: 24 h')], ('what happened', 'the hold'))
+ ('wrong password, or locked', 'at once: a person is told, and no try for 24 h. More could lock it'),
+ ('no proof that it worked', '10, then 30 min. The third in a day: 24 h, and a person'),
+ ('no code came', '1, 3, 5, 10, 30 min. The sixth in a day: 24 h, and a person')], ('what happened', 'the hold'))
 text(1275, D, 'It worked: the sign-in is backed up', 24)
 text(1275, D + 50, 'Cookies and storage, sealed, go to S3 as a new version: about 8 KB,\nnot a folder of gigabytes. One pointer names the newest and its holder.\nThe pointer moves only if nobody moved it first.', 18); dot(6, 1225, D + 46)
 y = choice('C', 2210, C - 20, 'How is a sign-in written?', 'as a walk in data, with shared steps for passwords, codes and second steps', 'a new page is one more screen', 'the hard decisions are still code. A repair may add one screen per site a day, and stops after 2 that fail in 7 days', 'code, or a form description, for each site: each new page was a code change')

@@ -37,7 +37,7 @@ text(2200, W + 616, 'every live run in one window.\nWatch, or take over. No fram
 shape('s3', 'bucket', 2830, W + 640, 'S3'); text(2740, W + 810, 'sealed sign-ins, traces,\nscreenshots', 18)
 shape('led', 'notebook', 1480, W + 600, 'ledgers', width=200)
 text(1710, W + 640, 'sends, caps, holds:\nfiles, written by rename', 18)
-arrow('way', 'site', 'API'); arrow('sign', 'vault', 'login, code'); arrow('flow', 'chr'); arrow('set', 'led')
+arrow('may', 'site', 'API'); arrow('sign', 'vault', 'login, code'); arrow('flow', 'chr'); arrow('set', 'led')
 arrow('chr', 'hub', 'frames', both=True); arrow('chr', 'site', 'clicks, reads'); arrow('chr', 's3', via=(2150, W + 730))
 
 # a chore becomes code
@@ -48,7 +48,7 @@ for i, (k, n, x, t, w) in enumerate([('exp', 'agent', 60, 'explore', None), ('re
 arrow('exp', 'rec', 'each act'); arrow('rec', 'comp'); arrow('comp', 'lib', 'by rules'); arrow('lib', 'proof', 'once'); arrow('lib', 'work', 'runs it again')
 text(50, C + 200, 'A model, or a person who\nshows it once.', 18); text(400, C + 200, 'Every act that worked,\nand what the page looked like.', 18); text(790, C + 200, 'Rules, no model. A model\nmay clean up the names.', 18)
 text(1190, C + 200, 'A walk is JSON: the page picks\nthe next screen. A module is\nTypeScript with fixed steps.', 18); text(1600, C + 200, 'Its output is checked against\nthe first good one.', 18)
-shape('up', 'clock', 2030, C + 60, 'every 6 h: probe'); arrow('up', 'proof'); text(1990, C + 200, 'Once a week: the sites, and the\nflows with a plan file. Broken:\na row and a log line.', 18)
+shape('up', 'clock', 2030, C + 60, 'every 6 h'); arrow('up', 'proof'); text(1990, C + 200, 'Tests what is due. Each site, and\nflow with a plan file: once a week. Broken:\na row and a log line.', 18)
 mark('B', -24, T + 60)
 
 shape('out', 'zone', 2700, T, 'Outside', width=440, height=1200)

@@ -18,7 +18,7 @@ r, b = box('loop', 590, A - 20, 'the loop, at most 12 steps or so', 'seen = firs
 arrow('scr', 'loop')
 gate('unk', 1290, A + 90, 'an unknown page', '1. seen before on this site?\n   Do what worked then\n2. the model may name a screen, but\n   none with a secret, or an act\n   that nobody can undo\n3. or give one click, but not\n   buy, pay, send, delete, post ...\nA no: a person is asked', 18); dot(2, 1250, A - 4); arrow('loop', 'unk', 'not seen')
 entity('learn', 1650, A, 'Learned (screens.json)', 'site, shape of the address', 'landmarks on the page', 'the screen, or the click', 'kept only if the page moved on', width=400); arrow('unk', 'learn', 'keep')
-y = choice('A', 2210, A - 20, 'What form has a flow that runs again?', 'two: a walk in JSON, run by one interpreter, or a TypeScript module with fixed steps', 'a walk can branch, be edited and be shared as data. A module can do all that code can', 'two systems, each with its own builder and its own repair', ['our own small language: it needs a parser', 'patches of a module by a model: a module is about 100 lines, so write it whole'])
+y = choice('A', 2210, A - 20, 'What form has a flow that runs again?', 'two: a walk in JSON, run by one interpreter, or a TypeScript module with fixed steps', 'a walk can branch, be edited and be shared as data. A module can do all that code can', 'two systems, each with its own builder and its own repair', ['our own small language: it needs a parser', 'only modules: each new page is new code'])
 C = max(b, A + 330, y) + 20
 text(0, C, 'A sign-in is a walk too: 23 are built in. A code page that is new is one more screen, not new code.', 20)
 
@@ -37,7 +37,7 @@ text(560, B + 300, 'What proves a flow', 24)
 text(560, B + 350, 'The first good run writes expect.json: the types, at least one\nrow, no empty field, and words that mean a wall. Each later\nproof is checked against it.\n\nA proof run answers no gate: it stops as "waiting" before it\nbuys or sends.', 18)
 text(1305, B + 300, 'What heals by itself today', 24)
 text(1305, B + 350, 'Steps 1 and 2, always. 3 needs a model key. 4 and 5 need\nAUTO_HEAL, and only main.ts starts them. The worker on this\nMac uses worker.ts, which never does. So a broken flow waits\nfor a person or an agent. A walk is never healed by 4 and 5.', 18)
-y = choice('B', 2210, B - 20, 'What to do when a page changes?', 'the cheapest step first, and an agent changes only the act that broke', 'one operation changes. The rest of the flow stays as it was proven', 'a new design breaks many acts: one is healed for each run, 3 in a row', 'rebuild all by a rerun: it moves one step for each run', 'three heals in a row fail: record the chore again (my view)')
+y = choice('B', 2210, B - 20, 'What to do when a page changes?', 'the cheapest step first, and an agent changes only the act that broke', 'one operation changes. The rest of the flow stays as it was proven', 'a new design breaks many acts: one is healed for each run, 3 in a row', 'record it all again: the acts that still work lose their proof', 'three heals in a row fail: record the chore again (my view)')
 
 # 3. a crash in a flow
 Y = max(y, B + 560) + 50

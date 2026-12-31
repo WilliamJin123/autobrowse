@@ -58,7 +58,7 @@ table(1340, Y + 100, [400, 230, 560], [
  ('a control on a page', '15 s', 'Then repair starts'),
  ('read cache', '60 s', '3 routes: 1 h. 2,000 answers, 64 MB'),
  ('pace of LinkedIn', '10 to 30 s', 'X 5 to 15, Instagram 8 to 20, Reddit 20 to 60'),
- ('read after a send', '30 s', 'Then 30 min, 10 min or 1 h')], ('fixed', 'now', ''))
+ ('read after a send', '30 s', 'Not there 30 min, failed 10, signed out 1 h')], ('fixed', 'now', ''))
 
 Y = a + 130
 head(Y, 'When something fails')
