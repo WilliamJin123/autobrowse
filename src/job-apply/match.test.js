@@ -1,7 +1,7 @@
 // Ported from careers test/match.test.mjs (2026-12-05).
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { match, resolve } from "./answers.js";
+import { claims, match, resolve } from "./answers.js";
 
 const rule = (re, answer, approved = "yes") => ({ re: new RegExp(re, "i"), answer, approved });
 const bank = [
@@ -74,6 +74,21 @@ test("U.S. or Canadian citizen/PR never takes Yes", () =>
     ).filled.length,
     0,
   ));
+test("a status question in other words never takes Yes", () => {
+  for (const q of [
+    "Are you a citizen of the United States?",
+    "Are you a United States citizen?",
+    "Are you a citizen or national of the U.S.?",
+    "Do you hold United States citizenship?",
+  ]) {
+    assert.equal(claims(q, "Yes"), true, q);
+    assert.equal(claims(q, "No"), false, q);
+  }
+  assert.equal(claims("Which applies to you?", "A citizen of the United States"), true);
+  assert.equal(claims("Which applies to you?", "Not a citizen of the United States"), false);
+  assert.equal(claims("Are you a non-United States citizen?", "Yes"), false);
+  assert.equal(claims("Are you authorized to work in the United States?", "Yes"), false);
+});
 test("status list takes the non-citizen option", () => {
   const field = {
     label: "Which describes your U.S. citizenship status?",

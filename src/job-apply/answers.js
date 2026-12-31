@@ -279,17 +279,18 @@ export function resolve(answer, options, region, many = false, prefs = {}) {
 // Without U.S. status: sponsorship: rules decide. status: only No or a non-citizen option. foreign/non-U.S. person: only Yes.
 const SPONSOR = /sponsor|immigration (support|related)|visa status/i;
 const STATUS =
-  /\bu\.?s\.? (citizen|person|national|worker)|green card|(lawful )?permanent resident/i;
-const FOREIGN = /\b(non-u\.?s\.?|foreign) (person|national|citizen)/i,
+  /(\bu\.?\s?s\.?a?\.?|\bunited states) (citizen|person|national|worker)|\b(citizen|national)s? (or national )?of the (united states|u\.?\s?s\b)|green card|(lawful )?permanent resident/i;
+const FOREIGN = /\b(non-(u\.?s\.?|united states)|foreign) (person|national|citizen)/i,
   EMBARGO = /embargo|cuba|iran|north korea|syria/i;
 const NEGATIVE =
-  /^(no|none|not applicable|n\/a|i am not|i do not)\b|\bnon-u\.?s|\bnot an? (u\.?s|citizen|permanent)|neither|none of the/i;
+  /^(no|none|not applicable|n\/a|i am not|i do not)\b|\bnon-(u\.?s|united states)|\bnot an? (u\.?s|united states|citizen|permanent)|neither|none of the/i;
 const claimsStatus = (v) => /^yes\b/i.test(v) || (STATUS.test(v) && !NEGATIVE.test(v));
 // a Canada-only status question is not a U.S. claim
 const canadaOnly = (t) =>
   /canad/i.test(t) && !/u\.s\.|united states|america|green card/i.test(t) && !/\bUSA?\b/.test(t);
 // the picked option itself claims status ("Yes, ... as a US Citizen or US Permanent Resident"), whatever the question
-const optionClaims = (v) => STATUS.test(v) && !/\bnot\b|\bnon-?u\.?s|neither|none of/i.test(v);
+const optionClaims = (v) =>
+  STATUS.test(v) && !/\bnot\b|\bnon-?(u\.?s|united states)|neither|none of/i.test(v);
 export const claims = (text, v, usStatus = false) =>
   !usStatus &&
   (optionClaims(v) ||
