@@ -80,7 +80,7 @@ describe("the state file", () => {
     const writer = join(import.meta.dirname, "fixtures", "egress-writer.mjs");
     const one = () =>
       new Promise<number>((ok, fail) =>
-        spawn(process.execPath, [writer, file, "150"], { stdio: "inherit" })
+        spawn(process.execPath, ["--import", "tsx", writer, file, "150"], { stdio: "inherit" })
           .on("exit", (c) => ok(c ?? 1))
           .on("error", fail),
       );

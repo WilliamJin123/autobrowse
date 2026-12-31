@@ -14,7 +14,7 @@ import { z } from "zod";
 import { completeJson, type Llm } from "../llm/types.js";
 import type { Memory } from "../memory/types.js";
 import { framesInView } from "./frames.js";
-import type { Hints } from "./locate.js";
+import { type Hints, locate } from "./locate.js";
 import { pageCall } from "./page-world.js";
 import type { ScreenReader } from "./screens.js";
 
@@ -160,6 +160,16 @@ export function llmScreenReader(llm: Llm): ScreenReader {
 /** A detour that commits something is a person's, never the repairer's. */
 export const COMMITTING =
   /\b(buy|pay|purchase|order|checkout|send|submit|delete|remove|confirm|publish|post)\b/i;
+
+/** The hints name a control that commits something. */
+export const commits = (h: Hints): boolean => COMMITTING.test(`${h.name ?? ""} ${h.text ?? ""}`);
+
+/** `commits`, asked of the control on the page too: hints by id or place say nothing of its words. */
+export async function commitsOn(page: Page, h: Hints, timeout: number): Promise<boolean> {
+  if (commits(h)) return true;
+  const words = await pageCall(locate(page, h), "repair.words", undefined, { timeout });
+  return COMMITTING.test(words);
+}
 
 /** Repairs nothing; the default when no model is configured. */
 export const noRepairer: Repairer = { id: "none", propose: async () => null };

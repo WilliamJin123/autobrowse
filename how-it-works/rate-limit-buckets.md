@@ -31,12 +31,12 @@ Fixed-window quota: a counter per key that resets at a set time; over it, refuse
    - Never reached (profile busy, browser down): both come back.
 6. **Holds.** The site undid an act (a follow gone after reload): `hold()` refuses the bucket for 1, 3, 8, then 12 h (`HOLD_STEPS_MS`). Each undone probe climbs one step. A kept act (`kept()`) clears the hold. A hold forgotten a day after it ends (`HOLD_MEMORY_MS`) also resets the ladder. A page that shows the account limited holds `ACCOUNT_HOLD` from step 0; a ban starts at 12 h.
 7. **Pace.** `slot()` books the next call `gapMs` + random(0..`jitterMs`) after the last one for the account. The caller sleeps until the slot. A slot more than `maxWaitMs` (120 s) out is refused.
-8. **Storage.** `fileCaps()`: one JSON file, written tmp-per-pid + `rename`. Every metered call (caller, route, outcome, bucket) goes to `caps-calls/<day>.jsonl`, kept 14 days.
+8. **Storage.** `fileCaps()`: one JSON file, written tmp-per-pid + `rename`, each change under a lock dir `caps.json.lock` (`withLock`, `src/deps/file-lock.ts`). Every metered call (caller, route, outcome, bucket) goes to `caps-calls/<day>.jsonl`, kept 14 days.
 
 ## Edge cases
 
 - **Missing vs corrupt file.** Missing means a fresh day. Corrupt throws: fail closed, never reset counts or holds.
-- **Lost update.** The worker and a local CLI both open the caps file. Each op is a sync read-modify-write with no cross-process lock, so two ops at the same instant can drop one count.
+- **Two processes.** The worker and a local CLI both open the caps file. Each op reads, changes and writes it under the lock, so no count is lost. A lock still taken after 6 s refuses the call before it acts. After the call, a give-back is skipped and the stricter count stays; a hold is written anyway. A lock older than 5 s belongs to a dead process and is taken over.
 - **Bad `limits.json`.** Re-read on mtime change. A file that does not parse keeps the last good limits and logs once to stderr. Each `edit` appends before/after to `limits-changes.jsonl`.
 - **Two credentials, one address.** Their account caps cannot be told apart: 500 until the call names the credential.
 - **No durable retry.** A failure that reached the site ends the call. The caller decides; the buffer holds its retries. Cause: six reads ate 40 tries on 2026-10-01.

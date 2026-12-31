@@ -1,7 +1,8 @@
 /**
  * Circuit breakers on API legs. A key opens after `after` upstream faults in a row (5xx, timeout,
  * no answer); it stays open `firstMs`, doubling per reopen to `maxMs`. When open time ends, one call
- * goes through as the probe; its fault reopens at once, any answer closes it. `trip` opens a key
+ * goes through as the probe; its fault reopens at once, any answer closes it. A fault of a call let
+ * through before the key opened says nothing new: it does not count. `trip` opens a key
  * till a set time (a 429's spent app quota: UTC midnight).
  * Own code, not cockatiel/opossum: the facade decides the leg before the call (open → browser leg)
  * and returns the exact reopen time as Retry-After; both libraries wrap the call and hide that time.
@@ -38,8 +39,8 @@ export interface Breakers {
   blocked(key: string): number | null;
   /** The upstream answered (any answer, a 4xx too). */
   ok(key: string): void;
-  /** An upstream fault: counts toward opening. */
-  fault(key: string, why: string): void;
+  /** An upstream fault: counts toward opening. `began`: when `blocked` let the call through (now if absent). */
+  fault(key: string, why: string, began?: number): void;
   /** Open till `until` (epoch ms). */
   trip(key: string, until: number, why: string): void;
   states(): BreakerState[];
@@ -76,8 +77,10 @@ export function breakers(
       return null;
     },
     ok: (key) => void m.delete(key),
-    fault(key, why) {
+    fault(key, why, began = now()) {
       const s = stateOf(key);
+      // Opened since this call began: only the probe's own fault counts.
+      if (s.openUntil && (!s.probing || began < s.probing)) return;
       s.fails++;
       s.why = why.slice(0, 200);
       // A failed probe reopens at once, for longer.

@@ -27,7 +27,7 @@ A flow function cannot start at its line N, but a walk finds its screen by looki
 
 - **owned-by:** [[flow]] (the runner)
 - **joins:** [[screen]] (walks read and fill `screensDone`), [[flow-run]]
-- **looks-like-but-is-not:** `DoneActs` (`src/browser/attempt.ts`: irreversible acts a call did, never cleared on success); [[failure-record]] (one broken run, for a person or the healer)
+- **looks-like-but-is-not:** `DoneActs` (`src/browser/attempt.ts`: irreversible acts a call began and did, never cleared on success); [[failure-record]] (one broken run, for a person or the healer)
 
 ## If you change this
 

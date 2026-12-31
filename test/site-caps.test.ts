@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
@@ -5,10 +6,12 @@ import {
   mkdtempSync,
   readFileSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import type { Credential, CredentialStore } from "credvault";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { already, markBanned, markLimited, markReached } from "../src/browser/attempt.js";
@@ -47,6 +50,43 @@ describe("daily caps", () => {
     t += 12 * 3600 * 1000;
     expect(caps.take("linkedin", "a@x.com", { profile: 2 }, limits).ok).toBe(true);
   });
+});
+
+describe("the caps file, shared by processes", () => {
+  const fileIn = () => join(mkdtempSync(join(tmpdir(), "caps-lock-")), "caps.json");
+
+  it("processes taking at once lose no count and never pass the cap", async () => {
+    const file = fileIn();
+    const child = () =>
+      promisify(execFile)(process.execPath, [
+        "--import",
+        "tsx",
+        join(import.meta.dirname, "fixtures/caps-taker.ts"),
+        file,
+      ]).then((r) => Number(r.stdout));
+    const got = await Promise.all([child(), child(), child()]);
+    expect(got.reduce((a, b) => a + b, 0)).toBe(500);
+    expect(fileCaps(file).today()["linkedin|a@x.com|invite"]).toBe(500);
+  }, 60_000);
+
+  it("a lock that stays taken refuses the act; what settles a call after it leaves the count", () => {
+    const file = fileIn();
+    const caps = fileCaps(file);
+    const use = { invite: 1 };
+    expect(caps.take("linkedin", "a@x.com", use, { invite: 5 }).ok).toBe(true);
+    const lock = `${file}.lock`;
+    mkdirSync(lock);
+    // another process holds it, and its lock never looks old
+    const later = new Date(Date.now() + 3_600_000);
+    utimesSync(lock, later, later);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => caps.take("linkedin", "a@x.com", use, { invite: 5 })).toThrow(/still locked/);
+    caps.giveBack("linkedin", "a@x.com", use);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(caps.today()["linkedin|a@x.com|invite"]).toBe(1);
+    expect(existsSync(lock)).toBe(true);
+  }, 30_000);
 });
 
 const cred = (username: string) =>

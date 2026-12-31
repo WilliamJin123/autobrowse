@@ -25,7 +25,7 @@ import type { Page } from "playwright";
 import type { FlowPage } from "./flow.js";
 import type { Hints } from "./locate.js";
 import { pageCall } from "./page-world.js";
-import { COMMITTING } from "./repair.js";
+import { commits } from "./repair.js";
 
 /** What a screen's checks and handler get: the page, and whatever the walk carries (a credential). */
 export interface ScreenCtx {
@@ -57,6 +57,8 @@ export interface Screen<C extends ScreenCtx = ScreenCtx> {
   repeats?: boolean;
   /** Its act types a password or a code: only a matched page runs it, never the reader's pick. */
   secret?: boolean;
+  /** Its act cannot be undone (a send, a payment): never the reader's pick either. */
+  irreversible?: boolean;
 }
 
 /** A page by its shape: host and path (ids as `*`), and the headings, buttons and fields it shows. */
@@ -372,8 +374,6 @@ export const unknownPage = (walk: string, url: string) => `a page ${walk} does n
 /** True for that failure, whoever wrapped it. */
 export const isUnknownPage = (message: string) => /\ba page \S+ does not know: /.test(message);
 
-const commits = (h: Hints) => COMMITTING.test(`${h.name ?? ""} ${h.text ?? ""}`);
-
 async function unknown<C extends ScreenCtx>(
   c: C,
   w: Walk<C>,
@@ -382,8 +382,9 @@ async function unknown<C extends ScreenCtx>(
   const { fp } = c;
   const help = fp.screens;
   const known = w.screens.filter((s) => s.act || s.goal);
-  // A secret goes only on a page a recognizer or a kept row matched: the model never picks one.
-  const pickable = known.filter((s) => !s.secret);
+  // A secret or an irreversible act runs only on a page a recognizer or a kept row matched: the
+  // model never picks one.
+  const pickable = known.filter((s) => !s.secret && !s.irreversible);
   const lost = () => fail(unknownPage(w.name, fp.url()));
   if (!help) return lost();
   const look = await help.look();

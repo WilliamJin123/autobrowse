@@ -3,10 +3,10 @@
  * blocked us lately (hot), and per exit per day the wire bytes and launches. One JSON
  * file under the state dir, shared by every autobrowse process on the machine: each
  * change is read, changed and renamed into place under a lock dir, so counters from
- * several writers add up. Imports only node builtins (a child test runs it as is).
+ * several writers add up.
  */
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { withLock } from "../deps/file-lock.js";
 
 /** A site that blocked us: where, why, when. `on` is the line it blocked: `desk` or an exit. */
 export interface HotMark {
@@ -68,41 +68,6 @@ export function memoryStore(now: () => number = Date.now): EgressStore {
   };
 }
 
-/** A lock dir older than this belongs to a writer that died mid-change. */
-const STALE_MS = 5_000;
-const WAIT_MS = 6_000;
-const NAP = new Int32Array(new SharedArrayBuffer(4));
-
-/** `fn` under `<file>.lock`; past the wait it runs anyway: a lost count beats a stuck launch. */
-function withLock<T>(file: string, fn: () => T): T {
-  const lock = `${file}.lock`;
-  const until = Date.now() + WAIT_MS;
-  let held = false;
-  while (!held && Date.now() < until) {
-    try {
-      mkdirSync(lock);
-      held = true;
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code === "ENOENT") mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-      else if (code !== "EEXIST") throw err;
-      else {
-        try {
-          if (Date.now() - statSync(lock).mtimeMs > STALE_MS) rmSync(lock, { recursive: true });
-        } catch {
-          // gone already
-        }
-        Atomics.wait(NAP, 0, 0, 3);
-      }
-    }
-  }
-  try {
-    return fn();
-  } finally {
-    if (held) rmSync(lock, { recursive: true, force: true });
-  }
-}
-
 function readFile(file: string, day: string): EgressState {
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<EgressState>;
@@ -131,14 +96,19 @@ export function fileStore(file: string, now: () => number = Date.now): EgressSto
   return {
     read: () => readFile(file, dayOf(now())),
     update: (change) =>
-      withLock(file, () => {
-        const s = readFile(file, dayOf(now()));
-        change(s);
-        const tmp = `${file}.${process.pid}.tmp`;
-        writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-        renameSync(tmp, file);
-        return s;
-      }),
+      withLock(
+        file,
+        () => {
+          const s = readFile(file, dayOf(now()));
+          change(s);
+          const tmp = `${file}.${process.pid}.tmp`;
+          writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+          renameSync(tmp, file);
+          return s;
+        },
+        // a lost count beats a stuck launch
+        "run",
+      ),
   };
 }
 

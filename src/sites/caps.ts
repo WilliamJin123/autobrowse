@@ -20,6 +20,9 @@
  * after the last one for that account; the caller sleeps until it. A slot
  * further out than `maxWaitMs` is refused like a cap, with its seconds.
  *
+ * Processes share the file: each change is read, made and written under a lock. A lock that
+ * stays taken refuses the call; a call that already ran keeps its count.
+ *
  * Who spent it: every metered call is noted (caller, route, outcome), a file
  * per UTC day beside the caps file, kept two weeks.
  */
@@ -33,6 +36,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { LockBusy, withLock } from "../deps/file-lock.js";
 
 export interface Taken {
   ok: boolean;
@@ -167,9 +171,12 @@ interface CallLog {
   read(day: string): MeteredCall[];
 }
 
+type Lock = <T>(fn: () => T, busy?: "throw" | "run") => T;
+
 function capsOn(
   load: () => Day | null,
   save: (d: Day) => void,
+  locked: Lock,
   log: CallLog,
   now: () => number,
   random: () => number,
@@ -190,7 +197,16 @@ function capsOn(
   const keyOf = (site: string, account: string, b: string) =>
     `${site}|${account.trim().toLowerCase()}|${b}`;
   const triedOf = (d: Day) => d.tried ?? { ...d.used };
-  return {
+  /** A change that only frees room, after the call: with the lock taken the stricter count stays. */
+  const loosen = (fn: () => void) => {
+    try {
+      locked(fn);
+    } catch (err) {
+      if (!(err instanceof LockBusy)) throw err;
+      console.warn(`caps: ${err.message}; the count stays as it was`);
+    }
+  };
+  const caps: DailyCaps = {
     take(site, account, use, caps, buffer = 0) {
       const d = current();
       const tried = triedOf(d);
@@ -279,6 +295,19 @@ function capsOn(
     note: (call) => log.add(call.at.slice(0, 10), call),
     calls: (day) => log.read(day ?? dayOf(now())),
   };
+  return {
+    ...caps,
+    take: (...a) => locked(() => caps.take(...a)),
+    giveBack: (...a) => loosen(() => caps.giveBack(...a)),
+    // a limited account must stop, even if another's count is lost for it
+    hold: (...a) => locked(() => caps.hold(...a), "run"),
+    kept: (...a) => loosen(() => caps.kept(...a)),
+    slot(...a) {
+      const got = locked(() => caps.slot(...a));
+      const { cancel } = got;
+      return cancel ? { ...got, cancel: () => loosen(cancel) } : got;
+    },
+  };
 }
 
 /** A file per day under `dir`; a new day's first note drops files older than two weeks. */
@@ -357,6 +386,7 @@ export function fileCaps(
       writeFileSync(tmp, `${JSON.stringify(d)}\n`, { mode: 0o600 });
       renameSync(tmp, path);
     },
+    (fn, busy) => withLock(path, fn, busy),
     fileLog(join(dirname(path), "caps-calls"), now),
     now,
     random,
@@ -373,6 +403,7 @@ export function memoryCaps(
     (d) => {
       kept = d;
     },
+    (fn) => fn(),
     memoryLog(),
     now,
     random,

@@ -19,7 +19,7 @@ A flow under `ctx.run` retries when the browser dies, but `NeedsHuman` and `Flow
 
 - `BROWSER_SERVICE = "browser"`; `flow({ name, input, profile? })` over `BROWSER_FLOWS` plus a catalog, in `profile` when given (`x@wren`; `autobrowse fingerprint --box` uses it) — `src/engine/browser-service.ts:49-72,120-195`
 - Retry policy: same as the run object — `:44-49`
-- Irreversible acts done on an earlier try are not redone: `DoneActs` keyed by durable call (`src/browser/attempt.ts:31-45`)
+- Irreversible acts begun or done on an earlier try are not redone, a person checks: `DoneActs` keyed by durable call (`src/browser/attempt.ts:31-45`)
 
 ## Connected to
 

@@ -570,6 +570,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
           };
         };
         const checked: string[] = [];
+        let began = 0;
         let token: string | null = null;
         if (r.api && !prefersBrowser(r, parsed.data as never) && !lacks.length) {
           token = await tokenOf(chosen);
@@ -602,6 +603,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
                   secs,
                 );
               }
+              began = (deps.now ?? Date.now)();
             }
           }
         }
@@ -789,7 +791,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
             } catch (e) {
               if (kept && tokenRefusal(e) && (await deadBearer(by, r.path, leg(token), kept)))
                 throw new TokenRefused(kept, e.message, { site: by.site, account: tokenAs });
-              if (upstreamFault(e)) brk.fault(keys().fault, (e as Error).message);
+              if (upstreamFault(e)) brk.fault(keys().fault, (e as Error).message, began);
               // LinkedIn's app quota resets at UTC midnight; a read refused before it ran takes the browser
               if (!(e instanceof HttpError && e.status === 429)) {
                 // The site answered: a refusal, not an outage.

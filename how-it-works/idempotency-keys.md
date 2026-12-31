@@ -35,7 +35,7 @@ An idempotency key names one logical write. The server stores the key's outcome 
 - **Rate of verify reads.** `VERIFY_GAP_MS` per site: LinkedIn at most one read per key an hour. A read too soon answers the stored verdict.
 - **Lagging list.** A route's `lags()` (a TikTok video until processed) turns `absent` into `unclear`.
 - **Ranked list.** Instagram ranks comments, so only a `complete` read proves absent.
-- **Durable rerun.** A second guard in `facade.ts`: a rerun of the same durable call on an irreversible route throws 409 "may have gone through" (`deps.started`).
+- **Durable rerun.** A second guard in `facade.ts`: a rerun of the same durable call on an irreversible route throws 409 "may have gone through" (`deps.started`). In the browser, `flow.ts` marks an irreversible act on disk as begun once its control is there and before the click, and as done after it (`DoneActs`, `src/browser/attempt.ts`). A rerun that finds either mark stops for a person. A control that was not found leaves no mark, so the rerun tries again.
 - **Not sent, nothing asked.** A busy profile or a refused request before submit deletes the record (`forget`), so the wait runs it fresh.
 - **Missed day.** A write with `until` that never started answers `not_sent` once past `until`.
 - **New key only from a person.** "Send again" mints a new key. The code never reposts on its own.

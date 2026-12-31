@@ -3,8 +3,9 @@
  * a password the site rejected waits for a new password or 24 h; the rest climb a short
  * ladder with jitter, capped per 24 h. Every try goes to an append-only log.
  */
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { withLock } from "../deps/file-lock.js";
 
 /** Why a sign-in failed, as the hold sees it. */
 export type FailCase = "password" | "account" | "unproven" | "code" | "later" | "ours";
@@ -58,29 +59,53 @@ export function nextHold(
   return { ...base, until: now + Math.round(ms), strict: false };
 }
 
-/** Holds in one JSON file (an absolute path); a broken file reads as none. */
+/**
+ * Holds in one JSON file (an absolute path), written whole. A file that does not parse reads as
+ * none, is logged, and is kept as `<file>.broken-<time>` when the next write takes its place.
+ */
 export function fileSignInHolds(file: string): SignInHolds {
   type Marks = Record<string, Hold>;
-  const read = (): Marks => {
+  const read = (keep = false): Marks => {
+    let text: string;
     try {
-      return JSON.parse(readFileSync(file, "utf8")) as Marks;
-    } catch {
+      text = readFileSync(file, "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return {};
+      throw err;
+    }
+    try {
+      return JSON.parse(text) as Marks;
+    } catch (err) {
+      const aside = `${file}.broken-${Date.now()}`;
+      // the text read, not the file: another process may have written a good one since
+      if (keep) writeFileSync(aside, text, { mode: 0o600 });
+      console.warn(
+        `${file}: not valid JSON (${(err as Error).message}); its holds do not count${keep ? `, kept as ${aside}` : ""}`,
+      );
       return {};
     }
   };
   const write = (m: Marks) => {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify(m, null, 2)}\n`);
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(m, null, 2)}\n`, { mode: 0o600 });
+    renameSync(tmp, file);
   };
   return {
     get: (name) => read()[name] ?? null,
-    set: (name, hold) => write({ ...read(), [name]: hold }),
-    clear(name) {
-      const m = read();
-      if (!(name in m)) return;
-      delete m[name];
-      write(m);
-    },
+    // past the wait it writes anyway: a site that locked us out must be held
+    set: (name, hold) => withLock(file, () => write({ ...read(true), [name]: hold }), "run"),
+    clear: (name) =>
+      withLock(
+        file,
+        () => {
+          const m = read();
+          if (!(name in m)) return;
+          delete m[name];
+          write(m);
+        },
+        "run",
+      ),
   };
 }
 

@@ -4,8 +4,15 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { type CallTry, fileDoneActs, markSubmitted, withCall } from "../src/browser/attempt.js";
-import { defineFlow, flowRunner } from "../src/browser/flow.js";
+import {
+  type CallTry,
+  type DoneActs,
+  fileDoneActs,
+  markSubmitted,
+  withCall,
+  writeCallFile,
+} from "../src/browser/attempt.js";
+import { defineFlow, flowRunner, type Op } from "../src/browser/flow.js";
 import { NeedsHuman } from "../src/browser/session.js";
 
 describe("a retried call never repeats an irreversible act", () => {
@@ -66,6 +73,114 @@ describe("a retried call never repeats an irreversible act", () => {
     expect(posts).toBe(1);
     await withCall("inv-2 step", () => runner.run(post, undefined));
     expect(posts).toBe(2);
+  }, 60_000);
+
+  const runnerIn = (dir: string, done: DoneActs) =>
+    flowRunner(
+      {
+        tier: "local",
+        engine: "chromium",
+        profilesDir: join(dir, "profiles"),
+        artifactsDir: join(dir, "artifacts"),
+        headless: true,
+      },
+      { pace: null, done },
+    );
+
+  it("killed between the click and its done mark: the replay stops, though it took fewer acts to get there", async () => {
+    const url = await ready;
+    const dir = mkdtempSync(join(tmpdir(), "autobrowse-started-"));
+    const done = fileDoneActs(join(dir, "done"));
+    // The process died here: the click went out, the done mark never reached the disk.
+    const killed: DoneActs = {
+      ...done,
+      add: () => {
+        throw new Error("killed");
+      },
+    };
+    let signIn = true;
+    const post = defineFlow<undefined, void>({
+      site: "scratch",
+      name: "post-killed",
+      async run(fp) {
+        await fp.open(url);
+        // the first try signs in on its way; the next one is signed in already
+        if (signIn) await fp.act({ kind: "hover" }, { css: "button" }, { goal: "sign in" });
+        await fp.act(
+          { kind: "click" },
+          { role: "button", name: "Post" },
+          { goal: "post it", irreversible: true },
+        );
+        await fp.wait(300);
+      },
+    });
+    const before = posts;
+    const run = (d: DoneActs) =>
+      withCall("inv-3 step", () => runnerIn(dir, d).run(post, undefined));
+    await expect(run(killed)).rejects.toThrow("killed");
+    await expect.poll(() => posts).toBe(before + 1);
+    signIn = false;
+    const again = await run(done).catch((e: unknown) => e);
+    expect(again).toBeInstanceOf(NeedsHuman);
+    expect((again as Error).message).toContain("may have gone through");
+    expect(posts).toBe(before + 1);
+  }, 60_000);
+
+  it("a control that was not found leaves no mark: the retry posts", async () => {
+    const url = await ready;
+    const dir = mkdtempSync(join(tmpdir(), "autobrowse-unfound-"));
+    const runner = runnerIn(dir, fileDoneActs(join(dir, "done")));
+    let name = "Publish";
+    const act = defineFlow<{ op: Op }, void>({
+      site: "scratch",
+      name: "post-unfound",
+      async run(fp, { op }) {
+        await fp.open(url);
+        await fp.act(
+          op,
+          { role: "button", name },
+          { goal: "post it", irreversible: true, timeoutMs: 500 },
+        );
+        await fp.wait(300);
+      },
+    });
+    const before = posts;
+    // a script gets its try with no wait for a visible control: its own path to "not found"
+    for (const op of [{ kind: "click" }, { kind: "script", js: "(el) => el.click()" }] as Op[]) {
+      const call = `inv-4 ${op.kind}`;
+      name = "Publish";
+      await expect(withCall(call, () => runner.run(act, { op }))).rejects.toThrow();
+      name = "Post";
+      await withCall(call, () => runner.run(act, { op }));
+    }
+    expect(posts).toBe(before + 2);
+  }, 60_000);
+
+  it("reads a file an older version wrote, its act named by its place in the run", async () => {
+    const url = await ready;
+    const dir = mkdtempSync(join(tmpdir(), "autobrowse-old-"));
+    writeCallFile(join(dir, "done"), "inv-5 step", {
+      at: Date.now(),
+      acts: ["scratch/post-old 0 post it"],
+    });
+    const post = defineFlow<undefined, void>({
+      site: "scratch",
+      name: "post-old",
+      async run(fp) {
+        await fp.open(url);
+        await fp.act(
+          { kind: "click" },
+          { role: "button", name: "Post" },
+          { goal: "post it", irreversible: true },
+        );
+      },
+    });
+    const before = posts;
+    const runner = runnerIn(dir, fileDoneActs(join(dir, "done")));
+    await expect(withCall("inv-5 step", () => runner.run(post, undefined))).rejects.toThrow(
+      "already went through",
+    );
+    expect(posts).toBe(before);
   }, 60_000);
 });
 

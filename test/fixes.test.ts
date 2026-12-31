@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { fileFixes, memoryFixes } from "../src/browser/fixes.js";
 import { defineFlow, flowRunner } from "../src/browser/flow.js";
+import type { Hints } from "../src/browser/locate.js";
 import type { Repairer } from "../src/browser/repair.js";
 
 describe("fixes", () => {
@@ -39,10 +40,12 @@ describe("fixes", () => {
 
   const server = createServer((q, r) =>
     r.writeHead(200, { "content-type": "text/html" }).end(
-      q.url === "/screen"
-        ? // A new screen in the way: "Pay now" shows only after "Continue".
-          "<title>t</title><button onclick=\"this.remove();document.getElementById('p').hidden=false\">Continue</button><button id=p hidden onclick=\"document.title='paid'\">Pay now</button>"
-        : "<title>t</title><button onclick=\"document.title='paid'\">Pay now</button>",
+      q.url === "/send"
+        ? "<title>t</title><button id=s onclick=\"document.title='sent'\">Send</button>"
+        : q.url === "/screen"
+          ? // A new screen in the way: "Pay now" shows only after "Continue".
+            "<title>t</title><button onclick=\"this.remove();document.getElementById('p').hidden=false\">Continue</button><button id=p hidden onclick=\"document.title='paid'\">Pay now</button>"
+          : "<title>t</title><button onclick=\"document.title='paid'\">Pay now</button>",
     ),
   );
   const ready = new Promise<string>((ok) =>
@@ -240,4 +243,86 @@ describe("fixes", () => {
     });
     await expect(runner.run(pay, undefined)).rejects.toThrow();
   }, 60_000);
+
+  describe("a click that commits, in an act that does not", () => {
+    const run = async (o: {
+      goal: string;
+      recorded?: string;
+      hints: Hints;
+      kept?: boolean;
+    }): Promise<{ title: string; asked: number; kept: number }> => {
+      const url = `${await ready}send`;
+      const dir = mkdtempSync(join(tmpdir(), "autobrowse-commit-"));
+      const failed = { role: "button", name: o.recorded ?? "Next" };
+      const fixes = memoryFixes();
+      if (o.kept)
+        fixes.learn({
+          site: "scratch",
+          flow: "scratch/step",
+          goal: o.goal,
+          failed,
+          hints: o.hints,
+          reason: "kept by an older version",
+          url,
+          ok: true,
+        });
+      let asked = 0;
+      let title = "";
+      const runner = flowRunner(
+        {
+          tier: "local",
+          engine: "chromium",
+          profilesDir: join(dir, "profiles"),
+          artifactsDir: join(dir, "artifacts"),
+          headless: true,
+        },
+        {
+          pace: null,
+          fixes,
+          repairer: {
+            id: "send",
+            async propose() {
+              asked += 1;
+              return o.kept ? null : { hints: o.hints, reason: "renamed" };
+            },
+          },
+        },
+      );
+      const step = defineFlow<undefined, void>({
+        site: "scratch",
+        name: "step",
+        async run(fp) {
+          await fp.open(url);
+          try {
+            await fp.act({ kind: "click" }, failed, { goal: o.goal, timeoutMs: 1_000 });
+          } finally {
+            title = await fp.page.title();
+          }
+        },
+      });
+      await runner.run(step, undefined).catch(() => undefined);
+      return { title, asked, kept: fixes.list().length };
+    };
+    const send = { role: "button", name: "Send" };
+
+    it("is refused from a repair, by its hints or by the words on the control", async () => {
+      expect(await run({ goal: "go on", hints: send })).toMatchObject({ title: "t", asked: 1 });
+      expect(await run({ goal: "go on", hints: { id: "s" } })).toMatchObject({ title: "t" });
+    }, 60_000);
+
+    it("is refused from a kept fix, which is dropped", async () => {
+      expect(await run({ goal: "go on", hints: send, kept: true })).toEqual({
+        title: "t",
+        asked: 1,
+        kept: 0,
+      });
+    }, 60_000);
+
+    it("runs when the goal or the recorded control says it commits", async () => {
+      expect(await run({ goal: "send it", hints: send })).toMatchObject({ title: "sent" });
+      expect(
+        await run({ goal: "go on", recorded: "Submit", hints: send, kept: true }),
+      ).toMatchObject({ title: "sent", asked: 0 });
+    }, 60_000);
+  });
 });

@@ -40,6 +40,7 @@ Finite state machine with observed transitions: the state is read from the envir
 ## Edge cases
 
 - **Secrets.** A screen that types a password or code (`secret`) runs only on a recognizer or learned-row match. The model can never pick it.
+- **Irreversible acts.** The same for a screen with an irreversible op (`irreversible`), its own or in a walk it runs.
 - **Committing clicks.** A model's click past a page is refused if its words match `COMMITTING` (buy, pay, send, submit, delete, confirm, post and others).
 - **Fake goal.** In a sign-in, the goal counts only after a secret went in. A start page that looks signed in is not the goal.
 - **Popups.** An OAuth popup that closes itself hands the walk back to the main page.

@@ -1,5 +1,5 @@
 // One writer for test/blocks.test.ts: adds 1 byte to exit `resi` N times in the shared file.
-// Node strips the types of blocks.ts on import (it holds only erasable syntax).
+// Run with tsx: blocks.ts imports by `.js` names.
 import { fileStore } from "../../src/browser/blocks.ts";
 
 const [file, times] = process.argv.slice(2);

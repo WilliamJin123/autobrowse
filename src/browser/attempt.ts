@@ -3,9 +3,9 @@
  * running it again, and an interrupted run has closed its browser, so the
  * flow replays from its start: the page state is gone. What must not replay
  * is an irreversible act that already went through (a post, a token made, a
- * payment). It is written down under the call's key the moment it
- * succeeds; a retry of the same call stops there and asks a person instead
- * of doing it twice.
+ * payment). It is written down under the call's key as it starts and again
+ * once it succeeds; a retry of the same call stops at either mark and asks a
+ * person instead of doing it twice.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -146,6 +146,17 @@ export interface DoneActs {
   /** Whether this call already did this irreversible act on an earlier try. */
   has(call: string, act: string): boolean;
   add(call: string, act: string): void;
+  /** Whether an earlier try started this act: with no `has`, nobody knows if it went through. */
+  begun(call: string, act: string): boolean;
+  /** The act starts now. Synchronous: it is on disk before this returns. */
+  begin(call: string, act: string): void;
+}
+
+interface ActsFile {
+  at: number;
+  acts: string[];
+  /** Absent in a file from before 2026-12-31. */
+  begun?: string[];
 }
 
 /** A record outlives this long; Restate gives up on a step well before. */
@@ -180,12 +191,9 @@ export function writeCallFile(dir: string, call: string, body: unknown, now = Da
  * success, only aged out.
  */
 export function fileDoneActs(dir: string, now: () => number = Date.now): DoneActs {
-  const read = (call: string): { at: number; acts: string[] } | null => {
+  const read = (call: string): ActsFile | null => {
     try {
-      const got = JSON.parse(readFileSync(callFile(dir, call), "utf8")) as {
-        at: number;
-        acts: string[];
-      };
+      const got = JSON.parse(readFileSync(callFile(dir, call), "utf8")) as ActsFile;
       return now() - got.at < KEEP_MS ? got : null;
     } catch {
       return null;
@@ -194,8 +202,14 @@ export function fileDoneActs(dir: string, now: () => number = Date.now): DoneAct
   return {
     has: (call, act) => read(call)?.acts.includes(act) ?? false,
     add(call, act) {
-      const acts = [...(read(call)?.acts ?? []), act];
-      writeCallFile(dir, call, { at: now(), acts }, now);
+      const was = read(call);
+      writeCallFile(dir, call, { ...was, at: now(), acts: [...(was?.acts ?? []), act] }, now);
+    },
+    begun: (call, act) => read(call)?.begun?.includes(act) ?? false,
+    begin(call, act) {
+      const was = read(call);
+      const begun = [...(was?.begun ?? []), act];
+      writeCallFile(dir, call, { at: now(), acts: was?.acts ?? [], begun }, now);
     },
   };
 }

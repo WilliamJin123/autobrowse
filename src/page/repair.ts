@@ -49,6 +49,16 @@ function around(e: Element): string {
   return "";
 }
 
+/** The words a button or link shows or is named by; of a field only its label (its text may be typed). */
+export function words(e: Element): string {
+  const i = e as HTMLInputElement;
+  const button = e.tagName === "INPUT" && /^(submit|button|reset)$/.test(i.type);
+  return [
+    trim(e.getAttribute("aria-label")),
+    button ? trim(i.value) : /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) ? "" : trim(e.textContent),
+  ].join(" ");
+}
+
 /** What a dialog says: its text, without its controls (each has its own row). */
 function popText(e: Element): string {
   const parts: (string | null)[] = [];

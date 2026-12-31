@@ -224,6 +224,31 @@ describe("screens", () => {
     expect(s.acts).toEqual([]);
   });
 
+  it("the model never picks a screen whose act is irreversible", async () => {
+    const send = {
+      name: "send",
+      looks: "the last page, with a send button",
+      irreversible: true,
+      shows: [{ role: "button", name: "Send it" }],
+      act: ({ fp }: { fp: FlowPage }) =>
+        fp.act({ kind: "click" }, { role: "button", name: "Go" }, { goal: "send" }),
+    } satisfies Screen<{ fp: FlowPage }>;
+    const s = fakeSite({ card: { has: ["button:Go"] } }, "card");
+    const asked: string[] = [];
+    s.fp.screens = helpOf(memoryScreens(), {
+      id: "x",
+      async read(req) {
+        asked.push(req.known.map((k) => k.name).join(","));
+        return { screen: "send", reason: "looks like the last page" };
+      },
+    });
+    await expect(
+      walk({ fp: s.fp }, { ...twoStep(), screens: [...twoStep().screens, send] }),
+    ).rejects.toThrow(/does not know/);
+    expect(asked).toEqual(["home,welcome,form"]);
+    expect(s.acts).toEqual([]);
+  });
+
   it("the model never picks a screen that types a secret; a kept row still may", async () => {
     const pw = {
       name: "password",

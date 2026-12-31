@@ -43,7 +43,16 @@ import { scrollAndSettle } from "./page-scroll.js";
 import { describePage } from "./page-state.js";
 import type { SessionPark } from "./park.js";
 import { type PoolMode, ProfilePool, poolTabs } from "./profile-pool.js";
-import { COMMITTING, canLearn, noRepairer, type RepairReport, snapshotPage } from "./repair.js";
+import { MAY_HAVE_GONE_THROUGH } from "./profile-wait.js";
+import {
+  COMMITTING,
+  canLearn,
+  commits,
+  commitsOn,
+  noRepairer,
+  type RepairReport,
+  snapshotPage,
+} from "./repair.js";
 import { fileResumes, keptUrl, sameHost } from "./resume.js";
 import { RUN_TYPE_WORDS } from "./run-type.js";
 import {
@@ -122,6 +131,9 @@ import { backgroundPage } from "./own-tabs.js";
 export { chooseForm, chooseOption, closeStrayTabs, openReadTab, seedOf } from "./flow-steps.js";
 
 const PERSON_POLL_MS = 2_000;
+
+/** Ops that can press a button; a fill, a choice, a hover or an upload commits nothing by itself. */
+const PRESSES = new Set<Op["kind"]>(["click", "press", "script"]);
 
 const writeOf = <I, O>({ reads: _, ...flow }: BrowserFlow<I, O>): BrowserFlow<I, O> => flow;
 
@@ -321,6 +333,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           let lastHints: Hints | null = null;
           let acts = 0;
           let actsBefore = 0;
+          // Irreversible acts begun so far, by goal: a replay may take more or fewer other acts.
+          const sends = new Map<string, number>();
           mkdirSync(artifactsDir, { recursive: true });
           // Tracing is best effort: a CDP-attached context may refuse it. Never
           // in the person's own browser: it would film their other tabs. A filmed
@@ -511,25 +525,37 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               lastHints = hints;
               actsBefore = acts++;
               // Kept after the flow succeeds too: a step that runs two flows replays the first when the second breaks.
-              const once =
-                a.irreversible && call && runner.done
-                  ? `${flow.site}/${flow.name} ${actsBefore} ${a.goal}`
-                  : null;
+              const done = a.irreversible && call ? runner.done : undefined;
+              const nth = sends.get(a.goal) ?? 0;
+              const once = `${flow.site}/${flow.name} #${nth} ${a.goal}`;
+              // the name in a file from before 2026-12-31
+              const old = `${flow.site}/${flow.name} ${actsBefore} ${a.goal}`;
               // The send starts here: a failure from now on may have gone through (`attempt.ts`).
               if (a.irreversible) {
                 markSubmitted();
                 submitted = true;
               }
-              if (once && runner.done?.has(call as string, once))
+              if (done?.has(call as string, once) || done?.has(call as string, old))
                 throw new NeedsHuman(
                   `${flow.site}: "${a.goal}" already went through on an earlier try of this step; check it before running again`,
                 );
+              if (done?.begun(call as string, once))
+                throw new NeedsHuman(
+                  `${flow.site}: "${a.goal}" began on an earlier try of this step and ${MAY_HAVE_GONE_THROUGH}; check it before running again`,
+                );
+              let begun = false;
+              const begin = () => {
+                if (begun) return;
+                done?.begin(call as string, once);
+                sends.set(a.goal, nth + 1);
+                begun = true;
+              };
               await stepped(
                 { kind: "act", goal: a.goal, op: op.kind, hints },
-                () => actOnce(op, hints, a),
+                () => actOnce(op, hints, a, done ? begin : null),
                 (how) => how,
               );
-              if (once) runner.done?.add(call as string, once);
+              done?.add(call as string, once);
             },
             async signIn(site, account) {
               if (!runner.login || signingIn) return "no-login";
@@ -702,9 +728,25 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             op: Op,
             hints: Hints,
             a: Parameters<FlowPage["act"]>[2],
+            /** Marks the act as begun, on disk; null when nothing replays it. */
+            begin: (() => void) | null,
           ): Promise<"ok" | "repaired"> {
             const timeout = a.timeoutMs ?? ACT_TIMEOUT_MS;
             const page = active;
+            /** The act's own op. Marked only once its control is there: one not found may be tried again. */
+            const doAct = async (h: Hints, ms: number) => {
+              if (begin && !(op.kind === "script" && pageWide(h)))
+                await locate(page, h).waitFor({ state: "attached", timeout: ms });
+              begin?.();
+              await doOp(page, h, op, ms, hands);
+            };
+            /** Other hints than the source's may press a control that commits only where the source does. */
+            const mayPress = async (h: Hints) =>
+              a.irreversible ||
+              !PRESSES.has(op.kind) ||
+              commits(hints) ||
+              COMMITTING.test(a.goal) ||
+              !(await commitsOn(page, h, timeout));
             const mayRepair = a.repair !== false && (!a.irreversible || runner.repairIrreversible);
             // A kept fix first: the source's hints are known stale, so no wait on them and no model.
             const key = flowKey(flow.site, flow.name);
@@ -712,7 +754,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             if (fix) {
               try {
                 for (const d of fix.detours) await doOp(page, d, { kind: "click" }, timeout, hands);
-                await doOp(page, fix.hints, op, timeout, hands);
+                if (!(await mayPress(fix.hints))) throw new Error("the fix presses what commits");
+                await doAct(fix.hints, timeout);
                 fixesUsed.push({ goal: a.goal, hints });
                 return "repaired";
               } catch {
@@ -721,7 +764,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               }
             }
             try {
-              await doOp(page, hints, op, await clearWay(hints, op, a.goal, timeout), hands);
+              await doAct(hints, await clearWay(hints, op, a.goal, timeout));
               return "ok";
             } catch (err) {
               if (a.repair === false) throw err;
@@ -731,7 +774,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               const late = await interruptHere(false);
               if (late && (await handle(late, a.goal, hints)))
                 try {
-                  await doOp(page, hints, op, timeout, hands);
+                  await doAct(hints, timeout);
                   return "ok";
                 } catch {
                   // the long way
@@ -759,14 +802,15 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                   });
                   if (!proposal) throw err;
                   if (proposal.detour) {
-                    const name = `${proposal.hints.name ?? ""} ${proposal.hints.text ?? ""}`;
-                    if (detours.length >= MAX_DETOURS || COMMITTING.test(name)) throw err;
+                    if (detours.length >= MAX_DETOURS || commits(proposal.hints)) throw err;
                     const look = await lookAt(page);
                     await doOp(page, proposal.hints, { kind: "click" }, timeout, hands);
                     detours.push(proposal.hints);
                     passed.push({ look, reason: proposal.reason });
                     continue;
                   }
+                  const may = await mayPress(proposal.hints).catch((e: unknown) => ({ e }));
+                  if (!may) throw err;
                   const report: RepairReport = {
                     ...proposal,
                     ...(detours.length ? { detours } : {}),
@@ -779,7 +823,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                     ok: false,
                   };
                   try {
-                    await doOp(page, proposal.hints, op, timeout, hands);
+                    if (may !== true) throw may.e;
+                    await doAct(proposal.hints, timeout);
                     report.ok = true;
                     repaired.push({ report, passed });
                   } finally {

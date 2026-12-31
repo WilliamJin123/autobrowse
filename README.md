@@ -356,7 +356,8 @@ a row; it is work.
 - **Repaired.** Generated flows act through `fp.act(op, hints, {goal})`. A
   stale locator asks the repairer (a model, later Stagehand) for new hints
   for the same goal, tries once, reports the repair. Irreversible ops are
-  never repaired; they hand off.
+  never repaired; they hand off. Other ops are never repaired onto a control
+  that commits (buy, send, delete), unless the goal or the old control did.
 - **Screens.** Sites branch on state (a remembered account, a first-visit
   banner, a new device), so a page is known by its URL and landmarks and has
   one plain-code handler (`browser/screens`). A step whose control is not

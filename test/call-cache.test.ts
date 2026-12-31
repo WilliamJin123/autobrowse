@@ -9,7 +9,7 @@ import { HttpError } from "../src/clients/http.js";
 import { memorySink } from "../src/deps/sink.js";
 import { appendBody, closedHour, readBodies } from "../src/runs/call-bodies.js";
 import { bodiesDirOf, fileSiteCalls } from "../src/runs/calls.js";
-import { breakers } from "../src/sites/breaker.js";
+import { BREAK_FIRST_MS, breakers } from "../src/sites/breaker.js";
 import { callCache, callKey, replay } from "../src/sites/call-cache.js";
 import { type SiteApi, type SiteRoute, siteFacade } from "../src/sites/index.js";
 import { fakeBrowser } from "./fakes.js";
@@ -106,6 +106,21 @@ describe("breakers", () => {
     b.ok("k");
     expect(b.blocked("k")).toBeNull();
     expect(b.states()).toEqual([]);
+  });
+
+  it("a fault of a call that began before it opened is no failed probe", () => {
+    let t = 0;
+    const b = breakers({ now: () => t, after: 5, firstMs: 30_000 });
+    // 8 calls on their way at once, all fault
+    for (let i = 0; i < 8; i++) b.fault("k", "503", 0);
+    expect(b.blocked("k")).toBe(30_000);
+    t = 30_000;
+    b.fault("k", "503", 0); // a late one, before any probe
+    expect(b.blocked("k")).toBeNull(); // the probe
+    b.fault("k", "503", 0); // the last one, while the probe runs
+    expect(b.blocked("k")).toBe(5000);
+    b.fault("k", "503", t); // the probe itself
+    expect(b.blocked("k")).toBe(60_000);
   });
 
   it("an answer resets the count; a trip holds till its time", () => {
@@ -277,5 +292,17 @@ describe("facade: kept reads and API breakers", () => {
       await both.sites.call("demo", "GET", `/items/${i}`, {}).catch(() => null);
     expect(await both.sites.call("demo", "GET", "/items/9", {})).toEqual({ from: "browser" });
     expect(both.calls()).toBe(5);
+  });
+
+  it("calls at once that all fault open the leg for the first time only, not doubled", async () => {
+    const { sites } = facade({ fail: () => new HttpError("GET", "https://demo.test/items", 503) });
+    const t0 = Date.now();
+    await Promise.all(
+      Array.from({ length: 8 }, (_, i) =>
+        sites.call("demo", "GET", `/items/${i}`, {}).catch(() => null),
+      ),
+    );
+    const until = Date.parse(sites.breakers?.()[0]?.until ?? "");
+    expect(until - t0).toBeLessThan(BREAK_FIRST_MS + 5_000);
   });
 });

@@ -364,15 +364,22 @@ async function walkSpec(
   };
 
   /** The walk a `walk` or `each` op names: `name` on this site, or `site/name`. */
+  const walkAt = (ref: string, from = spec): [site: string, name: string] =>
+    ref.includes("/") ? (ref.split("/") as [string, string]) : [from.site, ref];
   const nested = (op: { goal: string; walk: string }): WalkSpec => {
-    const [site, name] = op.walk.includes("/")
-      ? (op.walk.split("/") as [string, string])
-      : [spec.site, op.walk];
+    const [site, name] = walkAt(op.walk);
     if (depth + 1 > MAX_DEPTH) fp.human(`${op.goal}: walks nest deeper than ${MAX_DEPTH}`);
     const sub = deps.load?.(site, name);
     if (!sub) fp.human(`${op.goal}: no walk ${site}/${name}`);
     return sub;
   };
+  /** An op of the screen, or of a walk it runs, cannot be undone. */
+  const sends = (s: ScreenSpec, from = spec, deep = depth): boolean =>
+    s.ops.some((op) => {
+      if (op.kind !== "walk" && op.kind !== "each") return "irreversible" in op && op.irreversible;
+      const sub = deep < MAX_DEPTH ? deps.load?.(...walkAt(op.walk, from)) : null;
+      return !!sub && (sub.irreversible || sub.screens.some((x) => sends(x, sub, deep + 1)));
+    });
 
   /** A login op's sign-in; the schema keeps them to login walks, a caller may still run one bare. */
   const signIn = (op: WalkOp) => {
@@ -703,6 +710,10 @@ async function walkSpec(
         (bare || shows(s.url, s.landmarks, await look())),
       ...(s.once === false ? { repeats: true } : {}),
       ...(typesSecret(s) ? { secret: true } : {}),
+      // asked only on a page no screen knows: a nested walk is a file to read
+      get irreversible() {
+        return sends(s);
+      },
       ...(s.goal
         ? { goal: true }
         : {

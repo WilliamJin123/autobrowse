@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CaptchaOutcome } from "../src/browser/captcha/index.js";
 import type { FlowPage } from "../src/browser/flow.js";
 import type { Hints } from "../src/browser/locate.js";
+import { memoryScreens } from "../src/browser/screens.js";
 import { NeedsHuman } from "../src/browser/session.js";
 import type { Passkeys } from "../src/browser/webauthn.js";
 import type { SecretSink } from "../src/deps/sink.js";
@@ -172,6 +173,68 @@ const spec = (o: Partial<WalkSpec> = {}): WalkSpec => ({
 const secrets = async (k: string) => (k === "scratch.password" ? "fake-pw-1" : null);
 
 describe("walkFlow", () => {
+  it("offers the model no screen that sends, itself or through a walk it runs", async () => {
+    const page = (name: string, ops: WalkOp[], goal = false) => ({
+      name,
+      looks: name,
+      url: `site.test/${name}`,
+      ops,
+      ...(goal ? { goal } : {}),
+    });
+    const walk = (name: string): WalkOp => ({ kind: "walk", goal: `run ${name}`, walk: name });
+    const subs: Record<string, WalkSpec> = {
+      // the click is marked, the walk is not: a file written by hand
+      sender: walkSpecSchema.parse({
+        site: "site",
+        name: "sender",
+        goal: "sent",
+        start: null,
+        screens: [page("a", [click("Send", true)]), page("b", [], true)],
+      }),
+      reader: walkSpecSchema.parse({
+        site: "site",
+        name: "reader",
+        goal: "read",
+        start: null,
+        screens: [page("a", [click("More")]), page("b", [], true)],
+      }),
+    };
+    const { fp } = fakeSite(
+      { odd: { url: "https://site.test/odd", landmarks: ["heading Odd"] } },
+      "odd",
+    );
+    let known: string[] = [];
+    fp.screens = {
+      look: async () => ({ url: "site.test/odd", landmarks: ["heading odd"] }),
+      snapshot: async () => "",
+      learned: memoryScreens(),
+      reader: {
+        id: "x",
+        read: async (req) => {
+          known = req.known.map((k) => k.name);
+          return null;
+        },
+      },
+    };
+    const top = walkSpecSchema.parse({
+      site: "site",
+      name: "top",
+      goal: "done",
+      start: null,
+      screens: [
+        page("next", [click("Next")]),
+        page("send", [click("Send", true)]),
+        page("nested-send", [walk("sender")]),
+        page("nested-read", [walk("reader")]),
+        page("end", [], true),
+      ],
+    });
+    await expect(
+      walkFlow(top, { load: (_, name) => subs[name] ?? null }).run(fp, {}),
+    ).rejects.toThrow(/does not know/);
+    expect(known.sort()).toEqual(["end", "nested-read", "next"]);
+  });
+
   it("opens the start and does each screen's ops until the goal", async () => {
     const { fp, log } = fakeSite(SITE, "other", { reads: { "Order number": "A-17" } });
     const out = await walkFlow(spec(), { secrets }).run(fp, { email: "a@site.test" });

@@ -14,7 +14,7 @@ Self-healing test automation with a fallback chain, cheapest first. A failure cl
 ## How it works here
 
 1. **Kept fix** (`fixes.ts`). A repair that worked is stored by flow, goal and the broken hints. The next run tries it first: no 15 s locator wait, no model. A fix that stops working is dropped.
-2. **Repairer** (`repair.ts`). A model reads the page's interactive elements and proposes new hints, or a detour click (a new "Continue" screen). The proposal is data, never code. An irreversible op is never repaired; it goes to a person.
+2. **Repairer** (`repair.ts`). A model reads the page's interactive elements and proposes new hints, or a detour click (a new "Continue" screen). The proposal is data, never code. An irreversible op is never repaired; it goes to a person. In any other act, new hints or a kept fix may not press a control with a committing word (`COMMITTING`: buy, pay, send, submit, delete ...), by its hints or its words on the page, unless the recorded control or the goal has one: that counts as no proposal, and the kept fix is dropped.
 3. **Classify** (`classifyFailure`). Only `locator` heals. `empty` (no rows), `wall` (sign-in, ban, captcha, 429), `transient` (net::ERR, closed target) and `person` are skipped with the reason.
 4. **Locate.** `locateFailure` finds the compiled workflow whose outline has the failed step; `brokenOp` finds the op.
 5. **Agent.** One session with the goal "do only this one act", on the page where the flow stopped. It must settle within 30 min (`SETTLE_MS`). `needs-human` pauses for a person; nothing is rewritten.
