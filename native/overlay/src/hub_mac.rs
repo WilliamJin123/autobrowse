@@ -4,7 +4,7 @@
 //! person (`autobrowse hub`, Spotlight) its window shows behind the front app's and stays while it is open.
 //! socket (JSON lines), session → hub: add, url, state, attention {why}, calm, clip, pick, front, moved;
 //! any link: open
-//! hub → session: hello {v,pid,build,on,watched}, watch, visible {on}, picked, opened, later, pause {held?}, pace {k}, back
+//! hub → session: hello {v,pid,build,on,attended}, watch, visible {on}, picked, opened, later, pause {held?}, pace {k}, back
 //! hub page ipc: ready, watch, pause, pause-all, pace {k}, pace-all {k}, tear, dock, back, drag, zoom, feed-reply {source, id, value}, feed-act {source, id, act}
 //! hub → page: all {rows, prefs, pace, feeds}, row, gone, show, visible, prefs, pace, clip, feeds {feeds}
 //! pane ipc (an iframe; WebKit names its URL): clip-read, clip-write

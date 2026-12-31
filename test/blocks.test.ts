@@ -194,6 +194,37 @@ describe("in a browser", () => {
     expect(state.read().hot.abv?.code).toBe("datadome-ban");
   }, 60_000);
 
+  it("a browser with no CDP session says once that it is not metered; a page gone early does not", async () => {
+    let onPage: (p: unknown) => void = () => {};
+    const open = { isClosed: () => false };
+    let said = 0;
+    const context = {
+      newCDPSession: async () => {
+        throw new Error("CDP session is only available in Chromium");
+      },
+      pages: () => [{ isClosed: () => true }],
+      on: (_: string, f: (p: unknown) => void) => {
+        onPage = f;
+      },
+      off: () => undefined,
+    };
+    const meter = await meterExit(context as never, {
+      lean: true,
+      runCapBytes: 1,
+      spent: () => undefined,
+      onCap: () => undefined,
+      onUnmetered: () => {
+        said++;
+      },
+    });
+    expect(said).toBe(0);
+    onPage(open);
+    onPage(open);
+    await expect.poll(() => said).toBe(1);
+    await meter.stop();
+    expect(said).toBe(1);
+  });
+
   it("the meter counts wire bytes, keeps page images off, and the run cap refuses every request after", async () => {
     const base = await ready;
     const browser = await chromium.launch();

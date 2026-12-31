@@ -158,6 +158,7 @@ import {
   filesInSets,
 } from "../files/store.js";
 import {
+  type Approval,
   type Approver,
   activates,
   amountNear,
@@ -475,6 +476,8 @@ export interface ExploreOptions {
    * such acts are refused: money is never a session's own call.
    */
   approve?: Approver;
+  /** A money act a flow's yes covers: false refuses it (the hard ceiling); asks nobody (`coveredSpend`). */
+  covered?: (a: Approval) => Promise<boolean>;
   /** Where payment-flow yeses are kept across restarts; tests pass their own. */
   yesFile?: string;
   /**
@@ -1353,6 +1356,8 @@ async function serve(
    * for whether you want to start the payment flow and pay, not repeated
    * questions"): a yes on a site (www. and my. alike) covers every money act there (billing
    * fields, the card, checkout, pay) for FLOW_MS, across session restarts. A no is asked again.
+   * Covered acts still meet the hard ceiling and the spend ledger (`opts.covered`). A yes no
+   * person gave (auto, given ahead) does not cover a charge: each one meets the policy again.
    */
   const flowYes = new PaymentFlowYes(
     opts.yesFile ?? join(tmpdir(), "autobrowse", "payment-flows.json"),
@@ -1363,22 +1368,31 @@ async function serve(
     url: string,
     wait: boolean,
     amount: Amount | null = null,
+    charges?: boolean,
   ) => {
     if (!approvals) throw new PaymentGate(what, "no-approver");
     // The flow is the site (my. and www. are one checkout); the yes survives a session restart.
     const flow = paymentFlowOf(url);
-    if (flowYes.covers(flow)) return;
-    await approvals.decide(
+    const spend = {
+      url,
+      site: opts.site,
+      ...(amount ? { amount } : {}),
+      ...(charges === undefined ? {} : { charges }),
+    };
+    if (flowYes.covers(flow, charges !== false)) {
+      if ((await opts.covered?.({ what, ...spend })) === false)
+        throw new PaymentGate(`${what}: over the spend ceiling`, "denied");
+      return;
+    }
+    const by = await approvals.decide(
       `pay ${flow}`,
       {
         what: `start paying on ${flow.length > 60 ? "this page" : flow}: ${what} (one yes covers the card and the pay clicks here for ${FLOW_MS / 60_000} min)`,
-        url,
-        site: opts.site,
-        ...(amount ? { amount } : {}),
+        ...spend,
       },
       wait,
     );
-    flowYes.grant(flow, FLOW_MS);
+    flowYes.grant(flow, FLOW_MS, by);
   };
   /** Instant for a console; a person's hands when an agent drives (`pace`), on the session's seed. */
   const seed = seedOf() ?? freshSeed();
@@ -1411,8 +1425,9 @@ async function serve(
       act === "click"
         ? (paymentAmount(t.hints as Hints) ?? (await amountNear(find(t).first())))
         : null;
-    await decide(`${act} ${JSON.stringify(t.hints)}`, what, page.url(), wait, amount);
-    return { what, amount, charges: chargesNow(hints) };
+    const charges = act === "click" && chargesNow(hints);
+    await decide(`${act} ${JSON.stringify(t.hints)}`, what, page.url(), wait, amount, charges);
+    return { what, amount, charges };
   };
   /** The address this session last typed or placed into a page: a bare `code` is that address's (WA-1572). */
   let typedAddress: string | null = null;
@@ -1622,6 +1637,8 @@ async function serve(
         `put ${describeCard(card)} on ${host}${card.kind === "debit" ? " (a DEBIT card)" : ""}${recurring ? " for a recurring charge" : ""}`,
         page.url(),
         wait,
+        null,
+        false,
       );
       cardsYes.add(key);
     }
@@ -1765,13 +1782,16 @@ async function serve(
     shotsDir,
     resumed: carried !== undefined,
     async gateClick(app, control) {
-      const what = paymentGate("click", { name: control.name, role: control.role });
+      const hints = { name: control.name, role: control.role };
+      const what = paymentGate("click", hints);
       if (what)
         await decide(
           `os click ${JSON.stringify(control)}`,
           `${what} in ${app}`,
           `app:${app}`,
           osWait,
+          paymentAmount(hints),
+          chargesNow(hints),
         );
     },
   });

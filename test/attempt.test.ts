@@ -7,17 +7,22 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   type CallTry,
   type DoneActs,
+  fileCodeStores,
   fileDoneActs,
   markSubmitted,
   withCall,
   writeCallFile,
 } from "../src/browser/attempt.js";
+import { runCode } from "../src/browser/code.js";
 import { defineFlow, flowRunner, type Op } from "../src/browser/flow.js";
 import { NeedsHuman } from "../src/browser/session.js";
 
 describe("a retried call never repeats an irreversible act", () => {
   let posts = 0;
+  /** `/b` does not answer. */
+  let down = false;
   const server = createServer((q, r) => {
+    if (down && q.url === "/b") return void q.socket.destroy();
     if (q.url === "/post") posts += 1;
     r.writeHead(200, { "content-type": "text/html" }).end(
       "<title>t</title><button onclick=\"fetch('/post')\">Post</button>",
@@ -153,6 +158,48 @@ describe("a retried call never repeats an irreversible act", () => {
       name = "Post";
       await withCall(call, () => runner.run(act, { op }));
     }
+    expect(posts).toBe(before + 2);
+  }, 60_000);
+
+  it("two acts with one goal in code: a retry skips the done one and does the second", async () => {
+    const url = await ready;
+    const dir = mkdtempSync(join(tmpdir(), "autobrowse-twice-"));
+    const runner = flowRunner(
+      {
+        tier: "local",
+        engine: "chromium",
+        profilesDir: join(dir, "profiles"),
+        artifactsDir: join(dir, "artifacts"),
+        headless: true,
+      },
+      {
+        pace: null,
+        done: fileDoneActs(join(dir, "done")),
+        codeStores: fileCodeStores(join(dir, "code")),
+      },
+    );
+    const act = `await fp.act({ kind: "click" }, { role: "button", name: "Post" }, { goal: "post it", irreversible: true });
+      await fp.wait(300);`;
+    const twice = defineFlow<undefined, void>({
+      site: "scratch",
+      name: "post-twice",
+      async run(fp) {
+        await runCode(fp, {
+          code: `await fp.open("${url}a"); ${act} await fp.read({ css: "title" });
+            await fp.open("${url}b"); if (!(await fp.has({ css: "body" }))) return; ${act}`,
+        });
+      },
+    });
+    const before = posts;
+    const call = () => withCall("inv-6 step", () => runner.run(twice, undefined));
+    down = true;
+    await call().catch(() => undefined);
+    expect(posts).toBe(before + 1);
+    down = false;
+    await call();
+    expect(posts).toBe(before + 2);
+    // both went through: a third try repeats neither
+    await call();
     expect(posts).toBe(before + 2);
   }, 60_000);
 

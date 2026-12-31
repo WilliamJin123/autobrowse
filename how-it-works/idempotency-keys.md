@@ -31,7 +31,7 @@ An idempotency key names one logical write. The server stores the key's outcome 
 
 ## Edge cases
 
-- **Unreadable record.** Reads as `submitted: true`, verdict `unknown`. A rerun verifies; it never writes.
+- **Unreadable record.** Reads as `submitted: true`, verdict `unknown`. A rerun verifies; it never writes. `verdict` has no route to read back, so it answers that `unknown`.
 - **Rate of verify reads.** `VERIFY_GAP_MS` per site: LinkedIn at most one read per key an hour. A read too soon answers the stored verdict.
 - **Lagging list.** A route's `lags()` (a TikTok video until processed) turns `absent` into `unclear`.
 - **Ranked list.** Instagram ranks comments, so only a `complete` read proves absent.

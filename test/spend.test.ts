@@ -4,11 +4,13 @@ import { paymentAmount } from "../src/gates/payment.js";
 import {
   type Amount,
   amountIn,
+  coveredSpend,
   memoryGrants,
   memorySpendLedger,
   NO_AUTO_SPEND,
   policedApprover,
   type SpendPolicy,
+  spentToday,
 } from "../src/gates/spend.js";
 
 describe("amountIn", () => {
@@ -184,5 +186,58 @@ describe("policedApprover", () => {
     expect(await approve(ask("npm", "Pay $5"))).toBe(true);
     expect(await approve(ask("npm", "Subscribe"))).toBe(false);
     expect(await grants.revoke("npm")).toBe(1);
+  });
+});
+
+describe("an act its payment flow's yes covers", () => {
+  const now = () => new Date(Date.UTC(2026, 8, 22, 12));
+  const at = (what: string, charges: boolean, n: number | null, url = "https://shop.test/pay") => ({
+    what,
+    url,
+    site: "shop",
+    charges,
+    ...(n === null ? {} : { amount: { value: n, currency: "USD" } }),
+  });
+  function setup() {
+    const ledger = memorySpendLedger();
+    const o = { policy: { ...NO_AUTO_SPEND, hardCap: 100 }, ledger, now };
+    return { ledger, first: policedApprover(async () => true, o), covered: coveredSpend(o) };
+  }
+
+  it("is refused over the hard ceiling, else written as `flow`; a billing field is not written", async () => {
+    const { ledger, covered } = setup();
+    expect(await covered(at("fill the card", false, null))).toBe(true);
+    expect(await covered(at("press Pay", true, 101))).toBe(false);
+    expect(await covered(at("press Pay", true, 100))).toBe(true);
+    expect(await covered(at("press Pay", true, null))).toBe(true);
+    expect(ledger.records.map((r) => [r.decided, r.allowed, r.amount?.value ?? null])).toEqual([
+      ["cap", false, 101],
+      ["flow", true, 100],
+      ["flow", true, null],
+    ]);
+  });
+
+  it("one purchase over several buttons counts once; the next one counts too", async () => {
+    const { ledger, first, covered } = setup();
+    // the checkout's total grows by the tax; Buy, then Confirm, is one purchase
+    await first(at("start paying on shop.test: press Checkout (one yes)", false, 18));
+    await covered(at("press Buy", true, 20));
+    await covered(at("press Confirm", true, 20));
+    expect(await spentToday(ledger, now())).toBe(20);
+    await covered(at("press Buy", true, 20));
+    await covered(at("press Confirm", true, 20));
+    expect(await spentToday(ledger, now())).toBe(40);
+    await covered(at("press Pay", true, 5));
+    expect(await spentToday(ledger, now())).toBe(45);
+    // another site's checkout is its own
+    await first(at("press Pay", true, 7, "https://other.test/pay"));
+    expect(await spentToday(ledger, now())).toBe(52);
+  });
+
+  it("the button that got the yes, pressed again, is a second purchase", async () => {
+    const { ledger, first, covered } = setup();
+    await first(at("start paying on shop.test: press Buy (one yes)", true, 20));
+    await covered(at("press Buy", true, 20));
+    expect(await spentToday(ledger, now())).toBe(40);
   });
 });

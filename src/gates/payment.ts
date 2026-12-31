@@ -123,6 +123,8 @@ export interface Approval {
   site: string;
   /** The amount on the element, when it shows one ("Buy $20 of credits"). */
   amount?: Amount;
+  /** The click takes money now (`chargesNow`), or only leads to one. Absent: not known. */
+  charges?: boolean;
 }
 
 /** A yes/no on the session's panel; null when it shows nothing, nobody answers, or `signal` aborts. */
@@ -131,6 +133,8 @@ export type PaneAsk = (text: string, signal: AbortSignal) => Promise<boolean | n
 /** Where else the person can answer, beside their own channel. */
 export interface AskVia {
   pane?: PaneAsk | undefined;
+  /** Called when the policy or a yes given ahead said yes, so no person was asked. */
+  ahead?: () => void;
 }
 
 /**
@@ -169,7 +173,7 @@ export class PaymentGate extends Error {
 export class PendingApprovals {
   private readonly pending = new Map<
     string,
-    { promise: Promise<boolean | null>; answer: boolean | null | undefined }
+    { promise: Promise<boolean | null>; answer: boolean | null | undefined; ahead: boolean }
   >();
   private readonly approve: Approver;
   private readonly via: AskVia | undefined;
@@ -178,15 +182,25 @@ export class PendingApprovals {
     this.via = via;
   }
 
-  /** True to proceed; throws PaymentGate("asked") when the answer is not in yet and `wait` is off. */
-  async decide(key: string, ask: Approval, wait: boolean): Promise<void> {
+  /**
+   * Who said yes: a person, or the policy or a yes given ahead. Throws PaymentGate, with "asked"
+   * when the answer is not in yet and `wait` is off.
+   */
+  async decide(key: string, ask: Approval, wait: boolean): Promise<"person" | "ahead"> {
     let entry = this.pending.get(key);
     if (!entry) {
-      const e: { promise: Promise<boolean | null>; answer: boolean | null | undefined } = {
-        promise: null as never,
-        answer: undefined,
+      const e: {
+        promise: Promise<boolean | null>;
+        answer: boolean | null | undefined;
+        ahead: boolean;
+      } = { promise: null as never, answer: undefined, ahead: false };
+      const via: AskVia = {
+        ...this.via,
+        ahead: () => {
+          e.ahead = true;
+        },
       };
-      e.promise = this.approve(ask, this.via)
+      e.promise = this.approve(ask, via)
         .catch(() => null)
         .then((a) => {
           e.answer = a;
@@ -201,6 +215,7 @@ export class PendingApprovals {
     // Silence is not a no: the next try asks again.
     if (entry.answer === null) throw new PaymentGate(ask.what, "no-answer");
     if (!entry.answer) throw new PaymentGate(ask.what, "denied");
+    return entry.ahead ? "ahead" : "person";
   }
 }
 
@@ -216,10 +231,14 @@ export function paymentFlowOf(url: string): string {
   return registrable(host);
 }
 
+/** The entry of a yes no person gave. */
+const aheadKey = (flow: string) => `${flow} (ahead)`;
+
 /**
  * One yes per payment flow, kept on disk so it outlives the session: a restart
  * (a fresh sign-in, a crash) mid-checkout must not ask again. Each entry is the
- * flow's site and when its yes runs out.
+ * flow's site and when its yes runs out. A yes no person gave (the policy, a yes given ahead) was
+ * for one amount: it covers the billing fields and the way there, never an act that charges.
  */
 export class PaymentFlowYes {
   private readonly file: string;
@@ -239,12 +258,14 @@ export class PaymentFlowYes {
     }
   }
 
-  covers(flow: string): boolean {
-    return (this.read()[flow] ?? 0) > this.now();
+  covers(flow: string, charges = false): boolean {
+    const live = this.read();
+    return flow in live || (!charges && aheadKey(flow) in live);
   }
 
-  grant(flow: string, ms: number): void {
-    const all = { ...this.read(), [flow]: this.now() + ms };
+  grant(flow: string, ms: number, by: "person" | "ahead" = "person"): void {
+    const key = by === "person" ? flow : aheadKey(flow);
+    const all = { ...this.read(), [key]: this.now() + ms };
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileSync(this.file, JSON.stringify(all), { mode: 0o600 });
   }

@@ -21,7 +21,7 @@ Durable execution by replay: deterministic code re-runs, and each side effect is
    - none: save `started`, act, then save `done {from, to}`;
    - the act throws: save `failed`; the next run tries it again;
    - `started` only: the last run died mid-act. Stop with "may have run: look at the page", unless `started` is `ran` (count it done) or `redo` (act again).
-   - an irreversible act in a durable call also has `flow.ts`'s own mark, by goal and order: once begun, a retry stops there.
+   - an irreversible act in a durable call also has `flow.ts`'s own mark, by goal and order: once begun, a retry stops there. A skipped one still counts in that order (`FlowPage.skipped`), so the next act with the same goal runs.
 5. **View acts** (hover, fill, select, upload, `{view: true}`) change only the page, so they are queued, not journaled. A live call after a skip opens `wanted` and plays the queue, so the page matches what the code expects.
 6. **Store.** `fileCodeStores()` in `src/browser/attempt.ts`: one append-only JSONL per durable call and scope under `<artifacts>/code-calls/`, mode 0600. Each `set` appends one line before the next step, so `started` is on disk before the act. Files are deleted after 7 days (`KEEP_MS`). Explore keeps its own file per session and plan. A compiled run with no call key keeps the journal in memory, so it does not survive a crash.
 

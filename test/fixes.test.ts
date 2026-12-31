@@ -40,12 +40,14 @@ describe("fixes", () => {
 
   const server = createServer((q, r) =>
     r.writeHead(200, { "content-type": "text/html" }).end(
-      q.url === "/send"
-        ? "<title>t</title><button id=s onclick=\"document.title='sent'\">Send</button>"
-        : q.url === "/screen"
-          ? // A new screen in the way: "Pay now" shows only after "Continue".
-            "<title>t</title><button onclick=\"this.remove();document.getElementById('p').hidden=false\">Continue</button><button id=p hidden onclick=\"document.title='paid'\">Pay now</button>"
-          : "<title>t</title><button onclick=\"document.title='paid'\">Pay now</button>",
+      q.url === "/detour"
+        ? "<title>t</title><button id=s onclick=\"document.title='sent'\">Send</button><button onclick=\"document.title+=' next'\">Next</button>"
+        : q.url === "/send"
+          ? "<title>t</title><button id=s onclick=\"document.title='sent'\">Send</button>"
+          : q.url === "/screen"
+            ? // A new screen in the way: "Pay now" shows only after "Continue".
+              "<title>t</title><button onclick=\"this.remove();document.getElementById('p').hidden=false\">Continue</button><button id=p hidden onclick=\"document.title='paid'\">Pay now</button>"
+            : "<title>t</title><button onclick=\"document.title='paid'\">Pay now</button>",
     ),
   );
   const ready = new Promise<string>((ok) =>
@@ -242,6 +244,68 @@ describe("fixes", () => {
       },
     });
     await expect(runner.run(pay, undefined)).rejects.toThrow();
+  }, 60_000);
+
+  it("a detour never presses a control that commits, proposed or kept, by the control's own words", async () => {
+    const url = `${await ready}detour`;
+    const next = { role: "button", name: "Next" };
+    const failed = { role: "button", name: "Onward" };
+    const run = async (kept: boolean) => {
+      const dir = mkdtempSync(join(tmpdir(), "autobrowse-detour-"));
+      const fixes = memoryFixes();
+      if (kept)
+        fixes.learn({
+          site: "scratch",
+          flow: "scratch/onward",
+          goal: "send it",
+          failed,
+          hints: next,
+          detours: [{ id: "s" }],
+          reason: "kept by an older version",
+          url,
+          ok: true,
+        });
+      const runner = flowRunner(
+        {
+          tier: "local",
+          engine: "chromium",
+          profilesDir: join(dir, "profiles"),
+          artifactsDir: join(dir, "artifacts"),
+          headless: true,
+        },
+        {
+          pace: null,
+          fixes,
+          repairer: {
+            id: "detour",
+            propose: async (req) =>
+              kept
+                ? null
+                : req.detours?.length
+                  ? { hints: next, reason: "renamed" }
+                  : { hints: { id: "s" }, reason: "in the way", detour: true },
+          },
+        },
+      );
+      let title = "";
+      const step = defineFlow<undefined, void>({
+        site: "scratch",
+        name: "onward",
+        async run(fp) {
+          await fp.open(url);
+          try {
+            // the goal commits, so the act's own control may; a detour still may not
+            await fp.act({ kind: "click" }, failed, { goal: "send it", timeoutMs: 1_000 });
+          } finally {
+            title = await fp.page.title();
+          }
+        },
+      });
+      await runner.run(step, undefined).catch(() => undefined);
+      return { title, kept: fixes.list().length };
+    };
+    expect(await run(false)).toEqual({ title: "t", kept: 0 });
+    expect(await run(true)).toEqual({ title: "t", kept: 0 });
   }, 60_000);
 
   describe("a click that commits, in an act that does not", () => {

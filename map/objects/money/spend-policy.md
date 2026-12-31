@@ -18,7 +18,7 @@ Spend is the person's decision. The policy defaults to never (`NO_AUTO_SPEND`); 
 ## Shape
 
 - `SpendPolicy { allow, autoYesUnder, dailyCap, hardCap }` — `src/gates/spend.ts:41-58`; `Amount`, `amountIn` — `:12-39`
-- `Decided = auto | person | granted | cap | denied | unanswered`; `SpendRecord`; `SpendLedger` — `:60-90`; `spentToday` — `:104`
+- `Decided = auto | person | granted | flow | cap | denied | unanswered` (`flow`: an act its payment flow's yes covers, `coveredSpend`); `SpendRecord`; `SpendLedger` — `:60-90`; `spentToday` — `:104`
 - `Grant`, `Grants` (`spend grant`) — `:117-180`; `policedApprover(ask, o)` — `:197`
 - Wired: `spendPolicyFor`, `spendLedgerFor`, `spendGrantsFor` — `src/app/services-reach.ts:127`
 

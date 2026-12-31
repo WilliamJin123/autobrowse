@@ -144,6 +144,7 @@ export {
 export {
   approverFor,
   channelsFor,
+  coveredSpendFor,
   feedHostsOf,
   gmailFor,
   googleAdminFor,

@@ -786,6 +786,8 @@ export function sitesService(
           return rec ? gateOf(rec) : { end: notSent("no send under this key", "before_submit") };
         });
         if ("end" in gate) return gate.end;
+        // An unreadable record names no route to read back: its own `unknown` stands.
+        if (!gate.verify.site && gate.verify.verdict) return gate.verify.verdict;
         const from = {
           caller: ctx.request().headers.get("x-caller") ?? null,
           invocation: ctx.request().id,

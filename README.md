@@ -293,12 +293,12 @@ a row; it is work.
   agent. `explore` leaves its bearer token in
   `$TMPDIR/autobrowse/explore-<port>.token` (owner-only) for the session's
   life, never in its output.
-- **Origin binding.** A password (or a placed signup secret) only types on
-  a host under its site's domains (`src/auth/guard.ts`): the site's home,
-  its `origins`, the credential's own URL. Any other host — a redirect, a
-  look-alike, a model told to paste it elsewhere — throws `SecretLeak`
-  before a keystroke. A compiled workflow's secrets (`deps.secrets`) are
-  bound the same way to the flow's own site at run time. Every use,
+- **Origin binding.** A compiled workflow's secret (`deps.secrets`) only
+  types on a host under its flow's own site (`src/auth/guard.ts`). Any other
+  host — a redirect, a look-alike — throws `SecretLeak` before a keystroke.
+  A login's name, password and codes go on any host, since sign-ins hand off
+  to hosts with other names (Workday tenants); so a look-alike page can get
+  a password, and a canary login is typed nowhere. Every use,
   allowed or refused, is one line in `~/.config/autobrowse/audit.jsonl`
   (never the value); `autobrowse creds audit --last 50` reads it.
   `creds canary stripe` plants a tripwire credential: any read of it is a

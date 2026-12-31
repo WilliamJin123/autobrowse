@@ -376,6 +376,8 @@ async function walkSpec(
   /** An op of the screen, or of a walk it runs, cannot be undone. */
   const sends = (s: ScreenSpec, from = spec, deep = depth): boolean =>
     s.ops.some((op) => {
+      // its acts say so in the source: `fp.act(op, hints, { goal, irreversible: true })`
+      if (op.kind === "code") return /\birreversible\b/.test(op.code);
       if (op.kind !== "walk" && op.kind !== "each") return "irreversible" in op && op.irreversible;
       const sub = deep < MAX_DEPTH ? deps.load?.(...walkAt(op.walk, from)) : null;
       return !!sub && (sub.irreversible || sub.screens.some((x) => sends(x, sub, deep + 1)));

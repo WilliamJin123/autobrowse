@@ -10,6 +10,7 @@
  */
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import pino from "pino";
+import { beforeClose, exitAfterBrowsers } from "../browser/close-on-signal.js";
 import { logPressureOnTimer } from "../browser/memory-pressure-log.js";
 import { httpClient } from "../clients/http.js";
 import { expandHome } from "../google/auth.js";
@@ -67,11 +68,12 @@ if (settings.runtime === "door") {
     log: warn,
   });
   await dispatcher.start();
-  const stop = async () => {
+  // the runs end first, then the browsers they drive close, then the process leaves
+  beforeClose(async () => {
     await dispatcher.stop();
     await sql.end({ timeout: 5 });
-    process.exit(0);
-  };
+  });
+  const stop = () => void exitAfterBrowsers(0);
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
   runtime = { runtime: "door", namespace: NAMESPACE, services: names.length };

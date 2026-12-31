@@ -224,6 +224,30 @@ describe("screens", () => {
     expect(s.acts).toEqual([]);
   });
 
+  it("a click whose control commits by its own words is not pressed, the model's or a kept one", async () => {
+    const s = fakeSite({ card: { has: ["button:Go"] } }, "card");
+    const click = { role: "button", name: "Go" };
+    const learned = memoryScreens();
+    const help = (reader: ScreenReader | null): ScreenHelp => ({
+      ...helpOf(learned, reader),
+      // the control says "Place order"; its hints do not
+      commits: async () => true,
+    });
+    s.fp.screens = help({ id: "x", read: async () => ({ click, reason: "" }) });
+    await expect(walk({ fp: s.fp }, twoStep())).rejects.toThrow(/does not know/);
+    learned.keep({
+      site: "site",
+      url: "site.test/login",
+      landmarks: ["heading hello", "button continue"],
+      click,
+      reason: "kept by an older version",
+    });
+    s.fp.screens = help(null);
+    await expect(walk({ fp: s.fp }, twoStep())).rejects.toThrow(/does not know/);
+    expect(learned.list()).toEqual([]);
+    expect(s.acts).toEqual([]);
+  });
+
   it("the model never picks a screen whose act is irreversible", async () => {
     const send = {
       name: "send",
@@ -320,12 +344,14 @@ describe("screens", () => {
           ? // A cookie dialog over the whole page; the button under it.
             `<title>t</title><h1>Shop</h1><button onclick="document.title='paid'">Pay now</button>
              <div role="dialog" class="cookie-notice" style="position:fixed;inset:0;background:#fff8">We use cookies. <button onclick="this.parentElement.remove()">Reject all</button><button>Accept all</button></div>`
-          : q.url === "/notify"
-            ? // Instagram's notifications dialog over the button: the button shows, its clicks land on the dialog.
-              `<title>t</title><h1>Home</h1><button onclick="document.title='paid'">Pay now</button>
+          : q.url === "/plain"
+            ? `<title>t</title><h1>Shop</h1><button onclick="document.title='paid'">Pay now</button>`
+            : q.url === "/notify"
+              ? // Instagram's notifications dialog over the button: the button shows, its clicks land on the dialog.
+                `<title>t</title><h1>Home</h1><button onclick="document.title='paid'">Pay now</button>
                <div role="dialog" style="position:fixed;inset:0;background:#fff8"><h2>Turn on Notifications</h2><button>Turn On</button><button onclick="this.parentElement.remove()">Not Now</button></div>`
-            : // A screen in the way: "Pay now" shows only after "Continue".
-              `<title>t</title><h1>Checkout</h1><button onclick="this.remove();document.getElementById('p').hidden=false">Continue</button><button id=p hidden onclick="document.title='paid'">Pay now</button>`,
+              : // A screen in the way: "Pay now" shows only after "Continue".
+                `<title>t</title><h1>Checkout</h1><button onclick="this.remove();document.getElementById('p').hidden=false">Continue</button><button id=p hidden onclick="document.title='paid'">Pay now</button>`,
       ),
     );
     const ready = new Promise<string>((ok) =>
@@ -392,6 +418,33 @@ describe("screens", () => {
       const runner = runnerIn(dir, { repairer: never, learnedScreens: learned });
       expect(await runner.run(pay(url), undefined)).toBe("paid");
       expect(learned.list()[0]?.used).toBe(1);
+    }, 60_000);
+
+    it("a learned click on a control that commits by its own words is dropped, never pressed", async () => {
+      const learned = memoryScreens();
+      const url = `${await ready}plain`;
+      learned.keep({
+        site: "scratch",
+        url: urlShape(url),
+        landmarks: ["heading shop", "button pay now"],
+        click: { css: "button" },
+        reason: "kept by an older version",
+      });
+      const dir = mkdtempSync(join(tmpdir(), "autobrowse-learned-"));
+      const runner = runnerIn(dir, { learnedScreens: learned });
+      let title = "";
+      const flow = defineFlow<undefined, void>({
+        site: "scratch",
+        name: "missing",
+        async run(fp) {
+          await fp.open(url);
+          await fp.has({ role: "button", name: "Gone" }, 2_000);
+          title = await fp.page.title();
+        },
+      });
+      await runner.run(flow, undefined);
+      expect(title).toBe("t");
+      expect(learned.list()).toEqual([]);
     }, 60_000);
 
     it("a wait for a control gets past a learned screen too, not only an act", async () => {

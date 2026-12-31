@@ -726,6 +726,67 @@ describe("who spent a cap", () => {
   });
 });
 
+describe("a call that went through, and an API's own 429", () => {
+  const page = "urn:li:organization:42";
+  const input = {
+    author: page,
+    commentary: "words",
+    visibility: "PUBLIC",
+    distribution: { feedDistribution: "MAIN_FEED" },
+    lifecycleState: "PUBLISHED",
+  };
+  const at = (status: number, caps: ReturnType<typeof memoryCaps>) => {
+    const route = linkedin.routes.find((r) => r.method === "POST" && r.path === "/rest/posts");
+    if (!route) throw new Error("no post route");
+    const { browser: _, needs: __, ...api } = route;
+    const used = { ...api, used: () => ({ publish: 0 }) };
+    return siteFacade([{ ...linkedin, routes: [used as never] }], {
+      http: httpClient({ fetch: fakeFetch(() => ({ status, body: {} })).fetch, attempts: 1 }),
+      env: (n) => (n === "LINKEDIN_ACCESS_TOKEN" ? "t" : undefined),
+      sink: memorySink(),
+      runner: fakeBrowser([]),
+      flow: () => null,
+      caps,
+      now: () => noon,
+    });
+  };
+
+  it("answers as sent when the caps file cannot be settled after it; the stricter count stays", async () => {
+    const caps = memoryCaps(() => noon);
+    let takes = 0;
+    const busy = {
+      ...caps,
+      take: (...a: Parameters<typeof caps.take>) => {
+        if (++takes > 1) throw new Error("caps.json is still locked");
+        return caps.take(...a);
+      },
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(at(201, busy).call("linkedin", "POST", "/rest/posts", input)).resolves.toEqual({
+      id: "",
+    });
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(caps.today()["linkedin|linkedin|publish"]).toBe(1);
+    expect(caps.calls().map((c) => c.outcome)).toEqual(["ok"]);
+  });
+
+  it("a 429 stays a 429 with the seconds its route is paused; a 500 is still unclear", async () => {
+    const post = (status: number) =>
+      at(
+        status,
+        memoryCaps(() => noon),
+      )
+        .call("linkedin", "POST", "/rest/posts", input)
+        .catch((e: unknown) => e);
+    const err = await post(429);
+    expect(err).toBeInstanceOf(SiteError);
+    expect(err).toMatchObject({ status: 429, retryAfter: 900, code: "rate_limited" });
+    expect((err as Error).message).toMatch(/HTTP 429.*; retry after 900s$/);
+    expect(await post(500)).toMatchObject({ status: 502 });
+  });
+});
+
 describe("tries over a cap", () => {
   it("failures that reached the site spend the buffer, not the cap; a broken flow still stops", () => {
     const caps = memoryCaps(() => noon);

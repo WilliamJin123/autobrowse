@@ -182,6 +182,13 @@ describe("walkFlow", () => {
       ...(goal ? { goal } : {}),
     });
     const walk = (name: string): WalkOp => ({ kind: "walk", goal: `run ${name}`, walk: name });
+    const code = (more: string): WalkOp => ({
+      kind: "code",
+      goal: "run code",
+      as: "rows",
+      code: `await fp.act({ kind: "click" }, { css: "b" }, { goal: "go"${more} });`,
+      plan: [],
+    });
     const subs: Record<string, WalkSpec> = {
       // the click is marked, the walk is not: a file written by hand
       sender: walkSpecSchema.parse({
@@ -225,6 +232,8 @@ describe("walkFlow", () => {
         page("next", [click("Next")]),
         page("send", [click("Send", true)]),
         page("nested-send", [walk("sender")]),
+        page("code-send", [code(", irreversible: true")]),
+        page("code-read", [code("")]),
         page("nested-read", [walk("reader")]),
         page("end", [], true),
       ],
@@ -232,7 +241,7 @@ describe("walkFlow", () => {
     await expect(
       walkFlow(top, { load: (_, name) => subs[name] ?? null }).run(fp, {}),
     ).rejects.toThrow(/does not know/);
-    expect(known.sort()).toEqual(["end", "nested-read", "next"]);
+    expect(known.sort()).toEqual(["code-read", "end", "nested-read", "next"]);
   });
 
   it("opens the start and does each screen's ops until the goal", async () => {

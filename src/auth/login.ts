@@ -1066,17 +1066,13 @@ export function signInContext(p: SignInParts): SignInContext {
   names.set(p.cred, p.credential ?? site);
   const pageFor = (cred: Credential): FlowPage => {
     const name = names.get(cred) ?? site;
-    const domains = p.domainsFor?.(name, cred);
-    if (!domains && !p.audit) return p.fp;
+    if (!p.domainsFor?.(name, cred) && !p.audit) return p.fp;
     return guardedPage(p.fp, {
       name,
       cred,
-      // No domains known: the name itself must be in the host (`instantly` → app.instantly.ai).
-      domains: domains?.length ? domains : [],
       site,
       by: "login",
       ...(p.audit ? { audit: p.audit } : {}),
-      ...(domains?.length ? {} : { fallback: name.split("@")[0] ?? name }),
     });
   };
   const contextAs = (cred: Credential): SignInContext => ({

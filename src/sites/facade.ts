@@ -678,23 +678,31 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
           }
           taken = true;
         }
+        /** The API answered 429 and no browser leg took over: this call's end is that refusal. */
+        let overQuota = false;
         // What the call did at the site settles its slot: none, a try, or a use.
         const reach: Reach = { reached: false };
         try {
           const out = await withReach(reach, answer);
-          note("ok");
-          // The answer says the call used less (no invite offered): the day's count follows it.
-          const real = taken && use && r.used?.(parsed.data as never, out as never);
-          if (real && deps.caps) {
-            const who = chosen ?? s.site;
-            deps.caps.giveBack(s.site, who, use);
-            deps.caps.take(s.site, who, real, {});
-          } else if (taken && use && deps.caps && reach.already)
-            // The thing was there (already following): the site saw a load, not the act.
-            deps.caps.giveBack(s.site, chosen ?? s.site, use, true);
-          // The site kept the act: an earlier hold's steps start again.
-          if (taken && use && !reach.already)
-            deps.caps?.kept(s.site, chosen ?? s.site, Object.keys(use));
+          // The call went through: a caps file that cannot be written never makes it a failure.
+          try {
+            note("ok");
+            // The answer says the call used less (no invite offered): the day's count follows it.
+            const real = taken && use && r.used?.(parsed.data as never, out as never);
+            if (real && deps.caps) {
+              const who = chosen ?? s.site;
+              // Taken first: when that fails, the stricter count stays.
+              deps.caps.take(s.site, who, real, {});
+              deps.caps.giveBack(s.site, who, use);
+            } else if (taken && use && deps.caps && reach.already)
+              // The thing was there (already following): the site saw a load, not the act.
+              deps.caps.giveBack(s.site, chosen ?? s.site, use, true);
+            // The site kept the act: an earlier hold's steps start again.
+            if (taken && use && !reach.already)
+              deps.caps?.kept(s.site, chosen ?? s.site, Object.keys(use));
+          } catch (e) {
+            console.warn(`caps: ${(e as Error).message}; the count stays as it was`);
+          }
           return out;
         } catch (e) {
           // The profile was open elsewhere, the browser down, offline: nothing reached the site.
@@ -720,10 +728,14 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
           // here and the caller chooses (six reads ate 40, 2026-10-01); the buffer holds its retries.
           // A platform's lasting refusal keeps its status (a 403 is a missing scope to the caller).
           const why = e instanceof Error ? e.message.slice(0, 300) : String(e);
-          throw new SiteError(
-            lastingRefusal(e) ? e.status : 502,
-            `${s.site} ${method} ${r.path} failed after spending a try: ${why}`,
-          );
+          const failed = `${s.site} ${method} ${r.path} failed after spending a try: ${why}`;
+          // The API's own 429 is a refusal too: it stays one, with the time its route is paused.
+          const paused = overQuota ? brk.blocked(keys().quota) : null;
+          if (paused !== null) {
+            const secs = Math.ceil(paused / 1000);
+            throw new SiteError(429, `${failed}; retry after ${secs}s`, secs);
+          }
+          throw new SiteError(lastingRefusal(e) ? e.status : 502, failed);
         }
         async function answer(): Promise<unknown> {
           // Arming warms a browser leg; an API leg has nothing to warm, a spend is never pre-run.
@@ -784,7 +796,7 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
               ...(deps.render ? { render: deps.render } : {}),
             });
             let out: unknown;
-            let overQuota = false;
+            let toBrowser = false;
             markLeg("api", r.path);
             try {
               out = await r.api(parsed.data as never, leg(token));
@@ -801,10 +813,13 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
               const now = (deps.now ?? Date.now)();
               brk.trip(keys().app, nextUtcMidnight(now), e.message);
               brk.trip(keys().quota, now + BREAK_MAX_MS, e.message);
-              if (method !== "GET" || !r.browser) throw e;
-              overQuota = true;
+              if (method !== "GET" || !r.browser) {
+                overQuota = true;
+                throw e;
+              }
+              toBrowser = true;
             }
-            if (!overQuota) {
+            if (!toBrowser) {
               for (const k of checked) brk.ok(k);
               if (kept) deps.worked?.(kept);
               return checkResponse(r, out);

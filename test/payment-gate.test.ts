@@ -234,6 +234,16 @@ describe("one yes per payment flow", () => {
     expect(restarted.covers("racknerd.com")).toBe(false);
   });
 
+  it("a yes no person gave covers the way to a charge, not the charge", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "flows-")), "payment-flows.json");
+    const yes = new PaymentFlowYes(file, () => 1_000);
+    yes.grant("racknerd.com", 60_000, "ahead");
+    expect(yes.covers("racknerd.com")).toBe(true);
+    expect(yes.covers("racknerd.com", true)).toBe(false);
+    yes.grant("racknerd.com", 60_000);
+    expect(yes.covers("racknerd.com", true)).toBe(true);
+  });
+
   it("no file is no yes", () =>
     expect(new PaymentFlowYes("/nonexistent/dir/flows.json").covers("racknerd.com")).toBe(false));
 });

@@ -57,8 +57,11 @@ export const NO_AUTO_SPEND: SpendPolicy = {
   hardCap: null,
 };
 
-/** `granted`: covered by a yes the person gave ahead (`spend grant`). */
-export type Decided = "auto" | "person" | "granted" | "cap" | "denied" | "unanswered";
+/**
+ * `granted`: covered by a yes the person gave ahead (`spend grant`). `flow`: covered by the yes
+ * that opened its payment flow (`coveredSpend`).
+ */
+export type Decided = "auto" | "person" | "granted" | "flow" | "cap" | "denied" | "unanswered";
 
 export interface SpendRecord {
   at: string;
@@ -69,6 +72,8 @@ export interface SpendRecord {
   /** Who decided: the policy (auto, cap) or the person (person, denied). */
   decided: Decided;
   allowed: boolean;
+  /** The click took money (true) or only led to it (false). Absent: not known. */
+  charges?: boolean;
 }
 
 export interface SpendLedger {
@@ -101,12 +106,36 @@ export function memorySpendLedger(): SpendLedger & { records: SpendRecord[] } {
   };
 }
 
-/** What was allowed today (UTC day of `now`), in the ledger's own units, ignoring currency. */
+/**
+ * What was allowed today (UTC day of `now`), in the ledger's own units, ignoring currency. One
+ * purchase is one amount: its checkout and its Pay are two rows of one site.
+ */
 export async function spentToday(ledger: SpendLedger, now: Date): Promise<number> {
   const day = now.toISOString().slice(0, 10);
-  return (await ledger.recent(1000))
-    .filter((r) => r.allowed && r.amount && r.at.startsWith(day))
-    .reduce((sum, r) => sum + (r.amount?.value ?? 0), 0);
+  const purchases: { value: number; charged: boolean; whats: string[] }[] = [];
+  /** The last purchase of each payment flow. */
+  const last = new Map<string, (typeof purchases)[number]>();
+  for (const r of await ledger.recent(1000)) {
+    if (!r.allowed || !r.amount || !r.at.startsWith(day)) continue;
+    const { value } = r.amount;
+    const flow = flowSite(r.url);
+    const p = last.get(flow);
+    // The same button again, another amount or another yes after a charge is a new purchase.
+    if (
+      p &&
+      (!p.charged ||
+        (r.decided === "flow" && p.value === value && !p.whats.some((w) => w.includes(r.what))))
+    ) {
+      p.value = value;
+      p.charged ||= r.charges !== false;
+      p.whats.push(r.what);
+      continue;
+    }
+    const next = { value, charged: r.charges !== false, whats: [r.what] };
+    purchases.push(next);
+    last.set(flow, next);
+  }
+  return purchases.reduce((sum, p) => sum + p.value, 0);
 }
 
 /**
@@ -146,6 +175,12 @@ const hostOf = (url: string): string | null => {
   } catch {
     return null;
   }
+};
+
+/** The payment flow of a row: its page's site (`paymentFlowOf`). */
+const flowSite = (url: string): string => {
+  const host = hostOf(url);
+  return host ? registrable(host) : url;
 };
 
 function grantsOver(load: () => Grant[], save: (g: Grant[]) => Promise<void>): Grants {
@@ -207,6 +242,34 @@ export interface PolicedOptions {
   now?: () => Date;
 }
 
+const overCeiling = (amount: Amount | null, p: SpendPolicy): boolean =>
+  amount !== null && p.hardCap !== null && amount.value > p.hardCap;
+
+/** Writes `a`'s decision as one line in the ledger. */
+const writerOf = (o: PolicedOptions, a: Approval) => (decided: Decided, allowed: boolean) =>
+  o.ledger.record({
+    at: (o.now?.() ?? new Date()).toISOString(),
+    site: a.site,
+    url: a.url,
+    what: a.what,
+    amount: a.amount ?? null,
+    decided,
+    allowed,
+    ...(a.charges === undefined ? {} : { charges: a.charges }),
+  });
+
+/**
+ * A money act inside a payment flow a yes covers: nobody is asked, the hard ceiling still
+ * refuses (false), and an act that charges or names an amount is written down.
+ */
+export function coveredSpend(o: PolicedOptions): (a: Approval) => Promise<boolean> {
+  return async (a) => {
+    const over = overCeiling(a.amount ?? null, o.policy);
+    if (a.amount || a.charges) await writerOf(o, a)(over ? "cap" : "flow", !over);
+    return !over;
+  };
+}
+
 /**
  * The approver behind the gate: refuses over the ceiling, says yes under the
  * small cap on an allowed site, asks the person otherwise. Everything is
@@ -216,23 +279,15 @@ export function policedApprover(ask: Approver, o: PolicedOptions): Approver {
   const now = o.now ?? (() => new Date());
   return async (a: Approval, via?: AskVia) => {
     const amount = a.amount ?? null;
-    const write = (decided: Decided, allowed: boolean) =>
-      o.ledger.record({
-        at: now().toISOString(),
-        site: a.site,
-        url: a.url,
-        what: a.what,
-        amount,
-        decided,
-        allowed,
-      });
-    if (amount && o.policy.hardCap !== null && amount.value > o.policy.hardCap) {
+    const write = writerOf(o, a);
+    if (overCeiling(amount, o.policy)) {
       await write("cap", false);
       return false;
     }
     const grant = o.grants?.live(a.site, now(), a.url) ?? null;
     if (grant && (grant.max === null || (amount && amount.value <= grant.max))) {
       await write("granted", true);
+      via?.ahead?.();
       return true;
     }
     if (
@@ -243,6 +298,7 @@ export function policedApprover(ask: Approver, o: PolicedOptions): Approver {
       (await spentToday(o.ledger, now())) + amount.value <= o.policy.dailyCap
     ) {
       await write("auto", true);
+      via?.ahead?.();
       return true;
     }
     const yes = await ask(a, via);

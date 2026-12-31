@@ -183,7 +183,6 @@ export function accountProvider(o: AccountOptions): AccountHook {
       const guarded = guardedPage(fp, {
         name: login,
         cred,
-        domains: [],
         site: login,
         by: "account",
         ...(o.audit ? { audit: o.audit } : {}),

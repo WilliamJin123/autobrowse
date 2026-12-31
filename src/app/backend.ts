@@ -88,6 +88,7 @@ import {
   cardsFor,
   cardsOnFileFor,
   chargesFor,
+  coveredSpendFor,
   credentialsFor,
   filesForExplore,
   gmailFor,
@@ -414,7 +415,7 @@ export function explorerOpener(
         plan: (name, given) => withDefaults(plans, name, given),
         keys: keyKeeperFor(settings),
       },
-      ...(approver ? { approve: approver } : {}),
+      ...(approver ? { approve: approver, covered: coveredSpendFor(settings) } : {}),
       ...extra,
     });
   };

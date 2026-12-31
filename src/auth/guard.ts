@@ -1,9 +1,9 @@
 /**
- * Where a secret may go. A credential's password is typed only on its own
- * site's origins (instagram's never lands on a page that merely looks like
- * Instagram), and every use, allowed or refused, is a line in the audit
- * ledger: which credential, which field, which site, which page, by whom.
- * Values are never written anywhere here.
+ * Where a secret may go. A login's password goes on any host, a canary's on
+ * none (decisions/2026-12-06-login-fields-on-any-host.md); a compiled
+ * workflow's secret only on its own site's hosts. Every use, allowed or
+ * refused, is a line in the audit ledger: which credential, which field,
+ * which site, which page, by whom. Values are never written anywhere here.
  */
 
 import type { Credential, SecretAudit, SecretUse, TrackingSecrets } from "credvault";
@@ -59,13 +59,9 @@ export interface GuardOptions {
   /** The credential's store name. */
   name: string;
   cred: Credential;
-  /** Origins its password may be typed on, as registrable domains or full hosts. */
-  domains: readonly string[];
   site: string;
   by: string;
   audit?: SecretAudit;
-  /** With no domains known: a host whose registrable name is this word is allowed (`instantly` → app.instantly.ai). */
-  fallback?: string;
 }
 
 /** A typed value that is a secret: which one, and which field of it. */
@@ -137,9 +133,9 @@ export function boundPage(fp: FlowPage, b: BindOptions): FlowPage {
 }
 
 /**
- * The page with the credential's password bound to its origins: the
- * password (or the previous one) is typed only on `domains`, or, with
- * none known, on a host carrying the site's word.
+ * The page with the credential's password watched: the password (or the
+ * previous one, or one being tried) goes into password boxes only, on any
+ * host, each fill a line in the audit ledger; a canary's is refused.
  */
 export function guardedPage(fp: FlowPage, g: GuardOptions): FlowPage {
   const secrets: [SecretUse["field"], string | undefined][] = [

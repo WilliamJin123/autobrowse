@@ -68,6 +68,33 @@ describe.runIf(process.platform === "darwin" && existsSync(CHROME))(
   },
 );
 
+describe("a SIGTERM with work in flight", () => {
+  const term = (workMs: number) =>
+    new Promise<{ code: number | null; out: string; ms: number }>((ok) => {
+      const file = join(import.meta.dirname, "close-on-signal-drain-child.ts");
+      const job = spawn(process.execPath, ["--import", "tsx", file, String(workMs)], {
+        stdio: ["ignore", "pipe", "inherit"],
+      });
+      let out = "";
+      let t0 = 0;
+      job.stdout.on("data", (b: Buffer) => {
+        out += b.toString();
+        if (!t0 && out.includes("up")) {
+          t0 = Date.now();
+          job.kill("SIGTERM");
+        }
+      });
+      job.once("close", (code) => ok({ code, out, ms: Date.now() - t0 }));
+    });
+
+  it("ends the work, then closes the browsers, then exits; work that never ends is cut at the cap", async () => {
+    const [short, long] = await Promise.all([term(500), term(60_000)]);
+    expect(short).toMatchObject({ code: 0, out: "up\nwork done\nclosed\n" });
+    expect(long).toMatchObject({ code: 0, out: "up\nclosed\n" });
+    expect(long.ms).toBeLessThan(8_000);
+  }, 60_000);
+});
+
 describe("every Playwright launch in src", () => {
   it("turns Playwright's signal handlers off and is tracked for the close", () => {
     const files = execFileSync(

@@ -1,6 +1,6 @@
 /**
  * The Claude terminal beside the live view (designs/2026-12-01-agent-task.md §The terminal in the hub).
- * A `/term` socket per open panel: `tmux attach` in a pty, bytes out, keys in. The 2-line strip of a
+ * A `/term` socket per open panel: `tmux attach` in a pty, bytes out, keys in. The one-line strip of a
  * bare pane comes from `tmux capture-pane` each second, sent over one `tmux -C` client (how-it-works/terminal-bridge.md).
  */
 import { execFile, spawn } from "node:child_process";

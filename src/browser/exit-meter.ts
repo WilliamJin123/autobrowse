@@ -41,6 +41,8 @@ export async function meterExit(
     runCapBytes: number;
     spent(bytes: number): void;
     onCap(): void;
+    /** Once: an open page has no CDP session (Firefox), so nothing here counts, caps or blocks it. */
+    onUnmetered?(): void;
     /** Tests: more hosts whose pictures load. */
     keep?: (url: string) => boolean;
   },
@@ -49,6 +51,7 @@ export async function meterExit(
   let total = 0;
   let flushed = 0;
   let capped = false;
+  let unmetered = false;
   const flush = () => {
     const d = total - flushed;
     flushed = total;
@@ -79,7 +82,13 @@ export async function meterExit(
       !o.keep?.(e.request.url));
   const attach = async (page: Page) => {
     const s = await context.newCDPSession(page).catch(() => null);
-    if (!s) return;
+    if (!s) {
+      if (!unmetered && !page.isClosed()) {
+        unmetered = true;
+        o.onUnmetered?.();
+      }
+      return;
+    }
     sessions.add(s);
     s.on("Network.loadingFinished", (e) => add(e.encodedDataLength));
     // every paused request gets an answer, or it hangs

@@ -343,6 +343,7 @@ export async function runCode(
         stored++;
         row.stored = true;
         row.result = "done before";
+        if (opts.irreversible) fp.skipped?.(opts.goal);
         // Where it took the page: the code goes on from there.
         if (mark.state === "done" && mark.to !== mark.from) {
           moveTo(mark.to);

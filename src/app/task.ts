@@ -323,7 +323,6 @@ export const claudeEnvNames = (env: Record<string, string | undefined>): string[
       (/^CLAUDE/.test(k) && k !== "CLAUDE_CONFIG_DIR") || /^ANTHROPIC_/.test(k) || k === "AI_AGENT",
   );
 
-/** Claude Code's argv: the allow-list, `dontAsk` (the user default may be bypassPermissions), no MCP. */
 /**
  * An agent run's Claude: Sonnet at medium effort, permissions bypassed; the task's `claude` overrides.
  * Safe mode (owner 12-07): no CLAUDE.md, memory, skills, plugins, hooks or advisor; the prompt names the explore guide by path.
@@ -335,6 +334,7 @@ export const TASK_CLAUDE: ClaudeLaunch = {
   safeMode: true,
 };
 
+/** Claude Code's argv: the prompt file, the allow-list, `TASK_CLAUDE`'s flags (`bypassPermissions`), no MCP. */
 export function claudeArgv(
   claude: string,
   promptFile: string,

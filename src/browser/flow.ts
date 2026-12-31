@@ -435,6 +435,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           const help: ScreenHelp = {
             look: () => lookAt(active),
             snapshot: () => snapshotPage(active),
+            commits: (h) => commitsOn(active, h, ACT_TIMEOUT_MS),
             learned,
             reader: runner.screenReader ?? null,
             trail,
@@ -604,6 +605,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               ? { blocked: (code: string) => session.blocked?.(code) ?? null }
               : {}),
             ...(session.capped ? { capped: () => session.capped?.() ?? false } : {}),
+            skipped: (goal) => void sends.set(goal, (sends.get(goal) ?? 0) + 1),
             codeStore: (scope) =>
               call && runner.codeStores ? runner.codeStores(call, scope) : null,
             human(reason) {
@@ -640,6 +642,12 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             readTab: () => openReadTab(session.context, session.page, hands),
             readTabs: opts.readTabs ?? 3,
           };
+          /** A click that only gets past something (a detour, a learned screen): never on what commits. */
+          async function clickPast(page: Page, h: Hints, timeout: number): Promise<void> {
+            if (await commitsOn(page, h, timeout))
+              throw new Error(`${JSON.stringify(h)} presses what commits`);
+            await doOp(page, h, { kind: "click" }, timeout, hands);
+          }
           /** An interrupt the page shows now: a coded one, else a click learned on this site. */
           async function interruptHere(overlaysOnly: boolean): Promise<Screen | null> {
             for (const s of INTERRUPTS)
@@ -653,7 +661,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               looks: row.reason,
               is: async () => true,
               act: () =>
-                doOp(active, click, { kind: "click" }, ACT_TIMEOUT_MS, hands).then(
+                clickPast(active, click, ACT_TIMEOUT_MS).then(
                   () => learned.used(row),
                   (err: unknown) => {
                     learned.drop(row);
@@ -753,7 +761,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             const fix = mayRepair ? (runner.fixes?.find(key, a.goal, hints) ?? null) : null;
             if (fix) {
               try {
-                for (const d of fix.detours) await doOp(page, d, { kind: "click" }, timeout, hands);
+                for (const d of fix.detours) await clickPast(page, d, timeout);
                 if (!(await mayPress(fix.hints))) throw new Error("the fix presses what commits");
                 await doAct(fix.hints, timeout);
                 fixesUsed.push({ goal: a.goal, hints });
@@ -802,7 +810,11 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                   });
                   if (!proposal) throw err;
                   if (proposal.detour) {
-                    if (detours.length >= MAX_DETOURS || commits(proposal.hints)) throw err;
+                    if (
+                      detours.length >= MAX_DETOURS ||
+                      (await commitsOn(page, proposal.hints, timeout))
+                    )
+                      throw err;
                     const look = await lookAt(page);
                     await doOp(page, proposal.hints, { kind: "click" }, timeout, hands);
                     detours.push(proposal.hints);

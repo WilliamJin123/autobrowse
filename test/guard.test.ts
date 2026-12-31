@@ -49,7 +49,6 @@ describe("passwords bound to their origins", () => {
     const page = guardedPage(fp, {
       name: "instagram",
       cred,
-      domains: ["instagram.com"],
       site: "instagram",
       by: "login",
       audit,
@@ -182,7 +181,6 @@ describe("passwords bound to their origins", () => {
     const page = guardedPage(fp, {
       name: "stripe",
       cred: (await inner.get("stripe")) as never,
-      domains: ["stripe.com"],
       site: "stripe",
       by: "login",
     });

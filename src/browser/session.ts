@@ -570,6 +570,10 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
           `autobrowse: ${profile} used its ${Math.round(exit.runCapBytes / 1_048_576)} MB through ${name}; every request is refused now`,
         );
       },
+      onUnmetered: () =>
+        console.error(
+          `autobrowse: ${profile} goes through ${name} unmetered (${labelOf(engine)}): no byte count, no MB cap, images load`,
+        ),
     });
   }
   // after the guard: a replay answers first, a fault before both

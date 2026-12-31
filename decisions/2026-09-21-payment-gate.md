@@ -23,7 +23,7 @@ Backfilled 12-03 from the card's own constraints; the design docs kept no compar
 
 ## Choice
 
-Element-based detection (billing fields, spending buttons), not site-based, so an unmapped checkout still stops. Fail-safe bias: a false positive costs one question, a miss costs money. The element is found first, then approval is requested over a channel the person owns. A no, a 30-min timeout or no channel means refuse. A yes given ahead, or auto-yes under a cap (off by default), answers without asking; a hard ceiling refuses at the ask. In explore, one yes covers a site's payment flow for 30 min.
+Element-based detection (billing fields, spending buttons), not site-based, so an unmapped checkout still stops. Fail-safe bias: a false positive costs one question, a miss costs money. The element is found first, then approval is requested over a channel the person owns. A no, a 30-min timeout or no channel means refuse. A yes given ahead, or auto-yes under a cap (off by default), answers without asking; a hard ceiling refuses at the ask. In explore, a person's yes covers a site's payment flow for 30 min (a yes given ahead or an auto-yes covers no act that charges: each meets the policy again): nobody is asked again, but the ceiling still refuses, and each act that charges or names an amount is a `flow` line in the spend ledger.
 
 ## When to switch
 

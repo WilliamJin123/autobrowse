@@ -25,7 +25,7 @@ A breaker sits in front of a dependency. Closed: calls pass and faults are count
 4. **Any answer closes.** A 2xx, or a 4xx refusal (the site answered), calls `ok()` on every key the call checked. That deletes the key's state. A dead token (`TokenRefused`) does not.
 5. **Backoff.** Each reopen doubles the open time: `firstMs × 2^(opens − 1)`, up to `BREAK_MAX_MS = 15 min`.
 6. **Half-open probe.** When the open time ends, `blocked()` marks the next caller as the probe and returns null for it. Other callers get `PROBE_WAIT_MS = 5 s` and are diverted or refused, as in step 2. A failed probe reopens at once, with the doubled time. A fault of a call let through before the key opened (`began`) does not count, so calls that were already on their way never double it.
-7. **429.** `trip()` opens `app|` until the next UTC midnight and `quota|` for 15 min. A GET with a browser leg then reads through the browser on that same call, taking a pace slot late. Other calls fail: a metered route answers 502 with the 429's words.
+7. **429.** `trip()` opens `app|` until the next UTC midnight and `quota|` for 15 min. A GET with a browser leg then reads through the browser on that same call, taking a pace slot late. Other calls fail: a metered route answers 429 with the pause as `retryAfter`, so a keyed send ends `not_sent` (`refused`).
 
 ```ts
 fault(key, why, began = now()) {

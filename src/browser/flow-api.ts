@@ -166,6 +166,8 @@ export interface FlowPage {
   person?(reason: string, gone: () => Promise<boolean>, ms?: number): Promise<void>;
   /** Under a durable call: `code`'s store for `scope`, kept across retries. Null on a local run. */
   codeStore?(scope: string): CodeStore | null;
+  /** `code` skipped an irreversible act an earlier try did: it keeps its place among the acts of its goal. */
+  skipped?(goal: string): void;
   /** What a screens walk asks of the runner: the page's shape, learned screens, a model (`browser/screens`). */
   screens?: ScreenHelp;
   /** The session's page calls, redacted (`browser/network`); absent in fakes. */

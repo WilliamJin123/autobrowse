@@ -123,6 +123,8 @@ export interface ScreenReader {
 export interface ScreenHelp {
   look(): Promise<PageLook>;
   snapshot(): Promise<string>;
+  /** Whether a click on it commits something, by its words on the page too; absent in fakes. */
+  commits?(h: Hints): Promise<boolean>;
   learned: LearnedScreens;
   reader: ScreenReader | null;
   /** The screens walks got past in this durable call, kept across its tries (`browser/resume`). */
@@ -366,7 +368,8 @@ const clickScreen = <C extends ScreenCtx>(name: string, click: Hints): Screen<C>
   name,
   looks: name,
   shows: [click],
-  act: ({ fp }) => fp.act({ kind: "click" }, click, { goal: name }),
+  // no address in the goal: a word in it ("checkout") would let a repair press what commits
+  act: ({ fp }) => fp.act({ kind: "click" }, click, { goal: "click past this screen" }),
 });
 
 /** The failure a walk gives on a page none of its screens knows. */
@@ -390,7 +393,11 @@ async function unknown<C extends ScreenCtx>(
   const look = await help.look();
   const kept = help.learned.find(w.site, w.name, look);
   const byName = (name: string | undefined) => known.find((s) => s.name === name);
-  if (kept) {
+  // A control that cannot be read is not clicked either.
+  const onlyPasses = async (h: Hints) =>
+    !commits(h) && !(await help.commits?.(h).catch(() => true));
+  if (kept?.click && !kept.screen && !(await onlyPasses(kept.click))) help.learned.drop(kept);
+  else if (kept) {
     const screen = kept.screen
       ? byName(kept.screen)
       : kept.click && clickScreen<C>(`learned click on ${look.url}`, kept.click);
@@ -416,7 +423,7 @@ async function unknown<C extends ScreenCtx>(
       worked: () =>
         help.learned.keep({ ...row, walk: w.name, screen: named.name, reason: reading.reason }),
     };
-  if (reading?.click && !commits(reading.click))
+  if (reading?.click && (await onlyPasses(reading.click)))
     return {
       screen: clickScreen<C>(`click past ${look.url}`, reading.click),
       worked: () =>

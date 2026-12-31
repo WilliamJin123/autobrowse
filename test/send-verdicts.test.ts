@@ -540,6 +540,20 @@ describe("the verdict handler", () => {
     expect(sleeps).toEqual([]);
   });
 
+  it("a record that cannot be read is `unknown`, though its site is not known (old code: a 404)", async () => {
+    journal = diskJournal();
+    const { call, verdict, facade } = build();
+    await call(say("torn words", "k-torn"));
+    const name = `${createHash("sha256").update("k-torn").digest("hex")}.json`;
+    writeFileSync(join(dir, "sends", name), '{"key":"k-torn","si');
+    expect(() => facade.sendSpec?.("", "", "")).toThrow(SiteError);
+    expect(await verdict("k-torn")).toMatchObject({
+      verdict: "unknown",
+      reason: "the journal record is unreadable",
+      next: null,
+    });
+  });
+
   it("an `unknown` verdict is read again; the platform shows it now", async () => {
     platform.mode = "lost";
     platform.lagging = true;

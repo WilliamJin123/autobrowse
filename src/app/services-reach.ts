@@ -12,8 +12,9 @@ import { type GoogleAdminClient, googleAdmin } from "../clients/google-admin.js"
 import { fetchOf, type HttpClient, httpClient } from "../clients/http.js";
 import { phoneReader } from "../devices/phone.js";
 import { askOverChannel, paneApprover } from "../gates/ask.js";
-import type { Approver } from "../gates/payment.js";
+import type { Approval, Approver } from "../gates/payment.js";
 import {
+  coveredSpend,
   fileGrants,
   fileSpendLedger,
   type Grants,
@@ -125,6 +126,11 @@ export function approverFor(
     ledger: spendLedgerFor(settings),
     grants: spendGrantsFor(settings),
   });
+}
+
+/** The policy and the ledger for an act its payment flow's yes covers. */
+export function coveredSpendFor(settings: Settings): (a: Approval) => Promise<boolean> {
+  return coveredSpend({ policy: spendPolicyFor(settings), ledger: spendLedgerFor(settings) });
 }
 
 /** Yeses the person gave ahead (`spend --grant`), beside the ledgers. */
