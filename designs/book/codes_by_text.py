@@ -61,7 +61,7 @@ t1 = table(0, D + 46, [130, 330, 330], [
  ('10:00:02', '', 'waits for the folder'),
  ('10:00:09', 'G-111222. Types it', ''),
  ('10:00:12', '', 'has the lock, asks'),
- ('10:00:13', '', 'G-111222 comes again: typed'),
+ ('10:00:13', '', 'G-111222 again: skipped'),
  ('10:00:18', '', 'G-333444. Types it')], ('', 'A', 'B'))
 text(870, D, 'Where are the digits in the text?', 24)
 text(870, D + 46, '1. letters, a dash, 4 to 8 digits: G-123456\n2. 4 to 8 digits near the word "code"\n3. some letter codes, by their own pattern\n4. any 6 to 8 digits', 20)

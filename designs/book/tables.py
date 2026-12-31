@@ -53,14 +53,14 @@ a = table(0, Y + 100, [400, 190, 540], [
 table(1340, Y + 100, [400, 230, 560], [
  ('calls at once', '4', 'One worker'),
  ('readers, line', '3, 16', 'For each profile'),
- ('wait for a profile', '5 min', '15, 30, then 60 s apart: about 6 in all'),
- ('wait for a pace slot', '120 s', 'Further away: 429 at once'),
+ ('wait for a profile in use', '5 min', '15, 30, then 60 s apart: about 6 in all'),
+ ('wait for a pace slot', '120 s', 'Further away: 429. limits.json changes it'),
  ('wait for a person', '5 min', 'At a sign-in'),
  ('take an idle explore', '3 min', 'Only a write may'),
  ('a control on a page', '15 s', 'Then repair starts'),
  ('read cache', '60 s', '3 routes: 1 h. 2,000 answers, 64 MB'),
  ('pace of LinkedIn', '10 to 30 s', 'X 5 to 15, Instagram 8 to 20, Reddit 20 to 60'),
- ('read after a send', '30 s', 'Not there 30 min, failed 10, signed out 1 h')], ('fixed', 'now', ''))
+ ('read after a send', '30 s', 'Not sure: again in 30 min. Failed: 10. Held: 1 h')], ('fixed', 'now', ''))
 
 Y = a + 200
 head(Y, 'When something fails')
@@ -88,7 +88,7 @@ head(Y, 'Weak today', 'What I would work on next.')
 a = table(0, Y + 100, [620, 1300], [
  ('A late list can say not_sent', 'One read settles it. A late list that is not marked so hides a live post, and the caller sends again'),
  ('The day of a cap is a UTC day', '20 connects before 00:00 UTC and 20 after it: 40 in about 13 min. A count of the last 24 h would close it'),
- ('No limit on the wait for a profile', 'In one worker a call waits behind a long write for as long as it takes. Only the 17th in line is told no'),
+ ('No limit on the wait in line for a profile', 'In one worker a call waits behind a long write for as long as it takes. Only the 17th in line is told no'),
  ('The big repair never starts by itself', 'Only main.ts starts it. This Mac runs worker.ts, so a broken flow waits for someone'),
  ('A post from the command line has no key', 'Run it again after a lost answer, and it posts again. Only a call with a sendKey is read back'),
  ('A click that landed, then timed out', 'In an agent\'s own code it counts as a miss, and is tried again. A flow does so for acts it does not mark'),

@@ -10,7 +10,7 @@ T = top('Architecture/Autobrowse/Main diagram', 'autobrowse: do a chore on a web
  ('It must', '1. turn a chore done once into code that runs again\n2. answer calls in the shape of the site\'s own API\n3. sign in by itself: password, code, passkey, captcha\n4. stop for a person, and go on when they answer\n5. let a person watch a run and take over'),
  ('It must hold', '- one browser for each profile on this Mac\n- a retry with its key never posts twice\n- an unclear send is read back, never sent again\n- the model types no secret\n- no click that pays without a yes: known by its\n  words, and by a card field beside it'),
  ('Entities', 'Profile   a Chrome folder, one for each account\nFlow      code that works a page\nWalk      a goal as screens, in JSON\nSite API  routes, caps and pace of one site\nSend      what we know of one keyed write\nHold      why an account waits, and until when'),
- ('Load', '47 sites, 665 profiles\nabout 65 queued calls a day (Dec 8 to 21)\n4 at once: a browser takes 0.8 to 2.4 GB\nLinkedIn: 20 connects, 25 messages a day,\none act each 10 to 30 s. Accounts are the limit\na try takes 0.4 s in the middle, in the browser\n19 s. The slowest 1 of 100: over 4 min')) + 60
+ ('Load', '47 sites, 665 profiles\nabout 65 queued calls a day (Dec 8 to 21)\n4 at once: a browser takes 0.8 to 2.4 GB\nLinkedIn: 20 connects, 25 messages a day,\none act each 10 to 30 s. Accounts are the limit\nhalf of all tries take 0.4 s or less, of those in\nthe browser 19 s. The slowest 1 of 100: over 4 min')) + 60
 
 shape('mac', 'zone', 0, T, 'This Mac', width=2560, height=1200)
 shape('ag', 'agent', 80, T + 90, 'agents'); shape('cli', 'terminal', 270, T + 90, 'autobrowse'); arrow('ag', 'cli')
@@ -48,7 +48,7 @@ for i, (k, n, x, t, w) in enumerate([('exp', 'agent', 60, 'explore', None), ('re
 arrow('exp', 'rec', 'each act'); arrow('rec', 'comp'); arrow('comp', 'lib', 'by rules'); arrow('lib', 'proof', 'once'); arrow('lib', 'work', 'runs it again')
 text(50, C + 200, 'A model, or a person who\nshows it once.', 18); text(400, C + 200, 'Every act that worked,\nand what the page looked like.', 18); text(790, C + 200, 'Rules, no model. A model\nmay clean up the names.', 18)
 text(1190, C + 200, 'A walk is JSON: the page picks\nthe next screen. A module is\nTypeScript with fixed steps.', 18); text(1600, C + 200, 'Its output is checked against\nthe first good one.', 18)
-shape('up', 'clock', 2030, C + 60, 'every 6 h'); arrow('up', 'proof'); text(1990, C + 200, 'Tests what is due. Each site, and\nflow with a plan file: once a week. Broken:\na row and a log line.', 18)
+shape('up', 'clock', 2030, C + 60, 'every 6 h'); arrow('up', 'proof'); text(1990, C + 200, 'Tests what is due. Each site, and\nflow with a saved test input: once a week.\nBroken: a row and a log line.', 18)
 mark('B', -24, T + 60)
 
 shape('out', 'zone', 2700, T, 'Outside', width=440, height=1200)
@@ -58,7 +58,7 @@ y = T + 1260
 text(0, y, 'Choices', 32)
 choices(y + 70, [
  ('API or browser, for each site?', 'one facade in the shape of the official API. The API when the token and grants are there, else the browser', 'a site gives us API access later: no caller changes', 'two ways to keep alike for each route, and the browser one is slow', ['only the browser: fragile, and slow where an API exists', 'a client for each site: each caller learns the gaps of each site']),
- ('Where does it run?', 'one worker on his Mac', 'a home address and a real graphics card: sites flagged the data center', 'the Mac sleeps, and all work stops', ['a home address by proxy: a cost each month', 'a cloud machine with a graphics card: about $400 a month'], 'a second machine, or many owners'),
+ ('Where does it run?', 'one worker on my Mac', 'a home address and a real graphics card: sites flagged the data center', 'the Mac sleeps, and all work stops', ['a home address by proxy: a cost each month', 'a cloud machine with a graphics card: about $400 a month'], 'a second machine, or many owners'),
  ('How does a person watch?', 'headless Chrome, its frames streamed to one hub window', 'Chrome never jumps to the front, and an unwatched run costs nothing', 'menus and dialogs must be drawn again by the viewer. A moving page costs 0.5 to 1.25 cores', ['Chrome with a window: it took the focus at each launch', 'a shell in Electron: about 100 MB']),
  ('Who runs the queued calls?', 'the worker claims its rows in durable, straight from Postgres. A user of the npm package gets one SQLite file', 'one place to pause, and a wait of days keeps its state', 'two runtimes to keep working', ['over HTTP: a pulled run has no journal', 'only SQLite: two job systems on one Mac'], 'a second machine. The queue is ready for it. Sends, caps and profile locks are files on this Mac: they move to that database first')])
 done()
