@@ -40,6 +40,12 @@ export const outlookWeb: SourceKind<z.infer<typeof options>> = {
 export const WEB_LIST_FRESH_MS = 20_000;
 /** Asks in this window share one read. */
 const SHARE_MS = 2_000;
+/**
+ * A turned-away read waits this long for the list the other process is reading: a poller reads every
+ * 10 s and a read takes about 15 s, so its next list lands inside it.
+ */
+const TURN_MS = 30_000;
+const TURN_POLL_MS = 1_000;
 /** One throwaway read at a time across processes; a claim older than this is a dead one's. */
 const CLAIM_STALE_MS = 90_000;
 
@@ -74,19 +80,22 @@ export interface OutlookReaderOptions {
   /** The profile is open in another process. */
   busy(err: unknown): boolean | Promise<boolean>;
   now?: () => number;
+  /** The wait between looks at the shared list. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /**
  * Reads a profile's mailbox; asks in the same 2 s share one read. Each read writes the list to
  * `<dir>/<profile>.json`. A process the profile turns away reads that file while it is under 20 s
  * old; else it reads once in a throwaway browser signed in from the state an earlier read left
- * (`keepState`), one process at a time; else it throws (the race keeps the error and reads the
- * other sources).
+ * (`keepState`), one process at a time; else it waits up to 30 s for the next list another process
+ * writes; else it throws (the race keeps the error and reads the other sources).
  */
 export function outlookReader(
   o: OutlookReaderOptions,
 ): (profile: string, since: Date) => Promise<Message[]> {
   const now = o.now ?? Date.now;
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const fileOf = (profile: string, ext: string) => join(o.dir, `${nameOf(profile)}${ext}`);
   const fromFile = (profile: string): Message[] | null => {
     try {
@@ -144,11 +153,22 @@ export function outlookReader(
       release();
     }
   };
+  /** In line: the next list the process that holds the profile (or the claim) writes. */
+  const nextList = async (profile: string): Promise<Message[] | null> => {
+    for (let waited = 0; waited < TURN_MS; waited += TURN_POLL_MS) {
+      await sleep(TURN_POLL_MS);
+      const seen = fromFile(profile);
+      if (seen) return seen;
+    }
+    return null;
+  };
   const web = async (profile: string): Promise<Message[]> => {
     try {
       return await read(profile);
     } catch (err) {
-      const seen = (await o.busy(err)) ? (fromFile(profile) ?? (await throwaway(profile))) : null;
+      const seen = (await o.busy(err))
+        ? (fromFile(profile) ?? (await throwaway(profile)) ?? (await nextList(profile)))
+        : null;
       if (seen) return seen;
       throw err;
     }

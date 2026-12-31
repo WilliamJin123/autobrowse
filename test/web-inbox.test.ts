@@ -186,6 +186,7 @@ describe("the outlook-web source", () => {
       dir,
       now: () => t,
       busy: () => true,
+      sleep: async () => {},
       run: async () => {
         throw new Error("profile open in pid 1");
       },
@@ -209,6 +210,7 @@ describe("the outlook-web source", () => {
         dir,
         now: () => t,
         busy: (e) => e === BUSY,
+        sleep: async () => {},
         run: (profile, state) => run(profile, state),
       });
       return { dir, read };
@@ -278,6 +280,33 @@ describe("the outlook-web source", () => {
       writeFileSync(join(dir, "outlook@uw.claim"), "");
       await expect(read("outlook@uw", since)).rejects.toThrow(/pid 1/);
       expect(runs).toBe(1);
+    });
+
+    it("waits in line: a held claim gives the next list its holder writes, with no second browser", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "web-inbox-"));
+      const t = 1_000_000;
+      let runs = 0;
+      let naps = 0;
+      keepState(dir, "outlook@uw", STATE);
+      writeFileSync(join(dir, "outlook@uw.claim"), "");
+      const read = outlookReader({
+        dir,
+        now: () => t,
+        busy: (e) => e === BUSY,
+        run: async () => {
+          runs++;
+          throw BUSY;
+        },
+        sleep: async () => {
+          if (++naps === 3)
+            writeFileSync(
+              join(dir, "outlook@uw.json"),
+              JSON.stringify({ at: t, messages: [DELL_MAIL] }),
+            );
+        },
+      });
+      expect((await read("outlook@uw", since)).map((m) => m.subject)).toEqual([DELL_MAIL.subject]);
+      expect([runs, naps]).toEqual([1, 3]);
     });
 
     it("keeps the sign-in state private (0600)", () => {

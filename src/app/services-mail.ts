@@ -30,7 +30,10 @@ function outlookFor(settings: Settings, gmail: GmailUserClient, http = httpClien
   const dir = join(dirname(expandHome(settings.credentialsFile)), "web-inbox");
   outlook ??= outlookReader({
     dir,
-    busy: async (err) => (await import("../browser/browsers.js")).profileBusyOf(err) !== null,
+    // two launches at once: the loser gets Chrome's own lock error, not ProfileBusy
+    busy: async (err) =>
+      /ProcessSingleton/.test(String(err)) ||
+      (await import("../browser/browsers.js")).profileBusyOf(err) !== null,
     async run(profile, state) {
       const [{ flowRunner }, { browserFor, captchaFor }, { outlookInbox }, { loginFor }] =
         await Promise.all([
