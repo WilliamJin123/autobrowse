@@ -6,7 +6,7 @@ area: Runtime and jobs
 replaces: [2026-09-19-worker-on-aws-box]
 replaced_by: []
 covers: [src/app/worker.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [deploy/README.md, designs/2026-09-29-realistic-browser.md, designs/2026-09-29-reddit-desk.md]
 ---
 ## Problem

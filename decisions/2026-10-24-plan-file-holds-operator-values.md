@@ -6,7 +6,7 @@ area: Workflows
 replaces: []
 replaced_by: []
 covers: [src/workflows/plans.ts, src/compiler/lint.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-24-operator-defaults.md]
 ---
 ## Problem
@@ -21,7 +21,7 @@ Compiled workflows carried the operator's handles, emails and names as code defa
 
 ## Choice
 
-Each workflow's plan is `<plansDir>/<workflow>.json`, merged under caller inputs on every start (CLI, UI, proof). A compile writes it once from the recording's typed values, never overwriting. A code lint, not a prompt rule, fails a compile whose module holds a known value or a PII pattern.
+Each workflow's plan is `<plansDir>/<workflow>.json`, merged under caller inputs on every start (CLI, UI, proof). A compile writes it once from the recording's typed values, never overwriting. A code lint, not a prompt rule, reports a known value or a PII pattern in a compiled module and fails a `finish` round on it.
 
 ## When to switch
 

@@ -5,9 +5,9 @@ date: 2026-12-05
 area: Sign-in
 replaces: [2026-12-04-email-code-routes]
 replaced_by: []
-covers: [src/mail/mailbox.ts, src/mail/registry.ts, src/mail/race.ts, src/mail/match.ts, src/mail/sources/, src/mail/email.ts, src/app/services-mail.ts]
-verified: pending
-sources: [designs/2026-12-04-email-codes.md]
+covers: [src/mail/mailbox.ts, src/mail/registry.ts, src/mail/race.ts]
+verified: 259e14c
+sources: [designs/2026-12-04-email-codes.md, WA-1588]
 ---
 ## Problem
 
@@ -25,8 +25,8 @@ Ranked by: no missed code, no code typed twice, a new kind is one file, migratio
 
 A. Sources race, not chain: each is read at its own pace (Gmail 3 s, Outlook on the web 10 s) and the first matching mail wins. A source that throws is skipped for that read; its error goes in the miss report. Every code and link read goes through `mailbox()`: `codesFor`, `accounts code|link|mail`, `signupInbox`. A miss throws `MailMiss` with each source's result and the code mails turned away.
 
-The calls ship on `@william_jin/autobrowse/email`, not `./mail` as the design first said: `./mail` is a pure piece (`test/pieces.test.ts`, wren imports it) and the no-argument `emailCode` loads this install's settings. `./mail` keeps the readers only.
+The calls ship on `@william_jin/autobrowse/email`, not `./mail` as the design first said: `./mail` is a pure piece (`test/pieces.test.ts`) and the no-argument `emailCode` loads this install's settings. `./mail` keeps the readers only.
 
 ## When to switch
 
-A provider that lets the tenant consent (Microsoft Graph for UW): add `graph` as one file in `sources/`. If wren needs `emailCode` from `./mail`, re-export it there and give the piece check a named exception.
+A provider that lets the tenant consent (Microsoft Graph for UW): add `graph` as one file in `sources/`.

@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/fingerprint.ts, src/browser/session.ts]
-verified: 588bea8
+verified: 259e14c7
 sources: [designs/2026-09-29-realistic-browser.md, designs/2026-09-22-browser-identity-and-frames.md]
 ---
 ## Problem
@@ -21,7 +21,7 @@ X, LinkedIn and Cloudflare fingerprint the machine. Bundled headless Chromium ex
 
 ## Choice
 
-Google Chrome via Patchright (fixes the `Runtime.enable` CDP leak). UA and client hints are read from this host's Chrome, never templated. Headed is untouched; headless is rewritten to match headed ("HeadlessChrome" to "Chrome"). No `navigator` shims.
+Google Chrome (on a Mac, Chrome for Testing by default) via Patchright (fixes the `Runtime.enable` CDP leak). UA and client hints are read from this host's Chrome, never templated, but Chrome for Testing gets the "Google Chrome" brand added. Headed is otherwise untouched; headless is rewritten to match headed ("HeadlessChrome" to "Chrome"). No `navigator` shims outside the opt-in `proctored` explore preset.
 
 ## When to switch
 

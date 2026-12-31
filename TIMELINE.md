@@ -150,7 +150,9 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-09-21** autobrowse reached a buy-credits form on its own (09-21). Owner: payment details need an approval gate.
   → [Payment gate: human approval before any spend, detected by element](decisions/2026-09-21-payment-gate.md)
 - **2026-09-22** autobrowse was both browser and secret store, with different change reasons and consumers: wren's worker needs the secrets, never the browser.
-  → [Secrets in credvault (own package); autobrowse keeps origin-bound use](decisions/2026-09-22-vault-in-credvault.md)
+  → [Secrets in credvault (own package); autobrowse keeps their use](decisions/2026-09-22-vault-in-credvault.md)
+  - **2026-12-06** extends: A password was typed only on a host that carries its site's name. Workday tenants and signups that hand off to another host carry other names, so good sign-ins were refused.
+    → [A login's fields go on any host; every fill audited, a canary refused](decisions/2026-12-06-login-fields-on-any-host.md)
 - **2026-09-27** Each agent should reach only its tools. The owner asked whose job that is.
   → [Scoped agent API keys, enforced server-side (IAM-style)](decisions/2026-09-27-agent-keys.md)
 - **2026-10-02** A site can have several accounts (main, alt, admin). Callers pick one without knowing usernames, and stored data must not move.

@@ -6,7 +6,7 @@ area: Trust
 replaces: []
 replaced_by: []
 covers: [src/gates/payment.ts, src/gates/ask.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-09-21-payment-gate.md, designs/2026-09-22-secrets-and-money-sandbox.md]
 ---
 ## Problem
@@ -23,7 +23,7 @@ Backfilled 12-03 from the card's own constraints; the design docs kept no compar
 
 ## Choice
 
-Element-based detection (billing fields, spending buttons), not site-based, so an unmapped checkout still stops. Fail-safe bias: a false positive costs one question, a miss costs money. The element is found first, then approval is requested over a channel the person owns. A no, a 30-min timeout or no channel means refuse.
+Element-based detection (billing fields, spending buttons), not site-based, so an unmapped checkout still stops. Fail-safe bias: a false positive costs one question, a miss costs money. The element is found first, then approval is requested over a channel the person owns. A no, a 30-min timeout or no channel means refuse. A yes given ahead, or auto-yes under a cap (off by default), answers without asking; a hard ceiling refuses at the ask. In explore, one yes covers a site's payment flow for 30 min.
 
 ## When to switch
 

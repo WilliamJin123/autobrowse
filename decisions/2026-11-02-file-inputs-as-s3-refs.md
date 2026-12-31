@@ -6,7 +6,7 @@ area: Workflows
 replaces: []
 replaced_by: []
 covers: [src/owner.ts, src/workflows/image.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-11-02-typed-inputs-files-undo.md]
 ---
 ## Problem
@@ -22,7 +22,7 @@ Inputs were untyped strings, and a file input was a local path: dead on a server
 
 ## Choice
 
-Inputs use zod types inferred from the recording. A file is a content-addressed string ref to `inputs/owners/<owner>/<hash>.<ext>`, presigned at use, cached by hash per owner. The hash in the key verifies the bytes. The cache, not the journal, holds the local path (a journaled path is wrong on another host). Undo cleans only private leftovers; public objects are never deleted.
+Inputs use zod types inferred from the recording. A file is a content-addressed string ref to `inputs/owners/<owner>/<hash>.<ext>` (`inputs/` for the default owner), read at use with the owner's credentials, cached by hash per owner. The hash in the key verifies the bytes. The cache, not the journal, holds the local path (a journaled path is wrong on another host). Undo cleans only private leftovers; public objects are never deleted.
 
 ## When to switch
 

@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/doc-scripts.ts, src/browser/page-cdp.ts, src/browser/live-view.ts]
-verified: dee97c4
+verified: 259e14c7
 sources: [how-it-works/document-scripts.md]
 ---
 ## Problem
@@ -23,7 +23,7 @@ Passkeys failed on every site (WA-1525): any patchright init script, binding or 
 
 ## Choice
 
-B. `runInEveryDocument(target, {isolated, main?, onReport})` in `src/browser/doc-scripts.ts` is the only door ([document scripts](../how-it-works/document-scripts.md)): an isolated world per document, a binding per context, no `Runtime.enable`. `startTrace` returns false on Chrome, since any trace turns the rewrite on: flows keep steps and shots, not `trace.zip`. `pageCdp(page)` in `src/browser/page-cdp.ts` gives one session per page, never detached. GritQL guards ban `addInitScript`, `exposeBinding` and `.detach()` elsewhere.
+B. `runInEveryDocument(target, {isolated, main?, onReport})` in `src/browser/doc-scripts.ts` is the only door, the live view's own world aside ([document scripts](../how-it-works/document-scripts.md)): an isolated world per document, a binding per context, no `Runtime.enable`. `startTrace` returns false on Chrome, since any trace turns the rewrite on: flows keep steps and shots, not `trace.zip`. `pageCdp(page)` in `src/browser/page-cdp.ts` gives one session per page, never detached. GritQL guards ban `addInitScript`, `exposeBinding` and `.detach()` elsewhere.
 
 ## When to switch
 

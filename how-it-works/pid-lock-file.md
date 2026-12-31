@@ -1,11 +1,11 @@
 ---
 title: "PID lock file: Chrome's SingletonLock says which process holds a profile"
 covers: [src/browser/browsers.ts, src/browser/profile-wait.ts]
-verified: a227c3f
+verified: 259e14c7
 ---
 ## In one line
 
-Chrome writes a `SingletonLock` symlink into its profile folder that names `<host>-<pid>`. A live browser at that pid holds the profile. A launch into a held profile fails at once with who holds it, and a desk call waits on a durable sleep.
+Chrome writes a `SingletonLock` symlink into its profile folder that names `<host>-<pid>`. A live browser at that pid holds the profile. A launch into a held profile fails at once with who holds it, and a worker call waits on a durable sleep.
 
 ## The pattern
 
@@ -17,7 +17,7 @@ A PID lock file: the holder writes its process id to a known path; others read i
 2. **Is it a browser.** `holderPid()` keeps the pid only when `ps` shows a browser command line. A live pid of some other program is a stale lock.
 3. **Engines with no lock.** Firefox and WebKit folders under `.engines/` write no `SingletonLock`. There the holder is the browser root whose profile flag names the folder.
 4. **Before launch.** `launch` in `src/browser/session.ts` reaps orphan browsers of dead owners (`reapOrphans`), then calls `assertProfileFree()`. A reaped pid gets up to 5 s (20 × 250 ms) to let go.
-5. **Busy.** A holder left: `ProfileBusy` with the pid, its opener (`desk`, `explore:<port>`, `cli`, …), what it runs, its age and its job. `holderOf()` finds the opener by walking up to 8 parent processes.
+5. **Busy.** A holder left: `ProfileBusy` with the pid, its opener (`worker`, `explore:<port>`, `cli`, …), what it runs, its age and its job. `holderOf()` finds the opener by walking up to 8 parent processes.
 6. **Wait.** `waitForProfile()` in `src/browser/profile-wait.ts` runs the call as a `ctx.run`. A busy try returns a value, not a throw, so it spends no retry. It sleeps 15 s, 30 s, then 60 s each try, up to 5 min (`PROFILE_WAIT_DEFAULTS`). Past that: a terminal "not sent" with `PROFILE_BUSY_STATUS`.
 7. **Take.** A write may close an explore or agent session that has been idle `TAKE_IDLE_MINUTES` (3 min), is not held and is not a person. It then waits up to 20 s for the lock to clear and tries again.
 8. **Session registry.** Each explore server writes `$TMPDIR/autobrowse/explore-<port>.json`. `readExplorers()` lists those whose pid lives. The file's mtime is the last command, so idle time needs no other state.

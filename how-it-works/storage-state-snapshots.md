@@ -1,7 +1,7 @@
 ---
 title: "Storage-state snapshots: sealed sign-in versions in S3 behind a compare-and-swap pointer"
 covers: [src/authbridge/bridge.ts, src/authbridge/snapshot.ts, src/authbridge/store.ts]
-verified: 0acc4d2
+verified: 259e14c7
 ---
 ## In one line
 
@@ -20,13 +20,13 @@ Playwright's `storageState` exports a browser context's sign-in as JSON and load
 5. **Seal.** gzip, base64, then credvault's AES-GCM cipher: one sealed text line.
 6. **Write.** `putSealed()` writes `<profile>/<version>.sealed`, then `setPointer()` writes `<profile>/latest.json` with `If-Match: <ETag read in step 2>` (`If-None-Match: *` for the first). A 412 or 409 is `PointerMoved`: the version stays stored, but the pointer is not moved.
 7. **One save at a time.** A second save of the same profile in this process gets the first save's promise.
-8. **Restore.** `authbridge restore <profile>` loads a version (newest by default). An existing folder needs `--replace`, which renames it to `<dir>.before-restore-<version>-<ms>` and keeps it. `take()` makes this machine the holder. `applySnapshot()` clears every cookie, then sets the snapshot's state.
+8. **Restore.** `authbridge restore <profile>` loads a version (newest by default). An existing folder needs `--replace`, which renames it to `<dir>.before-restore-<version>-<ms>` and keeps it. `applySnapshot()` clears every cookie, then sets the snapshot's state. A restore that fails its sign-in check is undone; one that works under the same name makes this machine the holder (`take()`).
 
 ## Edge cases
 
 - **Save time cap.** A save that takes over 60 s (`SAVE_MS`) is dropped. A failed save never fails the run.
 - **No session cookies listed.** `signedOut()` answers false: such a site is saved after a sign-in only, never on refresh.
-- **Restore into a used folder.** Storage of origins the snapshot does not list stays. Restore into an empty folder.
+- **Restore into a used folder.** `applySnapshot()` leaves storage of origins it never visited, so `restore` writes only into a new folder.
 - **Local index.** `indexFile` keeps this machine's last save or check per profile, so a run decides with no S3 read.
 - **Lost pointer race.** The losing version is kept in S3 but unnamed; `authbridge list <profile>` shows every version.
 

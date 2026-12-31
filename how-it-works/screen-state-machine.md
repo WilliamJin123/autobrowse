@@ -1,7 +1,7 @@
 ---
 title: "Screen state machine: the page picks the next state, not a script"
 covers: [src/browser/screens.ts, src/walks/flow.ts, src/walks/build.ts]
-verified: 622b100
+verified: 259e14c7
 ---
 ## In one line
 
@@ -24,7 +24,7 @@ Finite state machine with observed transitions: the state is read from the envir
    - goal: return its name;
    - the same screen 3 times in a row is stuck; a `repeats` screen on a new URL is not;
    - run `act()`, then `leave()` waits up to 20 polls for the page to stop being that screen;
-   - at most 12 steps (`MAX_STEPS`), then fail.
+   - at most 12 steps by default (`MAX_STEPS`; a spec walk can get more), then fail.
 5. **Unknown page.** `unknown()` goes down a ladder:
    - a learned row for this site and look (URL shape + up to 8 landmarks);
    - the model (`ScreenReader`) picks one of the walk's screen names, or one click past the page;
@@ -32,8 +32,8 @@ Finite state machine with observed transitions: the state is read from the envir
    - The model only picks. A pick is kept only after the page moved on. A learned row that throws is dropped.
 6. **Build.** `src/walks/build.ts` turns runs into a spec with no model:
    - each run is cut into visits, a new visit at each change of look;
-   - visits on one URL with at least 50% shared landmarks (`SAME_PAGE`) are one screen;
-   - a screen is known by 3 or 4 landmarks that its visits share and other pages on that URL lack;
+   - visits on one URL with at least 50% shared landmarks (`SAME_PAGE`) are one screen (a run's second visit is its own);
+   - a screen is known by 3 or 4 landmarks its visits share, first those other pages on that URL lack;
    - ops come from the newest run that passed the screen; the goal is where the runs ended.
 7. **Resume.** A retry opens the page the last try stopped on, so the walk starts at that screen ([resume by screen](../decisions/2026-10-20-resume-by-screen-and-call-key.md)). `Trail` adds the screens earlier tries passed to the path, for the failure message.
 
@@ -41,8 +41,8 @@ Finite state machine with observed transitions: the state is read from the envir
 
 - **Secrets.** A screen that types a password or code (`secret`) runs only on a recognizer or learned-row match. The model can never pick it.
 - **Irreversible acts.** The same for a screen with an irreversible op (`irreversible`), its own or in a walk it runs.
-- **Committing clicks.** A model's click past a page is refused if its words match `COMMITTING` (buy, pay, send, submit, delete, confirm, post and others).
-- **Fake goal.** In a sign-in, the goal counts only after a secret went in. A start page that looks signed in is not the goal.
+- **Committing clicks.** A model's click past a page is refused if its hints' words match `COMMITTING` (buy, pay, send, submit, delete, confirm, post and others).
+- **Fake goal.** In a sign-in, the goal counts only after a secret went in, unless the walk began on the sign-in page. A start page that looks signed in is not the goal.
 - **Popups.** An OAuth popup that closes itself hands the walk back to the main page.
 - **Stuck counts this try only.** A person may have fixed the page between tries.
 - **Two screens match.** The first in order wins. With order by landmark count, the more specific screen wins.

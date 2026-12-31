@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/egress.ts, src/browser/blocks.ts, src/browser/exit-meter.ts]
-verified: c916a207
+verified: 259e14c7
 sources: [designs/2026-12-20-proxy-escalation.md]
 ---
 ## Problem
@@ -24,7 +24,7 @@ Priorities (owner, 12-20): pay only for blocks; off unless a proxy is set up.
 
 ## Choice
 
-B. Off unless `EGRESS_ESCALATE` names an exit with a URL. A block on desk marks the site hot (`egress.json`, shared under a lock); the run ends retryable and its retry launches through the exit, one sticky IP per launch. One proxy try per run; a block there, a full run, day or launch cap goes to a person. Signed-in sites never escalate; a hand map wins. Behind any exit: no images, media or fonts, bytes counted from CDP.
+B. Off unless `EGRESS_ESCALATE` names an exit with a URL. A block on the home line marks the site hot (`egress.json`, shared under a lock); the run ends retryable and its retry launches through the exit, one sticky IP per launch. One proxy try per run; a block there, a full run, day or launch cap goes to a person. Signed-in sites never escalate; a hand map wins. Behind any exit on Chromium: no images, media or fonts (captcha pictures load; `_LEAN=0` turns it off), bytes counted from CDP.
 
 ## When to switch
 

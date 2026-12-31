@@ -6,7 +6,7 @@ area: Workflows
 replaces: []
 replaced_by: []
 covers: [src/agent/explorer.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-20-batched-plans-and-resume.md]
 ---
 ## Problem

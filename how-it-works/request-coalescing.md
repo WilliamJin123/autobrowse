@@ -1,7 +1,7 @@
 ---
 title: "Request coalescing: identical GETs in flight share one upstream call"
 covers: [src/sites/call-cache.ts, src/sites/facade.ts]
-verified: 94107fd
+verified: 259e14c7
 ---
 ## In one line
 

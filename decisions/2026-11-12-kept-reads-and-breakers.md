@@ -6,7 +6,7 @@ area: Run and change
 replaces: []
 replaced_by: []
 covers: [src/sites/call-cache.ts, src/sites/breaker.ts]
-verified: 94107fd
+verified: 259e14c7
 sources: [designs/2026-11-12-call-cache-and-breaker.md, WA-1336]
 ---
 ## Problem
@@ -21,7 +21,7 @@ Identical GETs repeated (one dead Meta post read 185 times in a month), spending
 
 ## Choice
 
-Same-account reads hit a [read cache](../how-it-works/read-cache.md) for a short TTL, spending no cap, pace or token. Negative caching of lasting refusals; request coalescing: in-flight duplicates share one call ([request coalescing](../how-it-works/request-coalescing.md)). A [circuit breaker](../how-it-works/circuit-breaker.md) per token and route opens after consecutive faults, open time doubles per reopen; open sends a GET to the browser leg. Response bodies to hourly gzip on the desk, then S3.
+Same-account reads hit a [read cache](../how-it-works/read-cache.md) for a short TTL, spending no cap, pace or token. Negative caching of lasting refusals; request coalescing: in-flight duplicates share one call ([request coalescing](../how-it-works/request-coalescing.md)). A [circuit breaker](../how-it-works/circuit-breaker.md) per token and route opens after consecutive faults, open time doubles per reopen; open sends a GET to the browser leg. Response bodies to hourly gzip on the Mac, then S3.
 
 ## When to switch
 

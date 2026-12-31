@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/egress.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-04-egress.md]
 ---
 ## Problem
@@ -24,7 +24,7 @@ Priorities (owner, 10-04): in house, cheapest, scales.
 
 ## Choice
 
-A pluggable egress seam. Each site or profile maps to a named exit; anything unlisted uses the machine's own line. Rotating exits change IP via a "change IP" URL; on Google's block page they rotate before the captcha solver runs. A rotating exit never serves a signed-in site (rejected at startup). Exits are operator-level, shared by all owners.
+A pluggable egress seam. Each site or profile maps to a named exit; anything unlisted uses the machine's own line, unless [escalation](2026-12-20-escalate-blocked-sites.md) moves a blocked site. Rotating exits change IP via a "change IP" URL; on Google's block page they rotate before the captcha solver runs. A rotating exit never serves a signed-in site (rejected at startup). Exits are operator-level, shared by all owners.
 
 ## When to switch
 

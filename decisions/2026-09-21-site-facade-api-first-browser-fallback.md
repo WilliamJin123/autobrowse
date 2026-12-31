@@ -6,7 +6,7 @@ area: Browser
 replaces: [2026-09-20-browser-legs-only-wren-owns-api-flows]
 replaced_by: []
 covers: [src/sites/types.ts, src/sites/facade.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-09-21-site-apis.md, designs/2026-11-09-opencli-audit.md]
 ---
 ## Problem
@@ -23,7 +23,7 @@ Backfilled 12-03 from the card's own constraints; the design docs kept no compar
 
 ## Choice
 
-A `SiteApi` is routes in the official method, path and zod request schema. Each route may have an `api` leg and a `browser` leg (flow or compiled workflow, output mapped to the official response). API when the token and grants are held, else browser; `prefer: "browser"` overrides per route; neither leg means 501. `irreversible` routes are gated like purchases; `spends` routes pass the payment gate. The facade bootstraps its own keys (developer-app flow, OAuth consent in the site's profile). Exposed over HTTP, CLI and the `sites` service; caps and ledger apply to both legs.
+A `SiteApi` is routes in the official method, path and zod request schema. Each route may have an `api` leg and a `browser` leg (flow or compiled workflow, output mapped to the official response). API when the token and grants are held, else browser; `prefer: "browser"` overrides per route; neither leg means 501. `irreversible` routes are marked for the caller to gate like purchases; `spends` routes pass the payment gate. The facade bootstraps its own keys (developer-app flow, OAuth consent in the site's profile). Exposed over HTTP, CLI and the `sites` service; caps and ledger apply to both legs.
 
 ## When to switch
 

@@ -6,7 +6,7 @@ area: Trust
 replaces: []
 replaced_by: []
 covers: [src/browser/trace-secrets.ts, src/shots/trace-scrub.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-24-trace-secrets.md]
 ---
 ## Problem

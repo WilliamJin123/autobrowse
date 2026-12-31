@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/sites/upstream.ts, src/sites/open/kit.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-11-09-opencli-audit.md, WA-1251, WA-1251.5, WA-1251.6]
 ---
 ## Problem
@@ -22,7 +22,7 @@ OpenCLI has ~1,000 maintained site reads; this repo had a few. Its runtime lacks
 
 ## Choice
 
-Each port carries `ported: "clis/<site>/<file>@<sha>"`. A weekly desk job blobless-clones upstream, diffs each ported file since its sha, opens one task per change. Every port gets a live test. Each public-API host is its own open site (own caps, pace, errors); hosts that bot-check plain clients are read via their page. Writes are never ported, only used as reference. All reads go through the facade.
+Each port carries `ported: "clis/<site>/<file>@<sha>"`. A weekly worker job blobless-clones upstream, diffs each ported file since its sha, opens one task per change. Every port gets a live test. Each public-API host is its own open site (own caps, pace, errors); hosts that bot-check plain clients are read via their page. Writes are never ported, only used as reference. All reads go through the facade.
 
 ## When to switch
 

@@ -6,7 +6,7 @@ area: Workflows
 replaces: []
 replaced_by: []
 covers: [src/mods/install.ts, src/mods/pack.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-04-mods.md, designs/2026-10-05-teach-mode.md]
 ---
 ## Problem

@@ -6,7 +6,7 @@ area: Runtime and jobs
 replaces: [2026-09-19-restate-durable-runtime]
 replaced_by: []
 covers: [src/runtime/index.ts, src/app/worker.ts]
-verified: 711b8ca
+verified: 259e14c7
 sources: [designs/2026-11-16-local-runner.md, WA-1415, commit 8104c4c]
 ---
 ## Problem
@@ -25,7 +25,7 @@ DBOS, Temporal, Inngest, graphile-worker: each needs a server or Postgres. `node
 
 ## Choice
 
-Turn code ([durable execution](../how-it-works/durable-execution.md)) copied unchanged, so a move to shared Postgres swaps only the store. Single-writer dispatcher per file, held by a pid lock row; leases alone would double-run a turn after Mac sleep. CLI reaches the store through a `fetch` speaking wren's door routes, so it works with the worker down.
+Turn code ([durable execution](../how-it-works/durable-execution.md)) copied unchanged (since 12-09 a [shared package](2026-12-09-durable-queue-package.md)), so a move to shared Postgres swaps only the store. Single-writer dispatcher per file, held by a pid lock row; leases alone would double-run a turn after Mac sleep. CLI reaches the store through a `fetch` speaking wren's door routes, so it works with the worker down.
 
 ## When to switch
 

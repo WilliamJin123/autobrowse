@@ -5,9 +5,9 @@ date: 2026-12-06
 area: Hub
 replaces: []
 replaced_by: []
-covers: [feed/queue-feed.mjs, feed/gen.mjs, feed/queue-feed.schema.json, test/feed-schema.test.ts, native/overlay/src/hub_mac.rs]
-verified: pending
-sources: []
+covers: [feed/queue-feed.mjs, feed/gen.mjs, native/overlay/src/hub_mac.rs]
+verified: 259e14c
+sources: [WA-1467, commit ce23c634]
 ---
 ## Problem
 
@@ -23,7 +23,7 @@ Ranked by: a bad feed fails at the writer, one source of truth, no publish step.
 
 ## Choice
 
-B. `feed/gen.mjs` writes `queue-feed.schema.json` from the Zod source; `--check` fails when it is stale. careers `writeFeed` parses each feed before it writes and throws with the first field path. The host (`hub_mac.rs` `feed_problem`) checks the few fields the hub needs and logs the first problem. Unknown fields pass through. `title` is optional (the hub shows its fallback word); an icon that is not a `data:` URI is skipped by the hub, so the schema allows it.
+B. `feed/gen.mjs` writes `queue-feed.schema.json` from the Zod source; `--check` fails when it is stale. careers `writeFeed` checks each feed before it writes; a bad one is not written, and the log names the first field path. The host (`hub_mac.rs` `feed_problem`) checks each `v: 1` feed against the generated JSON Schema and shows the first problem in the feed's place. Unknown fields pass through. `title` is optional (the hub shows its fallback word); an icon that is not a `data:` URI is skipped by the hub, so the schema allows it.
 
 ## When to switch
 

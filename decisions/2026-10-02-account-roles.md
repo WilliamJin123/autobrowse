@@ -6,7 +6,7 @@ area: Trust
 replaces: []
 replaced_by: []
 covers: [src/auth/roles.ts, src/auth/accounts.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-02-account-roles.md]
 ---
 ## Problem
@@ -20,7 +20,7 @@ A site can have several accounts (main, alt, admin). Callers pick one without kn
 
 ## Choice
 
-Keys are immutable. Entries carry roles: one account per role per site, a duplicate assignment is rejected. An exact key beats a role. A password change keeps roles. Roles (which account) and purposes (which sending address) are separate. Access scopes match exact names and fail closed.
+Keys don't change, except that moving a role a key is named for renames that account to `site@<username>`. Entries carry roles: one account per role per site, a duplicate assignment is rejected. An exact key beats a role. A password change keeps roles. Roles (which account) and purposes (which sending address) are separate. Access scopes match names as written (`@*`: any account) and fail closed.
 
 ## When to switch
 

@@ -1,7 +1,7 @@
 ---
 title: "Fetch ladder: six rungs per URL, climbed only on a block signal"
 covers: [src/reach/ladder.ts, src/reach/solver.ts]
-verified: de9143a
+verified: 259e14c7
 ---
 ## In one line
 
@@ -20,15 +20,15 @@ Escalation ladder (graceful degradation in reverse): the cheapest transport firs
    - `preview`: a link-preview bot UA (Slackbot, Facebook);
    - `render`: real browser, profile `fetch`;
    - `exit`: the same through the site's egress exit (`fetch@exit`, `EGRESS_SITES`).
-2. **Block?** (`blockOf`). A wall marker (cloudflare, datadome, akamai ...) counts on a status ≥ 400 or under 1,500 chars of text. Else 403, 429, 503. Else on an HTML 2xx: a JS `shell`, or `sparse` (scripts, < 1,000 chars, < 10 links out). 401, 404, 410 are answers, not blocks.
+2. **Block?** (`blockOf`). A wall marker (cloudflare, datadome, akamai ...) counts on a status ≥ 400 or under 1,500 chars of text (Turnstile's only under 1,500). Else 403, 429, 503. Else on an HTML 2xx: a JS `shell`, or `sparse` (scripts, < 1,000 chars, < 10 links out). 401, 404, 410 are answers, not blocks.
 3. **Next rung** (`nextRung`). A shell or sparse page at `plain` skips `impersonate` (same page under any fingerprint). `solve` runs only on a solvable wall: has scripts and is not browser-only (cloudflare, datadome, perimeterx, kasada, aws-waf, imperva, anubis: 0 of 36 cleared in the bench). A `preview` under 1,500 chars is a stub: climb on.
-4. **Pace.** `HostGap`: at least 2 s between two requests to one host, across rungs.
+4. **Pace.** `HostGap`: at least 2 s between two rungs on one host.
 5. **Result.** `Fetched` carries the answering `tier`, `block` (null = usable) and every `tries` row (tier, status, block, ms). With no usable page: the blocked page with the most text.
 
 ## Edge cases
 
 - **Transport fault.** A reset climbs; an unreachable host stops.
-- **Missing rung.** No browser: `render` and `exit` are stepped over (`startAt`).
+- **Missing rung.** A missing `solve` or `preview` is stepped over. No browser: the climb ends before `render`; a start at `render` or `exit` falls back to `impersonate` (`startAt`).
 - **SSRF.** Every URL and redirect passes `net-guard` (`checkUrl`, `guardedLookup`): no private addresses.
 - **Body cap.** `FETCH_MAX` default 2 MB, max 5 MB; `cut` says how much was dropped.
 

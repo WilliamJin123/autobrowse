@@ -6,7 +6,7 @@ area: Workflows
 replaces: [2026-09-21-desktop-leg-over-system-events]
 replaced_by: []
 covers: [src/desktop/session.ts, src/desktop/mac.ts, src/explore/steer.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-11-16-autocomp-desktop.md, WA-1411]
 ---
 ## Problem
@@ -28,7 +28,7 @@ Session shape:
 
 ## Choice
 
-agent-desktop pinned exact, via CLI with JSON out, never MCP. System Events path deleted; shell and root helper stay ours. `src/desktop/session.ts` is its own server; steering lives once in `src/explore/steer.ts` behind a `Scene` port. Refs never stored; replay re-resolves targets. Headed input only when the app refuses, behind a focus guard.
+agent-desktop pinned exact, via CLI with JSON out, never MCP. System Events path deleted; shell and root helper stay ours. `src/desktop/session.ts` is its own server; steering lives once in `src/explore/steer.ts` behind a `Scene` port. Refs never stored; replay re-resolves targets. Headed input only when the app refuses or the act asks for human typing, behind a focus guard.
 
 ## When to switch
 

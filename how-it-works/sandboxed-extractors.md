@@ -1,7 +1,7 @@
 ---
 title: "Sandboxed codegen: LLM-written row extractors run offline on a copy of the markup"
 covers: [src/agent/records.ts, src/browser/records.ts]
-verified: 0ca591f
+verified: 259e14c7
 ---
 ## In one line
 
@@ -22,7 +22,7 @@ Generate-and-test codegen: the model writes code, a harness runs it, a check jud
    - `checkRows()` fails no rows, or a required field empty on more than 20% of rows;
    - `missedSample()` fails if the code missed more than 1/3 of the eye's rows;
    - a failure goes back as "your last code ... failed: <reason>".
-5. **Keep.** The op holds the code, the sample and a floor `min` = half the rows found. Run time (`records()`) reads with no model and throws below the floor. Heal rewrites the code ([heal at the break](../decisions/2026-09-21-heal-at-the-break.md)).
+5. **Keep.** The op holds the code, the sample and a floor `min` = half the rows found. Run time (`records()`) reads with no model and throws below the floor. In a walk, heal rewrites the code ([heal at the break](../decisions/2026-09-21-heal-at-the-break.md)).
 6. **Sandbox.** `inSandbox()`: a new Chromium per call (~0.5 s), then `setContent` and `evaluate`:
    - `page.route("**/*")` aborts each HTTP request (fetch, XHR, images, beacons);
    - a proxy on dead port 9, loopback included, stops WebSockets;

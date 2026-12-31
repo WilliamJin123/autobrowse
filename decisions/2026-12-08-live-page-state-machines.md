@@ -5,7 +5,7 @@ date: 2026-12-08
 area: Live view
 replaces: []
 replaced_by: []
-covers: [src/browser/viewer-machine.ts, src/browser/hub-machine.ts, assets/live-view/hub.html, src/browser/live-machines.ts, src/browser/live-pages.ts, scripts/gen-live-machines.ts, assets/live-view/machines.js, assets/live-view/viewer.html]
+covers: [src/browser/viewer-machine.ts, src/browser/hub-machine.ts, src/browser/live-pages.ts]
 verified: HEAD
 sources: [designs/2026-12-08-live-state-machines.md, canon rules/ui-design/ui-design-states.md SV-24 SV-25]
 ---

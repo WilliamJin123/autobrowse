@@ -6,7 +6,7 @@ area: Runtime and jobs
 replaces: []
 replaced_by: []
 covers: [src/owner.ts, src/app/owner.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-09-30-owner-keys.md]
 ---
 ## Problem

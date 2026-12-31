@@ -6,7 +6,7 @@ area: Run and change
 replaces: []
 replaced_by: []
 covers: [src/ui/http.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-03-api-conventions.md]
 ---
 ## Problem

@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/screens.ts]
-verified: 622b100
+verified: 259e14c7
 sources: [designs/2026-09-27-screens.md, designs/2026-10-05-flow-fallback-audit.md]
 ---
 ## Problem

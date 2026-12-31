@@ -6,7 +6,7 @@ area: Trust
 replaces: []
 replaced_by: []
 covers: [src/authbridge/snapshot.ts, src/authbridge/bridge.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-11-25-authbridge.md, WA-1440]
 ---
 ## Problem
@@ -28,7 +28,7 @@ Capture:
 
 ## Choice
 
-A + 3 (owner, 11-25). After a signed-in run, storageState is encrypted at rest and versioned in S3 ([storage-state snapshots](../how-it-works/storage-state-snapshots.md)); restore moves the existing folder aside as the local copy. Single writer: only the profile's holder may save, so sign-in never forks; a signed-out state never becomes newest. Imports only the session-cookie table from autobrowse, so it can leave as a package.
+A + 3 (owner, 11-25). After a signed-in run, storageState is encrypted at rest and versioned in S3 ([storage-state snapshots](../how-it-works/storage-state-snapshots.md)); restore moves the existing folder aside as the local copy. Single writer: only the profile's holder may save, so sign-in never forks; a signed-out state never becomes newest unless forced. Imports from autobrowse only the session-cookie table and one page probe, so it can leave as a package.
 
 ## When to switch
 

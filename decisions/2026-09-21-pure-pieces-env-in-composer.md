@@ -6,7 +6,7 @@ area: Run and change
 replaces: []
 replaced_by: []
 covers: [package.json, src/sites/wire.ts, src/do/wire.ts]
-verified: 4f128a6
+verified: 259e14c7
 sources: [designs/2026-09-21-sdk-layers.md]
 ---
 ## Problem
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-Repo-wide dependency injection: modules take deps as arguments (`http`, `env`, `sink`, `llm`, `sites`) and never read the process. One composition root per module (`sitesFor`, `doerFor`, `makeLlm`, `loadSettings`) wires defaults from the process; the worker and CLI use composers. Three standalone layers (`do`, site facade, pieces), each with its own `exports` entry.
+Repo-wide dependency injection: modules take deps as arguments (`http`, `env`, `sink`, `llm`, `sites`) and read the process only as a default or a local knob. One composition root per module (`sitesFor`, `doerFor`, `makeLlm`, `loadSettings`) wires defaults from the process; the worker and CLI use composers. Three standalone layers (`do`, site facade, pieces), each with its own `exports` entry.
 
 ## When to switch
 

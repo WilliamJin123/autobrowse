@@ -6,7 +6,7 @@ area: Browser
 replaces: []
 replaced_by: []
 covers: [src/browser/browsers.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-06-browser-lifecycle.md]
 ---
 ## Problem
@@ -23,7 +23,7 @@ Backfilled 12-03 from the card's own constraints; the design docs kept no compar
 
 ## Choice
 
-The live pid in the profile's `SingletonLock` ([PID lock file](../how-it-works/pid-lock-file.md)) is the lock holder; a lock from another host, or a live non-Chrome pid, doesn't count. `browsers` lists sessions from their `explore-<port>.json`; its mtime is the last command, so idle time needs no extra state. Held sessions never idle-close. `browsers stop` keeps the journal unless told to forget.
+The live pid in the profile's `SingletonLock` ([PID lock file](../how-it-works/pid-lock-file.md)) is the lock holder; a lock from another host, or a live non-browser pid, doesn't count. Firefox and WebKit write no lock; the browser running on the folder holds it. `browsers` lists sessions from their `explore-<port>.json`; its mtime is the last command, so idle time needs no extra state. Held sessions never idle-close. `browsers stop` keeps the journal unless told to forget.
 
 ## When to switch
 

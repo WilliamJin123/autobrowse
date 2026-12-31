@@ -6,7 +6,7 @@ area: Run and change
 replaces: []
 replaced_by: []
 covers: [src/errors.ts]
-verified: b16131a
+verified: 259e14c7
 sources: [designs/2026-10-28-signed-in-reads.md, WA-958]
 ---
 ## Problem

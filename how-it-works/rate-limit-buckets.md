@@ -1,7 +1,7 @@
 ---
 title: "Rate-limit buckets: daily quota per account, retry budget, backoff holds, jittered pacing"
 covers: [src/sites/caps.ts, src/sites/limits.ts, src/sites/facade.ts]
-verified: 622b100
+verified: 259e14c7
 ---
 ## In one line
 

@@ -7,7 +7,7 @@ replaces: [2026-11-09-desk-pulls-from-wren-door]
 replaced_by: []
 extends: [2026-11-16-local-sqlite-runner]
 covers: [src/app/worker.ts, src/app/client.ts, src/app/upkeep.ts]
-verified: c8fae735
+verified: 259e14c7
 sources: [designs/2026-12-21-runs-on-durable-door.md, WA-1838.5]
 ---
 ## Problem

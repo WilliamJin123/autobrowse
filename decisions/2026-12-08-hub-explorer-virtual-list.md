@@ -5,7 +5,7 @@ date: 2026-12-08
 area: Live view
 replaces: []
 replaced_by: []
-covers: [assets/live-view/hub.html, src/browser/live-machines.ts, test/hub-queues.test.ts, test/live-page-names.test.ts]
+covers: [assets/live-view/hub.html, src/browser/live-machines.ts, test/hub-queues.test.ts]
 verified: HEAD
 sources: [designs/2026-12-08-live-state-machines.md]
 ---

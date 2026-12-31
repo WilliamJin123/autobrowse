@@ -6,7 +6,7 @@ area: Live view
 replaces: []
 replaced_by: []
 covers: [src/browser/live-hub.ts, native/overlay/src/hub_mac.rs, assets/live-view/hub.html]
-verified: 003690d
+verified: 259e14c7
 sources: [designs/2026-11-25-live-view.md, WA-1449, WA-1500]
 ---
 ## Problem
@@ -22,7 +22,7 @@ One viewer app per session: no overview, one Dock icon and toast per session, no
 
 ## Choice
 
-`overlay-host hub`, one per Mac user, Unix socket `hub-1.sock` in a 0700 cache folder ([protocol](../how-it-works/live-hub-protocol.md)), singleton lock file. Started by the first session that needs a viewer; quits 30 s after the last leaves, not while `host.json` is fresh and paused (12-02, [feeds](2026-12-02-hub-shows-local-feeds.md)). Session owns Chrome, live-view server and agent; hub owns list, layout, windows, toast, hotkeys, never drives a page. Lazy streaming: frames only for an open pane.
+`overlay-host hub`, one per Mac user, Unix socket `hub-1.sock` in a 0700 cache folder ([protocol](../how-it-works/live-hub-protocol.md)), singleton lock file. Started by `autobrowse hub` or the first session that needs a viewer (after a person quits it, not by sessions until reopened); quits after 30 s idle (no sessions, or only unwatched lazy rows), not while a person-opened window shows or `host.json` is fresh and paused (12-02, [feeds](2026-12-02-hub-shows-local-feeds.md)). Session owns Chrome, live-view server and agent; hub owns list, layout, windows, toast, hotkeys, never drives a page. Lazy streaming: frames only for an open pane.
 
 ## When to switch
 

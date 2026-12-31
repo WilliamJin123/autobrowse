@@ -1,11 +1,11 @@
 ---
 title: "Compile: a recording becomes an outline, then a typed TS module a model may only finish"
 covers: [src/compiler/index.ts, src/compiler/finish.ts, src/compiler/structure.ts]
-verified: de9143a
+verified: 259e14c7
 ---
 ## In one line
 
-`compile` = structure (rules, no model) → polish (model, names only) → render (templates, no model). `finish` lets a model close the last mile under tsc + vitest, 3 rounds, or puts the files back.
+`compile` = structure (rules, no model) → polish (model: names, proofs, extra flags) → render (templates, no model). `finish` lets a model close the last mile under tsc + vitest, 3 rounds, or puts the files back.
 
 ## The pattern
 
