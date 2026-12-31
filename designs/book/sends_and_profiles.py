@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+# Devboard page "Architecture/Autobrowse/Sends and profiles": the two hard parts of a call, opened. How a post goes out at most once, and how a profile keeps one browser.
+# redraw: ~/.agents/skills/excalidraw-skill/scripts/redraw.sh designs/book/sends_and_profiles.py "Architecture/Autobrowse/Sends and profiles"
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
+from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+
+here = 'Architecture/Autobrowse/Sends and profiles'
+top(here, 'autobrowse: at most one post, at most one browser', 'A site gives no key against doubles, and Chrome opens a folder in one process only. $name=5 is a setting. A black dot is a pattern, listed at the end.')
+
+# 1. a keyed send
+Y = 150
+head(Y, '1. A post goes out at most once', 'A post can be live while its answer is lost. So the intent goes to disk before the click, and an unclear end is read back from the site.')
+A = Y + 150
+entity('rec', 0, A, 'Send (sends/<hash>.json)', 'sendKey: the caller picks it', 'input, started at', 'submitted: true or false', 'verdict: sent, not_sent,', '   unknown, or none yet', 'tries, next: when to ask again', width=380)
+r, b = box('known', 470, A - 20, 'the key has a record?', '1. a final verdict: give it back\n2. a live call in this process\n   runs it: unknown, ask in 30 s\n3. submitted, or unknown:\n   read the site\n4. started, never submitted:\n   not_sent', width=430); dot(1, 446, A - 44)
+r1, b1 = box('send', 1010, A - 20, 'send(key, input)', 'start(key)          submitted = false\nrun the flow or the API leg\n  just before the act:\n    submitted = true, to disk\n  act\nan answer?          sent\nfailed, not submitted? not_sent\na refusal, 4xx?     not_sent\nelse                read the site'); dot(2, 986, A - 44)
+r2, b2 = box('ver', 1620, A - 20, 'read the site, 30 s later', 'rows = our own recent items\na row with the same words, made\n  after the start - 5 min?  sent\nno such row, and the list goes\n  back past the start?  not_sent\nelse: unknown, with a time\n  to ask again'); dot(3, 1596, A - 44); mark('A', r2 - 30, A - 44)
+arrow('rec', 'known'); arrow('known', 'send', 'none'); arrow('send', 'ver', 'unclear')
+choice('A', 2210, A - 20, 'The answer to a post is lost. Now what?', 'say sent, not_sent or unknown, from the record and a read of our own account', 'no double post by code', 'some stay unknown until a person looks. Each such route needs its own read', ['guess from the words of the error: it sent twice, or dropped a send', 'a fixed timer for the read'], 'a second worker: the record must move to a shared store')
+Q = max(b, b1, b2) + 40
+text(0, Q, 'It dies ...', 24); table(0, Q + 46, [520, 700], [
+ ('before the record is made', 'a new call starts fresh'),
+ ('after the record, before the act', 'not_sent. Safe to send with a new key'),
+ ('after submitted, before or in the act', 'the site is read. Nothing is written'),
+ ('after the act, before the verdict', 'the same read'),
+ ('in the middle of a file write', 'the old or the new record is there: temp file, then rename')], ('when', 'the next call with this key'))
+text(1300, Q, 'Read these with care', 24)
+text(1300, Q + 50, 'submitted is set too early on purpose: "maybe sent" costs a read,\n"surely not sent" when it was sent costs a double.\n\nA list that is cut, sorted by rank, or late cannot prove absence.\nThen the answer stays unknown.', 18)
+
+# 2. one browser for each profile
+Y = Q + 360
+head(Y, '2. One browser for each profile', 'The worker, a command and an explore session all want the same signed-in Chrome folder. Two layers: a gate in the process, Chrome\'s own lock between processes.')
+B = Y + 190
+shape('call', 'message', 0, B + 40, 'a call')
+gate('in', 380, B + 90, 'may it enter?', '1. nobody waits before it\n2. no writer is in\n3. it writes: no readers are in\n   it reads: under $readers=3\nA no: wait in line. With\n$queue=16 waiting: fail now', 18); dot(4, 340, B - 4); mark('C', 420, B - 4)
+gate('free', 840, B + 90, 'is the folder free?', '1. no SingletonLock file, or\n2. its process is dead, or\n3. that process is no browser:\n   the number was used again\nA no: ProfileBusy, and who has\nit. Nothing was opened', 18); dot(5, 800, B - 4); mark('B', 880, B - 4)
+r3, b3 = box('open', 1180, B - 20, 'open', 'reap browsers whose owner died\nlaunch Chrome on the folder\nno first answer in 15 s: close it\nevery 30 s: over $cap = RAM / 4?\n  close it. Kill it after 10 s\nafter use: tidy, park for 10 min,\n  2 at most')
+arrow('call', 'in'); arrow('in', 'free', 'yes'); arrow('free', 'open', 'yes')
+r4, b4 = box('wait', 1640, B - 20, 'busy, and the call is queued', 'loop: try once, as a step\n  busy? sleep 15 s, 30 s, 60 s ...\n  5 min over? 503, not sent\na busy try is a stored value,\n  so it uses up no retry', width=440); dot(6, 1616, B - 44)
+box('take', 1640, b4 + 40, 'a write may close an explore session', '1. its owner is explore or an agent\n2. nobody holds it, no person drives\n3. idle for 3 min or more\nIts journal stays, so it can go on.', width=440)
+y = choice('B', 2210, B - 20, 'What says that a profile is in use?', 'Chrome\'s own lock file. The caller sleeps and tries again', 'no second lock that can disagree with Chrome', 'the check and the launch are two steps. Two processes can both pass: then Chrome\'s lock decides', ['our own lock file: it drifts from Chrome\'s', 'a daemon that holds all browsers: it must always run'], 'profiles shared by two machines (my view)')
+y = choice('C', 2210, y + 40, 'How do reads share an account?', 'three tabs of one browser. A write runs alone, first come first served', 'reads run side by side, and writes never starve', 'one long write blocks every read of that account', ['a browser for each read: copied folders, forked cookies, 300 MB each', 'one line for all: calls wait for no reason'], '"line is full" shows up in the ledgers (my view)')
+
+# patterns
+Y = max(y, b4 + 300) + 60
+head(Y, '3. Patterns')
+P = [('Idempotency key', 'The caller names the write. The same name gives the\nsame answer, never a second post.', 'sendKey, src/sites/service.ts'),
+ ('Write-ahead intent', '"I am about to" is on disk before the act. If that\nwrite fails, the act does not run.', 'src/browser/attempt.ts'),
+ ('Read after write', 'The site is the only one who knows. Ask it, and say\nunknown when its answer proves nothing.', 'src/sites/verdict.ts'),
+ ('Fair reader-writer lock', 'Many readers or one writer, in the order they came.\nA read never passes a waiting write.', 'src/browser/profile-pool.ts'),
+ ('PID lock file', 'The lock names its process. Alive, and really a\nbrowser? Else the lock is stale.', 'src/browser/browsers.ts'),
+ ('Durable wait', 'The wait is a sleep in the journal: a restart in the\nmiddle goes on waiting.', 'src/browser/profile-wait.ts')]
+Y = patterns(Y + 80, P) + 20
+head(Y, '4. Ask yourself', 'The answers are at the end of Tables.')
+text(0, Y + 90, '1. The process dies right after the click on "Post". What does the caller get?\n2. Two workers run on two machines. What breaks first?\n3. A read lands on a login page. Why does it stop and come back as a writer?', 22)
+done()
