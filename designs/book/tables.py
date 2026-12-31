@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import answers, choices, done, head, table, text, top
+from board import choices, done, head, table, text, top
 
 top('Architecture/Autobrowse/Tables', 'autobrowse: tables', 'To look things up. The pictures are on the other pages.')
 
@@ -85,7 +85,7 @@ a = choices(Y + 70, [
 
 Y = a
 head(Y, 'Weak today', 'What I would work on next.')
-a = table(0, Y + 100, [620, 1300], [
+table(0, Y + 100, [620, 1300], [
  ('A late list can say not_sent', 'One read settles it. A late list that is not marked so hides a live post, and the caller sends again'),
  ('The day of a cap is a UTC day', '20 connects before 00:00 UTC and 20 after it: 40 in about 13 min. A count of the last 24 h would close it'),
  ('No limit on the wait in line for a profile', 'In one worker a call waits behind a long write for as long as it takes. Only the 17th in line is told no'),
@@ -95,21 +95,4 @@ a = table(0, Y + 100, [620, 1300], [
  ('The model can end a walk', 'When it says "this is the goal", the walk ends. Only a sign-in is checked after that'),
  ('One Mac', 'Sends, caps, done acts and the profile lock are local files. A second machine sees none of them')], ('what', 'why it matters'))
 
-answers(a + 60,
- ('Sends and profiles', [
-  ('The process dies after the click on "Post"', 'submitted was on disk before the click. So the next call reads our recent posts and answers sent, not_sent or unknown. The weak part is the read: a list that is late can say not_sent.'),
-  ('Two processes, or two machines', 'Two processes on this Mac: the first makes the record, and the act needs the one claim file of the key. So one of them posts, or none. Two machines: the queue is safe, a claim is fenced. The send records, caps, done acts and profile lock are local, so those break first. A lock from another host does not even count. Move them to the shared database first.'),
-  ('A read on a login page', 'Three readers share one browser. If all three signed in, there would be three codes and maybe a lock. As a writer, one signs in alone.')]),
- ('Replay and heal', [
-  ('A site changes its page', 'A kept fix is free. The model is one call for each try. The big repair is an agent session, types, tests and a proof run, for one act.'),
-  ('Why wait for the end of the run', 'A wrong button can take a click too. Only the end of the chore shows that it was the right one.'),
-  ('A click that may happen twice', 'An agent\'s own code: an act that threw is tried again. A flow puts a mark on disk before an act that nobody can undo, so its next try asks a person. An act without that mark may run twice.')]),
- ('Calls, limits, sign-in', [
-  ('LinkedIn\'s API is down for an hour', 'After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait: the call that failed may have posted. (A 429 is another thing: refused, so the next post may use the browser.) The pace fills up next: a slot more than 120 s away is a 429. A restart of the worker closes the breaker and pays the 5 faults again.'),
-  ('Ten times the traffic', 'The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace refuse first, then the 3 readers, then memory. More accounts scale. More workers on one account do not.'),
-  ('24 h for a password, a minute for a code', 'A wrong password will be wrong again, and more tries can lock the account. A code was only late.')]),
- ('A code by text', [
-  ('The first code is not typed again', 'A hash of each typed code is kept for an hour. The next look goes past it, to the next text. So a site that sends a code late cannot make us type the old one two times.'),
-  ('A sign-in dies with the lock', 'The next one that waits. It sees that the folder is over 5 min old, and takes it. So the wait is 5 min at most, and nobody has to clean up. The weak part: two that wait can both take it.'),
-  ('The lock is on the number', 'The texts of all sites come to one phone, and a text may name no site. With a lock for each site, a bank and a shop could still ask at once, and one would type the code of the other.')]))
 done()

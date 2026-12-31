@@ -86,9 +86,9 @@
       "strokeWidth": 1,
       "text": "Autobrowse:     Main diagram     Sends and profiles     Replay and heal     Calls, limits, sign-in     A code by text     Tables          Before: Durable     Next: Careers",
       "textAlign": "left",
-      "updated": 1798744699985,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 981910955,
+      "versionNonce": 2143465162,
       "verticalAlign": "top"
     },
     {
@@ -123,9 +123,9 @@
       "strokeWidth": 1,
       "text": "autobrowse: run it again after the page changed",
       "textAlign": "left",
-      "updated": 1798744699985,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 386978346,
+      "versionNonce": 1967860562,
       "verticalAlign": "top"
     },
     {
@@ -160,9 +160,9 @@
       "strokeWidth": 1,
       "text": "A script that knows only its next line breaks on the first new button. So the page says where we are, and repair climbs from free to costly.",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 1960316082,
+      "versionNonce": 1581120937,
       "verticalAlign": "top"
     },
     {
@@ -197,9 +197,9 @@
       "strokeWidth": 1,
       "text": "1. A walk: the page picks the next screen",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 1987745676,
+      "versionNonce": 1908553397,
       "verticalAlign": "top"
     },
     {
@@ -234,9 +234,9 @@
       "strokeWidth": 1,
       "text": "A walk is a goal as screens, in JSON. Each screen says how to know it and what to do on it.",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 1511032632,
+      "versionNonce": 230010180,
       "verticalAlign": "top"
     },
     {
@@ -279,9 +279,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 746593025
+      "versionNonce": 1214948968
     },
     {
       "id": "scr~1",
@@ -315,9 +315,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 1544307541
+      "versionNonce": 1658960718
     },
     {
       "id": "scr~2",
@@ -364,9 +364,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 539898017
+      "versionNonce": 1403900146
     },
     {
       "id": "loop",
@@ -407,9 +407,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
-      "versionNonce": 1866007590
+      "versionNonce": 1851834558
     },
     {
       "id": "t7",
@@ -443,9 +443,9 @@
       "strokeWidth": 1,
       "text": "the loop, at most 12 steps or so",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1471147825,
+      "versionNonce": 1394373085,
       "verticalAlign": "top"
     },
     {
@@ -480,9 +480,9 @@
       "strokeWidth": 1,
       "text": "seen = first screen that matches\n       16 looks, 500 ms apart\nif not seen: unknown page\nif seen.goal: done\nif same screen, 3rd time, no new\n  address: stop, \"stuck\"\ndo its ops\nwait until the page moved on",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 589147447,
+      "versionNonce": 125190004,
       "verticalAlign": "top"
     },
     {
@@ -519,9 +519,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1406033486
+      "versionNonce": 779054068
     },
     {
       "id": "mA-10",
@@ -557,9 +557,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 982482324
+      "versionNonce": 457274212
     },
     {
       "id": "scr-loop",
@@ -609,9 +609,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1132746069
+      "versionNonce": 735531069
     },
     {
       "id": "unk",
@@ -657,9 +657,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1437876057
+      "versionNonce": 97097322
     },
     {
       "id": "unk~1",
@@ -693,9 +693,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1077555116
+      "versionNonce": 1774086799
     },
     {
       "id": "unk~2",
@@ -729,9 +729,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1662808813
+      "versionNonce": 2049097772
     },
     {
       "id": "unk~3",
@@ -778,9 +778,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 63051329
+      "versionNonce": 1374033540
     },
     {
       "id": "unk~4",
@@ -827,9 +827,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 564368514
+      "versionNonce": 734939392
     },
     {
       "id": "unk~5",
@@ -876,9 +876,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 11060549
+      "versionNonce": 933679771
     },
     {
       "id": "t13",
@@ -912,9 +912,9 @@
       "strokeWidth": 1,
       "text": "1. seen before on this site?\n   Do what worked then\n2. the model may name a screen, but\n   none with a secret, or an act\n   that nobody can undo\n3. or give one click, but not: buy,\n   pay, send, delete, subscribe ...\n   nor \"Continue\" beside a field for\n   a card number\nA no: a person is asked",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 2008211373,
+      "versionNonce": 509099268,
       "verticalAlign": "top"
     },
     {
@@ -951,9 +951,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 448310491
+      "versionNonce": 1803050373
     },
     {
       "id": "loop-unk",
@@ -1008,9 +1008,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 1264164428
+      "versionNonce": 2037816600
     },
     {
       "id": "learn",
@@ -1052,9 +1052,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 904610504
+      "versionNonce": 1781021424
     },
     {
       "id": "learn~1",
@@ -1088,9 +1088,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 791706787
+      "versionNonce": 111061547
     },
     {
       "id": "learn~2",
@@ -1137,9 +1137,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 432248838
+      "versionNonce": 679879816
     },
     {
       "id": "unk-learn",
@@ -1194,9 +1194,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
-      "versionNonce": 818220556
+      "versionNonce": 975237672
     },
     {
       "id": "mA-18",
@@ -1232,9 +1232,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 1074886866
+      "versionNonce": 645987018
     },
     {
       "id": "t19",
@@ -1278,9 +1278,9 @@
       "strokeWidth": 1,
       "text": "What form has a flow that runs again?",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 1661969191,
+      "versionNonce": 379924070,
       "verticalAlign": "top"
     },
     {
@@ -1315,9 +1315,9 @@
       "strokeWidth": 1,
       "text": "PICKED   two: a walk in JSON, run by one interpreter, or\n         a TypeScript module with fixed steps\n+        a walk can branch, be edited and be shared as\n         data. A module can do all that code can\n-        two systems, each with its own builder and its\n         own repair\nINSTEAD  our own small language: it needs a parser\nINSTEAD  only modules: each new page is new code",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 231657821,
+      "versionNonce": 1211472112,
       "verticalAlign": "top"
     },
     {
@@ -1352,9 +1352,9 @@
       "strokeWidth": 1,
       "text": "A sign-in is a walk too: 23 are built in. A code page that is new is one more screen, not new code.",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 285642751,
+      "versionNonce": 899669718,
       "verticalAlign": "top"
     },
     {
@@ -1389,9 +1389,9 @@
       "strokeWidth": 1,
       "text": "2. A button moved: the cheapest repair first",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 640966773,
+      "versionNonce": 197832684,
       "verticalAlign": "top"
     },
     {
@@ -1426,9 +1426,9 @@
       "strokeWidth": 1,
       "text": "Each step up costs more: nothing, a model call, then an agent for up to half an hour.",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 1170900197,
+      "versionNonce": 518664001,
       "verticalAlign": "top"
     },
     {
@@ -1466,9 +1466,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 1960663598
+      "versionNonce": 346060547
     },
     {
       "id": "t25",
@@ -1502,9 +1502,9 @@
       "strokeWidth": 1,
       "text": "1. a kept fix",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 1184974319,
+      "versionNonce": 825137014,
       "verticalAlign": "top"
     },
     {
@@ -1539,9 +1539,9 @@
       "strokeWidth": 1,
       "text": "this broke before:\nuse what worked.\nNo wait, no model",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
-      "versionNonce": 985741585,
+      "versionNonce": 1144338627,
       "verticalAlign": "top"
     },
     {
@@ -1583,9 +1583,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 990177678
+      "versionNonce": 1983248390
     },
     {
       "id": "t28",
@@ -1619,9 +1619,9 @@
       "strokeWidth": 1,
       "text": "2. one more look",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 192619797,
+      "versionNonce": 1846540216,
       "verticalAlign": "top"
     },
     {
@@ -1656,9 +1656,9 @@
       "strokeWidth": 1,
       "text": "a banner on top?\nClose it, try the\nact again",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 1983424396,
+      "versionNonce": 3641392,
       "verticalAlign": "top"
     },
     {
@@ -1709,9 +1709,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 88647664
+      "versionNonce": 1463073394
     },
     {
       "id": "l3",
@@ -1752,9 +1752,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 730133681
+      "versionNonce": 1704114789
     },
     {
       "id": "t32",
@@ -1788,9 +1788,9 @@
       "strokeWidth": 1,
       "text": "3. ask the model",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 68749141,
+      "versionNonce": 983795728,
       "verticalAlign": "top"
     },
     {
@@ -1825,9 +1825,9 @@
       "strokeWidth": 1,
       "text": "it proposes another way\nto find the control, or\na click past what is in\nthe way, 3 at most",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 1067524128,
+      "versionNonce": 828686044,
       "verticalAlign": "top"
     },
     {
@@ -1878,9 +1878,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 398618712
+      "versionNonce": 584646226
     },
     {
       "id": "l4",
@@ -1921,9 +1921,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 1794709381
+      "versionNonce": 2099793629
     },
     {
       "id": "t36",
@@ -1957,9 +1957,9 @@
       "strokeWidth": 1,
       "text": "4. an agent on this act",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 1774646313,
+      "versionNonce": 2119550531,
       "verticalAlign": "top"
     },
     {
@@ -1994,9 +1994,9 @@
       "strokeWidth": 1,
       "text": "up to 30 min in a real\npage. It changes one\noperation in the source",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 562833477,
+      "versionNonce": 1233223829,
       "verticalAlign": "top"
     },
     {
@@ -2047,9 +2047,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699987,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 1394690614
+      "versionNonce": 917952002
     },
     {
       "id": "l5",
@@ -2086,9 +2086,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 2117322265
+      "versionNonce": 2021011726
     },
     {
       "id": "t40",
@@ -2122,9 +2122,9 @@
       "strokeWidth": 1,
       "text": "5. proof run",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 448037743,
+      "versionNonce": 834169342,
       "verticalAlign": "top"
     },
     {
@@ -2159,9 +2159,9 @@
       "strokeWidth": 1,
       "text": "types and tests pass?\nRun it whole, compare\nwith the first good output",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 1483837305,
+      "versionNonce": 2121852527,
       "verticalAlign": "top"
     },
     {
@@ -2212,9 +2212,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801082,
       "version": 1,
-      "versionNonce": 257590683
+      "versionNonce": 680705230
     },
     {
       "id": "n3-43",
@@ -2250,9 +2250,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 2139806801
+      "versionNonce": 1168080678
     },
     {
       "id": "n4-44",
@@ -2288,9 +2288,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 816504960
+      "versionNonce": 1988558647
     },
     {
       "id": "mB-45",
@@ -2326,9 +2326,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1604134945
+      "versionNonce": 1249084146
     },
     {
       "id": "t46",
@@ -2362,9 +2362,9 @@
       "strokeWidth": 1,
       "text": "1 to 3 happen in the run. What worked is kept only if the whole run ends well.",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1640276765,
+      "versionNonce": 1703750066,
       "verticalAlign": "top"
     },
     {
@@ -2399,9 +2399,9 @@
       "strokeWidth": 1,
       "text": "4 and 5: after a compiled module failed, at most 3 rounds in a row.",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 556207422,
+      "versionNonce": 306667899,
       "verticalAlign": "top"
     },
     {
@@ -2440,9 +2440,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1874828382
+      "versionNonce": 272515791
     },
     {
       "id": "may~1",
@@ -2476,9 +2476,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 2009940850
+      "versionNonce": 1970300398
     },
     {
       "id": "may~2",
@@ -2512,9 +2512,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 444866053
+      "versionNonce": 1091848520
     },
     {
       "id": "may~3",
@@ -2561,9 +2561,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1777468681
+      "versionNonce": 622339362
     },
     {
       "id": "may~4",
@@ -2610,9 +2610,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 594045600
+      "versionNonce": 445238525
     },
     {
       "id": "may~5",
@@ -2659,9 +2659,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1754274372
+      "versionNonce": 1389112026
     },
     {
       "id": "t49",
@@ -2695,9 +2695,9 @@
       "strokeWidth": 1,
       "text": "1. it does not say \"no repair\"\n2. it can be undone\n3. there is a proposal\nA no on 2: a person. A guess\nnever clicks \"Send\"",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 2026458726,
+      "versionNonce": 2027113825,
       "verticalAlign": "top"
     },
     {
@@ -2732,9 +2732,9 @@
       "strokeWidth": 1,
       "text": "What proves a flow",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 90249770,
+      "versionNonce": 931865147,
       "verticalAlign": "top"
     },
     {
@@ -2769,9 +2769,9 @@
       "strokeWidth": 1,
       "text": "The first good run writes expect.json: the types, at least one\nrow, no empty field, and words that mean a wall. Each later\nproof is checked against it.\n\nA proof run answers no gate: it stops as \"waiting\" before it\nbuys or sends.",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 321508061,
+      "versionNonce": 429133229,
       "verticalAlign": "top"
     },
     {
@@ -2806,9 +2806,9 @@
       "strokeWidth": 1,
       "text": "What heals by itself today",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 336327172,
+      "versionNonce": 838527807,
       "verticalAlign": "top"
     },
     {
@@ -2843,9 +2843,9 @@
       "strokeWidth": 1,
       "text": "Steps 1 and 2, always. 3 needs a model key. 4 and 5 need\nAUTO_HEAL, and only main.ts starts them. The worker on this\nMac uses worker.ts, which never does. So a broken flow waits\nfor a person or an agent. A walk is never healed by 4 and 5.",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1305837164,
+      "versionNonce": 516748141,
       "verticalAlign": "top"
     },
     {
@@ -2882,9 +2882,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 384086602
+      "versionNonce": 198774857
     },
     {
       "id": "t55",
@@ -2928,9 +2928,9 @@
       "strokeWidth": 1,
       "text": "What to do when a page changes?",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 1250194723,
+      "versionNonce": 1965776576,
       "verticalAlign": "top"
     },
     {
@@ -2965,9 +2965,9 @@
       "strokeWidth": 1,
       "text": "PICKED   the cheapest step first, and an agent changes\n         only the act that broke\n+        one operation changes. The rest of the flow\n         stays as it was proven\n-        a new design breaks many acts: one is healed for\n         each run, 3 in a row\nINSTEAD  record it all again: the acts that still work\n         lose their proof\nSWITCH   three heals in a row fail: record the chore\n         again (my view)",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
-      "versionNonce": 475700864,
+      "versionNonce": 733170090,
       "verticalAlign": "top"
     },
     {
@@ -3002,9 +3002,9 @@
       "strokeWidth": 1,
       "text": "3. The run died in the middle. Where does the next try start?",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 532030098,
+      "versionNonce": 1175967025,
       "verticalAlign": "top"
     },
     {
@@ -3039,9 +3039,9 @@
       "strokeWidth": 1,
       "text": "Replay cannot save an open page. The browser is gone, so the flow function runs again from its start, with three records to help.",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1893512422,
+      "versionNonce": 907809719,
       "verticalAlign": "top"
     },
     {
@@ -3076,9 +3076,9 @@
       "strokeWidth": 1,
       "text": "record",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1531071336,
+      "versionNonce": 935119759,
       "verticalAlign": "top"
     },
     {
@@ -3113,9 +3113,9 @@
       "strokeWidth": 1,
       "text": "it holds",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 472307055,
+      "versionNonce": 254899229,
       "verticalAlign": "top"
     },
     {
@@ -3150,9 +3150,9 @@
       "strokeWidth": 1,
       "text": "what it does",
       "textAlign": "left",
-      "updated": 1798744699988,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1086447119,
+      "versionNonce": 67412345,
       "verticalAlign": "top"
     },
     {
@@ -3193,9 +3193,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699988,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 205144737
+      "versionNonce": 859264368
     },
     {
       "id": "t63",
@@ -3229,9 +3229,9 @@
       "strokeWidth": 1,
       "text": "resume record",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 83927699,
+      "versionNonce": 994592024,
       "verticalAlign": "top"
     },
     {
@@ -3266,9 +3266,9 @@
       "strokeWidth": 1,
       "text": "the address and the screens done",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1209099394,
+      "versionNonce": 1172997531,
       "verticalAlign": "top"
     },
     {
@@ -3303,9 +3303,9 @@
       "strokeWidth": 1,
       "text": "the next try opens that page. A try that got nowhere drops it",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 499496609,
+      "versionNonce": 519537856,
       "verticalAlign": "top"
     },
     {
@@ -3340,9 +3340,9 @@
       "strokeWidth": 1,
       "text": "acts on record",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 92924832,
+      "versionNonce": 1274036769,
       "verticalAlign": "top"
     },
     {
@@ -3377,9 +3377,9 @@
       "strokeWidth": 1,
       "text": "an act nobody can undo: started, done",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1480401024,
+      "versionNonce": 946245082,
       "verticalAlign": "top"
     },
     {
@@ -3414,9 +3414,9 @@
       "strokeWidth": 1,
       "text": "the next try stops there and asks a person",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1132337213,
+      "versionNonce": 1387784002,
       "verticalAlign": "top"
     },
     {
@@ -3451,9 +3451,9 @@
       "strokeWidth": 1,
       "text": "code journal",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 591755632,
+      "versionNonce": 396978938,
       "verticalAlign": "top"
     },
     {
@@ -3488,9 +3488,9 @@
       "strokeWidth": 1,
       "text": "each act of an agent's own code",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 295631331,
+      "versionNonce": 56756876,
       "verticalAlign": "top"
     },
     {
@@ -3525,9 +3525,9 @@
       "strokeWidth": 1,
       "text": "an act that began and never ended: stop, and ask the agent",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1875025082,
+      "versionNonce": 157409083,
       "verticalAlign": "top"
     },
     {
@@ -3562,9 +3562,9 @@
       "strokeWidth": 1,
       "text": "A process killed at once writes no resume record: it is written on the way out of a failure. All three are kept 7 days.",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1787756329,
+      "versionNonce": 1801098946,
       "verticalAlign": "top"
     },
     {
@@ -3599,9 +3599,9 @@
       "strokeWidth": 1,
       "text": "4. Patterns",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 37131534,
+      "versionNonce": 264169179,
       "verticalAlign": "top"
     },
     {
@@ -3638,9 +3638,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1234256706
+      "versionNonce": 438082813
     },
     {
       "id": "t75",
@@ -3674,9 +3674,9 @@
       "strokeWidth": 1,
       "text": "Observed state machine",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 310358451,
+      "versionNonce": 1382293391,
       "verticalAlign": "top"
     },
     {
@@ -3711,9 +3711,9 @@
       "strokeWidth": 1,
       "text": "The state is what the page shows, not what the\nscript believes. An odd page is an event.",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1291959,
+      "versionNonce": 1048929261,
       "verticalAlign": "top"
     },
     {
@@ -3748,9 +3748,9 @@
       "strokeWidth": 1,
       "text": "src/browser/screens.ts",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
-      "versionNonce": 1823637501,
+      "versionNonce": 660531807,
       "verticalAlign": "top"
     },
     {
@@ -3787,9 +3787,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 471591137
+      "versionNonce": 1252694526
     },
     {
       "id": "t79",
@@ -3823,9 +3823,9 @@
       "strokeWidth": 1,
       "text": "Model behind a gate",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 764028858,
+      "versionNonce": 1996184118,
       "verticalAlign": "top"
     },
     {
@@ -3860,9 +3860,9 @@
       "strokeWidth": 1,
       "text": "The model may choose, never commit: no secrets, no\nword that buys, sends or deletes. A list of words\nhas holes: a site in another language.",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 469248596,
+      "versionNonce": 1260550382,
       "verticalAlign": "top"
     },
     {
@@ -3897,9 +3897,9 @@
       "strokeWidth": 1,
       "text": "src/browser/repair.ts",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 1260745466,
+      "versionNonce": 1136754940,
       "verticalAlign": "top"
     },
     {
@@ -3936,9 +3936,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 606221289
+      "versionNonce": 553757011
     },
     {
       "id": "t83",
@@ -3972,9 +3972,9 @@
       "strokeWidth": 1,
       "text": "Fallback ladder",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 688288140,
+      "versionNonce": 509269497,
       "verticalAlign": "top"
     },
     {
@@ -4009,9 +4009,9 @@
       "strokeWidth": 1,
       "text": "Cheap and sure first. Each step runs only when the\none before it failed.",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 1338970501,
+      "versionNonce": 1965801876,
       "verticalAlign": "top"
     },
     {
@@ -4046,9 +4046,9 @@
       "strokeWidth": 1,
       "text": "src/browser/flow.ts, src/agent/heal.ts",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 651992192,
+      "versionNonce": 1119659091,
       "verticalAlign": "top"
     },
     {
@@ -4085,9 +4085,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 309735926
+      "versionNonce": 1980205699
     },
     {
       "id": "t87",
@@ -4121,9 +4121,9 @@
       "strokeWidth": 1,
       "text": "Generate and verify",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 444276573,
+      "versionNonce": 1117761772,
       "verticalAlign": "top"
     },
     {
@@ -4158,9 +4158,9 @@
       "strokeWidth": 1,
       "text": "A model writes, a compiler, tests and a real run\njudge. Its word alone changes nothing.",
       "textAlign": "left",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 1089512337,
+      "versionNonce": 696273466,
       "verticalAlign": "top"
     },
     {
@@ -4195,9 +4195,9 @@
       "strokeWidth": 1,
       "text": "src/compiler/check.ts, src/workflows/proof.ts",
       "textAlign": "left",
-      "updated": 1798744699990,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 987243200,
+      "versionNonce": 604822686,
       "verticalAlign": "top"
     },
     {
@@ -4205,7 +4205,7 @@
       "type": "text",
       "x": 0,
       "y": 2184,
-      "width": 269,
+      "width": 394,
       "height": 40,
       "angle": 0,
       "autoResize": true,
@@ -4223,32 +4223,42 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "5. Ask yourself",
+      "originalText": "5. Edge case breakdown",
       "roughness": 1,
       "roundness": null,
       "seed": 1900489656,
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "text": "5. Ask yourself",
+      "text": "5. Edge case breakdown",
       "textAlign": "left",
-      "updated": 1798744699990,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 884625565,
+      "versionNonce": 2019944683,
       "verticalAlign": "top"
     },
     {
       "id": "t91",
       "type": "text",
       "x": 0,
-      "y": 2232,
-      "width": 414,
+      "y": 2264,
+      "width": 560,
       "height": 25,
       "angle": 0,
       "autoResize": true,
       "backgroundColor": "transparent",
       "boundElements": null,
       "containerId": null,
+      "customData": {
+        "look": {
+          "bold": [
+            [
+              0,
+              50
+            ]
+          ]
+        }
+      },
       "fillStyle": "solid",
       "fontFamily": 8,
       "fontSize": 20,
@@ -4260,27 +4270,27 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "The answers are at the end of Tables.",
+      "originalText": "1. What does it cost when a site changes its page?",
       "roughness": 1,
       "roundness": null,
       "seed": 1549244829,
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "text": "The answers are at the end of Tables.",
+      "text": "1. What does it cost when a site changes its page?",
       "textAlign": "left",
-      "updated": 1798744699990,
+      "updated": 1798755801085,
       "version": 1,
-      "versionNonce": 1113929880,
+      "versionNonce": 937409495,
       "verticalAlign": "top"
     },
     {
       "id": "t92",
       "type": "text",
       "x": 0,
-      "y": 2274,
-      "width": 875,
-      "height": 82,
+      "y": 2297,
+      "width": 827,
+      "height": 45,
       "angle": 0,
       "autoResize": true,
       "backgroundColor": "transparent",
@@ -4288,7 +4298,7 @@
       "containerId": null,
       "fillStyle": "solid",
       "fontFamily": 8,
-      "fontSize": 22,
+      "fontSize": 18,
       "frameId": null,
       "groupIds": [],
       "index": "b0i",
@@ -4297,18 +4307,186 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "1. What does it cost when a site changes its page?\n2. Why does a repaired locator count only when the whole run ends well?\n3. A click landed, then timed out. Which kind of flow may click twice?",
+      "originalText": "A kept fix is free. The model is one call for each try. The big repair is an agent\nsession, types, tests and a proof run, for one act.",
       "roughness": 1,
       "roundness": null,
       "seed": 223069548,
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "text": "1. What does it cost when a site changes its page?\n2. Why does a repaired locator count only when the whole run ends well?\n3. A click landed, then timed out. Which kind of flow may click twice?",
+      "text": "A kept fix is free. The model is one call for each try. The big repair is an agent\nsession, types, tests and a proof run, for one act.",
       "textAlign": "left",
-      "updated": 1798744699990,
+      "updated": 1798755801086,
       "version": 1,
-      "versionNonce": 379620288,
+      "versionNonce": 250708354,
+      "verticalAlign": "top"
+    },
+    {
+      "id": "t93",
+      "type": "text",
+      "x": 976,
+      "y": 2264,
+      "width": 795,
+      "height": 25,
+      "angle": 0,
+      "autoResize": true,
+      "backgroundColor": "transparent",
+      "boundElements": null,
+      "containerId": null,
+      "customData": {
+        "look": {
+          "bold": [
+            [
+              0,
+              71
+            ]
+          ]
+        }
+      },
+      "fillStyle": "solid",
+      "fontFamily": 8,
+      "fontSize": 20,
+      "frameId": null,
+      "groupIds": [],
+      "index": "b0j",
+      "isDeleted": false,
+      "lineHeight": 1.25,
+      "link": null,
+      "locked": false,
+      "opacity": 100,
+      "originalText": "2. Why does a repaired locator count only when the whole run ends well?",
+      "roughness": 1,
+      "roundness": null,
+      "seed": 959475677,
+      "strokeColor": "#212B36",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "text": "2. Why does a repaired locator count only when the whole run ends well?",
+      "textAlign": "left",
+      "updated": 1798755801086,
+      "version": 1,
+      "versionNonce": 409776706,
+      "verticalAlign": "top"
+    },
+    {
+      "id": "t94",
+      "type": "text",
+      "x": 976,
+      "y": 2297,
+      "width": 847,
+      "height": 45,
+      "angle": 0,
+      "autoResize": true,
+      "backgroundColor": "transparent",
+      "boundElements": null,
+      "containerId": null,
+      "fillStyle": "solid",
+      "fontFamily": 8,
+      "fontSize": 18,
+      "frameId": null,
+      "groupIds": [],
+      "index": "b0k",
+      "isDeleted": false,
+      "lineHeight": 1.25,
+      "link": null,
+      "locked": false,
+      "opacity": 100,
+      "originalText": "A wrong button can take a click too. Only the end of the chore shows that it was the\nright one.",
+      "roughness": 1,
+      "roundness": null,
+      "seed": 1742329196,
+      "strokeColor": "#212B36",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "text": "A wrong button can take a click too. Only the end of the chore shows that it was the\nright one.",
+      "textAlign": "left",
+      "updated": 1798755801086,
+      "version": 1,
+      "versionNonce": 315649288,
+      "verticalAlign": "top"
+    },
+    {
+      "id": "t95",
+      "type": "text",
+      "x": 1952,
+      "y": 2264,
+      "width": 784,
+      "height": 25,
+      "angle": 0,
+      "autoResize": true,
+      "backgroundColor": "transparent",
+      "boundElements": null,
+      "containerId": null,
+      "customData": {
+        "look": {
+          "bold": [
+            [
+              0,
+              70
+            ]
+          ]
+        }
+      },
+      "fillStyle": "solid",
+      "fontFamily": 8,
+      "fontSize": 20,
+      "frameId": null,
+      "groupIds": [],
+      "index": "b0l",
+      "isDeleted": false,
+      "lineHeight": 1.25,
+      "link": null,
+      "locked": false,
+      "opacity": 100,
+      "originalText": "3. A click landed, then timed out. Which kind of flow may click twice?",
+      "roughness": 1,
+      "roundness": null,
+      "seed": 34059425,
+      "strokeColor": "#212B36",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "text": "3. A click landed, then timed out. Which kind of flow may click twice?",
+      "textAlign": "left",
+      "updated": 1798755801086,
+      "version": 1,
+      "versionNonce": 1265357443,
+      "verticalAlign": "top"
+    },
+    {
+      "id": "t96",
+      "type": "text",
+      "x": 1952,
+      "y": 2297,
+      "width": 887,
+      "height": 68,
+      "angle": 0,
+      "autoResize": true,
+      "backgroundColor": "transparent",
+      "boundElements": null,
+      "containerId": null,
+      "fillStyle": "solid",
+      "fontFamily": 8,
+      "fontSize": 18,
+      "frameId": null,
+      "groupIds": [],
+      "index": "b0m",
+      "isDeleted": false,
+      "lineHeight": 1.25,
+      "link": null,
+      "locked": false,
+      "opacity": 100,
+      "originalText": "An agent's own code: an act that threw is tried again. A flow puts a mark on disk before\nan act that nobody can undo, so its next try asks a person. An act without that mark may\nrun twice.",
+      "roughness": 1,
+      "roundness": null,
+      "seed": 1658030482,
+      "strokeColor": "#212B36",
+      "strokeStyle": "solid",
+      "strokeWidth": 1,
+      "text": "An agent's own code: an act that threw is tried again. A flow puts a mark on disk before\nan act that nobody can undo, so its next try asks a person. An act without that mark may\nrun twice.",
+      "textAlign": "left",
+      "updated": 1798755801086,
+      "version": 1,
+      "versionNonce": 1591526670,
       "verticalAlign": "top"
     },
     {
@@ -4330,7 +4508,7 @@
       "groupIds": [
         "scr~group"
       ],
-      "index": "b0j",
+      "index": "b0n",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4345,7 +4523,7 @@
       "strokeWidth": 1,
       "text": "Screen (walks/<site>/<name>.json)\nhow to know it: url, landmarks, shows\nafter: screens that come before\nonce: may it come back?\nops: what to do\ngoal: are we done?",
       "textAlign": "left",
-      "updated": 1798744699986,
+      "updated": 1798755801079,
       "version": 1,
       "versionNonce": 1258192834,
       "verticalAlign": "top"
@@ -4367,7 +4545,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0k",
+      "index": "b0o",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4382,7 +4560,7 @@
       "strokeWidth": 1,
       "text": "1",
       "textAlign": "center",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 172676795,
       "verticalAlign": "middle"
@@ -4404,7 +4582,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0l",
+      "index": "b0p",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4419,7 +4597,7 @@
       "strokeWidth": 1,
       "text": "A",
       "textAlign": "center",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 285265210,
       "verticalAlign": "middle"
@@ -4443,7 +4621,7 @@
       "groupIds": [
         "unk~group"
       ],
-      "index": "b0m",
+      "index": "b0q",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4458,7 +4636,7 @@
       "strokeWidth": 1,
       "text": "an unknown page",
       "textAlign": "center",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 113557362,
       "verticalAlign": "bottom"
@@ -4480,7 +4658,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0n",
+      "index": "b0r",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4495,7 +4673,7 @@
       "strokeWidth": 1,
       "text": "2",
       "textAlign": "center",
-      "updated": 1798744699986,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 1125465712,
       "verticalAlign": "middle"
@@ -4517,7 +4695,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0o",
+      "index": "b0s",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4532,7 +4710,7 @@
       "strokeWidth": 1,
       "text": "not seen",
       "textAlign": "center",
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 1151979151,
       "verticalAlign": "middle"
@@ -4556,7 +4734,7 @@
       "groupIds": [
         "learn~group"
       ],
-      "index": "b0p",
+      "index": "b0t",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4571,7 +4749,7 @@
       "strokeWidth": 1,
       "text": "Learned (screens.json)\nsite, shape of the address\nlandmarks on the page\nthe screen, or the click\nkept only if the page moved on",
       "textAlign": "left",
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 572449052,
       "verticalAlign": "top"
@@ -4593,7 +4771,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0q",
+      "index": "b0u",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4608,7 +4786,7 @@
       "strokeWidth": 1,
       "text": "keep",
       "textAlign": "center",
-      "updated": 1798744699987,
+      "updated": 1798755801080,
       "version": 1,
       "versionNonce": 5407747,
       "verticalAlign": "middle"
@@ -4630,7 +4808,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0r",
+      "index": "b0v",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4645,7 +4823,7 @@
       "strokeWidth": 1,
       "text": "A",
       "textAlign": "center",
-      "updated": 1798744699987,
+      "updated": 1798755801081,
       "version": 1,
       "versionNonce": 971266898,
       "verticalAlign": "middle"
@@ -4667,7 +4845,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0s",
+      "index": "b0w",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4682,7 +4860,7 @@
       "strokeWidth": 1,
       "text": "3",
       "textAlign": "center",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
       "versionNonce": 1318641323,
       "verticalAlign": "middle"
@@ -4704,7 +4882,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0t",
+      "index": "b0x",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4719,7 +4897,7 @@
       "strokeWidth": 1,
       "text": "4",
       "textAlign": "center",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
       "versionNonce": 858602117,
       "verticalAlign": "middle"
@@ -4741,7 +4919,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0u",
+      "index": "b0y",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4756,7 +4934,7 @@
       "strokeWidth": 1,
       "text": "B",
       "textAlign": "center",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
       "versionNonce": 1578215637,
       "verticalAlign": "middle"
@@ -4780,7 +4958,7 @@
       "groupIds": [
         "may~group"
       ],
-      "index": "b0v",
+      "index": "b0z",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4795,7 +4973,7 @@
       "strokeWidth": 1,
       "text": "may this act be repaired?",
       "textAlign": "center",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
       "versionNonce": 1857432279,
       "verticalAlign": "bottom"
@@ -4817,7 +4995,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0w",
+      "index": "b10",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4832,7 +5010,7 @@
       "strokeWidth": 1,
       "text": "B",
       "textAlign": "center",
-      "updated": 1798744699988,
+      "updated": 1798755801083,
       "version": 1,
       "versionNonce": 117980583,
       "verticalAlign": "middle"
@@ -4854,7 +5032,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0x",
+      "index": "b11",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4869,7 +5047,7 @@
       "strokeWidth": 1,
       "text": "1",
       "textAlign": "center",
-      "updated": 1798744699989,
+      "updated": 1798755801084,
       "version": 1,
       "versionNonce": 1436969555,
       "verticalAlign": "middle"
@@ -4891,7 +5069,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0y",
+      "index": "b12",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4906,7 +5084,7 @@
       "strokeWidth": 1,
       "text": "2",
       "textAlign": "center",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
       "versionNonce": 1151875530,
       "verticalAlign": "middle"
@@ -4928,7 +5106,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b0z",
+      "index": "b13",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4943,7 +5121,7 @@
       "strokeWidth": 1,
       "text": "3",
       "textAlign": "center",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
       "versionNonce": 1762692250,
       "verticalAlign": "middle"
@@ -4965,7 +5143,7 @@
       "fontSize": 16,
       "frameId": null,
       "groupIds": [],
-      "index": "b10",
+      "index": "b14",
       "isDeleted": false,
       "lineHeight": 1.25,
       "link": null,
@@ -4980,7 +5158,7 @@
       "strokeWidth": 1,
       "text": "4",
       "textAlign": "center",
-      "updated": 1798744699989,
+      "updated": 1798755801085,
       "version": 1,
       "versionNonce": 835259101,
       "verticalAlign": "middle"

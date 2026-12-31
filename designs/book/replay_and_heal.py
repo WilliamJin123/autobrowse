@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+from board import arrow, box, choice, done, dot, edges, entity, gate, head, mark, patterns, shape, table, text, top
 
 here = 'Architecture/Autobrowse/Replay and heal'
 top(here, 'autobrowse: run it again after the page changed', 'A script that knows only its next line breaks on the first new button. So the page says where we are, and repair climbs from free to costly.')
@@ -56,6 +56,12 @@ P = [('Observed state machine', 'The state is what the page shows, not what the\
  ('Fallback ladder', 'Cheap and sure first. Each step runs only when the\none before it failed.', 'src/browser/flow.ts, src/agent/heal.ts'),
  ('Generate and verify', 'A model writes, a compiler, tests and a real run\njudge. Its word alone changes nothing.', 'src/compiler/check.ts, src/workflows/proof.ts')]
 Y = patterns(Y + 80, P) + 20
-head(Y, '5. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. What does it cost when a site changes its page?\n2. Why does a repaired locator count only when the whole run ends well?\n3. A click landed, then timed out. Which kind of flow may click twice?', 22)
+head(Y, '5. Edge case breakdown')
+edges(Y + 80, [
+ ('What does it cost when a site changes its page?',
+  'A kept fix is free. The model is one call for each try. The big repair is an agent session, types, tests and a proof run, for one act.'),
+ ('Why does a repaired locator count only when the whole run ends well?',
+  'A wrong button can take a click too. Only the end of the chore shows that it was the right one.'),
+ ('A click landed, then timed out. Which kind of flow may click twice?',
+  'An agent\'s own code: an act that threw is tried again. A flow puts a mark on disk before an act that nobody can undo, so its next try asks a person. An act without that mark may run twice.')])
 done()

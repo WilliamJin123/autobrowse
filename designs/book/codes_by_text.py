@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import arrow, box, choice, done, dot, entity, head, mark, patterns, shape, table, text, top
+from board import arrow, box, choice, done, dot, edges, entity, head, mark, patterns, shape, table, text, top
 
 here = 'Architecture/Autobrowse/A code by text'
 top(here, 'autobrowse: a code by text', 'A site sends six digits to my phone. The program must take the right text, take it once, and type it while the site still waits. A black dot is a pattern, listed at the end.')
@@ -95,6 +95,12 @@ P = [('One shape for all readers', 'Gmail, a phone and Twilio all answer "the me
  ('A starting line in time', 'Only what came after the ask counts. The code of an\nhour ago is out.', 'since, src/auth/login.ts'),
  ('Used once', 'A hash of each typed code, for one hour, in a file that\nall processes read. Never the code.', 'codes-typed.json')]
 Y = patterns(Y + 80, P) + 20
-head(Y, '6. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. The first code was wrong and the site sends a second one. Why is the first not typed again?\n2. A sign-in dies while it holds the lock. Who notices, and when?\n3. Why is the lock on the phone number, and not on the site?', 22)
+head(Y, '6. Edge case breakdown')
+edges(Y + 80, [
+ ('The first code was wrong and the site sends a second one. Why is the first not typed again?',
+  'A hash of each typed code is kept for an hour. The next look goes past it, to the next text. So a site that sends a code late cannot make us type the old one two times.'),
+ ('A sign-in dies while it holds the lock. Who notices, and when?',
+  'The next one that waits. It sees that the folder is over 5 min old, and takes it. So the wait is 5 min at most, and nobody has to clean up. The weak part: two that wait can both take it.'),
+ ('Why is the lock on the phone number, and not on the site?',
+  'The texts of all sites come to one phone, and a text may name no site. With a lock for each site, a bank and a shop could still ask at once, and one would type the code of the other.')])
 done()

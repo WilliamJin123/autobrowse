@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+from board import arrow, box, choice, done, dot, edges, entity, gate, head, mark, patterns, shape, table, text, top
 
 here = 'Architecture/Autobrowse/Calls, limits, sign-in'
 top(here, 'autobrowse: calls, limits, sign-in', 'The account is the scarce thing. Too many visits get it limited, so each call asks first, and each sign-in that fails makes the next one wait.')
@@ -61,6 +61,12 @@ P = [('Read cache, one flight', 'Two equal reads at once share one call. A read 
  ('First answer wins', 'The readers of one mailbox race for a code. One\nsign-in at a time asks one inbox.', 'src/mail/race.ts, src/auth/codes.ts'),
  ('Compare and swap', 'The pointer moves only if its tag is still the one\nyou read. No lock server.', 'src/authbridge/store.ts')]
 Y = patterns(Y + 80, P) + 20
-head(Y, '5. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. LinkedIn\'s API is down for an hour. What happens to reads, and to posts?\n2. Traffic grows ten times. What breaks first?\n3. Why does a wrong password wait 24 h, and a missing code only a minute?', 22)
+head(Y, '5. Edge case breakdown')
+edges(Y + 80, [
+ ('LinkedIn\'s API is down for an hour. What happens to reads, and to posts?',
+  'After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait: the call that failed may have posted. (A 429 is another thing: refused, so the next post may use the browser.) The pace fills up next: a slot more than 120 s away is a 429. A restart of the worker closes the breaker and pays the 5 faults again.'),
+ ('Traffic grows ten times. What breaks first?',
+  'The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace refuse first, then the 3 readers, then memory. More accounts scale. More workers on one account do not.'),
+ ('Why does a wrong password wait 24 h, and a missing code only a minute?',
+  'A wrong password will be wrong again, and more tries can lock the account. A code was only late.')])
 done()

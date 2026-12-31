@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+from board import arrow, box, choice, done, dot, edges, entity, gate, head, mark, patterns, shape, table, text, top
 
 here = 'Architecture/Autobrowse/Sends and profiles'
 top(here, 'autobrowse: at most one post, at most one browser', 'A site gives no key against doubles, and Chrome opens a folder in one process only. $name=5 is a setting. A black dot is a pattern, listed at the end.')
@@ -53,6 +53,12 @@ P = [('Idempotency key', 'The caller names the write. For 30 days the same name\
  ('PID lock file', 'The lock names its process. Alive, and really a\nbrowser? Else the lock is stale.', 'src/browser/browsers.ts'),
  ('Durable wait', 'The wait is a sleep in the journal: a restart in the\nmiddle goes on waiting.', 'src/browser/profile-wait.ts')]
 Y = patterns(Y + 80, P) + 20
-head(Y, '4. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. The process dies right after the click on "Post". What does the caller get?\n2. Two processes hold one key. How is it posted once, and what breaks on two machines?\n3. A read lands on a login page. Why does it stop and come back as a writer?', 22)
+head(Y, '4. Edge case breakdown')
+edges(Y + 80, [
+ ('The process dies right after the click on "Post". What does the caller get?',
+  'submitted was on disk before the click. So the next call reads our recent posts and answers sent, not_sent or unknown. The weak part is the read: a list that is late can say not_sent.'),
+ ('Two processes hold one key. How is it posted once, and what breaks on two machines?',
+  'Two processes on this Mac: the first makes the record, and the act needs the one claim file of the key. So one of them posts, or none. Two machines: the queue is safe, a claim is fenced. The send records, caps, done acts and profile lock are local, so those break first. A lock from another host does not even count. Move them to the shared database first.'),
+ ('A read lands on a login page. Why does it stop and come back as a writer?',
+  'Three readers share one browser. If all three signed in, there would be three codes and maybe a lock. As a writer, one signs in alone.')])
 done()
