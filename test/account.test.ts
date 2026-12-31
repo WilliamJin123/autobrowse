@@ -100,7 +100,11 @@ describe("fp.account on a real page", () => {
           session = true;
           return go("/home");
         }
-        if (dialog) return go("/signin?again");
+        // an empty page first, then the form again: never "signed in"
+        if (dialog)
+          return html(
+            `<p>One moment</p><script>setTimeout(() => { location.href = "/signin?again"; }, 1200)</script>`,
+          );
         if (slow)
           return html(
             `<p>One moment</p><script>setTimeout(() => { location.href = "/signin"; }, 1200)</script>`,

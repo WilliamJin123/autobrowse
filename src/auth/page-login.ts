@@ -119,11 +119,14 @@ async function moved(fp: FlowPage, from: string, box: PageField): Promise<void> 
   await Promise.race([left, gone]);
 }
 
-/** After the password: no sign-in box for 3 s. A page still loading shows none either, then the refused form (SuccessFactors 12-31). */
+/**
+ * After the password: no sign-in box for 3 s. A page still loading shows none either, then the refused form, or the
+ * sign-up form a refusal goes back to (SuccessFactors 12-31).
+ */
 async function through(fp: FlowPage): Promise<boolean> {
   for (let t = 0; t < 3_000; t += 500) {
     const got = signInFields(await fieldsOf(fp));
-    if (!("not" in got) && (got.password || got.code)) return false;
+    if ("not" in got || got.password || got.code) return false;
     await fp.wait(500);
   }
   return true;
