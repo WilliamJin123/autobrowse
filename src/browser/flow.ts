@@ -47,7 +47,6 @@ import { MAY_HAVE_GONE_THROUGH } from "./profile-wait.js";
 import {
   COMMITTING,
   canLearn,
-  commits,
   commitsOn,
   noRepairer,
   type RepairReport,
@@ -752,8 +751,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             const mayPress = async (h: Hints) =>
               a.irreversible ||
               !PRESSES.has(op.kind) ||
-              commits(hints) ||
-              COMMITTING.test(a.goal) ||
+              // the short list on purpose: a recorded "Subscribe" gives no leave to press "Buy"
+              COMMITTING.test(`${hints.name ?? ""} ${hints.text ?? ""} ${a.goal}`) ||
               !(await commitsOn(page, h, timeout));
             const mayRepair = a.repair !== false && (!a.irreversible || runner.repairIrreversible);
             // A kept fix first: the source's hints are known stale, so no wait on them and no model.

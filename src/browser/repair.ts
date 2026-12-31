@@ -11,8 +11,10 @@
  */
 import type { Page } from "playwright";
 import { z } from "zod";
+import { paymentGate } from "../gates/payment.js";
 import { completeJson, type Llm } from "../llm/types.js";
 import type { Memory } from "../memory/types.js";
+import { asksCard } from "./card-mask.js";
 import { framesInView } from "./frames.js";
 import { type Hints, locate } from "./locate.js";
 import { pageCall } from "./page-world.js";
@@ -161,14 +163,25 @@ export function llmScreenReader(llm: Llm): ScreenReader {
 export const COMMITTING =
   /\b(buy|pay|purchase|order|checkout|send|submit|delete|remove|confirm|publish|post)\b/i;
 
-/** The hints name a control that commits something. */
-export const commits = (h: Hints): boolean => COMMITTING.test(`${h.name ?? ""} ${h.text ?? ""}`);
+/** A label that only goes on: beside a card field it may pay ("Confirm" is in `COMMITTING`). */
+const GOES_ON = /^\W*((continue|next)\W*)+$/i;
 
-/** `commits`, asked of the control on the page too: hints by id or place say nothing of its words. */
+const labelOf = (h: Hints): string => `${h.name ?? ""} ${h.text ?? ""}`;
+
+/** The hints name a control that commits something, or one the payment gate asks a person about. */
+export const commits = (h: Hints): boolean =>
+  COMMITTING.test(labelOf(h)) || paymentGate("click", h) !== null;
+
+/**
+ * `commits`, asked of the control on the page too: hints by id or place say nothing of its words.
+ * A bare "Continue" commits when the page asks for a card number.
+ */
 export async function commitsOn(page: Page, h: Hints, timeout: number): Promise<boolean> {
   if (commits(h)) return true;
-  const words = await pageCall(locate(page, h), "repair.words", undefined, { timeout });
-  return COMMITTING.test(words);
+  const text = await pageCall(locate(page, h), "repair.words", undefined, { timeout });
+  // an image button has no words of its own: the hints say its label
+  const label = text.trim() || labelOf(h);
+  return commits({ text }) || (GOES_ON.test(label) && (await asksCard(page)));
 }
 
 /** Repairs nothing; the default when no model is configured. */

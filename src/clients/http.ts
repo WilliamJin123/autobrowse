@@ -1,7 +1,7 @@
 /**
  * One HTTP door for every client: a timeout, bounded retries on the answers
  * that mean "try again", JSON in and out. Bearers travel in headers only.
- * An error carries method, host+path and status, never a header or body.
+ * An error carries method, host+path, status and when to ask again, never a header or body.
  *
  * Retry policy, chosen per method because a retried write can double up:
  * - GET/PUT/DELETE/PATCH are idempotent by contract: retried on 429, 5xx,
@@ -47,11 +47,29 @@ export interface JsonResponse<T> {
 
 export class HttpError extends Error {
   readonly status: number;
-  constructor(method: string, url: string, status: number, note = "") {
+  /** When the server says it answers again (epoch ms); absent when it gave no time. */
+  readonly resetAt?: number;
+  constructor(method: string, url: string, status: number, note = "", resetAt?: number) {
     super(`${method} ${safeUrl(url)}: HTTP ${status}${note ? ` ${note}` : ""}`);
     this.name = "HttpError";
     this.status = status;
+    if (resetAt !== undefined) this.resetAt = resetAt;
   }
+}
+
+/**
+ * When a refusal ends, from its headers: `retry-after` (seconds or an HTTP date) or X's
+ * `x-rate-limit-reset` (epoch seconds); the later when both are there. Undefined when neither says.
+ */
+function resetOf(headers: Headers | undefined): number | undefined {
+  const after = headers?.get("retry-after")?.trim();
+  const reset = headers?.get("x-rate-limit-reset")?.trim();
+  const times = [
+    // a date starts with its weekday; Date.parse alone also takes "-5" for one
+    after && (/^[a-z]/i.test(after) ? Date.parse(after) : Date.now() + Number(after) * 1000),
+    reset && Number(reset) * 1000,
+  ].filter((t): t is number => typeof t === "number" && Number.isFinite(t));
+  return times.length ? Math.max(...times) : undefined;
 }
 
 /**
@@ -59,11 +77,11 @@ export class HttpError extends Error {
  * site's own words off the body (a code, a reason), never a token: it is the note in the message.
  */
 export function mustOk<T>(
-  res: Pick<JsonResponse<T>, "ok" | "status" | "body">,
+  res: Pick<JsonResponse<T>, "ok" | "status" | "body"> & { headers?: Headers },
   url: string,
   why: (body: unknown) => string = () => "",
 ): T {
-  if (!res.ok) throw new HttpError("CALL", url, res.status, why(res.body));
+  if (!res.ok) throw new HttpError("CALL", url, res.status, why(res.body), resetOf(res.headers));
   return res.body as T;
 }
 

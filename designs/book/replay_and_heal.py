@@ -16,7 +16,7 @@ A = Y + 150
 entity('scr', 0, A, 'Screen (walks/<site>/<name>.json)', 'how to know it: url, landmarks, shows', 'after: screens that come before', 'once: may it come back?', 'ops: what to do', 'goal: are we done?', width=500)
 r, b = box('loop', 590, A - 20, 'the loop, at most 12 steps or so', 'seen = first screen that matches\n       16 looks, 500 ms apart\nif not seen: unknown page\nif seen.goal: done\nif same screen, 3rd time, no new\n  address: stop, "stuck"\ndo its ops\nwait until the page moved on', width=440); dot(1, 566, A - 44); mark('A', r - 30, A - 44)
 arrow('scr', 'loop')
-gate('unk', 1290, A + 90, 'an unknown page', '1. seen before on this site?\n   Do what worked then\n2. the model may name a screen, but\n   none with a secret, or an act\n   that nobody can undo\n3. or give one click, but not\n   buy, pay, send, delete, post ...\nA no: a person is asked', 18); dot(2, 1250, A - 4); arrow('loop', 'unk', 'not seen')
+gate('unk', 1290, A + 90, 'an unknown page', '1. seen before on this site?\n   Do what worked then\n2. the model may name a screen, but\n   none with a secret, or an act\n   that nobody can undo\n3. or give one click, but not: buy,\n   pay, send, delete, subscribe ...\n   nor "Continue" beside a field for\n   a card number\nA no: a person is asked', 18); dot(2, 1250, A - 4); arrow('loop', 'unk', 'not seen')
 entity('learn', 1650, A, 'Learned (screens.json)', 'site, shape of the address', 'landmarks on the page', 'the screen, or the click', 'kept only if the page moved on', width=400); arrow('unk', 'learn', 'keep')
 y = choice('A', 2210, A - 20, 'What form has a flow that runs again?', 'two: a walk in JSON, run by one interpreter, or a TypeScript module with fixed steps', 'a walk can branch, be edited and be shared as data. A module can do all that code can', 'two systems, each with its own builder and its own repair', ['our own small language: it needs a parser', 'only modules: each new page is new code'])
 C = max(b, A + 330, y) + 20
@@ -52,7 +52,7 @@ text(0, D + 170, 'A process killed at once writes no resume record: it is writte
 Y = D + 260
 head(Y, '4. Patterns')
 P = [('Observed state machine', 'The state is what the page shows, not what the\nscript believes. An odd page is an event.', 'src/browser/screens.ts'),
- ('Model behind a gate', 'The model may choose, never commit: no secrets, no\nword that buys, sends or deletes.', 'src/browser/repair.ts'),
+ ('Model behind a gate', 'The model may choose, never commit: no secrets, no\nword that buys, sends or deletes. A list of words\nhas holes: a site in another language.', 'src/browser/repair.ts'),
  ('Fallback ladder', 'Cheap and sure first. Each step runs only when the\none before it failed.', 'src/browser/flow.ts, src/agent/heal.ts'),
  ('Generate and verify', 'A model writes, a compiler, tests and a real run\njudge. Its word alone changes nothing.', 'src/compiler/check.ts, src/workflows/proof.ts')]
 Y = patterns(Y + 80, P) + 20

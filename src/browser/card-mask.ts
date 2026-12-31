@@ -12,14 +12,15 @@ const named = (words: string[]) =>
     ["name", "id", "placeholder", "aria-label", "data-testid"].map((a) => `input[${a}*="${w}" i]`),
   );
 
+const NUMBER_NAMES = ["cardnumber", "card-number", "card_number", "card number", "ccnum"];
+
+/** The field a card's number goes in. */
+const CARD_NUMBER = ['input[autocomplete*="cc-number" i]', ...named(NUMBER_NAMES)].join(", ");
+
 export const CARD_FIELDS = [
   'input[autocomplete^="cc-" i]',
   ...named([
-    "cardnumber",
-    "card-number",
-    "card_number",
-    "card number",
-    "ccnum",
+    ...NUMBER_NAMES,
     "cvc",
     "cvv",
     "csc",
@@ -56,4 +57,18 @@ export async function cardShown(page: Page): Promise<boolean> {
     page.frames().map((f) => pageCall(f, "card.cardFilled", CARD_FIELDS).catch(() => false)),
   );
   return hits.some(Boolean);
+}
+
+/** A card number field in view, in the page or any frame (a payment company's hosted field). */
+export async function asksCard(page: Page): Promise<boolean> {
+  const counts = await Promise.all(
+    page.frames().map((f) =>
+      f
+        .locator(CARD_NUMBER)
+        .filter({ visible: true })
+        .count()
+        .catch(() => 0),
+    ),
+  );
+  return counts.some((n) => n > 0);
 }

@@ -41,14 +41,18 @@ export function onceStart(
       },
     };
   }
-  j.start({
-    key: id,
-    site: o.site,
-    method: "explore",
-    path: c.cmd,
-    account: null,
-    input: { cmd: c.cmd, ...("hints" in c && c.hints ? { hints: c.hints } : {}) },
-  });
+  const mine = j.start(
+    {
+      key: id,
+      site: o.site,
+      method: "explore",
+      path: c.cmd,
+      account: null,
+      input: { cmd: c.cmd, ...("hints" in c && c.hints ? { hints: c.hints } : {}) },
+    },
+    rec !== null,
+  );
+  if (!mine) return { status: 409, body: { error: `${id} started in another session just now` } };
   j.submitted(id);
   return null;
 }

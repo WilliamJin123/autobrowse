@@ -45,7 +45,7 @@ import {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 import { runLeg } from "../engine/leg.js";
-import { BREAK_MAX_MS, breakers, upstreamFault } from "./breaker.js";
+import { BREAK_FIRST_MS, BREAK_MAX_MS, breakers, upstreamFault } from "./breaker.js";
 import { accountPrefix, CALL_TTL_MS, callKey, type Kept, replay } from "./call-cache.js";
 import { standingOf } from "./standing.js";
 import {
@@ -157,9 +157,10 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
   /** Kept names whose bearer the probe passed, till when: a scope 401 asks it once per window. */
   const probedOk = new Map<string, number>();
   /**
-   * API-leg breakers (breaker.ts), by the token's kept name: `app|` a 429 spent the app's day (a
-   * route with a browser leg takes it till UTC midnight); `quota|`/`fault|` per route (a 429, or
-   * upstream faults in a row): a GET with a browser leg takes it, any other call fails fast.
+   * API-leg breakers (breaker.ts), by the token's kept name: `app|` a 429 spent the app's quota (a
+   * route with a browser leg takes it till the API's reset, else UTC midnight); `quota|`/`fault|` per
+   * route (a 429, or upstream faults in a row): a GET with a browser leg takes it, any other call
+   * fails fast.
    */
   const brk = breakers(deps.now ? { now: deps.now } : {});
   /**
@@ -766,14 +767,15 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
             // A rerun of a durable call (Restate after a crash or a redeploy mid-call) must not
             // publish twice: the first try may have gone through before its answer was saved.
             const call = currentCall();
+            const started = r.irreversible && !r.resumes && call ? deps.started : undefined;
+            // `begun`: the mark cannot be read. Before the submit step: this refusal after it would
+            // read as the site's own, a `not_sent`.
+            if (call && (started?.has(call, STARTED) || started?.begun(call, STARTED)))
+              throw new SiteError(409, `${method} ${r.path}: ${MAY_HAVE_GONE}`);
             // A write's request is its submit step: a failure from here may have gone through.
             markReached();
             if (method !== "GET") markSubmitted();
-            if (r.irreversible && !r.resumes && call && deps.started) {
-              if (deps.started.has(call, STARTED))
-                throw new SiteError(409, `${method} ${r.path}: ${MAY_HAVE_GONE}`);
-              deps.started.add(call, STARTED);
-            }
+            if (call) started?.add(call, STARTED);
             const leg = (bearer: string): ApiLeg => ({
               token: bearer,
               http: deps.http,
@@ -804,15 +806,22 @@ export function siteFacade(sites: readonly SiteApi[], deps: SiteFacadeDeps): Sit
               if (kept && tokenRefusal(e) && (await deadBearer(by, r.path, leg(token), kept)))
                 throw new TokenRefused(kept, e.message, { site: by.site, account: tokenAs });
               if (upstreamFault(e)) brk.fault(keys().fault, (e as Error).message, began);
-              // LinkedIn's app quota resets at UTC midnight; a read refused before it ran takes the browser
+              // LinkedIn's app quota resets at UTC midnight and it names no time: that is the rest
+              // when the API gives none. A read refused before it ran takes the browser.
               if (!(e instanceof HttpError && e.status === 429)) {
                 // The site answered: a refusal, not an outage.
                 if (!upstreamFault(e)) for (const k of checked) brk.ok(k);
                 throw e;
               }
               const now = (deps.now ?? Date.now)();
-              brk.trip(keys().app, nextUtcMidnight(now), e.message);
-              brk.trip(keys().quota, now + BREAK_MAX_MS, e.message);
+              const day = nextUtcMidnight(now);
+              // The time the API gave, for both keys: a write must find the route open when the app is.
+              const back =
+                e.resetAt === undefined
+                  ? null
+                  : Math.max(now + BREAK_FIRST_MS, Math.min(e.resetAt, day));
+              brk.trip(keys().app, back ?? day, e.message);
+              brk.trip(keys().quota, back ?? now + BREAK_MAX_MS, e.message);
               if (method !== "GET" || !r.browser) {
                 overQuota = true;
                 throw e;

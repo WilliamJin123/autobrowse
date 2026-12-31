@@ -40,6 +40,8 @@ export const platform = {
   keys: [] as (string | undefined)[],
   /** Runs as an act goes out, with the send key (the test reads the journal there). */
   onAct: null as null | ((key: string) => void),
+  /** Runs in the comment leg just before its submit step: another process may settle the key here. */
+  beforeAct: null as null | ((key: string) => Promise<void> | void),
   reads: 0,
 };
 
@@ -67,6 +69,7 @@ export const runner: FlowRunner = {
       return { found: false, status: 403, reason: `comments are off on ${thread}` } as never;
     if (platform.mode === "already")
       return already({ id: "c0", url: "https://scratch.test/c/c0" }) as never;
+    await platform.beforeAct?.(sendKeyOf());
     markSubmitted();
     platform.onAct?.(sendKeyOf());
     if (platform.mode === "died") throw new Error("page closed at the click");
@@ -215,5 +218,6 @@ export function resetPlatform(): void {
   platform.release = Promise.resolve();
   platform.keys = [];
   platform.onAct = null;
+  platform.beforeAct = null;
   platform.reads = 0;
 }

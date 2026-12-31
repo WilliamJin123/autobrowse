@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { markSubmitted } from "../src/browser/attempt.js";
+import { callFile, markSubmitted, writeCallFile } from "../src/browser/attempt.js";
 import {
   fileSendJournal,
   memorySendJournal,
@@ -581,6 +581,82 @@ describe("the verdict handler", () => {
     });
     const { verdict } = build();
     expect(await verdict("k-lost")).toMatchObject({ verdict: "not_sent", how: "before_submit" });
+  });
+});
+
+describe("a mark of an earlier try that cannot be read", () => {
+  it("stops the write, and never says not_sent (old code: it posted again)", async () => {
+    const { call } = build();
+    writeCallFile(join(dir, "started"), "send k-mark", {});
+    writeFileSync(callFile(join(dir, "started"), "send k-mark"), "");
+    const video = call({ ...VIDEO, input: { title: "marked" }, sendKey: "k-mark" });
+    await expect(video).rejects.toMatchObject({ code: 409 });
+    await expect(video).rejects.toThrow(/may have gone/);
+    expect(platform.writes).toEqual([]);
+  });
+});
+
+describe("two processes, one key", () => {
+  /** A second worker: its own journal, so its own memory of what runs, on the same folder. */
+  const otherWorker = () => {
+    const mine = journal;
+    journal = diskJournal();
+    const other = build();
+    journal = mine;
+    return other;
+  };
+
+  it("a key the other process settled as not_sent is never clicked (old code: it posted, and both were told not_sent)", async () => {
+    journal = diskJournal();
+    const other = otherWorker();
+    let told: unknown;
+    platform.beforeAct = async (key) => {
+      told = await other.verdict(key);
+    };
+    const mine = await build().call(say("one post", "k-two"));
+    expect(told).toMatchObject({ verdict: "not_sent" });
+    expect(platform.writes).toEqual([]);
+    expect(mine).toEqual(told);
+  });
+
+  it("two that start one key in the same instant: one runs, the other is told to ask again", async () => {
+    journal = diskJournal();
+    const second = diskJournal();
+    const mine = journal;
+    const input = { thread: "t1", text: "same instant" };
+    // The other process starts between this one's look and its start.
+    journal = {
+      ...mine,
+      get: (key) => {
+        const seen = mine.get(key);
+        if (!seen) second.start({ ...COMMENT, key, account: null, input });
+        return seen;
+      },
+    };
+    const late = await build().call(say("same instant", "k-same"));
+    expect(late).toMatchObject({ verdict: "unknown", next: { when: "time" } });
+    expect(platform.writes).toEqual([]);
+    // the one that started is not disturbed
+    expect(() => second.submitted("k-same")).not.toThrow();
+  });
+
+  it("a submit in the instant the other process gives the key up: one of the two wins", async () => {
+    const a = diskJournal();
+    const b = diskJournal();
+    const s = { site: "s", method: "POST", path: "/p", account: null, input: {} };
+    const gone: SendVerdict = { verdict: "not_sent", reason: "no", how: "before_submit" };
+    a.start({ key: "k1", ...s });
+    a.submitted("k1");
+    expect(b.lapse("k1", gone)).toBeNull();
+    expect(b.get("k1")).toMatchObject({ submitted: true });
+    expect(b.get("k1")?.verdict).toBeUndefined();
+    a.start({ key: "k2", ...s });
+    expect(b.lapse("k2", gone)).toEqual(gone);
+    expect(() => a.submitted("k2")).toThrow(/settled/);
+    expect(a.get("k2")).toMatchObject({ submitted: false, verdict: gone });
+    // A settled key stays: a busy profile's rerun must not find it free.
+    a.forget("k2");
+    expect(a.get("k2")?.verdict).toEqual(gone);
   });
 });
 

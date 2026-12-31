@@ -14,23 +14,23 @@ Y = 150
 head(Y, '1. A post goes out at most once', 'A post can be live while its answer is lost. So the intent goes to disk before the click, and an unclear end is read back from the site.')
 A = Y + 150
 entity('rec', 0, A, 'Send (sends/<hash>.json)', 'sendKey: the caller picks it', 'input, started at', 'submitted: true or false', 'verdict: sent, not_sent,', '   unknown, or none yet', 'tries, next: when to ask again', width=380)
-r, b = box('known', 470, A - 20, 'the key has a record?', '1. a final verdict: give it back\n2. a live call in this process\n   runs it: unknown, ask in 30 s\n3. submitted, or unknown:\n   read the site\n4. started, never submitted:\n   not_sent', width=430); dot(1, 446, A - 44)
-r1, b1 = box('send', 1010, A - 20, 'send(key, input)', 'start(key)          submitted = false\nrun the flow or the API leg\n  just before the act:\n    submitted = true, to disk\n  act\nno act was needed?  not_sent\nan answer?          sent\nfailed, not submitted? not_sent\na refusal, 4xx?     not_sent\nelse                read the site'); dot(2, 986, A - 44)
+r, b = box('known', 470, A - 20, 'the key has a record?', '1. a final verdict: give it back\n2. a live call in this process\n   runs it: unknown, ask in 30 s\n3. submitted, or unknown:\n   read the site\n4. started, never submitted:\n   not_sent, and claim the key.\n   Another process still on it?\n   It stops before its act', width=430); dot(1, 446, A - 44)
+r1, b1 = box('send', 1010, A - 20, 'send(key, input)', 'start(key)          submitted = false\n  another process has it? ask in 30 s\nrun the flow or the API leg\n  just before the act:\n    claim the key. Taken? stop here\n    submitted = true, forced to disk\n  act\nno act was needed?  not_sent\nan answer?          sent\nfailed, not submitted? not_sent\na refusal, 4xx?     not_sent\nelse                read the site'); dot(2, 986, A - 44)
 r2, b2 = box('ver', 1620, A - 20, 'read the site, 30 s later', 'rows = our own recent items\na row with the same words, made\n  after the start - 5 min?  sent\nno such row, and the list goes\n  back past the start?  not_sent\nelse: unknown, with a time to\n  ask again. No such list: never'); dot(3, 1596, A - 44); mark('A', r2 - 30, A - 44)
 arrow('rec', 'known'); arrow('known', 'send', 'none'); arrow('send', 'ver', 'unclear')
-choice('A', 2210, A - 20, 'The answer to a post is lost. Now what?', 'say sent, not_sent or unknown, from the record and a read of our own account', 'no double post by code', 'some stay unknown until a person looks. Each such route needs its own read', ['guess from the words of the error: it sent twice, or dropped a send', 'a fixed timer for the read'], 'a second worker: the record must move to a shared store')
+choice('A', 2210, A - 20, 'The answer to a post is lost. Now what?', 'say sent, not_sent or unknown, from the record and a read of our own account', 'no double post by code', 'some stay unknown until a person looks. Each such route needs its own read', ['guess from the words of the error: it sent twice, or dropped a send', 'a fixed timer for the read'], 'a second machine: the record must move to a shared store')
 Q = max(b, b1, b2) + 40
 text(0, Q, 'It dies ...', 24); table(0, Q + 46, [520, 700], [
  ('before the record is made', 'a new call starts fresh'),
  ('after the record, before the act', 'not_sent. Safe to send with a new key'),
  ('after submitted, before or in the act', 'the site is read. Nothing is written'),
  ('after the act, before the verdict', 'the same read'),
- ('in the middle of a file write', 'the old or the new record is there: temp file, then rename')], ('when', 'the next call with this key'))
+ ('in the middle of a file write', 'the old or the new record is there: temp file, forced to\ndisk, rename, then the folder. A power cut too')], ('when', 'the next call with this key'))
 text(1300, Q, 'Read these with care', 24)
-text(1300, Q + 50, 'submitted is set too early on purpose: "maybe sent" costs a read,\n"surely not sent" when it was sent costs a double.\n\nA list that is cut, sorted by rank, or late cannot prove absence.\nThen the answer stays unknown.', 18)
+text(1300, Q + 50, 'submitted is set too early on purpose: "maybe sent" costs a read,\n"surely not sent" when it was sent costs a double.\n\nA list that does not reach back to the start, or is sorted by rank,\ncannot prove absence: unknown. So does a route marked as late.\n\nThe hole: a list that is late, and not marked, looks complete. Then\none read says not_sent, and the post is live (Weak today).', 18)
 
 # 2. one browser for each profile
-Y = Q + 360
+Y = Q + 400
 head(Y, '2. One browser for each profile', 'The worker, a command and an explore session all want the same signed-in Chrome folder. Two layers: a gate in the process, Chrome\'s own lock between processes.')
 B = Y + 190
 shape('call', 'message', 0, B + 40, 'a call')
@@ -47,12 +47,12 @@ y = choice('C', 2210, y + 40, 'How do reads share an account?', 'three tabs of o
 Y = max(y, b4 + 300) + 60
 head(Y, '3. Patterns')
 P = [('Idempotency key', 'The caller names the write. For 30 days the same name\nnever posts twice.', 'sendKey, src/sites/service.ts'),
- ('Write-ahead intent', '"I am about to" is on disk before the act. If that\nwrite fails, the act does not run.', 'src/browser/attempt.ts'),
- ('Read after write', 'The site is the only one who knows. Ask it, and say\nunknown when its answer proves nothing.', 'src/sites/verdict.ts'),
+ ('Write-ahead intent', '"I am about to" is on disk before the act. If that\nwrite fails, or another has the key, no act.', 'src/browser/attempt.ts'),
+ ('Read back', 'Only the site knows. Ask it, and say unknown when\nits answer proves nothing. Also: reconciliation.', 'src/sites/verdict.ts'),
  ('Fair reader-writer lock', 'Many readers or one writer, in the order they came.\nA read never passes a waiting write.', 'src/browser/profile-pool.ts'),
  ('PID lock file', 'The lock names its process. Alive, and really a\nbrowser? Else the lock is stale.', 'src/browser/browsers.ts'),
  ('Durable wait', 'The wait is a sleep in the journal: a restart in the\nmiddle goes on waiting.', 'src/browser/profile-wait.ts')]
 Y = patterns(Y + 80, P) + 20
 head(Y, '4. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. The process dies right after the click on "Post". What does the caller get?\n2. Two workers run on two machines. What breaks first?\n3. A read lands on a login page. Why does it stop and come back as a writer?', 22)
+text(0, Y + 90, '1. The process dies right after the click on "Post". What does the caller get?\n2. Two processes hold one key. How is it posted once, and what breaks on two machines?\n3. A read lands on a login page. Why does it stop and come back as a writer?', 22)
 done()

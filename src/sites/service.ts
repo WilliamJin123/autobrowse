@@ -420,26 +420,33 @@ export function sitesService(
     }
   };
 
+  /** A call runs this key now, here or in another process: ask again soon. */
+  const stillRunning = (since: string): Gate => ({
+    end: {
+      verdict: "unknown",
+      reason: "the send is still running",
+      since,
+      next: { at: new Date(Date.now() + VERIFY_WAIT_MS).toISOString(), when: "time" },
+    },
+  });
+
   /** What the journal already says about a key. */
   const gateOf = (rec: SendRecord): Gate => {
     if (rec.verdict && isFinal(rec.verdict)) return { end: rec.verdict };
-    if (journal.live(rec.key))
-      return {
-        end: {
-          verdict: "unknown",
-          reason: "the send is still running",
-          since: rec.startedAt,
-          next: { at: new Date(Date.now() + VERIFY_WAIT_MS).toISOString(), when: "time" },
-        },
-      };
+    if (journal.live(rec.key)) return stillRunning(rec.startedAt);
     if (rec.submitted || rec.verdict) return { verify: rec, fresh: false };
     // Started, never submitted, and no call here is running it: its process died before the act.
-    return {
-      end: journal.settle(
-        rec.key,
-        notSent("an earlier try ended before its submit step", "before_submit"),
-      ),
-    };
+    // One that lives in another process finds the key settled at its submit step, and stops.
+    const end = journal.lapse(
+      rec.key,
+      notSent("an earlier try ended before its submit step", "before_submit"),
+    );
+    if (end) return { end };
+    // That process went first, a moment ago: it submitted, or gave the key up as this one would.
+    const now = journal.get(rec.key) ?? rec;
+    return now.verdict && isFinal(now.verdict)
+      ? { end: now.verdict }
+      : { verify: now, fresh: true };
   };
 
   /**
@@ -456,7 +463,7 @@ export function sitesService(
   ): Promise<Gate> {
     const known = journal.get(key);
     if (known) return gateOf(known);
-    journal.start({
+    const mine = journal.start({
       key,
       site: req.site,
       method: req.method,
@@ -464,6 +471,7 @@ export function sitesService(
       account: req.account ?? null,
       input: req.input,
     });
+    if (!mine) return stillRunning(new Date().toISOString());
     journal.enter(key);
     // The key every guard below the facade reads (`currentCall`): one send key, one durable call.
     const t: CallTry = {

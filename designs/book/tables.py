@@ -53,20 +53,22 @@ a = table(0, Y + 100, [400, 190, 540], [
 table(1340, Y + 100, [400, 230, 560], [
  ('calls at once', '4', 'One worker'),
  ('readers, line', '3, 16', 'For each profile'),
- ('wait for a profile', '5 min', '15, 30, then 60 s apart'),
+ ('wait for a profile', '5 min', '15, 30, then 60 s apart: about 6 in all'),
+ ('wait for a pace slot', '120 s', 'Further away: 429 at once'),
+ ('wait for a person', '5 min', 'At a sign-in'),
  ('take an idle explore', '3 min', 'Only a write may'),
  ('a control on a page', '15 s', 'Then repair starts'),
  ('read cache', '60 s', '3 routes: 1 h. 2,000 answers, 64 MB'),
  ('pace of LinkedIn', '10 to 30 s', 'X 5 to 15, Instagram 8 to 20, Reddit 20 to 60'),
  ('read after a send', '30 s', 'Not there 30 min, failed 10, signed out 1 h')], ('fixed', 'now', ''))
 
-Y = a + 130
+Y = a + 200
 head(Y, 'When something fails')
-a = table(0, Y + 70, [430, 740], [
+a = table(0, Y + 70, [430, 780], [
  ('The worker dies', 'After 60 s another claim replays the journal and goes on'),
  ('It dies in the middle of a post', 'The next call only reads the account'),
  ('A site\'s API is down', '5 faults, then reads use the browser. Writes get 503'),
- ('The API says 429', 'A read goes on in the browser, in the same call'),
+ ('The API says 429', 'A read goes on in the browser, in the same call. A write is refused'),
  ('The page says: account limited', 'Every call of the account waits: 1 h, or 12 h for a ban')], ('what', 'then'))
 table(1340, Y + 70, [430, 820], [
  ('A button moved', 'Kept fix, second look, model. An act nobody can undo: a person'),
@@ -84,23 +86,26 @@ a = choices(Y + 70, [
 Y = a
 head(Y, 'Weak today', 'What I would work on next.')
 a = table(0, Y + 100, [620, 1300], [
+ ('A late list can say not_sent', 'One read settles it. A late list that is not marked so hides a live post, and the caller sends again'),
+ ('The day of a cap is a UTC day', '20 connects before 00:00 UTC and 20 after it: 40 in about 13 min. A count of the last 24 h would close it'),
+ ('No limit on the wait for a profile', 'In one worker a call waits behind a long write for as long as it takes. Only the 17th in line is told no'),
  ('The big repair never starts by itself', 'Only main.ts starts it. This Mac runs worker.ts, so a broken flow waits for someone'),
  ('A post from the command line has no key', 'Run it again after a lost answer, and it posts again. Only a call with a sendKey is read back'),
  ('A click that landed, then timed out', 'In an agent\'s own code it counts as a miss, and is tried again. A flow does so for acts it does not mark'),
  ('The model can end a walk', 'When it says "this is the goal", the walk ends. Only a sign-in is checked after that'),
- ('One Mac', 'Sends, caps, done acts and the profile lock are local files. A second worker sees none of them')], ('what', 'why it matters'))
+ ('One Mac', 'Sends, caps, done acts and the profile lock are local files. A second machine sees none of them')], ('what', 'why it matters'))
 
 answers(a + 60,
  ('Sends and profiles', [
-  ('The process dies after the click on "Post"', 'submitted was on disk before the click. So the next call reads our recent posts and answers sent, not_sent or unknown. The weak part is the read: a list that is cut or late gives unknown.'),
-  ('Two workers on two machines', 'The queue is safe: a claim is fenced. The send records, caps, done acts and profile lock are local, so those break first. A lock from another host does not even count. Move them to the shared database first.'),
+  ('The process dies after the click on "Post"', 'submitted was on disk before the click. So the next call reads our recent posts and answers sent, not_sent or unknown. The weak part is the read: a list that is late can say not_sent.'),
+  ('Two processes, or two machines', 'Two processes on this Mac: the first makes the record, and the act needs the one claim file of the key. So one of them posts, or none. Two machines: the queue is safe, a claim is fenced. The send records, caps, done acts and profile lock are local, so those break first. A lock from another host does not even count. Move them to the shared database first.'),
   ('A read on a login page', 'Three readers share one browser. If all three signed in, there would be three codes and maybe a lock. As a writer, one signs in alone.')]),
  ('Replay and heal', [
   ('A site changes its page', 'A kept fix is free. The model is one call for each try. The big repair is an agent session, types, tests and a proof run, for one act.'),
   ('Why wait for the end of the run', 'A wrong button can take a click too. Only the end of the chore shows that it was the right one.'),
   ('A click that may happen twice', 'An agent\'s own code: an act that threw is tried again. A flow puts a mark on disk before an act that nobody can undo, so its next try asks a person. An act without that mark may run twice.')]),
  ('Calls, limits, sign-in', [
-  ('LinkedIn\'s API is down for an hour', 'After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait. The pace fills up next: a slot more than 120 s away is a 429. A restart of the worker closes the breaker and pays the 5 faults again.'),
+  ('LinkedIn\'s API is down for an hour', 'After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait: the call that failed may have posted. (A 429 is another thing: refused, so the next post may use the browser.) The pace fills up next: a slot more than 120 s away is a 429. A restart of the worker closes the breaker and pays the 5 faults again.'),
   ('Ten times the traffic', 'The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace refuse first, then the 3 readers, then memory. More accounts scale. More workers on one account do not.'),
   ('24 h for a password, a minute for a code', 'A wrong password will be wrong again, and more tries can lock the account. A code was only late.')]),
  ('A code by text', [

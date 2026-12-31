@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   type CallTry,
+  callFile,
   type DoneActs,
   fileCodeStores,
   fileDoneActs,
@@ -276,5 +277,23 @@ describe("the submit hook", () => {
     const t: CallTry = { key: "inv step", submitted: false };
     await withCall("inv step", async () => markSubmitted(), t);
     expect(t.submitted).toBe(true);
+  });
+});
+
+describe("a done-acts file that cannot be read", () => {
+  it("reads as an act that may be done: the retry stops for a person", () => {
+    const dir = mkdtempSync(join(tmpdir(), "autobrowse-torn-"));
+    const done = fileDoneActs(dir);
+    done.begin("inv", "post it");
+    writeFileSync(callFile(dir, "inv"), "");
+    expect(done.begun("inv", "post it")).toBe(true);
+    // which act it held is lost, so any act of that call may be the one
+    expect(done.begun("inv", "another")).toBe(true);
+    expect(done.has("inv", "post it")).toBe(false);
+    // a later mark does not make the lost ones known again
+    done.add("inv", "third");
+    expect(done.has("inv", "third")).toBe(true);
+    expect(done.begun("inv", "post it")).toBe(true);
+    expect(done.begun("other call", "post it")).toBe(false);
   });
 });

@@ -3,7 +3,7 @@
  * no answer); it stays open `firstMs`, doubling per reopen to `maxMs`. When open time ends, one call
  * goes through as the probe; its fault reopens at once, any answer closes it. A fault of a call let
  * through before the key opened says nothing new: it does not count. `trip` opens a key
- * till a set time (a 429's spent app quota: UTC midnight).
+ * till a set time (a 429: the time the API gave, else UTC midnight for the spent app quota).
  * Own code, not cockatiel/opossum: the facade decides the leg before the call (open → browser leg)
  * and returns the exact reopen time as Retry-After; both libraries wrap the call and hide that time.
  */

@@ -12,7 +12,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  closeSync,
+  fsyncSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -20,7 +23,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { BanHit } from "./ban-signals.js";
 import type { CodeStore } from "./code.js";
 
@@ -157,6 +160,8 @@ interface ActsFile {
   acts: string[];
   /** Absent in a file from before 2026-12-31. */
   begun?: string[];
+  /** The file could not be read once: which acts it held is lost, so any may be done. */
+  torn?: boolean;
 }
 
 /** A record outlives this long; Restate gives up on a step well before. */
@@ -176,27 +181,48 @@ export function ageOut(dir: string, now: () => number = Date.now): void {
     }
 }
 
-/** Write a call's file whole (a temp file, then a rename), owner-only, after an age-out. */
+/**
+ * Write `file` whole and owner-only, on the disk before this returns: the act that follows it must
+ * not outlive its mark in a power cut. The bytes first, then the name (`put`), then the folder.
+ */
+export function writeToDisk(
+  file: string,
+  text: string,
+  put: (tmp: string, file: string) => void = renameSync,
+): void {
+  // two processes may write one file: each has its own temp name
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, text, { mode: 0o600, flush: true });
+  put(tmp, file);
+  const folder = openSync(dirname(file), "r");
+  try {
+    fsyncSync(folder);
+  } finally {
+    closeSync(folder);
+  }
+}
+
+/** Write a call's file whole (`writeToDisk`), after an age-out. */
 export function writeCallFile(dir: string, call: string, body: unknown, now = Date.now): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   ageOut(dir, now);
-  const tmp = `${callFile(dir, call)}.tmp`;
-  writeFileSync(tmp, JSON.stringify(body), { mode: 0o600 });
-  renameSync(tmp, callFile(dir, call));
+  writeToDisk(callFile(dir, call), JSON.stringify(body));
 }
 
 /**
  * One small file per call that did an irreversible act; most calls never
  * write one. Invocation ids never repeat, so a record is never cleared on
- * success, only aged out.
+ * success, only aged out. A file that cannot be read says of every act that
+ * it began, so a retry stops for a person (as the send journal does).
  */
 export function fileDoneActs(dir: string, now: () => number = Date.now): DoneActs {
   const read = (call: string): ActsFile | null => {
     try {
       const got = JSON.parse(readFileSync(callFile(dir, call), "utf8")) as ActsFile;
       return now() - got.at < KEEP_MS ? got : null;
-    } catch {
-      return null;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      return { at: now(), acts: [], torn: true };
     }
   };
   return {
@@ -205,11 +231,14 @@ export function fileDoneActs(dir: string, now: () => number = Date.now): DoneAct
       const was = read(call);
       writeCallFile(dir, call, { ...was, at: now(), acts: [...(was?.acts ?? []), act] }, now);
     },
-    begun: (call, act) => read(call)?.begun?.includes(act) ?? false,
+    begun(call, act) {
+      const was = read(call);
+      return was?.torn || (was?.begun?.includes(act) ?? false);
+    },
     begin(call, act) {
       const was = read(call);
       const begun = [...(was?.begun ?? []), act];
-      writeCallFile(dir, call, { at: now(), acts: was?.acts ?? [], begun }, now);
+      writeCallFile(dir, call, { ...was, at: now(), acts: was?.acts ?? [], begun }, now);
     },
   };
 }
