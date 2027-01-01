@@ -25,7 +25,6 @@ Right now:
 | Drive a desktop app (`os`) | [desktop.md](desktop.md) |
 | Make an account, sign in, type a secret without seeing it | [signup.md](signup.md), then explore.md |
 | Apply to jobs (Greenhouse, Ashby, Lever, Workday, iCIMS, Oracle) from a resume and facts | [job-apply.md](job-apply.md) |
-| Online assessments: HackerRank, CoderPad, Codility, Criteria Corp, SHL — editor interaction, proctoring, Q&A logging | [assessments.md](assessments.md) |
 | The terminal panel over a headed page, toggles, recording a run as video | [overlay.md](overlay.md) |
 | Credentials, which account does what, keys and env, what William owes | [accounts.md](accounts.md) |
 
