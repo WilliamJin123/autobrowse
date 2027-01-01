@@ -799,9 +799,17 @@ export function registerAuthCommands(
   creds
     .command("init")
     .description(
-      "Once per owner: make the login file in LOGINS_BUCKET from the logins stored on this machine; refused when there is one",
+      "Make the login file in LOGINS_BUCKET from the logins on this machine: once per owner, or when the bucket is gone; refused when there is one",
     )
     .action(async () => {
+      const vault = vaultFor(settings);
+      // This machine has had the file before: it goes back as it is here, history and all.
+      const held = vault.status().logins;
+      if (held) {
+        await vault.init();
+        console.log(`made: ${held} logins, from the copy here`);
+        return;
+      }
       const { fileCredentials } = await import("credvault");
       const here = fileCredentials(settings.credentialsFile, loginCipher(settings));
       const logins: Record<string, Credential> = {};
@@ -809,7 +817,7 @@ export function registerAuthCommands(
         const cred = await here.get(site);
         if (cred) logins[site] = cred;
       }
-      await vaultFor(settings).init({ logins });
+      await vault.init({ logins });
       console.log(`made: ${Object.keys(logins).length} logins`);
     });
   creds

@@ -181,4 +181,15 @@ describe("logins in one S3 file", () => {
     await a.run(["push"]);
     expect(inS3("four")).toBe("P2");
   }, 60_000);
+
+  it("the bucket is gone: init puts the copy of this Mac back", async () => {
+    const a = mac();
+    await a.set("five", "P1");
+    const was = doc();
+    kept.length = 0;
+    expect((await a.run(["init"])).out).toContain("from the copy here");
+    expect(doc().logins).toEqual(was.logins);
+    expect(doc().history).toEqual(was.history);
+    expect(doc().version).toBe(was.version + 1);
+  }, 60_000);
 });
