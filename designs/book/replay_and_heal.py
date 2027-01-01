@@ -59,9 +59,21 @@ Y = patterns(Y + 80, P) + 20
 head(Y, '5. Edge case breakdown')
 edges(Y + 80, [
  ('What does it cost when a site changes its page?',
-  'A kept fix is free. The model is one call for each try. The big repair is an agent session, types, tests and a proof run, for one act.'),
+  'A kept fix is free. The model is one call for each try, and up to 4 when something lies over the button. The big repair is an agent session, types, tests and a proof run, for one act.'),
  ('Why does a repaired locator count only when the whole run ends well?',
   'A wrong button can take a click too. Only the end of the chore shows that it was the right one.'),
  ('A click landed, then timed out. Which kind of flow may click twice?',
-  'An agent\'s own code: an act that threw is tried again. A flow puts a mark on disk before an act that nobody can undo, so its next try asks a person. An act without that mark may run twice.')])
+  'An agent\'s own code: an act that threw is tried again. A flow puts a mark on disk before an act that nobody can undo, so its next try asks a person. An act without that mark may run twice.'),
+ ('A run stops: the click on "Post" may have gone through. I look, the post is live, and I approve. What now?',
+  'It posts again. A yes at this stop means "do this step again", not "it is done". The new try is a new call with a new name, so the mark of the first click is not found. A no ends the run, and the steps after it never run. There is no third answer for "it went out, go on with the next step". The text of the stop only says to check first.\nFix: Add an answer "it is done" that marks the step as done and goes on.'),
+ ('A repair worked yesterday, and today the button moves again. Why does the model not help this time?',
+  'The old repair is in the way. The worker keeps a repair in two places: the file fixes.json and a memory in its own process. The fix in the file fails and is dropped. Then that memory offers the same old control again. It fails too, the run ends, and the model is never asked. Each later run does the same. A restart of the worker empties the memory, and then the model is asked.\nFix: When a remembered repair fails, forget it and ask the model in the same run.'),
+ ('I delete a bad fix with "history repairs --forget". Does the worker stop using it?',
+  'No, not before its next restart. The worker reads fixes.json once and then works from its own copy. My command changes only the file. So the worker goes on with the bad fix. When it saves its next repair it writes the whole copy, and the deleted fix is back in the file. The learned screens in screens.json work the same way. To be sure: stop the worker, delete the fix, start the worker.\nFix: Read the file again when it changed, and change only one row under a lock.'),
+ ('The worker dies after the click on "Post". The new code calls this act "publish the post". What does the next try do?',
+  'It clicks again. The mark on disk names the act by the flow and by its goal, in words. The new code looks for a mark with the new words and finds none. So for the program the act never began. With the old words the next try stops and asks a person. The case is not far away: a new commit restarts the worker, and that same commit can be the one that changed the words.\nFix: Ask a person when the call has any mark that the new code does not know.'),
+ ('A list gave 200 rows at its first proof. Now the page changed, and it gives 3. Does the weekly proof fail?',
+  'No. The first good run writes down "at least 1 row", not the 200 that it saw. So 3 rows pass, and only an empty list fails. The file expect.json can hold a higher minimum and also a maximum. But code never changes that file after the first time, so I must write the number by hand. Until then a list that is cut short looks healthy every week.\nFix: Keep the row count of the first proof, and warn when a later one has less than half of it.'),
+ ('The 3,000,000 model tokens of the day are gone at 15:00, and a button moves. What still works?',
+  'A kept fix and the second look, since they use no model. If they do not help, the run fails. Its error speaks of the budget, not of the button. The count starts again at 00:00 UTC. On this Mac nobody is told: only main.ts sends that notice, and the worker runs worker.ts. Two model calls at once can pass the cap a little, since the count is read before a call and written after it.\nFix: Pass the same notice to the model of the worker, and keep the error of the act in the failure.')])
 done()

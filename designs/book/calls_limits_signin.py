@@ -68,5 +68,15 @@ edges(Y + 80, [
  ('Traffic grows ten times. What breaks first?',
   'The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace refuse first, then the 3 readers, then memory. More accounts scale. More workers on one account do not.'),
  ('Why does a wrong password wait 24 h, and a missing code only a minute?',
-  'A wrong password will be wrong again, and more tries can lock the account. A code was only late.')])
+  'A wrong password will be wrong again, and more tries can lock the account. A code was only late.'),
+ ('LinkedIn\'s API does not fail, it hangs. How long does one read wait, and when does the browser take over?',
+  'About 90 s: 3 tries of 30 s each. A read that counts for a cap then ends with an error. Any other read is tried up to 4 times, so it takes about 6 min. A hang is one fault for each call, and the browser takes over after 5 faults in a row. So some slow reads come first. A post waits only once, for 30 s. It may have gone through, so with a sendKey the site is read.'),
+ ('limits.json says 5 connects a day, not 20. I edit the file and lose a comma. Which cap counts now?',
+  '5, until the worker restarts. Then it is 20 again. The worker keeps the last file that it could read, so a broken edit changes nothing at first. After a restart there is no last good file, and the caps in the code count. One line in the error log is the only sign. Each new commit restarts the worker, so this can come soon. The command "limits set" checks the number and never writes a broken file.\nFix: With a broken file and no last good one, refuse the capped calls, as a broken caps.json does.'),
+ ('Someone copies my refresh token for X, the long-lived key to the account. Can I cut it off from here?',
+  'No. The command "site revoke" needs an address where the site ends the access, and in the code only TikTok has one. For X it answers 501, and I must remove the app on x.com by hand. One sign can show the theft: X gives a new token at each use. If the thief uses it first, mine is refused. The program then asks for a new consent by itself, as for any refused token.\nFix: Add the address that ends the access to X and to the other sites that have one.'),
+ ('A page that only looks like GitHub asks for my password. Does the program type it there?',
+  'It can. Since December 6 a stored password may go on any host. The check of the name refused good sign-ins, since some companies sign in under another name. Two things are left. Each typed password is a line in the audit log, with the address of the page. And a canary, a false login that I store as bait, is never typed. So I can find a leak later, but nothing stops it before.'),
+ ('This Mac is lost. Can a new Mac open the sealed sign-ins in S3, and what is missing?',
+  'Yes. The key that opens them is also in SSM, the secret store of my AWS account. So I sign in to AWS and run "authbridge restore" for each profile. The new Mac is then the holder. A copy is from the last sign-in, or from the last daily save. What is missing are the files of the old Mac: caps, holds and send records. So the new Mac counts from zero and has forgotten each hold.')])
 done()
