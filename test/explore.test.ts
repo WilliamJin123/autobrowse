@@ -589,7 +589,7 @@ describe("explore mode", () => {
 
   it("type after a click is that control's input; a stepper's second press is journaled as again", async () => {
     const page = `data:text/html,${encodeURIComponent(
-      `<input id="w" aria-label="Where"><button onclick="n.textContent=(++window.k)+' guests'">Increase</button><div role="button" id="n">0 guests</div><button>Still</button><script>window.k=0</script>`,
+      `<input id="w" aria-label="Where"><button onclick="n.textContent=(++window.k)+' guests'">Increase</button><div role="button" id="n">0 guests</div><button>Still</button><button id="m" aria-expanded="false" onclick="m.setAttribute('aria-expanded', String(m.getAttribute('aria-expanded')==='false'))">Menu</button><script>window.k=0</script>`,
     )}`;
     await send({ cmd: "open", url: page });
     await send({ cmd: "click", hints: { role: "textbox", name: "Where" } });
@@ -598,7 +598,9 @@ describe("explore mode", () => {
     await send({ cmd: "click", hints: { role: "button", name: "Increase" } });
     await send({ cmd: "click", hints: { role: "button", name: "Still" } });
     await send({ cmd: "click", hints: { role: "button", name: "Still" } });
-    const { actions } = (await send({ cmd: "journal", last: 5 })).body as {
+    await send({ cmd: "click", hints: { role: "button", name: "Menu" } });
+    await send({ cmd: "click", hints: { role: "button", name: "Menu" } });
+    const { actions } = (await send({ cmd: "journal", last: 7 })).body as {
       actions: Array<{ kind: string; value?: string; again?: boolean; target: { name?: string } }>;
     };
     expect(actions.map((a) => [a.kind, a.target.name, a.value ?? a.again ?? null])).toEqual([
@@ -609,6 +611,9 @@ describe("explore mode", () => {
       ["click", "Still", null],
       // Nothing changed: a retry, which the compiler collapses.
       ["click", "Still", null],
+      ["click", "Menu", null],
+      // It opened, though no control came or went: a second press closes it.
+      ["click", "Menu", true],
     ]);
     // No click before it: typed, not journaled.
     await send({ cmd: "open", url: page });

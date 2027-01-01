@@ -60,11 +60,13 @@ interface HarEntry {
     url: string;
     headers: HarHeader[];
     cookies: unknown[];
+    queryString?: HarHeader[];
     postData?: { text?: string; params?: { name: string; value?: string }[] };
   };
   response: {
     headers: HarHeader[];
     cookies: unknown[];
+    redirectURL?: string;
     content: { text?: string; encoding?: string };
   };
 }
@@ -93,12 +95,21 @@ const kept = (h: HarHeader) => h.name.toLowerCase() !== "set-cookie" && !secretN
  */
 export function scrubHar(file: string, secrets: readonly string[] = heldSecrets()): number {
   const har = JSON.parse(readFileSync(file, "utf8")) as { log: { entries: HarEntry[] } };
+  // a kept header can hold a whole URL: Referer, Location
+  const headers = (hs: HarHeader[]) =>
+    hs.filter(kept).map((h) => ({ ...h, value: scrubText(h.value, secrets) }));
   for (const e of har.log.entries) {
-    e.request.headers = e.request.headers.filter(kept);
+    e.request.headers = headers(e.request.headers);
     e.request.cookies = [];
-    e.response.headers = e.response.headers.filter(kept);
+    e.response.headers = headers(e.response.headers);
     e.response.cookies = [];
     e.request.url = scrubText(e.request.url, secrets);
+    // the URL's own copy of its query: read again from the masked URL
+    if (e.request.queryString)
+      e.request.queryString = URL.canParse(e.request.url)
+        ? [...new URL(e.request.url).searchParams].map(([name, value]) => ({ name, value }))
+        : [];
+    if (e.response.redirectURL) e.response.redirectURL = scrubText(e.response.redirectURL, secrets);
     const post = e.request.postData;
     if (post?.text !== undefined) post.text = scrubText(post.text, secrets);
     for (const p of post?.params ?? []) if (p.value) p.value = scrubText(p.value, secrets);

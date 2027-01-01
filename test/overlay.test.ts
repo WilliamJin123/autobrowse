@@ -346,6 +346,28 @@ describe("headed overlay, out of the page", () => {
     }
   });
 
+  it("the host died: the open question ends, a draw says why and starts no new one, overlay on does", async () => {
+    const browser = await chromium.launch();
+    try {
+      const h = await webHost(browser);
+      const page = await browser.newPage();
+      const o = overlayFor(true, { prefs: { look: "panel" }, host: h.factory, geometry: geo() });
+      await o.set(page, { goal: "post" });
+      const asked = o.ask(page, "Post it?", { ms: 20_000 });
+      await h.idle();
+      h.emit({ t: "exit", code: 1 });
+      expect(await asked).toBeNull();
+      expect(await o.ask(page, "And now?", { ms: 20_000 })).toBeNull();
+      await o.set(page, { goal: "next" });
+      expect(h.made).toBe(1);
+      expect(o.hostPid).toBeNull();
+      expect(await o.toggle(page, true)).toEqual({ drawn: true });
+      expect(h.made).toBe(2);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("asks queue: a second waits behind the first; an abort takes one away; an approval shows whole", async () => {
     const browser = await chromium.launch();
     try {

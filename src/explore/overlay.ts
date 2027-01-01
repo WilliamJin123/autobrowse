@@ -1553,6 +1553,7 @@ export async function geometryOf(page: Page): Promise<Geometry | null> {
 /** A host that draws but never finds Chrome's window: under Wayland, its windows are not X11's. */
 const NOT_FOUND = `the overlay cannot find Chrome's window${process.platform === "linux" ? " (Wayland?)" : ""}`;
 const FOUND_MS = 3_000;
+const HOST_GONE = 'the overlay closed; {"cmd":"overlay","on":true} opens it again';
 
 /** What the person did on the panel: pause or resume the agent, or a note to it. */
 export type Steer = { pause: boolean } | { note: string };
@@ -1741,6 +1742,18 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
     }
     if ((e.t === "moved" || e.t === "lost") && followed) void place(followed);
   };
+  /** The person quit it, or it died: no panel until `overlay {on:true}`, and no answer to what it asked. */
+  const hostGone = () => {
+    host = null;
+    opening = Promise.resolve(null);
+    drawn = false;
+    windowKey = null;
+    sentN = -1;
+    why = HOST_GONE;
+    for (const id of [...asking.keys()]) answered(id, null);
+    personDone?.({ done: false, why: HOST_GONE });
+    personDone = null;
+  };
   const open = (): Promise<OverlayHost | null> => {
     if (opening) return opening;
     const p: Promise<OverlayHost | null> = (deps.host ?? nativeHost)((r) => {
@@ -1753,7 +1766,10 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       }
       host = h;
       if (h) {
-        h.on(onEvent);
+        h.on((e) => {
+          if (e.t !== "exit") onEvent(e);
+          else if (host === h) hostGone();
+        });
         // toggled off while it started: that `hide` found no host
         if (!enabled) h.send({ t: "hide" });
         h.send({ t: "html", html: panelHtml(prefs) });
@@ -1850,6 +1866,10 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
   /** On or off at any time; off hides the window and keeps the trace for when it comes back. */
   const toggle = async (page: S, on: boolean): Promise<{ drawn: boolean; why?: string }> => {
     enabled = on;
+    if (on && why === HOST_GONE) {
+      why = null;
+      opening = null; // asked for again: a new host
+    }
     tray();
     if (!on) {
       host?.send({ t: "hide" });

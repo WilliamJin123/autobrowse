@@ -107,18 +107,21 @@ describe("explore: once acts and the restore", () => {
   }, 60_000);
 
   it("a miss is kept as not sent, so the same id may act again", async () => {
-    const r = await send({
-      cmd: "click",
-      hints: { role: "button", name: "Submit nothing here" },
-      id: "submit-3",
-      once: true,
-    });
-    expect(r.status).toBe(500);
+    for (const _ of [1, 2]) {
+      const r = await send({
+        cmd: "click",
+        hints: { role: "button", name: "Submit nothing here" },
+        id: "submit-3",
+        once: true,
+      });
+      expect(r.status).toBe(500);
+      expect(r.body).not.toHaveProperty("repeat");
+    }
     expect(once.get("submit-3")?.verdict).toMatchObject({
       verdict: "not_sent",
       how: "before_submit",
     });
-  }, 30_000);
+  }, 60_000);
 
   it("restore fills the page's fields again from the journal", async () => {
     expect(

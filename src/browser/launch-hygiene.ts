@@ -3,6 +3,7 @@
  * - P8 `readyOrThrow`: a launched browser that never answers is `BrowserNotReady`; nothing reached a site.
  * - P9 `cleanUncleanExit`: a profile Chrome left mid-crash opens without the restore bubble.
  *   Only the exit flags and `Default/Sessions` change; cookies never.
+ * - `leakWarningOff`: Chrome's "change your password" warning never opens over a page.
  * - P10 crash ring: the last 20 browser deaths, shown by `browsers` and `doctor`.
  * - P11 `assertOwnTabRoom`: our own tabs in a person's browser stay under a cap. Theirs are never closed.
  */
@@ -11,6 +12,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -88,6 +90,29 @@ export function cleanUncleanExit(profileDir: string): boolean {
   // tabs to restore; cookies live in Default/Cookies, untouched
   rmSync(join(profileDir, "Default", "Sessions"), { recursive: true, force: true });
   return true;
+}
+
+/**
+ * After a sign-in with a password from a known breach, Chrome opens a warning over the tab. It is not
+ * in the page, and every click is lost under it with no error. Off in Chrome's own settings; true when
+ * this call changed them. Call only with no browser on the profile. Never throws.
+ */
+export function leakWarningOff(profileDir: string): boolean {
+  const file = join(profileDir, "Default", "Preferences");
+  try {
+    const prefs: { profile?: { password_manager_leak_detection?: boolean } } = existsSync(file)
+      ? JSON.parse(readFileSync(file, "utf8"))
+      : {};
+    if (prefs.profile?.password_manager_leak_detection === false) return false;
+    prefs.profile = { ...prefs.profile, password_manager_leak_detection: false };
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = `${file}.autobrowse`;
+    writeFileSync(tmp, JSON.stringify(prefs), { mode: 0o600 });
+    renameSync(tmp, file);
+    return true;
+  } catch {
+    return false; // unreadable: Chrome writes its own; a folder we cannot write is the launch's to report
+  }
 }
 
 export type CrashReason = "closed" | "unclean-exit" | "memory" | "not-ready";

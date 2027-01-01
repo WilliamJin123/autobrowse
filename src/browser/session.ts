@@ -59,6 +59,7 @@ import {
   cleanUncleanExit,
   LAUNCH_TIMEOUT_MS,
   launchFailed,
+  leakWarningOff,
   readyOrThrow,
   recordCrash,
 } from "./launch-hygiene.js";
@@ -673,22 +674,25 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
       focus?.release();
       await unmark?.();
       await meter?.stop();
-      // Before the pages go: each pane's last frame holds until now.
-      await film?.stop();
-      // An attached app keeps its windows; only what we launched or rented closes.
-      if (opts.tier === "cdp") {
+      const shut = async () => {
+        // An attached app keeps its windows; only what we launched or rented closes.
+        if (opts.tier === "cdp") {
+          await browser?.close().catch(() => undefined);
+          return;
+        }
+        // By site: the profile can be another's (William's LinkedIn signs in through the `google` profile).
+        const keep = local && !opts.scratch ? keptDomains(site) : null;
+        if (keep) await keepSessionCookies(context, keep).catch(() => 0);
+        await context.close().catch(() => undefined);
+        if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
+        // WA-1765: a closed profile keeps no cache; the daily trim catches crashes
+        else if (local) await dropCaches(profileDir).catch(() => 0);
+        if (recording) scrubOrDrop(recording);
         await browser?.close().catch(() => undefined);
-        return;
-      }
-      // By site: the profile can be another's (William's LinkedIn signs in through the `google` profile).
-      const keep = local && !opts.scratch ? keptDomains(site) : null;
-      if (keep) await keepSessionCookies(context, keep).catch(() => 0);
-      await context.close().catch(() => undefined);
-      if (opts.scratch) rmSync(profileDir, { recursive: true, force: true });
-      // WA-1765: a closed profile keeps no cache; the daily trim catches crashes
-      else if (local) await dropCaches(profileDir).catch(() => 0);
-      if (recording) scrubOrDrop(recording);
-      await browser?.close().catch(() => undefined);
+      };
+      // The film ends before the pages go: each pane's last frame holds until now. One that fails is
+      // thrown once the browser is closed, else the profile stays held.
+      await (film?.stop() ?? Promise.resolve()).finally(shut);
     },
   };
   return session;
@@ -865,6 +869,7 @@ async function launchLocal(
   engine: Engine,
 ): Promise<BrowserContext> {
   if (familyOf(engine) !== "chromium") return launchPlaywrightBuild(profileDir, opts, exit, engine);
+  leakWarningOff(profileDir);
   const proxy = exit?.proxy ?? null;
   const headless = opts.headless ?? true;
   const lookup = opts.chromeBuild ? { build: opts.chromeBuild } : {};

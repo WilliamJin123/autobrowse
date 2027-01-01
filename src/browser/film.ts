@@ -404,7 +404,8 @@ export async function filmPage(
     },
   };
   filming.set(page, rec);
-  page.once("close", () => void rec.stop());
+  // a take that fails is the session's close to report: it asks for the same stop
+  page.once("close", () => void rec.stop().catch(() => undefined));
   return rec;
 }
 

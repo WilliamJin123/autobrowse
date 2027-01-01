@@ -9,6 +9,7 @@ import {
   CRASH_RING,
   cleanUncleanExit,
   launchFailed,
+  leakWarningOff,
   OwnTabsFull,
   readCrashes,
   readyOrThrow,
@@ -47,6 +48,23 @@ describe("launch hygiene", () => {
     expect(cleanUncleanExit(d)).toBe(false);
     expect(existsSync(join(d, "Default", "Sessions"))).toBe(true);
     expect(cleanUncleanExit(dir())).toBe(false);
+  });
+  it("Chrome's breached-password warning is off: the other settings stay, a new profile gets it too", () => {
+    const prefsOf = (d: string) =>
+      JSON.parse(readFileSync(join(d, "Default", "Preferences"), "utf8"));
+    const d = profile({ profile: { name: "x" }, a: 1 });
+    expect(leakWarningOff(d)).toBe(true);
+    expect(prefsOf(d)).toEqual({
+      profile: { name: "x", password_manager_leak_detection: false },
+      a: 1,
+    });
+    expect(leakWarningOff(d)).toBe(false);
+    const fresh = dir();
+    expect(leakWarningOff(fresh)).toBe(true);
+    expect(prefsOf(fresh)).toEqual({ profile: { password_manager_leak_detection: false } });
+    writeFileSync(join(fresh, "Default", "Preferences"), "{cut");
+    expect(leakWarningOff(fresh)).toBe(false);
+    expect(readFileSync(join(fresh, "Default", "Preferences"), "utf8")).toBe("{cut");
   });
   it("P8: a mute page is BrowserNotReady, mapped to browser_down", async () => {
     const mute = { evaluate: () => new Promise(() => {}) } as never;

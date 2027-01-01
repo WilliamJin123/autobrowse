@@ -2194,7 +2194,10 @@ async function serve(
             ...(diff.changed ? { changed: diff.changed.map(seal) } : {}),
           }
         : diff;
-    lastChanged = changed.added.length + changed.gone + (changed.more ?? 0) > 0;
+    // a state alone counts: a menu button that only says `[expanded]` did open
+    lastChanged =
+      changed.added.length + changed.gone + (changed.changed?.length ?? 0) + (changed.more ?? 0) >
+      0;
     const opened = dialogs.since(seen);
     if (downloads.count() > files)
       await Promise.race([downloads.settled(), new Promise((r) => setTimeout(r, 30_000))]);
@@ -3666,13 +3669,13 @@ async function serve(
       } catch (err) {
         res.statusCode = err instanceof PaymentGate ? (err.reason === "asked" ? 202 : 403) : 500;
         const detail = err instanceof Error ? err.message : String(err);
-        if (opts.once && onceId)
-          onceEnd(opts.once, onceId, {
-            ok: false,
-            // a gate holds the act before it runs: not sent, the same command asks again
-            missed: missed(err) || err instanceof PaymentGate,
-            error: detail,
-          });
+        if (opts.once && onceId) {
+          // a gate holds the act before it runs: not sent, the same command asks again
+          const before = missed(err) || err instanceof PaymentGate;
+          onceEnd(opts.once, onceId, { ok: false, missed: before, error: detail });
+          // never touched the page: the same id may act again, in this session too
+          if (before) sent.delete(onceId);
+        }
         const error = missText(err, "hints" in parsed ? parsed.hints : undefined);
         // A target the page lacks as named: the picture of what it has, numbered to act on.
         const shot =

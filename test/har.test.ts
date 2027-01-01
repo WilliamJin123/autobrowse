@@ -98,8 +98,13 @@ describe("scrubHar", () => {
           entries: [
             {
               request: {
-                url: `https://a.test/s?pw=${encodeURIComponent(secret)}`,
+                url: `https://a.test/s?pw=${encodeURIComponent(secret)}&page=2`,
+                queryString: [
+                  { name: "pw", value: secret },
+                  { name: "page", value: "2" },
+                ],
                 headers: [
+                  { name: "Referer", value: `https://a.test/?pw=${encodeURIComponent(secret)}` },
                   { name: "Cookie", value: "sid=1" },
                   { name: "X-CSRF-Token", value: "t" },
                   { name: "Accept", value: "*/*" },
@@ -111,7 +116,11 @@ describe("scrubHar", () => {
                 },
               },
               response: {
-                headers: [{ name: "Set-Cookie", value: "sid=2" }],
+                headers: [
+                  { name: "Set-Cookie", value: "sid=2" },
+                  { name: "Location", value: `/in?pw=${encodeURIComponent(secret)}` },
+                ],
+                redirectURL: `https://a.test/in?pw=${encodeURIComponent(secret)}`,
                 cookies: [{ name: "sid", value: "2" }],
                 content: { text: `{"echo":"${secret}"}` },
               },
@@ -126,6 +135,8 @@ describe("scrubHar", () => {
     expect(out).not.toContain("sid=");
     expect(out).not.toContain("X-CSRF-Token");
     expect(out).toContain('"Accept"');
+    expect(out).toContain('{"name":"page","value":"2"}');
+    expect(out).toContain('"Location"');
     // a page's csrf token stays: a replayed form posts the same body
     expect(out).toContain("csrf=keep-me");
   });
