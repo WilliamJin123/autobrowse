@@ -335,7 +335,7 @@ describe("live view session", () => {
     await page.setContent("<body style='background:#c00'><h1>hi</h1></body>");
     const v = await viewer(lv);
     const hello = await v.until(() => v.msgs.find((m) => m.t === "hello"));
-    expect(hello).toMatchObject({ site: "example", scale: 1, window: false });
+    expect(hello).toMatchObject({ window: false });
     const tabs = await v.until(() => v.msgs.find((m) => m.t === "tabs"));
     expect(tabs.tabs).toEqual([expect.objectContaining({ on: true, main: true })]);
     await v.until(() => app.sent.find((m) => m.t === "open"));

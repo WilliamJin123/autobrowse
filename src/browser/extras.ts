@@ -46,11 +46,11 @@ function tries(r: Raw): Hints[] {
 }
 
 /** The page's extras, top-level document and its shadow roots; iframes are not searched. */
-export async function extrasOf(page: Page, max = MAX_EXTRAS): Promise<Extra[]> {
+export async function extrasOf(page: Page): Promise<Extra[]> {
   const attr = `data-x${randomBytes(4).toString("hex")}`;
   const raw = await pageCallAll(page.locator("*"), "extras.find", {
     attr,
-    max,
+    max: MAX_EXTRAS,
     control: CONTROL,
   }).catch(() => [] as Raw[]);
   const out: Extra[] = [];

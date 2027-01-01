@@ -1,5 +1,5 @@
 /** Controls the aria snapshot leaves out (src/browser/extras.ts): closed-shadow controls, script-only clickables. */
-import { type ElementHints, hintsOf } from "./dom.js";
+import { type ElementHints, hintsOf, trim80 } from "./dom.js";
 
 export interface RawExtra {
   k: number;
@@ -7,9 +7,6 @@ export interface RawExtra {
   label: string;
   hints: ElementHints;
 }
-
-const trim80 = (s: string | null | undefined): string | null =>
-  (s ? s.replace(/\s+/g, " ").trim().slice(0, 80) : null) || null;
 
 function inClosed(el: Element): boolean {
   for (let r = el.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode())

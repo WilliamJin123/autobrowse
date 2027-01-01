@@ -15,20 +15,12 @@ const PAGE_TEXT: Record<string, readonly string[]> = {
 // code_eval/read: short values, tagged; aria/snapshot: a `since` answer holds rows, not one text
 const PAGE_DATA = new Set(["records", "network", "code_eval", "read", "aria", "snapshot"]);
 
-export interface Fence {
-  nonce: string;
-  wrap(text: string, origin: string): string;
-  /** The answer with its page text fenced; other commands as they came. */
-  answer(cmd: string, answer: unknown, origin: string): unknown;
-}
-
-export function pageFence(nonce: string): Fence {
+export function pageFence(nonce: string) {
   const wrap = (text: string, origin: string) =>
     `<<page ${nonce} ${origin}>>\n${text}\n<<end ${nonce}>>`;
   return {
-    nonce,
-    wrap,
-    answer(cmd, answer, origin) {
+    /** The answer with its page text fenced; other commands as they came. */
+    answer(cmd: string, answer: unknown, origin: string): unknown {
       if (!answer || typeof answer !== "object" || Array.isArray(answer)) return answer;
       const fields = PAGE_TEXT[cmd];
       if (!fields && !PAGE_DATA.has(cmd)) return answer;

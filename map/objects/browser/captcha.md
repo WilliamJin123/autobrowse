@@ -13,7 +13,7 @@ A wall the runner solves before it goes to a person: `findCaptcha` / `solveCaptc
 
 ## Why this shape
 
-Checkboxes are solved by the hands alone; pictures need `Eyes` (a model that sees, cropped in memory only). `attempts` whole solves, then `NeedsHuman` (`RunnerOptions.captcha`, `src/browser/flow.ts:228-233`).
+Checkboxes are solved by the hands alone; pictures need `Eyes` (a model that sees, cropped in memory only). `attempts` whole solves, then `NeedsHuman` (`RunnerOptions.captcha`, `src/browser/flow.ts:227-232`).
 
 ## Shape
 

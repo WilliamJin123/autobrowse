@@ -19,9 +19,8 @@
  * handler or a recorded click does the rest. What it picked is kept, so the
  * next run needs no model (designs/2026-09-27-screens.md).
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import type { Page } from "playwright";
+import { rowsFile } from "./fixes.js";
 import type { FlowPage } from "./flow.js";
 import type { Hints } from "./locate.js";
 import { pageCall } from "./page-world.js";
@@ -214,22 +213,8 @@ function table(
 }
 
 export function fileScreens(path: string, now: () => Date = () => new Date()): LearnedScreens {
-  return table(
-    () => {
-      try {
-        return JSON.parse(readFileSync(path, "utf8")) as LearnedScreen[];
-      } catch {
-        return [];
-      }
-    },
-    (rows) => {
-      mkdirSync(dirname(path), { recursive: true });
-      const tmp = `${path}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify(rows, null, 1)}\n`, { mode: 0o600 });
-      renameSync(tmp, path);
-    },
-    now,
-  );
+  const file = rowsFile<LearnedScreen>(path);
+  return table(file.load, file.save, now);
 }
 
 export function memoryScreens(
@@ -322,12 +307,11 @@ const MAX_STEPS = 12;
 export async function observe<C extends ScreenCtx>(
   c: C,
   screens: readonly Screen<C>[],
-  polls = RENDER_POLLS,
 ): Promise<Screen<C> | null> {
   for (let n = 0; ; n++) {
     const text = once(() => c.fp.text());
     for (const s of screens) if (await isOn(s, c, text)) return s;
-    if (n >= polls) return null;
+    if (n >= RENDER_POLLS) return null;
     await c.fp.wait(POLL_MS);
   }
 }
@@ -490,10 +474,10 @@ export async function clickOpening(fp: FlowPage, hints: Hints, goal: string): Pr
 }
 
 /** Back from a popup to the page that opened it, once the popup closes itself. */
-export async function backFrom(fp: FlowPage, main: Page, timeoutMs = 30_000): Promise<void> {
+export async function backFrom(fp: FlowPage, main: Page): Promise<void> {
   if (fp.page === main) return;
   if (!fp.page.isClosed?.())
-    await fp.page.waitForEvent?.("close", { timeout: timeoutMs }).catch(() => undefined);
+    await fp.page.waitForEvent?.("close", { timeout: 30_000 }).catch(() => undefined);
   fp.switchTo(main);
 }
 

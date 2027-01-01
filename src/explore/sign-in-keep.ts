@@ -34,6 +34,9 @@ export interface HeldSignIn {
   password: string;
 }
 
+/** A held sign-in whose username is known: what can be kept. */
+export type NamedSignIn = HeldSignIn & { username: string };
+
 /** One session's held sign-ins. Nothing here is written anywhere. */
 export function signInHolder() {
   /** Per host: the last name typed, so a two-page sign-in (name, then password) pairs. */
@@ -43,7 +46,7 @@ export function signInHolder() {
   /** Hosts a person said "not now" to: not asked again this session. */
   const declined = new Set<string>();
   /** No one to ask yet (overlay off): kept for the session's end. One per host. */
-  const parked = new Map<string, HeldSignIn>();
+  const parked = new Map<string, NamedSignIn>();
   const hostOf = (url: string) => (URL.canParse(url) ? registrable(new URL(url).hostname) : "");
   return {
     /** A typed value; true when a password came with no name to pair (read the page for one). */
@@ -75,9 +78,9 @@ export function signInHolder() {
       return true;
     },
     /** The armed sign-in, taken out; null when there is none or it has no name. */
-    take(): HeldSignIn | null {
+    take(): NamedSignIn | null {
       if (!held || !armed || !held.username) return null;
-      const h = held;
+      const h = { ...held, username: held.username };
       held = null;
       armed = false;
       return h;
@@ -90,10 +93,10 @@ export function signInHolder() {
       declined.add(host);
       parked.delete(host);
     },
-    park(h: HeldSignIn): void {
+    park(h: NamedSignIn): void {
       parked.set(h.host, h);
     },
-    parked(): HeldSignIn[] {
+    parked(): NamedSignIn[] {
       return [...parked.values()];
     },
     unpark(host: string): void {
@@ -101,8 +104,6 @@ export function signInHolder() {
     },
   };
 }
-
-export type SignInHolder = ReturnType<typeof signInHolder>;
 
 /** The credential's site: the registrable host's name (`accounts.google.com` → `google`). */
 export const siteFor = (host: string): string => host.split(".")[0]?.toLowerCase() || host;
@@ -132,7 +133,7 @@ export interface KeepPlan {
 export async function planKeep(
   store: KeepStore,
   site: string,
-  h: HeldSignIn & { username: string },
+  h: NamedSignIn,
   today: string,
 ): Promise<KeepPlan> {
   const all = (await store.list?.().catch(() => [] as string[])) ?? [];
@@ -167,7 +168,7 @@ export async function planKeep(
 export async function applyKeep(
   store: KeepStore,
   site: string,
-  h: HeldSignIn & { username: string },
+  h: NamedSignIn,
   today: string,
 ): Promise<KeepPlan> {
   const plan = await planKeep(store, site, h, today);

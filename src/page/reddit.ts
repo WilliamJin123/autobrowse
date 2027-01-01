@@ -11,6 +11,11 @@ const attrsOf = (e: Element): Record<string, string> =>
 const txt = (e: Element | null | undefined): string | null =>
   e?.textContent?.replace(/\s+/g, " ").trim() || null;
 
+/** A post's body HTML. The slot wraps it in a link to the post: the `.md` block inside. */
+const bodyHtml = (p: Element): string | null =>
+  (p.querySelector('[slot="text-body"] .md') ?? p.querySelector('[slot="text-body"]'))?.innerHTML ??
+  null;
+
 /**
  * GET `url` from this origin with the session's cookies, parse it, read the rows of `kind`
  * (reddit-html `HtmlPage`; each kind's row shape is parsed in Node).
@@ -27,13 +32,7 @@ export async function rows(a: {
   let next: string | null = null;
   if (a.kind === "shreddit") {
     const posts = all("shreddit-post");
-    out = posts.map((p) => ({
-      attrs: attrsOf(p),
-      // the slot wraps the body in a link to the post: the `.md` block inside
-      body:
-        (p.querySelector('[slot="text-body"] .md') ?? p.querySelector('[slot="text-body"]'))
-          ?.innerHTML ?? null,
-    }));
+    out = posts.map((p) => ({ attrs: attrsOf(p), body: bodyHtml(p) }));
     // next page: base64 of the last post's name, padded (unpadded gets an empty page)
     const last = posts.at(-1)?.getAttribute("id");
     next = last ? btoa(last) : null;
@@ -99,16 +98,7 @@ export async function rows(a: {
 export function thread(): { post: Row | null; comments: Row[] } {
   const post = document.querySelector("shreddit-post");
   return {
-    post: post
-      ? {
-          attrs: attrsOf(post),
-          body:
-            (
-              post.querySelector('[slot="text-body"] .md') ??
-              post.querySelector('[slot="text-body"]')
-            )?.innerHTML ?? null,
-        }
-      : null,
+    post: post ? { attrs: attrsOf(post), body: bodyHtml(post) } : null,
     comments: [...document.querySelectorAll("shreddit-comment")].map((c) => ({
       attrs: attrsOf(c),
       body: c.querySelector('[slot="comment"]')?.innerHTML ?? null,
@@ -137,16 +127,14 @@ export function formStatus(scope: string): string {
   );
 }
 
-const me = (): string => document.querySelector("#header .user a")?.textContent?.trim() ?? "";
-
 /** The signed-in account's name from old Reddit's header; "" when signed out. */
 export function signedIn(): string {
-  return me();
+  return document.querySelector("#header .user a")?.textContent?.trim() ?? "";
 }
 
 /** The fullnames of the comments on the page by the signed-in account. */
 export function mine(): string[] {
-  const who = me();
+  const who = signedIn();
   return [...document.querySelectorAll(".thing.comment")]
     .filter((c) => who !== "" && c.getAttribute("data-author") === who)
     .map((c) => c.getAttribute("data-fullname") ?? c.id.replace(/^thing_/, ""));

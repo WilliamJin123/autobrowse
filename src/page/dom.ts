@@ -26,17 +26,6 @@ export function fieldPrint(el: Element): string {
   return [f.tagName, f.name ?? "", f.id, f.autocomplete ?? "", f.form?.action ?? ""].join("\u0000");
 }
 
-/** A field's value; null for anything that holds none. */
-export function fieldValue(el: Element): string | null {
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
-  if (el instanceof HTMLSelectElement) return el.value;
-  if ((el as HTMLElement).isContentEditable) return (el as HTMLElement).innerText;
-  return null;
-}
-
-/** Text a person sees: `innerText` (layout-aware), trimmed; "" when none. */
-export const visibleText = (el: Element): string => ((el as HTMLElement).innerText ?? "").trim();
-
 /** A box that scrolls on its own: content past its height by `slack`, overflow-y auto or scroll. */
 export const scrollsY = (el: Element, slack: number): boolean =>
   el.scrollHeight > el.clientHeight + slack && /auto|scroll/.test(getComputedStyle(el).overflowY);
@@ -78,7 +67,7 @@ const INPUT_ROLES: Record<string, string> = {
   number: "spinbutton",
   search: "searchbox",
 };
-const trim80 = (s: string | null | undefined): string | null =>
+export const trim80 = (s: string | null | undefined): string | null =>
   (s ? s.replace(/\s+/g, " ").trim().slice(0, 80) : null) || null;
 
 /** An element's hints, as the recorder and the marks take them. */

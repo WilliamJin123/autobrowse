@@ -52,7 +52,7 @@ export function readSends(sends: readonly Sent[], moved: boolean): SendRead {
 
 /** Listens until `end`; `settle` waits for a first send, then for its answer. */
 export function watchSends(context: BrowserContext): {
-  settle(o?: { firstMs?: number; answerMs?: number }): Promise<Sent[]>;
+  settle(): Promise<Sent[]>;
   end(): void;
 } {
   const sends: Sent[] = [];
@@ -81,9 +81,9 @@ export function watchSends(context: BrowserContext): {
       await new Promise((r) => setTimeout(r, 100));
   };
   return {
-    async settle({ firstMs = 10_000, answerMs = 10_000 } = {}) {
-      await until(firstMs, () => sends.length > 0);
-      if (sends.length) await until(answerMs, () => open.size === 0);
+    async settle() {
+      await until(10_000, () => sends.length > 0);
+      if (sends.length) await until(10_000, () => open.size === 0);
       return sends.map((s) => ({ ...s }));
     },
     end: () => void context.off("request", on),

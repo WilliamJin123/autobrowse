@@ -54,7 +54,7 @@ Plain files a person can open, one concern each; secrets sealed; shared truth in
 | Keychain `autobrowse`, `autobrowse-wallet` | seal keys (`src/auth/keep.ts:9-17`) | [[credential]], [[card]] |
 | Keychain `autobrowse-owner-<o>` | owner `<o>`'s seal key (`src/auth/keep.ts:14`) | [[owner]] |
 
-Temp dirs `run-files-*` (old), `upload-*`, `passwords-*` are reaped (`src/browser/reap.ts:120`).
+Temp dirs `run-files-*` (old), `upload-*`, `passwords-*` are reaped (`src/browser/reap.ts:122`).
 
 ## Connected to
 

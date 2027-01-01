@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { hostname, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
+import { pidAlive } from "../explore/lease.js";
 import type { ExploreInfo } from "../explore/server.js";
 import { ENGINES, familyOf } from "./engines.js";
 import { type Crash, recentCrashes } from "./launch-hygiene.js";
@@ -85,21 +86,14 @@ export interface BrowsersView {
 const explorerOpener = (e: ExploreInfo): Opener =>
   `${e.driver === "person" ? "teach" : e.driver.startsWith("agent") ? "agent" : "explore"}:${e.port}`;
 
-/** Who launched the browser `pid`: the first ancestor that is ours, by explore info or command line. */
-export function openerOf(
-  pid: number,
-  profile: string,
-  procs: Proc[],
-  explorers: ExploreInfo[],
-): Opener {
-  return holderOf(pid, profile, procs, explorers).opener;
-}
-
 /** `ps` args after the script: `site call x GET /me`. */
 const argsAfter = (command: string, script: RegExp): string | undefined =>
   command.split(script)[1]?.trim().slice(0, 120) || undefined;
 
-/** `openerOf`, plus what the opener runs (`op`), how long the browser has lived and its job (`jobs`, else its flag). */
+/**
+ * Who launched the browser `pid`: the first ancestor that is ours, by explore info or command line.
+ * With it what the opener runs (`op`), how long the browser has lived and its job (`jobs`, else its flag).
+ */
 export function holderOf(
   pid: number,
   profile: string,
@@ -159,7 +153,7 @@ export function readExplorers(
 }
 
 /** The live pid in a profile's `SingletonLock` (`<host>-<pid>`), when it is this host's. */
-export function lockHolder(profileDir: string, alive = isAlive): number | null {
+export function lockHolder(profileDir: string, alive = pidAlive): number | null {
   const link = safe(() => readlinkSync(join(profileDir, "SingletonLock")), "");
   const m = /^(.*)-(\d+)$/.exec(link);
   if (!m || m[1] !== hostname()) return null;
@@ -358,7 +352,7 @@ export class ProfileBusy extends Error {
   constructor(
     profile: string,
     pid: number,
-    /** `explore:<port>`, `worker`, `cli`, … (`openerOf`). */
+    /** `explore:<port>`, `worker`, `cli`, … (`holderOf`). */
     opener: Opener,
     /** The profile's directory: where its `SingletonLock` is. */
     profileDir: string,
@@ -416,15 +410,6 @@ export async function assertProfileFree(
   const jobs = await jobsOf([pid], procs).catch(() => new Map<number, string>());
   const { opener, ...held } = holderOf(pid, profile, procs, readExplorers(procs), jobs);
   throw new ProfileBusy(profile, pid, opener, profileDir, held);
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM";
-  }
 }
 
 function safe<T>(f: () => T, fallback: T): T {

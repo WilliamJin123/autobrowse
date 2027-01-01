@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { defaultAnswer, dialogsOf, watchDialogs } from "../src/browser/dialogs.js";
+import { defaultAnswer, watchDialogs } from "../src/browser/dialogs.js";
 
 describe("native dialogs (U7)", () => {
   let browser: Awaited<ReturnType<typeof chromium.launch>>;
@@ -23,7 +23,6 @@ describe("native dialogs (U7)", () => {
     const d = watchDialogs(context);
     expect(watchDialogs(context)).toBe(d);
     const page = await context.newPage();
-    expect(dialogsOf(page)).toBe(d);
     expect(await page.evaluate(() => confirm("Delete it?"))).toBe(false);
     await page.evaluate(() => alert("Saved"));
     d.answerNext({ accept: true, text: "kept" });

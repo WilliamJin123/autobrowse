@@ -20,7 +20,7 @@ import {
 } from "node:fs";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** On a relay-launched Chrome: the relay's pid. Its parent is launchd, so ppid says nothing. */
@@ -66,12 +66,11 @@ const shQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
  */
 export function relayShim(dir = join(tmpdir(), "autobrowse")): string {
   const self = fileURLToPath(import.meta.url);
-  const mod = join(self, "..", `background-launch${extname(self)}`);
   const body = [
     "#!/bin/sh",
     "f=$(mktemp -t autobrowse-args) || exit 1",
     `printf '%s\\0' "$@" > "$f"`,
-    `exec ${shQuote(process.execPath)} --disable-warning=ExperimentalWarning ${shQuote(mod)} "$f"`,
+    `exec ${shQuote(process.execPath)} --disable-warning=ExperimentalWarning ${shQuote(self)} "$f"`,
     "",
   ].join("\n");
   const path = join(

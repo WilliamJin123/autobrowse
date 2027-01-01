@@ -18,7 +18,6 @@ import { captureBusy, cdpScreenshot, takeShot, watchCaptures } from "./capture.j
 import { askDialogsWith, type DialogAnswer } from "./dialogs.js";
 import { paceOf, setPace } from "./human/index.js";
 import {
-  type HubAdd,
   type HubKind,
   type HubLink,
   type HubOptions,
@@ -129,8 +128,8 @@ export interface LiveViewOptions {
   main: Page;
   /** Default the hub (`joinHub`); tests pass a fake. */
   host?: (why: (reason: string) => void) => Promise<OverlayHost | null>;
-  /** The hub row: id (default site, pid and port), kind (default explore), pause and Bring back. */
-  hub?: Partial<Pick<HubAdd, "id" | "kind" | "pausable" | "back">> | undefined;
+  /** The hub row's kind (default explore). */
+  hubKind?: HubKind | undefined;
   /** ⌘⇧O: the person asked for a real window; the tabs' URLs. */
   onWindow?: (urls: string[]) => Promise<string | null>;
   /** A watched run (a worker run, a flow): the person sees it, never drives it; the run sees no change. */
@@ -346,8 +345,8 @@ export async function startLiveView(
   let nextId = 1;
   /** The session's front tab: what a view shows unless it keeps its own. */
   let shown: Tab | null = null;
-  /** Tab → the stream it runs now (`maxWidth x maxHeight`). */
-  const streaming = new Map<Tab, string>();
+  /** Tab → the size its stream runs at now. */
+  const streaming = new Map<Tab, { maxWidth: number; maxHeight: number }>();
   /** The app may show us (its window is not hidden or covered). */
   let visible = false;
   const tabOf = (v: View): Tab | null => (v.own && v.tab && tabs.includes(v.tab) ? v.tab : shown);
@@ -418,13 +417,12 @@ export async function startLiveView(
   const hubHost = async (why: (reason: string) => void): Promise<OverlayHost | null> => {
     link ??= joinHub(
       {
-        id: opts.hub?.id ?? `${opts.site}:${process.pid}:${port}`,
+        id: `${opts.site}:${process.pid}:${port}`,
         site: opts.site,
-        kind: opts.hub?.kind ?? "explore",
+        kind: opts.hubKind ?? "explore",
         ...(opts.profileDir ? { profile: basename(opts.profileDir) } : {}),
         lazy: false,
-        pausable: opts.hub?.pausable ?? !opts.readOnly,
-        ...(opts.hub?.back ? { back: true } : {}),
+        pausable: !opts.readOnly,
         ...(job ? { job } : {}),
         ...(topic ? { topic } : {}),
       },
@@ -618,7 +616,6 @@ export async function startLiveView(
       if (wanted.w === view.w && wanted.h === view.h) return;
       for (const t of streaming.keys()) await stopCast(t);
       streaming.clear();
-      castSize.clear();
       view = wanted;
       await Promise.all(tabs.map(sizeTab));
       // one size for frames, clicks and overlay; the overlay re-places on `moved`
@@ -653,20 +650,18 @@ export async function startLiveView(
             maxHeight: Math.max(had?.maxHeight ?? 0, cap.maxHeight),
           });
         }
-      for (const [t, key] of streaming) {
+      for (const [t, had] of streaming) {
         const w = want.get(t);
-        if (w && `${w.maxWidth}x${w.maxHeight}` === key) {
+        if (w && w.maxWidth === had.maxWidth && w.maxHeight === had.maxHeight) {
           want.delete(t);
           continue;
         }
         streaming.delete(t);
-        castSize.delete(t);
         await stopCast(t);
       }
       for (const [t, size] of want) {
         if (!tabs.includes(t)) continue;
-        streaming.set(t, `${size.maxWidth}x${size.maxHeight}`);
-        castSize.set(t, size);
+        streaming.set(t, size);
         if (!t.cdp) await castFrames(t, size);
         else await startCast(t, t.cdp, size);
       }
@@ -674,8 +669,6 @@ export async function startLiveView(
     });
     return streamQ;
   };
-  /** Tab → the size its cast runs at. */
-  const castSize = new Map<Tab, { maxWidth: number; maxHeight: number }>();
   /** One screenshot of the view (base64 JPEG), or null; through the page's capture gate. */
   const viewShot = async (
     t: Tab,
@@ -722,7 +715,7 @@ export async function startLiveView(
     if (t.offRepaint) clearTimeout(t.offRepaint);
     t.offRepaint = setTimeout(async () => {
       t.offRepaint = null;
-      const size = castSize.get(t);
+      const size = streaming.get(t);
       if (!t.offSince || !t.cdp || !size || closed) return;
       if (Date.now() - t.offSince > OFF_KEEP_MS) return; // resized on purpose: its frames show it
       if (captureBusy(t.page)) return; // its end repaints
@@ -734,7 +727,7 @@ export async function startLiveView(
       const t0 = Date.now();
       const n0 = t.heldN;
       const shot = await viewShot(t, cdp, size);
-      if (!t.offSince || castSize.get(t) !== size || closed) return;
+      if (!t.offSince || streaming.get(t) !== size || closed) return;
       // another capture began meanwhile (ours, or another process's: its frames came during ours)
       if (!shot || t.heldN !== n0 || t.offLast >= t0 || !(await surfaceInSize(cdp))) {
         offRepaint(t);
@@ -1499,9 +1492,6 @@ export async function startLiveView(
               for (const fn of ov.fns) fn({ t: "found" });
             });
             return;
-          // the overlay's own geometry is `view`: sent on each size change
-          case "view":
-            return;
           // the menu bar item's state: ⌃⌥P flips it
           case "tray":
             ov.held = o.held === true;
@@ -1614,8 +1604,6 @@ export async function startLiveView(
       ws.send(
         JSON.stringify({
           t: "hello",
-          site: opts.site,
-          scale: opts.scale,
           view,
           fixed: !!opts.fixed,
           needs,
@@ -1769,7 +1757,7 @@ async function paintScale(page: Page, fallback: number): Promise<number> {
  */
 export function watchRun(
   context: BrowserContext,
-  view: Omit<LiveViewOptions, "host" | "hub" | "readOnly" | "onIdle" | "onWindow">,
+  view: Omit<LiveViewOptions, "host" | "hubKind" | "readOnly" | "onIdle" | "onWindow">,
   row: { id: string; kind: HubKind; idleMs?: number },
   hubOpts: HubOptions = {},
 ): RunWatch | null {
@@ -1838,7 +1826,6 @@ export function watchRun(
       dpr: await paintScale(main, view.dpr),
       fixed,
       readOnly: true,
-      hub: { id: row.id, kind: row.kind, pausable: false },
       host: async () => link.host(),
       onIdle: { ms: row.idleMs ?? RUN_IDLE_MS, fn: () => void stop() },
       log,

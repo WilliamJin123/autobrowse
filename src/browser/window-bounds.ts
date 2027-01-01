@@ -78,11 +78,7 @@ export async function visibleScreen(): Promise<WindowPlace> {
 }
 
 /** Chrome's window in screen points, top-left origin (CDP `Browser.Bounds`). */
-export interface WindowBounds {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+export interface WindowBounds extends WindowPlace {
   state: "normal" | "minimized" | "maximized" | "fullscreen";
 }
 

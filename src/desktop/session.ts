@@ -6,11 +6,9 @@
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
-import { dirname, join, resolve } from "node:path";
-import { releasePort } from "../app/ports.js";
+import { join, resolve } from "node:path";
 import { cleanStrings } from "../browser/clean-text.js";
-import { codeVersion, skewWatch } from "../explore/code-version.js";
+import { addSkew, codeVersion, skewWatch } from "../explore/code-version.js";
 import { readCommand } from "../explore/command-input.js";
 import type { Command } from "../explore/commands.js";
 import { type Journaled, readJournal } from "../explore/journal.js";
@@ -23,8 +21,8 @@ import {
   traceRow,
 } from "../explore/overlay.js";
 import type { ExploreInfo } from "../explore/server.js";
-import { pageChange, type Scene, steering } from "../explore/steer.js";
-import { commandId, SENT_KEEP, withRepeat } from "../explore/wire.js";
+import { type Scene, steering } from "../explore/steer.js";
+import { commandId, listenLocal, SENT_KEEP, withRepeat } from "../explore/wire.js";
 import { type Approver, PaymentGate, PendingApprovals, paymentGate } from "../gates/payment.js";
 import { looksLikeSecretValue, redactText } from "../recorder/redact.js";
 import { saveRecording } from "../recorder/store.js";
@@ -263,8 +261,6 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
     takeNotes: () => overlay.takeNotes(),
     busy: () => busy,
     now,
-    change: pageChange,
-    redact: redactText,
     ...(opts.holdMs !== undefined ? { holdMs: opts.holdMs } : {}),
   });
   overlay.onSteer((s) => steer.onSteer(s));
@@ -445,12 +441,7 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
   const sent = new Map<string, Promise<{ status: number; body: string }>>();
   const startedCode = codeVersion();
   const skewOf = skewWatch(startedCode);
-  const withSkew = (body: string): string => {
-    const skew = skewOf();
-    return skew && body.startsWith("{") && body !== "{}"
-      ? `${body.slice(0, -1)},${JSON.stringify({ skew }).slice(1)}`
-      : body;
-  };
+  const withSkew = (body: string) => addSkew(body, skewOf());
   const server: Server = createServer((req, res) => {
     if (req.headers.authorization !== `Bearer ${token}`) {
       res.statusCode = 401;
@@ -519,19 +510,7 @@ export async function startDesktopSession(opts: DesktopSessionOptions): Promise<
       }
     });
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(opts.port, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
-  port = (server.address() as AddressInfo).port;
-  if (opts.tokenFile) {
-    mkdirSync(dirname(opts.tokenFile), { recursive: true, mode: 0o700 });
-    writeFileSync(opts.tokenFile, token, { mode: 0o600 });
-    releasePort(port, dirname(opts.tokenFile)); // listening now: the OS holds the port
-  }
+  port = await listenLocal(server, opts.port, token, opts.tokenFile);
   const idleMs = (opts.idleMinutes ?? DEFAULT_IDLE_MINUTES) * 60_000;
   if (infoFile) {
     const info: ExploreInfo = {

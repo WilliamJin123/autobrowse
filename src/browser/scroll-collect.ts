@@ -20,8 +20,6 @@ export interface ScrollCollect<T> {
   skip?: (row: T) => boolean;
   /** Scrolls in a row with nothing new before the feed counts as ended. */
   idle?: number;
-  /** How far one scroll goes, as a share of the window. */
-  screens?: number;
   /** How to scroll once instead of the wheel (a dialog's own list box). */
   scroll?: () => Promise<void>;
   /** ms to let new rows load after a scroll. */
@@ -86,7 +84,7 @@ export async function scrollCollect<T>(fp: Scrollable, o: ScrollCollect<T>): Pro
         await fp.wait(drawMs(GLANCE, random));
         await fp.scroll(back);
       }
-      await fp.scroll(Math.round(height * (o.screens ?? SCREENS) * drawLog(STRIDE, random)));
+      await fp.scroll(Math.round(height * SCREENS * drawLog(STRIDE, random)));
     }
     const look = chance(READ_ODDS, random) ? READ : GLANCE;
     await fp.wait((o.settleMs ?? SETTLE_MS) + drawMs(look, random));

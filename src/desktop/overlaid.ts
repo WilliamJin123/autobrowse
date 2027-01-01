@@ -83,7 +83,6 @@ export function overlaidDesktop(
         ok: failed === null,
         ms: Date.now() - began,
         note: "",
-        detail: failed ? [String((failed as Error).message ?? failed).slice(0, 300)] : [],
       };
       await overlay.end(s, row);
     }

@@ -17,8 +17,8 @@ A flow test needs the site's answers, not the site. A recorded HAR gives them of
 
 ## Shape
 
-- `HarOptions { record?, replay? }`, `Fault { url, status?, body?, delayMs?, abort?, times? }`: `src/browser/har.ts:13-34`
-- `replayHar`: `routeFromHAR`, a URL not in the file is aborted. `injectFaults`: one `context.route` per fault.
+- `HarOptions { record?, replay? }`, `Fault { url, status?, body?, delayMs?, abort?, times? }`: `src/browser/har.ts:13-33`
+- A replay (`openSession`): `routeFromHAR`, a URL not in the file is aborted. `injectFaults`: one `context.route` per fault.
 - `scrubHar(file, secrets)`: drops cookies, `Set-Cookie` and credential headers; masks each held secret in every spelling (raw, URL, form). A secret shorter than the match floor stays. `scrubOrDrop`: scrub, or delete the file when the scrub fails.
 - `BrowserOptions.har` / `.faults` (`src/browser/session.ts:182-184`). Record is local only (`recordHar`, content embedded). The HAR is written on context close; the scrub runs then.
 - Setting `har` / `AUTOBROWSE_HAR` (`src/app/config.ts`): every local session records to that path.

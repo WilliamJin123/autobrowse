@@ -111,13 +111,7 @@ export function readBrand(caps: BrandCaps): {
   }
   const links = plain.slice(0, caps.links).map((a) => ({ color: getComputedStyle(a).color }));
 
-  const logos: {
-    src: string | null;
-    svg: string | null;
-    named: boolean;
-    top: boolean;
-    area: number;
-  }[] = [];
+  const logos: ReturnType<typeof readBrand>["logos"] = [];
   const seen = new Set<string>();
   for (const el of all("img, svg")) {
     if (logos.length >= caps.logos) break;

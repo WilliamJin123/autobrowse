@@ -76,6 +76,12 @@ function table(load: () => Fix[], save: (fixes: Fix[]) => void, now: () => Date)
     }
     save([...rows.values()]);
   };
+  const put = (f: Fix) => {
+    const k = key(f.flow, f.goal, f.failed);
+    all().delete(k);
+    all().set(k, f);
+    write();
+  };
   return {
     find(flow, goal, failed) {
       const f = all().get(key(flow, goal, failed));
@@ -84,11 +90,8 @@ function table(load: () => Fix[], save: (fixes: Fix[]) => void, now: () => Date)
     learn(r) {
       if (!r.ok) return;
       const at = r.flow.indexOf("/");
-      const flow = flowKey(r.flow.slice(0, at), r.flow.slice(at + 1));
-      const k = key(flow, r.goal, r.failed);
-      all().delete(k);
-      all().set(k, {
-        flow,
+      put({
+        flow: flowKey(r.flow.slice(0, at), r.flow.slice(at + 1)),
         goal: r.goal,
         failed: r.failed,
         hints: r.hints,
@@ -98,14 +101,8 @@ function table(load: () => Fix[], save: (fixes: Fix[]) => void, now: () => Date)
         found: now().toISOString(),
         used: 0,
       });
-      write();
     },
-    keep(f) {
-      const k = key(f.flow, f.goal, f.failed);
-      all().delete(k);
-      all().set(k, f);
-      write();
-    },
+    keep: put,
     used(flow, goal, failed) {
       const f = all().get(key(flow, goal, failed));
       if (!f) return;
@@ -133,23 +130,28 @@ function table(load: () => Fix[], save: (fixes: Fix[]) => void, now: () => Date)
   };
 }
 
-export function fileFixes(path: string, now: () => Date = () => new Date()): Fixes {
-  return table(
-    () => {
+/** A JSON list on disk (0600): unreadable reads as empty, a save is whole or absent. */
+export function rowsFile<T>(path: string): { load: () => T[]; save: (rows: T[]) => void } {
+  return {
+    load() {
       try {
-        return JSON.parse(readFileSync(path, "utf8")) as Fix[];
+        return JSON.parse(readFileSync(path, "utf8")) as T[];
       } catch {
         return [];
       }
     },
-    (fixes) => {
+    save(rows) {
       mkdirSync(dirname(path), { recursive: true });
       const tmp = `${path}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify(fixes, null, 1)}\n`, { mode: 0o600 });
+      writeFileSync(tmp, `${JSON.stringify(rows, null, 1)}\n`, { mode: 0o600 });
       renameSync(tmp, path);
     },
-    now,
-  );
+  };
+}
+
+export function fileFixes(path: string, now: () => Date = () => new Date()): Fixes {
+  const file = rowsFile<Fix>(path);
+  return table(file.load, file.save, now);
 }
 
 export function memoryFixes(now: () => Date = () => new Date(), seed: Fix[] = []): Fixes {

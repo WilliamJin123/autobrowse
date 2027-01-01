@@ -91,8 +91,6 @@ export interface HubAdd {
   lazy: boolean;
   /** The row has a Pause: an agent loop reads the tray. */
   pausable: boolean;
-  /** The row offers Bring back (an explore session moved to Chrome). */
-  back?: boolean | undefined;
   /** A scheduled job runs it (`hubJobOf`). */
   job?: HubJob | undefined;
   /** Its broad topic (`hubTopicOf`); absent: the hub takes its queue item's feed topic, else "Other". */
@@ -214,7 +212,7 @@ function lines(sock: Socket, fn: (e: HostEvent) => void): void {
 /** One connection: resolves after the hub's `hello`, null when nobody answers. */
 function dial(
   path: string,
-  onEvent: (e: HostEvent) => void,
+  emit: (e: HostEvent) => void,
 ): Promise<({ s: Socket } & HubHello) | null> {
   return new Promise((resolve) => {
     const s = createConnection(path);
@@ -244,7 +242,7 @@ function dial(
         } else end(false);
         return;
       }
-      onEvent(e);
+      emit(e);
     });
     s.unref();
   });
@@ -300,7 +298,6 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
     if (e.t === "visible") shown = e;
     for (const fn of [...always, ...epoch]) fn(e);
   };
-  const onEvent = (e: HostEvent) => emit(e);
 
   const attach = (s: Socket) => {
     sock = s;
@@ -322,7 +319,7 @@ export function joinHub(add: HubAdd, opts: HubOptions = {}): HubLink | null {
   /** Connect once; with `boot`, start a hub first and wait for it. */
   const connect = async (boot: boolean): Promise<boolean> => {
     const tryOnce = async () => {
-      const got = await dial(path, onEvent);
+      const got = await dial(path, emit);
       if (!got) return false;
       if (closed) {
         got.s.destroy();

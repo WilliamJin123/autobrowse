@@ -13,11 +13,11 @@ A page a walk knows by its look, with what to do there: `Screen` and `walk()` in
 
 ## Why this shape
 
-Sign-ins branch. Determinism is per known screen, not per fixed sequence: a walk observes, acts, waits to leave, and is stuck after three sightings of the same screen in a row (a `repeats` screen on a new URL, a next page, is not). An unknown page is looked up among learned screens, then read once by a model, then fails (`src/browser/screens.ts:329-451`).
+Sign-ins branch. Determinism is per known screen, not per fixed sequence: a walk observes, acts, waits to leave, and is stuck after three sightings of the same screen in a row (a `repeats` screen on a new URL, a next page, is not). An unknown page is looked up among learned screens, then read once by a model, then fails (`src/browser/screens.ts:313-435`).
 
 ## Shape
 
-- `Screen { name, looks, at?, shows?, hides?, says?, is?, act?, goal?, overlay?, repeats? }` — `src/browser/screens.ts:34-57`; `isOn` needs at least one check — `:284`
+- `Screen { name, looks, at?, shows?, hides?, says?, is?, act?, goal?, overlay?, repeats? }` — `src/browser/screens.ts:33-56`; `isOn` needs at least one check — `:284`
 - `Walk` (screens, `maxSteps` default 12, `fail`) — `:344`; `walk(ctx, w)` — `:433`
 - `Trail` on `ScreenHelp` — `:118-134`: a walk starts its path with the screens earlier tries of the call got past and reports each screen whose act ran (`:466`); stuck counts this try only. The runner fills it from the [[resume-record]]
 - `LearnedScreen { site, url, landmarks, walk?, screen?, click?, reason, found, used, from? }` and `LearnedScreens` store — `:66-97`; file `SCREENS_FILE` = `~/.config/autobrowse/screens.json` (`src/app/config.ts:114`); the runner and the login check read the owner's then installed [[mod]]s' (`screensFor`, `src/app/services-state.ts:341`), and a mod's screen that works is kept with `from`
@@ -26,7 +26,7 @@ Sign-ins branch. Determinism is per known screen, not per fixed sequence: a walk
 
 ## Connected to
 
-- **owned-by:** a walk ([[site-login]], [[identity-provider]]); the runner for interrupts (`RunnerOptions.learnedScreens`, `src/browser/flow.ts:241`)
+- **owned-by:** a walk ([[site-login]], [[identity-provider]]); the runner for interrupts (`RunnerOptions.learnedScreens`, `src/browser/flow.ts:240`)
 - **joins:** [[hints]], [[state-files]], [[resume-record]]
 - **looks-like-but-is-not:** [[fix]] (per op, per flow); `Display` in `src/app/display.ts:9` (headed or headless)
 

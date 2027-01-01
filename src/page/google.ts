@@ -1,4 +1,5 @@
 /** Google Search and Maps (src/browser/flows/google-*.ts): results, Overview, places, reviews. */
+import { scrollsY } from "./dom.js";
 
 type H = HTMLElement;
 const h1Text = (): string | null =>
@@ -67,11 +68,7 @@ export function reviewCount(): number {
 /** Scroll the reviews' list box to its end; the reviews shown. */
 export function reviewsScroll(): number {
   let p = document.querySelector("[data-review-id]")?.parentElement ?? null;
-  while (
-    p &&
-    !(p.scrollHeight > p.clientHeight + 10 && /auto|scroll/.test(getComputedStyle(p).overflowY))
-  )
-    p = p.parentElement;
+  while (p && !scrollsY(p, 10)) p = p.parentElement;
   if (p) p.scrollTop = p.scrollHeight;
   return reviewCards().length;
 }
@@ -217,14 +214,7 @@ export function serp(): {
     copy.remove();
     overview = { text: clean(lines.join("\n")), sources };
   }
-  const results: {
-    title: string;
-    href: string;
-    site: string | null;
-    shown: string | null;
-    snippet: string | null;
-    date: string | null;
-  }[] = [];
+  const results: ReturnType<typeof serp>["results"] = [];
   const hrefs = new Set<string>();
   for (const h of document.querySelectorAll<H>("#rso a h3, #search a h3")) {
     if (root?.contains(h)) continue;

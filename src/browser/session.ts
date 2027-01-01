@@ -19,7 +19,7 @@ import { blockOfPage } from "./blocks.js";
 import { assertProfileFree } from "./browsers.js";
 import { type ChromeLaunch, chromeFlags } from "./chrome-launch.js";
 import { closeOnSignal, PLAYWRIGHT_SIGNALS_OFF } from "./close-on-signal.js";
-import { type Dialogs, watchDialogs } from "./dialogs.js";
+import { watchDialogs } from "./dialogs.js";
 import { boundRequests } from "./driver-memory.js";
 import type { BlockAnswer, Egress, Exit } from "./egress.js";
 import {
@@ -52,7 +52,7 @@ import {
   wearFingerprint,
 } from "./fingerprint.js";
 import { guardFocus, markNewTargets } from "./focus-guard.js";
-import { type Fault, type HarOptions, injectFaults, replayHar, scrubOrDrop } from "./har.js";
+import { type Fault, type HarOptions, injectFaults, scrubOrDrop } from "./har.js";
 import { keepSessionCookies, keptDomains } from "./keep-session.js";
 import {
   assertOwnTabRoom,
@@ -342,8 +342,6 @@ export interface Session {
    * a rented or attached browser).
    */
   offscreen?: (off: boolean) => Promise<void>;
-  /** Native dialogs seen and answered (`browser/dialogs.ts`). */
-  dialogs: Dialogs;
   /** The live view this session shows in (`browser/live-view.ts`): `person` asks for the person. */
   live?: LiveView;
   /** The local build it runs; absent on a rented or attached browser. */
@@ -577,10 +575,10 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
     });
   }
   // after the guard: a replay answers first, a fault before both
-  if (opts.har?.replay) await replayHar(context, opts.har.replay);
+  if (opts.har?.replay) await context.routeFromHAR(opts.har.replay, { notFound: "abort" });
   if (opts.faults?.length) await injectFaults(context, opts.faults);
   const recording = local ? opts.har?.record : undefined;
-  const dialogs = watchDialogs(context);
+  watchDialogs(context);
   const film = opts.film ? await filmContext(context, opts.film) : null;
   const told = new Set<string>();
   const passkeys = virtualAuthenticator(
@@ -611,7 +609,7 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
           theme: opts.liveViewTheme ?? "dark",
           profileDir,
           suggest: opts.liveViewSuggest ?? true,
-          ...(opts.hubKind ? { hub: { kind: opts.hubKind } } : {}),
+          ...(opts.hubKind ? { hubKind: opts.hubKind } : {}),
           ...liveScreen(await deviceFor(engine)),
           main: page,
           ...(opts.accountsAt
@@ -655,7 +653,6 @@ export async function openSession(site: string, given: BrowserOptions): Promise<
     context,
     page,
     passkeys,
-    dialogs,
     ...(film ? { filmed: true } : {}),
     ...(hide ? { offscreen: hide } : {}),
     ...(view ? { live: view } : {}),
@@ -760,12 +757,12 @@ async function openOwn(own: OwnBrowser): Promise<Session> {
     browser: own.dataDir,
     at: new Date().toISOString(),
   });
+  // Our tab only: their other tabs' dialogs stay theirs.
+  watchDialogs(page);
   return {
     context,
     page,
     shared: true,
-    // Our tab only: their other tabs' dialogs stay theirs.
-    dialogs: watchDialogs(page),
     // Their passkeys stay theirs: no virtual authenticator in their browser.
     passkeys: { export: async () => [] },
     async close() {

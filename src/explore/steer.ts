@@ -3,6 +3,7 @@
  * Pause and Resume, the agent's own pause, notes, and the refusal of a command sent before a person
  * acted. One copy for explore (a page) and the desktop session (a window); the scene says where.
  */
+import { redactText } from "../recorder/redact.js";
 
 /** What a resume compares: where the agent's hand is, and the controls there. */
 export interface Scene {
@@ -38,8 +39,6 @@ export interface SteerDeps {
   /** Commands in flight. */
   busy(): number;
   now(): number;
-  change(before: readonly string[], after: readonly string[]): PageChange;
-  redact(text: string): string;
   /** How long the panel's Pause holds a command; default 10 min (under cmd.sh's 900 s resend). */
   holdMs?: number;
 }
@@ -165,7 +164,7 @@ export function steering(d: SteerDeps) {
     holdFrom = null;
     const where = await scene.where();
     const after = from.rows ? await scene.rows().catch(() => null) : null;
-    const changed = from.rows && after ? d.change(from.rows, after) : null;
+    const changed = from.rows && after ? pageChange(from.rows, after) : null;
     const moved = where !== from.where;
     steered = {
       at: now(),
@@ -185,8 +184,6 @@ export function steering(d: SteerDeps) {
 
   return {
     paused: () => paused,
-    pausedBy: () => pausedBy,
-    handActs: () => handActs,
     /** A person's act while paused (the page's recorder); the session decides what counts. */
     handAct() {
       handActs++;
@@ -220,7 +217,7 @@ export function steering(d: SteerDeps) {
     /** The panel's buttons and note box. */
     onSteer(s: Steer): void {
       if ("note" in s) {
-        journal({ kind: "note", text: `person: ${d.redact(s.note)}` });
+        journal({ kind: "note", text: `person: ${redactText(s.note)}` });
         // a note under the person's Pause is their go: the held command answers with it
         if (pausedBy === "person") void personResume();
         return;
@@ -281,5 +278,3 @@ export function steering(d: SteerDeps) {
     },
   };
 }
-
-export type Steering = ReturnType<typeof steering>;

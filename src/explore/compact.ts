@@ -8,8 +8,7 @@ import { encode } from "@toon-format/toon";
 
 export type Compacted =
   | { kind: "json"; value: unknown }
-  | { kind: "toon"; text: string; even: boolean }
-  | { kind: "text"; text: string; even: boolean };
+  | { kind: "toon"; text: string; even: boolean };
 
 const isPlain = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);

@@ -12,7 +12,7 @@ import {
 import type { HostEvent, OverlayHost } from "../src/explore/overlay-host.js";
 
 const PAGE = `<button onclick="this.textContent='Hit'">Save</button><a href="#x">Docs</a>`;
-const row = { cmd: "click", what: "Save", ok: true, ms: 12, note: "", detail: [] };
+const row = { cmd: "click", what: "Save", ok: true, ms: 12, note: "" };
 
 /**
  * The native window as a page: `html` loads it, `js` runs in it, its `postMessage` comes back
@@ -221,7 +221,7 @@ describe("headed overlay, out of the page", () => {
         }),
       );
       await page.goto("https://hostile.test/");
-      await o.loaded(page);
+      await o.after(page);
       await page.click("#fs");
       await page.waitForFunction("!!document.fullscreenElement");
       const before = h.sent.filter((m) => m.t === "view").length;
@@ -1028,7 +1028,7 @@ describe("headed overlay, out of the page", () => {
       expect(last.match(/"what":"/g)?.length).toBe(1);
       // A new document keeps the trace.
       await page.setContent(PAGE);
-      await o.loaded(page);
+      await o.after(page);
       await h.idle();
       expect(await v.evaluate(`${rows}.childElementCount`)).toBe(41);
       expect(await v.evaluate(`${rows}.firstChild.textContent`)).toContain("new");
@@ -1408,7 +1408,6 @@ describe("headed overlay, out of the page", () => {
       3,
     );
     expect(bad.ok).toBe(false);
-    expect(bad.detail.at(-1)).toBe("error no such");
   });
 
   it("a desktop act's row: its op and one safe detail, typed text by length", () => {

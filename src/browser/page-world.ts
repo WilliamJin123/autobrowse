@@ -50,10 +50,9 @@ type Target = Page | Frame | Locator | ElementHandle;
  */
 function tailOf(key: Key, t: Target, o: CallOptions | undefined): unknown[] {
   const locator = "first" in t && "evaluateAll" in t;
-  const handle = "asElement" in t;
   const opts = locator ? o : undefined;
   if (!PAGE_FNS[key].main || !worldFlag(t, "evaluate")) return opts ? [opts] : [];
-  return handle ? [undefined, false] : [opts, false];
+  return [opts, false];
 }
 
 /** Run page function `key` on a page or frame. */

@@ -11,7 +11,6 @@ import {
   IDLE_WARN_MINUTES,
   lockHolder,
   NEW_BROWSER_MB,
-  openerOf,
   ProfileBusy,
   viewOf,
   warnings,
@@ -59,7 +58,8 @@ const explorers = [ex9090];
 
 describe("who owns a browser", () => {
   it("names the process that launched it", () => {
-    const opener = (pid: number, profile: string) => openerOf(pid, profile, procs, explorers);
+    const opener = (pid: number, profile: string) =>
+      holderOf(pid, profile, procs, explorers).opener;
     expect(opener(10, "x@wren")).toBe("worker");
     expect(opener(20, "youtube")).toBe("worker");
     expect(opener(30, "x")).toBe("explore:9090");
@@ -68,7 +68,7 @@ describe("who owns a browser", () => {
     expect(opener(50, "langfuse")).toBe("other");
   });
   it("an agent's or a person's explore server", () => {
-    const as = (driver: string) => openerOf(30, "x", procs, [{ ...ex9090, driver }]);
+    const as = (driver: string) => holderOf(30, "x", procs, [{ ...ex9090, driver }]).opener;
     expect(as("agent:claude")).toBe("agent:9090");
     expect(as("person")).toBe("teach:9090");
   });
@@ -89,12 +89,12 @@ describe("who owns a browser", () => {
         command: `/chrome --user-data-dir=${dir}/y --autobrowse-owner=999`,
       },
     ];
-    expect(openerOf(60, "x", bg, explorers)).toBe("explore:9090");
-    expect(openerOf(70, "y", bg, explorers)).toBe("orphan");
+    expect(holderOf(60, "x", bg, explorers).opener).toBe("explore:9090");
+    expect(holderOf(70, "y", bg, explorers).opener).toBe("orphan");
   });
   it("in a container the worker is init: its browser is no orphan", () => {
     const boxed = [{ pid: 1, ppid: 0, command: "node dist/app/main.js" }, chrome(7, 1, "x")];
-    expect(openerOf(7, "x", boxed, [])).toBe("worker");
+    expect(holderOf(7, "x", boxed, []).opener).toBe("worker");
   });
   it("says what the holder runs and how long its browser has lived", () => {
     expect(holderOf(31, "google", procs, explorers)).toEqual({

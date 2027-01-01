@@ -111,7 +111,6 @@ export async function startMaskSampler(
   page: Page,
   terms: MaskTerms,
   fallback: { width: number; height: number },
-  everyMs = MASK_EVERY_MS,
 ): Promise<{ stop(): Promise<MaskSample[]> }> {
   const context = page.context();
   const main = await pageCdp(page);
@@ -260,7 +259,7 @@ export async function startMaskSampler(
           gaps: [{ x: 0, y: 0, w: view.w, h: view.h }],
         })),
       );
-      await new Promise((r) => setTimeout(r, Math.max(0, everyMs - (Date.now() - t0))));
+      await new Promise((r) => setTimeout(r, Math.max(0, MASK_EVERY_MS - (Date.now() - t0))));
     }
   })();
   return {

@@ -20,7 +20,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { livePage } from "../browser/live-pages.js";
+import { LIVE_DIR, livePage } from "../browser/live-pages.js";
 
 const run = promisify(execFile);
 
@@ -37,8 +37,10 @@ export interface OverlayHost {
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const EXE = process.platform === "win32" ? "overlay-host.exe" : "overlay-host";
+const PLATFORM = `${process.platform}-${process.arch}`;
+/** The binary the package ships for this machine. */
+const SHIPPED = join(ROOT, "assets", "overlay", "bin", PLATFORM, EXE);
 const CRATE = join(ROOT, "native", "overlay");
-const LIVE_DIR = join(ROOT, "assets", "live-view");
 /** the Dock icon: the autobrowse mark (assets/brand) on a macOS tile */
 const LIVE_ICON = join(LIVE_DIR, "AppIcon.icns");
 
@@ -87,11 +89,9 @@ export function hostBinary(): Promise<string> {
   built ??= (async () => {
     const no = unsupported();
     if (no) throw new Error(no);
-    const key = `${process.platform}-${process.arch}`;
-    const shipped = join(ROOT, "assets", "overlay", "bin", key, EXE);
-    if (existsSync(shipped)) return shipped;
+    if (existsSync(SHIPPED)) return SHIPPED;
     if (!existsSync(join(CRATE, "Cargo.toml")))
-      throw new Error(`the overlay has no prebuilt host for ${key}`);
+      throw new Error(`the overlay has no prebuilt host for ${PLATFORM}`);
     const dir = cacheDir();
     const bin = join(
       dir,
@@ -163,15 +163,7 @@ function liveStamp(bin: string): string {
  * commit times) must not outrank main (12-02: a bisect at 9adbe5d swapped the hub page back).
  */
 function buildTag(bin: string): string {
-  const shipped = join(
-    ROOT,
-    "assets",
-    "overlay",
-    "bin",
-    `${process.platform}-${process.arch}`,
-    EXE,
-  );
-  if (bin === shipped) {
+  if (bin === SHIPPED) {
     const v = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version?: string })
       .version;
     return `v${v ?? "0.0.0"}`;

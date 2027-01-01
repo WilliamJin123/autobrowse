@@ -93,14 +93,14 @@ const toImplOf = (context: BrowserContext): ToImpl | null => {
  * browser, another Playwright): every tab then stays visible. Never on a headed window: the
  * person's tab strip decides there, and `Page.bringToFront` would raise the window.
  */
-export function watchTabFocus(context: BrowserContext, first?: Page): TabFocus | null {
+export function watchTabFocus(context: BrowserContext, first: Page): TabFocus | null {
   const toImpl = toImplOf(context);
   const server = toImpl?.(context) as ServerContext | undefined;
   const hook = server?.instrumentation;
   if (!toImpl || !hook) return null;
   const pageOf = (p: Page) => toImpl(p) as ServerPage;
   const client = (sp: ServerPage) => sp.delegate?._mainFrameSession?._client;
-  if (first && !client(pageOf(first))) return null;
+  if (!client(pageOf(first))) return null;
 
   const byServer = new WeakMap<ServerPage, Page>();
   const viewed = new WeakSet<Page>();
@@ -191,11 +191,9 @@ export function watchTabFocus(context: BrowserContext, first?: Page): TabFocus |
   const onPage = (p: Page) => void track(p);
   context.on("page", onPage);
   for (const p of context.pages()) if (p !== first) void track(p);
-  if (first) {
-    byServer.set(pageOf(first), first);
-    first.once("close", onClose(first));
-    void activate(first);
-  }
+  byServer.set(pageOf(first), first);
+  first.once("close", onClose(first));
+  void activate(first);
 
   const focus: TabFocus = {
     active: () => current,

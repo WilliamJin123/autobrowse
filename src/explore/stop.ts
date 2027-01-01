@@ -12,19 +12,13 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readJournal, tokenFileFor } from "./journal.js";
 import { pidAlive } from "./lease.js";
+import type { ExploreInfo } from "./server.js";
 
 /** `explore-<port>.json` beside the token file (`ExploreInfo` in `server.ts`). */
-export interface OpenSession {
-  port: number;
-  pid: number;
-  site: string;
-  held: boolean;
-  startedAt: string;
-  /** Its journal file. */
-  journal?: string;
-  /** The Claude Code session that started it. */
-  session?: string;
-}
+export type OpenSession = Pick<
+  ExploreInfo,
+  "port" | "pid" | "site" | "held" | "startedAt" | "journal" | "session"
+>;
 
 /** Live explore sessions, by port. */
 export function openSessions(

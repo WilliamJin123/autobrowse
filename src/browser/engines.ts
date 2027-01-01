@@ -124,19 +124,12 @@ export const testingBinaryIn = (versionDir: string, arch: string = process.arch)
   );
 };
 
-const byVersionDesc = (a: string, b: string): number => {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < 4; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pb[i] ?? 0) - (pa[i] ?? 0);
-  return 0;
-};
-
 /** Installed CfT versions, newest first (folder names `158.0.8127.88`). */
 export function testingVersions(dir: string = TESTING_DIR): string[] {
   try {
     return readdirSync(dir)
       .filter((v) => /^\d+\.\d+\.\d+\.\d+$/.test(v))
-      .sort(byVersionDesc);
+      .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
   } catch {
     return [];
   }

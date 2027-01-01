@@ -129,12 +129,7 @@ export function scroll(): { y: number; h: number; view: number } {
 
 /** In this frame: the hints of the element tagged `attr`, shadow roots included. */
 export function tagged(attr: string): ElementHints | null {
-  const roots: (Document | ShadowRoot)[] = [document];
-  for (let r = roots.shift(); r; r = roots.shift()) {
-    const el = r.querySelector(`[${attr}]`);
-    if (el) return hintsOf(el);
-    for (const e of r.querySelectorAll("*")) if (e.shadowRoot) roots.push(e.shadowRoot);
-  }
+  for (const el of deepAll(document)) if (el.hasAttribute(attr)) return hintsOf(el);
   return null;
 }
 

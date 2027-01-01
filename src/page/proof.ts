@@ -121,40 +121,27 @@ export function overflowBoxes(): {
   const words = (el: HTMLElement) => (el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
   const over: OverBox[] = [];
   const cut: OverBox[] = [];
-  const seen = new Set<Element>();
+  const seen: Element[] = [];
   for (const el of document.querySelectorAll("body *")) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const s = getComputedStyle(el);
     if (s.visibility === "hidden" || s.display === "contents") continue;
-    if ((r.right > vw + 1 || r.left < -1) && !clipped(el)) {
-      let inner = false;
-      for (let p = el.parentElement; p; p = p.parentElement)
-        if (seen.has(p)) {
-          inner = true;
-          break;
-        }
-      if (!inner) {
-        seen.add(el);
-        over.push({
-          sel: selOf(el),
-          left: Math.round(r.left),
-          right: Math.round(r.right),
-          width: Math.round(r.width),
-        });
-      }
+    const box = () => ({
+      sel: selOf(el),
+      left: Math.round(r.left),
+      right: Math.round(r.right),
+      width: Math.round(r.width),
+    });
+    if ((r.right > vw + 1 || r.left < -1) && !clipped(el) && !seen.some((p) => p.contains(el))) {
+      seen.push(el);
+      over.push(box());
     }
     const hasText = [...el.childNodes].some(
       (n) => n.nodeType === 3 && (n.textContent ?? "").trim(),
     );
     if (hasText && clips(el) && el.scrollWidth > el.clientWidth + 1)
-      cut.push({
-        sel: selOf(el),
-        left: Math.round(r.left),
-        right: Math.round(r.right),
-        width: Math.round(r.width),
-        text: words(el as HTMLElement),
-      });
+      cut.push({ ...box(), text: words(el as HTMLElement) });
   }
   return { pageWidth: document.documentElement.scrollWidth, viewport: vw, over, cut };
 }

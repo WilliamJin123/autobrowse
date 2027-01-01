@@ -42,8 +42,6 @@ export interface TraceRow {
   ms: number;
   /** One dim line under the row: where the page went, what changed, what was read. */
   note: string;
-  /** Shown when the row is opened: target, url, error. */
-  detail: string[];
   script?: TraceScript;
 }
 
@@ -191,7 +189,6 @@ const ICONS = {
   pause: "M14 5h3v14h-3zM7 5h3v14H7z",
   play: "M7 4.5v15l12-7.5z",
   chevron: "m6 9 6 6 6-6",
-  island: "M7 4h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6M5 14h14M5 18h9",
   panel: "M4 5h16v14H4zM4 9h16",
   right: "m9 6 6 6-6 6",
   close: "M18 6 6 18M6 6l12 12",
@@ -593,20 +590,16 @@ export const panelHtml = (
     ui.y = Math.round(Math.max(0, Math.min(innerHeight - 24, ui.y)));
   };
   // The running command's phase words: one keyframes rule, swapped per command.
+  const NS = 'http://www.w3.org/2000/svg';
+  const icon = (d) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.appendChild(p); return s; };
   const phase = document.getElementById('ph');
   const marks = el('div', 'marks');
   // The agent's cursor: its own layer, fed by ui.hand; paint only names and colours it.
   const hands = el('div', 'hands');
   const hand = el('div', 'hand', null, 'display:none');
   const ptr = el('div', 'ptr');
-  {
-    const NS = 'http://www.w3.org/2000/svg';
-    const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
-    s.setAttribute('viewBox', '0 0 24 24');
-    p.setAttribute('d', 'M4 3l0 16.5 4.6-4.3 3 6.8 2.8-1.2-2.9-6.7 6.4-.3z');
-    s.appendChild(p);
-    ptr.appendChild(s);
-  }
+  const ARROW = 'M4 3l0 16.5 4.6-4.3 3 6.8 2.8-1.2-2.9-6.7 6.4-.3z';
+  ptr.appendChild(icon(ARROW));
   const pill = el('div', 'pill'), bub = el('div', 'bub');
   bub.hidden = true;
   hand.append(ptr, pill, bub);
@@ -649,8 +642,37 @@ export const panelHtml = (
   wrap.append(marks, hands, tab, tui, isl);
   document.body.append(wrap);
   const ICONS = ${JSON.stringify(ICONS)};
-  const NS = 'http://www.w3.org/2000/svg';
-  const icon = (d) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.appendChild(p); return s; };
+  // the ask and the held line in box; term: the terminal look's words
+  const asks = (box, s, term) => {
+    if (s.ask) {
+      const q = el('div', 'ask');
+      q.appendChild(askText(s.ask.text));
+      const go = (a, t) => { const b = el('span', 'go ' + a, term ? '[' + t + ']' : t); b.setAttribute('data-a', a); return b; };
+      q.append(go('yes', s.ask.yes), go('no', s.ask.no));
+      box.appendChild(q);
+    }
+    if (s.held) {
+      const q = el('div', 'held');
+      q.appendChild(el('span', 'q', s.held.arming
+        ? (term ? 'pausing after this act' : 'Pausing after this act')
+        : (term ? 'paused: the agent waits for you' : 'Paused. The agent waits for you.')));
+      const b = el('span', 'go', term ? '[resume]' : 'Resume');
+      b.setAttribute('data-a', 'hold');
+      q.appendChild(b);
+      box.appendChild(q);
+    }
+  };
+  const noteBox = (s, term) => {
+    const resumes = s.held && !s.held.arming;
+    say.placeholder = term ? (resumes ? '> note, Enter resumes' : '> note to the agent') : resumes ? 'Tell the agent · Enter resumes' : 'Tell the agent…';
+    notesEl.textContent = '';
+    for (const n of (s.notes || []).slice(-${NOTES_SHOWN})) {
+      const r = el('div', 'nt');
+      r.appendChild(el('span', '', (term ? '> ' : '') + n.text));
+      r.appendChild(el('span', 'st' + (n.read ? '' : ' q'), n.read ? (term ? 'read' : 'Read') : (term ? 'queued' : 'Queued')));
+      notesEl.appendChild(r);
+    }
+  };
   const dark = () => ui.theme ? ui.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   const island = () => ui.look === 'island';
   // The island's size: its content's, set on the pill so the spring carries it.
@@ -1076,30 +1098,9 @@ export const panelHtml = (
       }
       mList.style.display = mList.childElementCount ? '' : 'none';
       mBox.textContent = '';
-      if (s.ask) {
-        const q = el('div', 'ask');
-        q.appendChild(askText(s.ask.text));
-        const go = (a, t) => { const b = el('span', 'go ' + a, t); b.setAttribute('data-a', a); return b; };
-        q.append(go('yes', s.ask.yes), go('no', s.ask.no));
-        mBox.appendChild(q);
-      }
-      if (s.held) {
-        const q = el('div', 'held');
-        q.appendChild(el('span', 'q', s.held.arming ? 'Pausing after this act' : 'Paused. The agent waits for you.'));
-        const b = el('span', 'go', 'Resume');
-        b.setAttribute('data-a', 'hold');
-        q.appendChild(b);
-        mBox.appendChild(q);
-      }
+      asks(mBox, s, false);
       if (steer.parentNode !== more) more.insertBefore(steer, mFoot);
-      say.placeholder = s.held && !s.held.arming ? 'Tell the agent · Enter resumes' : 'Tell the agent…';
-      notesEl.textContent = '';
-      for (const n of (s.notes || []).slice(-${NOTES_SHOWN})) {
-        const r = el('div', 'nt');
-        r.appendChild(el('span', '', n.text));
-        r.appendChild(el('span', 'st' + (n.read ? '' : ' q'), n.read ? 'Read' : 'Queued'));
-        notesEl.appendChild(r);
-      }
+      noteBox(s, false);
       mFoot.textContent = '';
       const fb = (a, d, tip, on) => { const b = el('span', 'btn' + (on ? ' on' : '')); b.appendChild(icon(d)); b.setAttribute('data-a', a); b.title = tip; return b; };
       mFoot.append(fb('marks', ICONS.boxes, ui.marks ? 'Hide the boxes' : 'Show the boxes', ui.marks), fb('look', ICONS.panel, 'Panel look'), fb('open', ICONS.chevron, 'Close'));
@@ -1300,32 +1301,8 @@ export const panelHtml = (
         rule.appendChild(el('span', 'fill', null, 'flex:1'));
         rule.appendChild(btn('trace', ICONS.chevron, ui.trace ? 'Fold the activity' : 'Show the activity', ui.trace ? '' : 'folded'));
       }
-      if (s.ask) {
-        const q = el('div', 'ask');
-        q.appendChild(askText(s.ask.text));
-        const go = (a, t) => { const b = el('span', 'go ' + a, term ? '[' + t + ']' : t); b.setAttribute('data-a', a); return b; };
-        q.append(go('yes', s.ask.yes), go('no', s.ask.no));
-        body.appendChild(q);
-      }
-      if (s.held) {
-        const q = el('div', 'held');
-        q.appendChild(el('span', 'q', s.held.arming
-          ? (term ? 'pausing after this act' : 'Pausing after this act')
-          : (term ? 'paused: the agent waits for you' : 'Paused. The agent waits for you.')));
-        const b = el('span', 'go', term ? '[resume]' : 'Resume');
-        b.setAttribute('data-a', 'hold');
-        q.appendChild(b);
-        body.appendChild(q);
-      }
-      const resumes = s.held && !s.held.arming;
-      say.placeholder = term ? (resumes ? '> note, Enter resumes' : '> note to the agent') : resumes ? 'Tell the agent · Enter resumes' : 'Tell the agent…';
-      notesEl.textContent = '';
-      for (const n of (s.notes || []).slice(-${NOTES_SHOWN})) {
-        const r = el('div', 'nt');
-        r.appendChild(el('span', '', (term ? '> ' : '') + n.text));
-        r.appendChild(el('span', 'st' + (n.read ? '' : ' q'), n.read ? (term ? 'read' : 'Read') : (term ? 'queued' : 'Queued')));
-        notesEl.appendChild(r);
-      }
+      asks(body, s, term);
+      noteBox(s, term);
       rows.style.display = ui.trace && s.count ? '' : 'none';
     }
     placeScr();
@@ -1401,12 +1378,9 @@ export const panelHtml = (
   // types itself and sends on Enter. No OS input: the window never takes key, the person's own focus stays.
   const me = el('div', '', null, 'position:fixed;left:0;top:0;width:24px;height:24px;z-index:2147483647;pointer-events:none;display:none;transform-origin:4px 3px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))');
   {
-    const NS = 'http://www.w3.org/2000/svg';
-    const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '24'); s.setAttribute('height', '24');
-    p.setAttribute('d', 'M4 3l0 16.5 4.6-4.3 3 6.8 2.8-1.2-2.9-6.7 6.4-.3z');
+    const s = me.appendChild(icon(ARROW)), p = s.firstChild;
+    s.setAttribute('width', '24'); s.setAttribute('height', '24');
     p.setAttribute('fill', '#000'); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '1.6'); p.setAttribute('stroke-linejoin', 'round');
-    s.appendChild(p); me.appendChild(s);
   }
   document.body.appendChild(me);
   const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1850,7 +1824,7 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       ph: { keys: contentKeys("ph", (words ?? ["working"]).map(cap)), n: words?.length ?? 1 },
     };
     const last = trace.at(-1)?.n ?? 0;
-    const rows = trace.filter((r) => r.n > sentN).map(({ detail: _, ...r }) => r);
+    const rows = trace.filter((r) => r.n > sentN);
     h.send({
       t: "js",
       js: `ui.draw(${JSON.stringify(view)}, ${JSON.stringify(rows)}, ${sentN < 0})`,
@@ -1920,17 +1894,13 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       const { refs, clear, open: expand, who, ...fields } = patch;
       if (clear)
         state = {
-          ...EMPTY,
-          trace: state.trace,
-          busy: state.busy,
-          cmd: state.cmd,
-          live: state.live,
-          meta: state.meta,
-          ask: state.ask,
-          held: state.held,
-          notes: state.notes,
-          who: state.who,
-          expand: state.expand,
+          ...state,
+          goal: null,
+          step: null,
+          thought: null,
+          doing: null,
+          boxes: [],
+          target: null,
         };
       for (const [k, v] of Object.entries(fields))
         if (v !== undefined) (state as unknown as Record<string, unknown>)[k] = clipLine(v, 240);
@@ -2016,9 +1986,8 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
       await draw(page);
     },
     /** Before an act on a surface whose box is known (a window's control): as `flash`. */
-    async aim(page: S, box: Box | null, doing: string, thought?: string): Promise<void> {
+    async aim(page: S, box: Box | null, doing: string): Promise<void> {
       if (!enabled) return;
-      if (thought) state.thought = clipLine(thought, 240);
       state.target = prefs.marks ? box : null;
       state.doing = clipLine(doing, 160);
       await draw(page);
@@ -2036,17 +2005,12 @@ export function overlayFor<S extends object = Page>(startOn: boolean, deps: Over
         if (enabled) host?.send({ t: "show" });
       }
     },
-    /** After an act: the page may have changed, so its boxes go; the panel stays. */
+    /** After an act or a new document: the page may have changed, so its boxes go; the panel stays. */
     async after(page: S): Promise<void> {
       if (!enabled || !drawn) return;
       state.target = null;
       state.boxes = [];
       await draw(page);
-    },
-    /** A new document: its boxes go. */
-    async loaded(page: S): Promise<void> {
-      if (!drawn) return;
-      return this.after(page);
     },
     /**
      * A yes-or-no on the panel; true on the yes button, false on the no. null at once when
@@ -2291,19 +2255,12 @@ export function traceRow(
     : typeof f.goal === "string" && f.goal
       ? `${f.goal} · ${aim}`
       : aim;
-  const detail = [
-    ...(hints ? [`target ${JSON.stringify(hints)}`] : []),
-    ...(failed
-      ? [`error ${clipLine(failed instanceof Error ? failed.message : String(failed), 400)}`]
-      : []),
-  ];
   return {
     cmd: c.cmd,
     what: clipLine(what, 200) ?? "",
     ok: !failed,
     ms: Math.round(ms),
     note: noteOf(c, failed, seen),
-    detail,
     ...(script ? { script: { ...script, out: scriptOut(c, failed, seen?.answer) } } : {}),
   };
 }

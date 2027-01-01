@@ -242,7 +242,6 @@ export function parseRows(text: string): NetRow[] {
 export interface NetLogOptions {
   /** The profile (`x@wren`): a personal one keeps no content. */
   site: string;
-  personal?: boolean;
   /** Rows kept; the oldest go first. */
   maxRows?: number;
   /** Body bytes kept across the kept rows; past it a new row keeps no body. */
@@ -272,7 +271,7 @@ export class NetLog {
     this.o = o;
     this.now = o.now ?? Date.now;
     this.t0 = this.now();
-    this.personal = o.personal ?? isPersonalProfile(o.site);
+    this.personal = isPersonalProfile(o.site);
   }
 
   /** Listens on the whole context: popups and new tabs are in the log too. */
@@ -315,12 +314,9 @@ export class NetLog {
     this.list = this.list.filter((_, i) => keep[i]);
   }
 
-  /** The last `n` rows as JSON lines. */
-  jsonl(n = this.list.length): string {
-    return this.list
-      .slice(-n)
-      .map((r) => `${JSON.stringify(r)}\n`)
-      .join("");
+  /** The rows as JSON lines. */
+  jsonl(): string {
+    return this.list.map((r) => `${JSON.stringify(r)}\n`).join("");
   }
 
   /** A response as a row; exported for the tests' fakes. */
@@ -475,10 +471,10 @@ export interface Found {
 }
 
 /** The calls whose body holds `text` (any case), each with up to three key paths to it. */
-export function findText(rows: readonly NetRow[], text: string, max = 20): Found[] {
+export function findText(rows: readonly NetRow[], text: string): Found[] {
   const needle = text.toLowerCase();
   const out: Found[] = [];
-  for (let i = rows.length - 1; i >= 0 && out.length < max; i--) {
+  for (let i = rows.length - 1; i >= 0 && out.length < 20; i--) {
     const r = rows[i] as NetRow;
     if (!isJson(r)) continue;
     const paths: string[] = [];

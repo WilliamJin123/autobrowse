@@ -345,7 +345,6 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
       // A wall that outlives the challenge wait goes to the flows' captcha solver.
       render: renderer({
         opts: browserOpts,
-        ...(park ? { park } : {}),
         pool,
         captcha: { hands: handsFor(paceFor(settings)), ...captchaFor(settings, http) },
       }),

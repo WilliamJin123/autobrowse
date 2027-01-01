@@ -19,9 +19,9 @@ A flow function cannot start at its line N, but a walk finds its screen by looki
 
 - `ResumeRecord`, `Resumes` — `src/browser/resume.ts:14-29`; `fileResumes` (0600 files, 7-day age-out) — `:31`; `memoryResumes` — `:52`; `keptUrl` — `:68`; `sameHost` — `:85`
 - File per call: `callFile`, `writeCallFile` (shared with `fileDoneActs`) — `src/browser/attempt.ts:91-111`
-- Default dir: `resumeDir` — `src/deps/stats.ts:27` (`<state>/resume`, `AUTOBROWSE_RESUME=off`); `RunnerOptions.resume` (`false` = off) — `src/browser/flow.ts:341`
-- Runner: read at `src/browser/flow.ts:568` (same profile only); first open redirected at `:922`; kept or dropped at `:982`; cleared on success at `:994`
-- Walks: `Trail` — `src/browser/screens.ts:128`
+- Default dir: `resumeDir` — `src/deps/stats.ts:27` (`<state>/resume`, `AUTOBROWSE_RESUME=off`); `RunnerOptions.resume` (`false` = off) — `src/browser/flow.ts:340`
+- Runner: read at `src/browser/flow.ts:567` (same profile only); first open redirected at `:922`; kept or dropped at `:982`; cleared on success at `:994`
+- Walks: `Trail` — `src/browser/screens.ts:127`
 
 ## Connected to
 

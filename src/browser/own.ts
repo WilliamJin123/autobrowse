@@ -71,20 +71,14 @@ export function ownBrowserOf(
       never: SAFARI,
     };
   // Chrome unless told otherwise: the browser a person's logins usually live in.
-  const known = KNOWN[which ?? "chrome"];
-  return known
-    ? {
-        name: known.name,
-        dataDir: known.dir,
-        inspectUrl: `${known.scheme}://inspect/#remote-debugging`,
-        sites: list,
-      }
-    : {
-        name: which ?? "chrome",
-        dataDir: which ?? "chrome",
-        inspectUrl: "chrome://inspect/#remote-debugging",
-        sites: list,
-      };
+  const key = which ?? "chrome";
+  const known = KNOWN[key];
+  return {
+    name: known?.name ?? key,
+    dataDir: known?.dir ?? key,
+    inspectUrl: `${known?.scheme ?? "chrome"}://inspect/#remote-debugging`,
+    sites: list,
+  };
 }
 
 /** Whether this site's work runs in the person's own browser. */

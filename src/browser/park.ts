@@ -83,10 +83,6 @@ export class SessionPark {
     if (p) p.timer = this.idle(key);
   }
 
-  pinned(key: string): boolean {
-    return this.pins.has(key);
-  }
-
   private unpinned(): number {
     return [...this.parked.keys()].filter((k) => !this.pins.has(k)).length;
   }

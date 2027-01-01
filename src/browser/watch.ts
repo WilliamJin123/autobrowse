@@ -83,7 +83,7 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 40);
 
-export function watchSteps(dir: string, now: () => number = Date.now): Watch {
+export function watchSteps(dir: string): Watch {
   mkdirSync(dir, { recursive: true });
   const ledger = join(dir, "steps.jsonl");
   let n = 0;
@@ -115,7 +115,7 @@ export function watchSteps(dir: string, now: () => number = Date.now): Watch {
     dir,
     async step(s, page, run, outcome) {
       const k = ++n;
-      const started = now();
+      const started = Date.now();
       const write = async (o: Step["outcome"], error?: unknown) => {
         const p = page();
         const base = `${String(k).padStart(3, "0")}-${s.kind}-${slug(s.goal)}`;
@@ -126,7 +126,7 @@ export function watchSteps(dir: string, now: () => number = Date.now): Watch {
           ...s,
           goal: redactText(s.goal),
           url: redactText(p.url()),
-          ms: now() - started,
+          ms: Date.now() - started,
           outcome: o,
           ...(error === undefined
             ? {}

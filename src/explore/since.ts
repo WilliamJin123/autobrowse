@@ -4,19 +4,18 @@
  */
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
+import { type PageChange, pageChange } from "./steer.js";
 
 /** Last rows per look key; a new URL, a first look or a change past the cap answers whole. */
-export function sinceStore<D extends { more?: number }>(
-  diff: (before: string[], after: string[]) => D,
-) {
+export function sinceStore() {
   const last = new Map<string, { url: string; rows: string[] }>();
   return {
     /** Records `rows`; the change since the last look when `since` and it is worth sending. */
-    look(key: string, url: string, rows: string[], since: boolean | undefined): D | null {
+    look(key: string, url: string, rows: string[], since: boolean | undefined): PageChange | null {
       const prev = last.get(key);
       last.set(key, { url, rows });
       if (!since || !prev || prev.url !== url) return null;
-      const d = diff(prev.rows, rows);
+      const d = pageChange(prev.rows, rows);
       return d.more ? null : d;
     },
   };

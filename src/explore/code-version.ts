@@ -45,12 +45,18 @@ export function codeVersion(root = PACKAGE_ROOT): string {
   }
 }
 
+/** A reply object gains `skew` once the code moved past the session's. */
+export const addSkew = (body: string, skew: string | null): string =>
+  skew && body.startsWith("{") && body !== "{}"
+    ? `${body.slice(0, -1)},${JSON.stringify({ skew }).slice(1)}`
+    : body;
+
 /** A checker that says once a minute at most whether the code moved past `started`. */
-export function skewWatch(started: string, root = PACKAGE_ROOT, every = 60_000) {
+export function skewWatch(started: string, root = PACKAGE_ROOT) {
   let at = 0;
   let now = started;
   return (t = Date.now()): string | null => {
-    if (t - at >= every) {
+    if (t - at >= 60_000) {
       at = t;
       now = codeVersion(root);
     }

@@ -209,7 +209,11 @@ export function wanderPath(
     const far = chance(0.3, random);
     const to = far
       ? { x: 5 + random() * (view.width - 10), y: 5 + random() * (view.height - 10) }
-      : driftPoint(at, view, random);
+      : {
+          // where a resting hand drifts to while reading: near, inside the page
+          x: clamp(at.x + drawNormal(90, random), 5, view.width - 5),
+          y: clamp(at.y + drawNormal(60, random), 5, view.height - 5),
+        };
     steps.push(
       ...mousePath(at, to, 40, s, random),
       ...restAt(to, drawMs(s.wanderRest, random), s, random),
@@ -217,18 +221,6 @@ export function wanderPath(
     at = to;
   }
   return steps;
-}
-
-/** Somewhere a resting hand drifts to while reading: near, inside the page. */
-export function driftPoint(
-  from: Point,
-  view: { width: number; height: number },
-  random: Random,
-): Point {
-  return {
-    x: clamp(from.x + drawNormal(90, random), 5, view.width - 5),
-    y: clamp(from.y + drawNormal(60, random), 5, view.height - 5),
-  };
 }
 
 /** How a thumb slides a handle (a slider captcha). Fixed, not paced: the checks score real time. */

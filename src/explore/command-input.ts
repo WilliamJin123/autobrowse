@@ -207,7 +207,7 @@ function whyRefused(c: Raw, error: z.ZodError): string {
     if (key && missing === undefined) return `${key} is missing`;
     return key ? `${key}: ${i.message}` : i.message;
   });
-  return `${doc.cmd}: ${[...new Set(said)].join("; ")}.${doc.example ? ` Example: ${example(doc.example)}` : ""}`;
+  return `${doc.cmd}: ${[...new Set(said)].join("; ")}. Example: ${example(doc.example)}`;
 }
 
 /** What was typed after `cmd`: JSON, or a bare name for a command with no keys. Same as `parseCmd` in bin/explore-cmd.mjs. */

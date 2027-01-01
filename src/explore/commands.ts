@@ -102,7 +102,7 @@ const limit = z
   .describe(
     "answer chars before it is compacted; each gap says what it left out and `whole` holds all of it",
   );
-const confirm = (words: string) => z.boolean().optional().describe(words);
+const flag = (words: string) => z.boolean().optional().describe(words);
 
 /** A command's reference: its first sentence is its line in `cmd help`; one example each. */
 const doc = <T extends z.ZodType>(s: T, description: string, example: Record<string, unknown>) =>
@@ -116,7 +116,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     z.object({
       cmd: z.literal("open"),
       url: z.string().url().describe("the page to load"),
-      reload: z.boolean().optional().describe("load it even when it is the start page, untouched"),
+      reload: flag("load it even when it is the start page, untouched"),
     }),
     "Load a URL. The answer adds `status` (400+) and `wall` (`kind`, `by`; a sign-in wall names `signIn` and `accounts`). A captcha gets one solve first. The start page with nothing done since answers `stayed:true` and loads nothing.",
     { cmd: "open", url: "https://example.com/pricing" },
@@ -210,7 +210,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("files"),
-      all: z.boolean().optional().describe("every stored file, not only this session's set"),
+      all: flag("every stored file, not only this session's set"),
     }),
     "The files this session has (`--files <set>` on start): name, kind, type, size, note.",
     { cmd: "files" },
@@ -290,22 +290,10 @@ export const commandSchema = z.discriminatedUnion("cmd", [
       cmd: z.literal("aria"),
       hints: optHints("scope the tree to this element"),
       limit: limit.describe("chars before it is compacted (12,000)"),
-      raw: z
-        .boolean()
-        .optional()
-        .describe("secret-shaped strings unmasked. Never on a page that shows a key"),
-      extras: z
-        .boolean()
-        .optional()
-        .describe("also the controls the tree leaves out: closed shadow roots, script-only cards"),
-      refs: z
-        .boolean()
-        .optional()
-        .describe("`[ref=e12]` on each line, to act with `hints:{ref}`; on unless false"),
-      since: z
-        .boolean()
-        .optional()
-        .describe("only what changed since the last `aria` of this scope on this page"),
+      raw: flag("secret-shaped strings unmasked. Never on a page that shows a key"),
+      extras: flag("also the controls the tree leaves out: closed shadow roots, script-only cards"),
+      refs: flag("`[ref=e12]` on each line, to act with `hints:{ref}`; on unless false"),
+      since: flag("only what changed since the last `aria` of this scope on this page"),
     }),
     "The page's accessibility tree, masked, with a ref per line and iframes inline. Use it when `snapshot` is not enough.",
     { cmd: "aria", hints: { role: "dialog" } },
@@ -314,10 +302,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     z.object({
       cmd: z.literal("snapshot"),
       limit,
-      since: z
-        .boolean()
-        .optional()
-        .describe("only what changed since the last `snapshot` on this page"),
+      since: flag("only what changed since the last `snapshot` on this page"),
     }),
     'One line per control, state last (`[checked]`, `[disabled]`, `[expanded]`, `[filled]`/`[empty]`, `[value=…]`), with `label=`, `options=`, `in=<row>`. A frame\'s controls sit under `frame "<chain>":`; hints reach them with no chain. Start here.',
     { cmd: "snapshot" },
@@ -326,13 +311,10 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     z.object({
       cmd: z.literal("text"),
       limit,
-      raw: z.boolean().optional().describe("secret-shaped strings unmasked"),
-      article: z
-        .boolean()
-        .optional()
-        .describe("the main article only (Readability), on a news or blog page"),
-      layout: z.boolean().optional().describe("false = DOM order"),
-      coords: z.boolean().optional().describe("`@x,y` on each line"),
+      raw: flag("secret-shaped strings unmasked"),
+      article: flag("the main article only (Readability), on a news or blog page"),
+      layout: flag("false = DOM order"),
+      coords: flag("`@x,y` on each line"),
     }),
     "The page's words as laid out (`Price | $40`, `[col 1/2]`), frame words too.",
     { cmd: "text", article: true },
@@ -347,7 +329,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
     z.object({
       cmd: z.literal("errors"),
       last: z.number().int().positive().optional().describe("only the newest n"),
-      clear: z.boolean().optional().describe("empty the log"),
+      clear: flag("empty the log"),
     }),
     "What the pages threw that nothing caught, every tab, newest last. A click that does nothing: read its `pageErrors`.",
     { cmd: "errors", last: 5 },
@@ -370,10 +352,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("screenshot"),
-      ifChanged: z
-        .boolean()
-        .optional()
-        .describe("no new file, `unchanged:true`, when under `threshold` of pixels changed"),
+      ifChanged: flag("no new file, `unchanged:true`, when under `threshold` of pixels changed"),
       threshold: z.number().min(0).max(1).optional().describe("the share of pixels (0.01)"),
     }),
     "A picture of the page. Card fields are masked. Never shoot a captcha or a revealed key.",
@@ -394,7 +373,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .min(1)
         .optional()
         .describe("an earlier proof's file: its `drift`, by identity"),
-      force: z.boolean().optional().describe("run it on a page with typed values; they are lost"),
+      force: flag("run it on a page with typed values; they are lost"),
     }),
     "Load the page at each width: sideways scroll, boxes past the edge, cut text, page errors, broken assets, a full-page shot each (`flags`). It reloads, so it refuses after a fill on this page unless `force`.",
     { cmd: "proof", widths: [390, 1280] },
@@ -428,10 +407,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("overlay"),
-      on: z
-        .boolean()
-        .optional()
-        .describe("turn it on or off for the session; headless draws only with `on:true`"),
+      on: flag("turn it on or off for the session; headless draws only with `on:true`"),
       name: z.string().min(1).max(40).optional().describe("the cursor's label"),
       color: z
         .string()
@@ -447,8 +423,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .max(200)
         .optional()
         .describe("boxes to draw, each `{n, hints}`"),
-      clear: z.boolean().optional().describe("empty it first"),
-      open: z.boolean().optional().describe("open the island to its full card, or close it"),
+      clear: flag("empty it first"),
+      open: flag("open the island to its full card, or close it"),
       person: z
         .union([
           z.object({ pause: z.boolean() }).strict(),
@@ -473,13 +449,10 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .optional()
         .describe("the calls whose body holds this page text, with key paths"),
       filter: z.string().optional().describe("on the URL or GraphQL query name"),
-      all: z.boolean().optional().describe("also pages and non-JSON"),
+      all: flag("also pages and non-JSON"),
       last: z.number().int().positive().optional().describe("the newest n groups (40)"),
-      diff: z.boolean().optional().describe("call shapes against this site's last session"),
-      scripts: z
-        .boolean()
-        .optional()
-        .describe("API paths and GraphQL operations the page's scripts name, before any fires"),
+      diff: flag("call shapes against this site's last session"),
+      scripts: flag("API paths and GraphQL operations the page's scripts name, before any fires"),
       limit,
     }),
     "The page's JSON calls, redacted, grouped by URL shape and GraphQL name: ids, count, status, size, data keys. Before you scrape a list, find its JSON here; a flow reads it with `pageJson`/`pagedJson`/`captureJson` (src/browser/ladder.ts).",
@@ -496,10 +469,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("html"),
-      diff: z
-        .boolean()
-        .optional()
-        .describe("lines added and removed since the last save of this URL shape"),
+      diff: flag("lines added and removed since the last save of this URL shape"),
     }),
     "Save the page's HTML to a file, scripts emptied, redacted.",
     { cmd: "html" },
@@ -510,25 +480,15 @@ export const commandSchema = z.discriminatedUnion("cmd", [
       js: z
         .string()
         .describe("an expression; with `hints`, a function of that element (`el => el.className`)"),
-      raw: z.boolean().optional().describe("secret-shaped strings unmasked"),
-      limit: z
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe("answer chars (20,000); the whole goes to a file"),
+      raw: flag("secret-shaped strings unmasked"),
+      limit: limit.describe("answer chars (20,000); the whole goes to a file"),
       hints: optHints("the element `js` gets, run in its frame"),
-      as: z
-        .string()
-        .regex(/^[a-z][a-zA-Z0-9]*$/)
-        .optional()
-        .describe("keep the answer as an output of the run under this name: a replay returns it"),
-      goal: z
-        .string()
-        .optional()
-        .describe(
-          "what the script is for, in a few words; the panel shows it in place of the code",
-        ),
+      as: keyName(
+        "keep the answer as an output of the run under this name: a replay returns it",
+      ).optional(),
+      goal: goal.describe(
+        "what the script is for, in a few words; the panel shows it in place of the code",
+      ),
     }),
     "Run script in the page. Last resort: the payment gate forbids it near a pay act. The run keeps it: a script that clicks, sets or sends runs again in a replay. Reading what the goal asked for: name it with `as`.",
     { cmd: "code_eval", goal: "read the page title", js: "document.title", as: "title" },
@@ -555,7 +515,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
           z.object({
             key: keyName("the field's name"),
             says: z.string().describe("what the field holds, in words"),
-            optional: z.boolean().optional().describe("a row may lack it"),
+            optional: flag("a row may lack it"),
           }),
         )
         .min(1)
@@ -575,7 +535,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .optional()
         .describe("rows to reach; it scrolls a feed for more"),
       min: z.number().int().nonnegative().optional().describe("0: the list may be empty"),
-      raw: z.boolean().optional().describe("secret-shaped strings unmasked"),
+      raw: flag("secret-shaped strings unmasked"),
     }),
     "A list page as checked rows. Journaled as a records op, so a walk replays it with no model.",
     {
@@ -602,7 +562,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .describe(
           "keep it as a vault API key at `vendor@label` (a vendor's second key); absent: an env value only",
         ),
-      confirm: confirm(
+      confirm: flag(
         "yes to the question the server asked about this name: only after William's yes, or when this session made that value",
       ),
     }),
@@ -612,7 +572,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("seed"),
-      confirm: confirm("replace a login's other seed: only after William's yes"),
+      confirm: flag("replace a login's other seed: only after William's yes"),
     }),
     "Seal the authenticator seed the page shows (a QR's link or a setup key) into this site's login; it is never answered. Then `place{secret:\"<site>.code\"}` types codes.",
     { cmd: "seed" },
@@ -682,7 +642,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
       gone: z.string().min(1).optional().describe("until this text leaves"),
       url: z.string().min(1).optional().describe("until the URL holds it"),
       hints: optHints("until this control shows"),
-      hidden: z.boolean().optional().describe("with `hints`: until it hides"),
+      hidden: flag("with `hints`: until it hides"),
       idle: z.literal(true).optional().describe("until the network goes quiet"),
       download: z.literal(true).optional().describe("until the next download is saved"),
       ms: z
@@ -706,7 +666,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("dialog"),
-      accept: z.boolean().optional().describe("the answer to the next confirm or prompt"),
+      accept: flag("the answer to the next confirm or prompt"),
       text: z.string().max(2_000).optional().describe("a prompt's reply"),
     }),
     "Native dialogs (confirm, prompt, alert, leave page). No `accept`: the log. With it: the answer to the next one only; send it before the act. Default: yes to alert and leave page, no to confirm and prompt.",
@@ -724,7 +684,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .describe(
           "its inputs; `account` (`google@wren`, a role or an address) picks the account, else the profile's own",
         ),
-      fresh: z.boolean().optional().describe("start over, not from where it stopped"),
+      fresh: flag("start over, not from where it stopped"),
       choice: z.string().min(1).optional().describe("the option a `choose` gate asked for"),
     }),
     "Run a compiled workflow on this page, any site's (`otherSite` names it). Answers `{status, steps, gate?, account?, otherSite?, wall?, url}`; the page stays where it ended. `<site>-login` types the stored login, never you. `human`: say what the step is and wait. `waiting`: the person fixes it, you resend; the step reruns from its first `open`. `choose`: resend with `choice`. `failed`: a resend goes on. A secret flow journals only its start and end. workflows.md",
@@ -745,7 +705,7 @@ export const commandSchema = z.discriminatedUnion("cmd", [
         .record(z.string().regex(/^[a-z][a-zA-Z0-9]*$/), z.string())
         .optional()
         .describe('its inputs, strings (a list is one string, `"a b c"`); every input goes here'),
-      fresh: z.boolean().optional().describe("start over"),
+      fresh: flag("start over"),
       started: z
         .enum(["ran", "redo"])
         .optional()
@@ -800,20 +760,14 @@ export const commandSchema = z.discriminatedUnion("cmd", [
   doc(
     z.object({
       cmd: z.literal("close"),
-      keep: z
-        .boolean()
-        .optional()
-        .describe("the journal stays; the next session on this port resumes it"),
+      keep: flag("the journal stays; the next session on this port resumes it"),
       why: z.string().max(300).optional().describe("who closed it and why, for the history"),
       outcome: z
         .enum(["achieved", "failed"])
         .optional()
         .describe("the verdict, as `done` takes it"),
       summary: z.string().max(500).optional().describe("with `outcome`: what happened, in a line"),
-      unlessPaused: z
-        .boolean()
-        .optional()
-        .describe("a paused session stays open and answers `{paused:true}`"),
+      unlessPaused: flag("a paused session stays open and answers `{paused:true}`"),
     }),
     'End the session with no verdict. Use `autobrowse stop achieved|failed "…"` instead.',
     { cmd: "close" },
@@ -839,13 +793,8 @@ export const commandSchema = z.discriminatedUnion("cmd", [
 ]);
 export type Command = z.infer<typeof commandSchema>;
 
-/** Acts whose answer says what changed on the page, so the caller need not look again. */
-export const LOOKS = new Set<Command["cmd"]>([
-  "open",
-  "scroll",
-  "flow",
-  "code",
-  "captcha",
+/** Acts on one control that change the page. */
+const ACTS = [
   "click",
   "drag",
   "fill",
@@ -856,6 +805,15 @@ export const LOOKS = new Set<Command["cmd"]>([
   "hover",
   "type",
   "paste",
+] as const;
+/** Acts whose answer says what changed on the page, so the caller need not look again. */
+export const LOOKS = new Set<Command["cmd"]>([
+  ...ACTS,
+  "open",
+  "scroll",
+  "flow",
+  "code",
+  "captcha",
   "key",
 ]);
 /**
@@ -919,40 +877,16 @@ export const UNBATCHABLE = new Set<Command["cmd"]>([
   "goal",
   "done",
 ]);
+/** Acts on one control: plain hints that match two or more on screen answer the matches instead. */
+export const ONE_TARGET = new Set<Command["cmd"]>([...ACTS, "read", "keep"]);
 /** Acts a walk replays: the run keeps the page each was done on (`lookAt`, before the act). */
 export const LOOKED_AT = new Set<Command["cmd"]>([
-  "click",
-  "drag",
-  "fill",
-  "place",
-  "select",
-  "upload",
-  "press",
-  "hover",
-  "read",
-  "type",
-  "paste",
-  "keep",
+  ...ONE_TARGET,
   "captcha",
   "code_eval",
   "records",
   "code",
   "download",
-]);
-/** Acts on one control: plain hints that match two or more on screen answer the matches instead. */
-export const ONE_TARGET = new Set<Command["cmd"]>([
-  "click",
-  "drag",
-  "fill",
-  "place",
-  "select",
-  "upload",
-  "press",
-  "hover",
-  "read",
-  "type",
-  "paste",
-  "keep",
 ]);
 /** Acts that type into a control that may sit in a frame still loading (a bank's challenge opens a moment after the pay click). */
 export const WAITS_FOR_CONTROL = new Set<Command["cmd"]>(["fill", "place"]);
@@ -1045,19 +979,21 @@ const cmdName = (s: z.ZodType) => s.parse([...(s._zod.values ?? [])][0]) as Comm
 export interface CommandDoc {
   cmd: Command["cmd"];
   description: string;
-  example: Record<string, unknown> | null;
+  example: Record<string, unknown>;
   keys: { name: string; type: string; optional: boolean; words: string }[];
 }
 export function commandDocs(): CommandDoc[] {
   return commandSchema.options.map((o) => {
     const { cmd, ...rest } = (o as unknown as z.ZodObject).shape;
-    const meta = (o as z.ZodType).meta() as
-      | { description?: string; examples?: unknown[] }
-      | undefined;
+    // `doc` gives every command both
+    const meta = (o as z.ZodType).meta() as {
+      description: string;
+      examples: [Record<string, unknown>];
+    };
     return {
       cmd: cmdName(cmd as z.ZodType),
-      description: meta?.description ?? "",
-      example: (meta?.examples?.[0] as Record<string, unknown> | undefined) ?? null,
+      description: meta.description,
+      example: meta.examples[0],
       keys: Object.entries(rest).map(([name, v]) => ({
         name,
         type: typeOf(v as z.ZodType),
@@ -1096,7 +1032,7 @@ export function commandHelp(name?: string): string {
     return [
       `${c}: ${d.description}`,
       ...d.keys.map(keyRow),
-      ...(d.example ? [`example: ${JSON.stringify(d.example)}`] : []),
+      `example: ${JSON.stringify(d.example)}`,
       [
         `in a batch: ${UNBATCHABLE.has(c) ? "no" : "yes"}`,
         `in a --look-only session: ${LOOK_ONLY.has(c) ? "yes" : "no"}`,

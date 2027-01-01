@@ -24,7 +24,7 @@ export interface PageErrors {
 
 const KEEP = 200;
 
-export function pageErrorLog(now: () => Date = () => new Date()): PageErrors {
+export function pageErrorLog(): PageErrors {
   const log: PageError[] = [];
   let total = 0;
   return {
@@ -32,7 +32,7 @@ export function pageErrorLog(now: () => Date = () => new Date()): PageErrors {
     push: (e, url) => {
       total++;
       log.push({
-        at: now().toISOString(),
+        at: new Date().toISOString(),
         message: e.message,
         ...(e.stack ? { stack: e.stack } : {}),
         url,

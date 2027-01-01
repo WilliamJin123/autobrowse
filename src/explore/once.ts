@@ -64,7 +64,6 @@ export function onceEnd(
   end:
     | { ok: true; url: string; invalid: number; read?: SendRead }
     | { ok: false; missed: boolean; error: string },
-  now: () => number = Date.now,
 ): void {
   if (end.ok)
     j.settle(
@@ -81,7 +80,7 @@ export function onceEnd(
               verdict: "sent",
               id: null,
               url: end.url,
-              at: new Date(now()).toISOString(),
+              at: new Date().toISOString(),
               how: "answer",
             },
     );

@@ -113,8 +113,3 @@ export function watchDialogs(target: BrowserContext | Page): Dialogs {
   byContext.set(context, dialogs);
   return dialogs;
 }
-
-/** The watcher on a page's context, if one is set. */
-export function dialogsOf(page: Page): Dialogs | null {
-  return byContext.get(page.context()) ?? null;
-}

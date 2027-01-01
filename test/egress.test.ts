@@ -246,7 +246,6 @@ describe("escalation (designs/2026-12-20-proxy-escalation.md)", () => {
       proxy: { username: "u", password: "p" },
       lean: true,
       runCapBytes: 50 * 1024 * 1024,
-      escalated: true,
     });
   });
 

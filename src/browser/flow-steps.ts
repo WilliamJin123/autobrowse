@@ -1,4 +1,5 @@
 import type { BrowserContext, FileChooser, Locator, Page } from "playwright";
+import { urlWithoutQuery } from "../auth/guard.js";
 import { checkUrl, landedOk } from "../reach/net-guard.js";
 import type { CaptchaSolve, FlowRunRow } from "../runs/flows.js";
 import { markReached } from "./attempt.js";
@@ -43,19 +44,12 @@ export function runRow(
 
 /** One solve for the run's row: the page without its query, each model's answers. */
 export function solveRow(got: CaptchaOutcome, url: string, ms: number): CaptchaSolve {
-  let page = url;
-  try {
-    const u = new URL(url);
-    page = `${u.origin}${u.pathname}`;
-  } catch {
-    // not a URL: kept as is
-  }
   return {
     kind: got.kind,
     vendor: got.vendor,
     solved: got.solved,
     ...(got.solved ? { rounds: got.rounds } : { reason: got.reason }),
-    page,
+    page: urlWithoutQuery(url),
     ms,
     ...(got.looks ? { looks: got.looks } : {}),
   };
@@ -179,10 +173,9 @@ export const keptTabs = new WeakSet<Page>();
  * Closes the tabs a run's steps left open beside `main` (a `target=_blank` link, a popup). A
  * parked browser serves run after run: each stray holds a renderer until the browser closes.
  */
-export async function closeStrayTabs(context: BrowserContext, main: Page): Promise<number> {
+export async function closeStrayTabs(context: BrowserContext, main: Page): Promise<void> {
   const strays = context.pages().filter((p) => p !== main && !keptTabs.has(p) && !p.isClosed());
   await Promise.all(strays.map((p) => p.close().catch(() => undefined)));
-  return strays.length;
 }
 
 /**

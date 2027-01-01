@@ -9,7 +9,9 @@
  * pid in its `--autobrowse-owner` flag.
  */
 import { execFile } from "node:child_process";
-import { basename } from "node:path";
+import { readdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { OWNER_FLAG } from "./background-launch.js";
 
@@ -173,9 +175,6 @@ export const TEMP_PREFIXES = ["run-files-", "upload-", "passwords-"] as const;
 export async function reapTempDirs(
   o: { dir?: string; olderThanMs?: number; now?: number } = {},
 ): Promise<number> {
-  const { readdir, rm, stat } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
   const dir = o.dir ?? tmpdir();
   const cutoff = (o.now ?? Date.now()) - (o.olderThanMs ?? 60 * 60_000);
   let gone = 0;
@@ -212,9 +211,6 @@ export async function reapCodeSignClones(
   } = {},
 ): Promise<string[]> {
   if (process.platform !== "darwin" && !o.root) return [];
-  const { readdir, rm, stat } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
   const root = o.root ?? join(tmpdir(), "..", "X");
   const cutoff = (o.now ?? Date.now()) - (o.olderThanMs ?? 10 * 60_000);
   const clones: string[] = [];

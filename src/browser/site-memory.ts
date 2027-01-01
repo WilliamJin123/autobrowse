@@ -43,6 +43,7 @@ const MAX_KEYS = 120;
 const MAX_FIELDS = 4_000;
 const MAX_PLACES = 6;
 const KEY_DEPTH = 8;
+const NEWEST = 40;
 
 export const memoryDir = (site: string, env: NodeJS.ProcessEnv = process.env) =>
   join(
@@ -56,11 +57,11 @@ export const callKey = (r: Pick<NetRow, "method" | "url" | "reqHeaders" | "reqBo
   return `${r.method} ${urlShape(r.url)}${name ? ` ${name}` : ""}`;
 };
 
-/** Key paths to `depth`, arrays as `[]` (one element walked). */
-export function deepKeys(v: unknown, depth = KEY_DEPTH): string[] {
+/** Key paths to `KEY_DEPTH`, arrays as `[]` (one element walked). */
+export function deepKeys(v: unknown): string[] {
   const out = new Set<string>();
   const walk = (x: unknown, p: string, d: number) => {
-    if (d >= depth || x === null || typeof x !== "object" || out.size >= MAX_KEYS) return;
+    if (d >= KEY_DEPTH || x === null || typeof x !== "object" || out.size >= MAX_KEYS) return;
     if (Array.isArray(x)) {
       const first = x.find((e) => e && typeof e === "object");
       if (first) walk(first, `${p}[]`, d);
@@ -77,8 +78,6 @@ export function deepKeys(v: unknown, depth = KEY_DEPTH): string[] {
 }
 
 const leaf = (path: string) => path.split(".").at(-1)?.replace(/\[\]$/, "") ?? path;
-
-const empty = (site: string): SiteMemory => ({ site, updated: "", endpoints: {}, fields: {} });
 
 /** Fold a session's rows into what was known; pure. */
 export function learn(had: SiteMemory, rows: readonly NetRow[], at: string): SiteMemory {
@@ -149,13 +148,12 @@ const writeJson = (file: string, v: unknown) => {
 
 export function readMemory(site: string, env: NodeJS.ProcessEnv = process.env): SiteMemory {
   const dir = memoryDir(site, env);
-  const base = site.split("@")[0] ?? site;
   const ep = readJson<{ updated?: string; endpoints?: Record<string, Endpoint> }>(
     join(dir, "endpoints.json"),
   );
   const fm = readJson<{ fields?: Record<string, string[]> }>(join(dir, "field-map.json"));
   return {
-    ...empty(base),
+    site: site.split("@")[0] ?? site,
     updated: ep?.updated ?? "",
     endpoints: ep?.endpoints ?? {},
     fields: fm?.fields ?? {},
@@ -188,12 +186,12 @@ export const endpointLine = (key: string, e: Endpoint) => {
 };
 
 /** What `memory` answers: matching calls and fields, or the newest calls. */
-export function recall(m: SiteMemory, find?: string, last = 40) {
+export function recall(m: SiteMemory, find?: string) {
   const all = Object.entries(m.endpoints).sort(([, a], [, b]) => b.last.localeCompare(a.last));
   if (!find)
     return {
-      calls: all.slice(0, last).map(([k, e]) => endpointLine(k, e)),
-      ...(all.length > last ? { more: all.length - last } : {}),
+      calls: all.slice(0, NEWEST).map(([k, e]) => endpointLine(k, e)),
+      ...(all.length > NEWEST ? { more: all.length - NEWEST } : {}),
       fields: Object.keys(m.fields).length,
       updated: m.updated || null,
     };

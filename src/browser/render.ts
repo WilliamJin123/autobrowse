@@ -17,8 +17,7 @@ import { checkUrl, landedOk } from "../reach/net-guard.js";
 import { type CaptchaOutcome, type Eyes, findCaptcha, solveCaptcha } from "./captcha/index.js";
 import type { Hands } from "./human/index.js";
 import { backgroundPage } from "./own-tabs.js";
-import type { SessionPark } from "./park.js";
-import { ProfilePool } from "./profile-pool.js";
+import type { ProfilePool } from "./profile-pool.js";
 import { type BrowserOptions, openSession } from "./session.js";
 
 export type RenderProfile = "fetch" | "fetch@exit";
@@ -91,9 +90,9 @@ export async function solveWall(
   for (let n = 0; n < attempts; n++) {
     const got = await solve();
     if (got.solved) return clearChallenge(read, sleep);
-    // No captcha, one the solver can't do, a person's, a banned IP, DataDome (each miss counts
+    // No captcha, one the solver can't do, a banned IP, DataDome (each miss counts
     // against the IP): another try says the same.
-    if (!got.kind || /needs eyes/.test(got.reason) || got.code === "person") break;
+    if (!got.kind || /needs eyes/.test(got.reason)) break;
     if (got.code === "banned" || got.vendor === "datadome") break;
   }
   return page;
@@ -103,16 +102,13 @@ export interface RenderDeps {
   opts: BrowserOptions;
   /** The flows' captcha solver; absent, a wall that outlives the wait is a block. */
   captcha?: RenderCaptcha;
-  /** Without a park the browser closes after each render. */
-  park?: SessionPark;
   /** The profile's one browser, shared with the flows (U15); a render is a read. */
-  pool?: ProfilePool;
+  pool: ProfilePool;
   sleep?: (ms: number) => Promise<void>;
 }
 
 export function renderer(deps: RenderDeps): Render {
-  const { opts, park } = deps;
-  const pool = deps.pool ?? new ProfilePool({ park });
+  const { opts, pool } = deps;
   return async (url, { profile, scheme, probe }) => {
     if (profile === "fetch@exit" && !opts.egress?.exitFor(profile)) throw new NoExit();
     // The same key flows use for a park slot (`browser/flow.ts`).

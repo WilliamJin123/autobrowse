@@ -45,12 +45,12 @@ export function trimRequests(d: Dispatchers, keep = KEEP_REQUESTS): number {
 }
 
 /** Trims on every 200th request, for the context's life. */
-export function boundRequests(context: BrowserContext, keep = KEEP_REQUESTS): void {
+export function boundRequests(context: BrowserContext): void {
   const d = dispatchersOf(context);
   if (!d) return;
   let n = 0;
   context.on("request", () => {
-    if (++n % 200 === 0) trimRequests(d, keep);
+    if (++n % 200 === 0) trimRequests(d);
   });
 }
 
@@ -70,15 +70,15 @@ function collector(): (() => void) | null {
 let timer: NodeJS.Timeout | null = null;
 let floor = 0;
 
-/** Work ended: collect `idleMs` later if no work came and the heap grew. Returns nothing; never throws. */
-export function collectWhenIdle(idleMs = 3_000): void {
+/** Work ended: collect 3 s later if no work came and the heap grew. Returns nothing; never throws. */
+export function collectWhenIdle(): void {
   holdCollect();
   timer = setTimeout(() => {
     timer = null;
     if (process.memoryUsage().heapUsed - floor < GROWN_BYTES) return;
     collector()?.();
     floor = process.memoryUsage().heapUsed;
-  }, idleMs);
+  }, 3_000);
   timer.unref();
 }
 

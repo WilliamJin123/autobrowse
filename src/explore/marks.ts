@@ -220,15 +220,8 @@ export function marksFor() {
           return own;
         throw new StaleMark(`mark ${n} is stale (the page changed): take marks again`);
       }
-      const tries: Hints[] = [own];
-      const frame = own.frame ? { frame: own.frame } : {};
-      if (own.role) tries.push({ tag: own.tag, role: own.role, ...frame });
-      if (own.tag) tries.push({ tag: own.tag, css: own.tag, ...frame });
-      for (const t of tries) {
-        if (!planLocator(t)) continue;
-        const i = await markIndex(locateAll(page, t), attr, String(n));
-        if (i >= 0) return i ? { ...t, nth: i } : t;
-      }
+      const found = await placeOf(page, own, attr, String(n));
+      if (found) return found;
       throw new StaleMark(`mark ${n}: no locator finds it; take marks again`);
     },
   };
@@ -275,6 +268,20 @@ export async function pointHints(
   return { hints: await elementHints(page, el, `the point ${point.x},${point.y}`), at };
 }
 
+/** The first hints that find the element marked `attr="n"`: its own, its role, its tag; `nth` its place. */
+async function placeOf(page: Page, own: Hints, attr: string, n: string): Promise<Hints | null> {
+  const tries: Hints[] = [own];
+  const frame = own.frame ? { frame: own.frame } : {};
+  if (own.role) tries.push({ tag: own.tag, role: own.role, ...frame });
+  if (own.tag) tries.push({ tag: own.tag, css: own.tag, ...frame });
+  for (const t of tries) {
+    if (!planLocator(t)) continue;
+    const i = await markIndex(locateAll(page, t), attr, n);
+    if (i >= 0) return i ? { ...t, nth: i } : t;
+  }
+  return null;
+}
+
 /** One element's own hints, its frame chain, `nth` among their matches; disposes `el`. */
 async function elementHints(page: Page, el: ElementHandle, what: string): Promise<Hints> {
   const attr = `data-r${randomBytes(4).toString("hex")}`;
@@ -290,15 +297,8 @@ async function elementHints(page: Page, el: ElementHandle, what: string): Promis
     if (!found) throw new StaleMark(`${what} is stale (the page changed): look again`);
     const { nth: _, ...bare } = found;
     const own: Hints = chain ? { ...bare, frame: chain } : bare;
-    const at = chain ? { frame: chain } : {};
-    const tries: Hints[] = [own];
-    if (own.role) tries.push({ tag: own.tag, role: own.role, ...at });
-    if (own.tag) tries.push({ tag: own.tag, css: own.tag, ...at });
-    for (const t of tries) {
-      if (!planLocator(t)) continue;
-      const i = await markIndex(locateAll(page, t), attr, "1");
-      if (i >= 0) return i ? { ...t, nth: i } : t;
-    }
+    const placed = await placeOf(page, own, attr, "1");
+    if (placed) return placed;
     throw new StaleMark(`${what}: no locator finds it; use marks`);
   } finally {
     await pageCall(el, "marks.mark", { name: attr, value: null }).catch(() => undefined);

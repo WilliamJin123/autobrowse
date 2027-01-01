@@ -2,7 +2,6 @@ import { PNG } from "pngjs";
 import { describe, expect, it } from "vitest";
 import { originOf, pageFence } from "../src/explore/boundary.js";
 import { LOOK_ONLY } from "../src/explore/commands.js";
-import { pageChange } from "../src/explore/server.js";
 import { shotDiff, sinceStore } from "../src/explore/since.js";
 
 describe("pageFence", () => {
@@ -52,7 +51,7 @@ describe("look-only", () => {
 
 describe("sinceStore", () => {
   it("answers the change on the same URL, whole on a new URL or a first look", () => {
-    const s = sinceStore(pageChange);
+    const s = sinceStore();
     expect(s.look("k", "u1", ["a", "b"], true)).toBeNull();
     expect(s.look("k", "u1", ["a", "b", "c"], true)).toEqual({ added: ["c"], gone: 0 });
     expect(s.look("k", "u2", ["a"], true)).toBeNull();
@@ -61,7 +60,7 @@ describe("sinceStore", () => {
     expect(s.look("k", "u2", ["a"], true)).toEqual({ added: [], gone: 1 });
   });
   it("answers whole when the change runs past the cap", () => {
-    const s = sinceStore(pageChange);
+    const s = sinceStore();
     s.look("k", "u", [], true);
     expect(
       s.look(

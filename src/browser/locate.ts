@@ -15,14 +15,8 @@ import { pageCall } from "./page-world.js";
 export type Hints = { [K in keyof LocatorHints]?: LocatorHints[K] | null | undefined };
 
 export type LocatorPlan =
-  | { by: "css"; value: string }
-  | { by: "testId"; value: string }
-  | { by: "role"; role: string; name: string | null }
-  | { by: "label"; value: string }
-  | { by: "placeholder"; value: string }
-  | { by: "text"; value: string }
-  | { by: "id"; value: string }
-  | { by: "name"; value: string };
+  | { by: "css" | "testId" | "label" | "placeholder" | "text" | "id" | "name"; value: string }
+  | { by: "role"; role: string; name: string | null };
 
 /** Controls that take their name from their own words, which `getByLabel` does not read. */
 const NAMED_ROLES = [
@@ -81,6 +75,11 @@ export function namePattern(name: string): string | RegExp {
   return m ? new RegExp(m[1] as string, m[2]) : name;
 }
 
+const named = (value: string): [string | RegExp, { exact?: boolean }] => {
+  const name = namePattern(value);
+  return [name, typeof name === "string" ? { exact: true } : {}];
+};
+
 export function applyLocator(page: Page, plan: LocatorPlan, frame?: string | null): Locator {
   // A cross-origin iframe (Google's rendered sign-in button) is reached
   // through a FrameLocator, which answers the same `getBy*` calls.
@@ -101,29 +100,16 @@ export function applyLocator(page: Page, plan: LocatorPlan, frame?: string | nul
             .or(root.getByRole(role, { name: iconed(name) }))
         : root.getByRole(role, { name });
     }
-    case "label": {
-      const name = namePattern(plan.value);
-      return typeof name === "string"
-        ? root.getByLabel(name, { exact: true })
-        : root.getByLabel(name);
-    }
-    case "placeholder": {
-      const name = namePattern(plan.value);
-      return typeof name === "string"
-        ? root.getByPlaceholder(name, { exact: true })
-        : root.getByPlaceholder(name);
-    }
-    case "text": {
-      const name = namePattern(plan.value);
-      return typeof name === "string"
-        ? root.getByText(name, { exact: true })
-        : root.getByText(name);
-    }
+    case "label":
+      return root.getByLabel(...named(plan.value));
+    case "placeholder":
+      return root.getByPlaceholder(...named(plan.value));
+    case "text":
+      return root.getByText(...named(plan.value));
     case "id":
       return root.locator(`#${CSS.escape(plan.value)}`);
     case "name": {
-      const name = namePattern(plan.value);
-      const o = typeof name === "string" ? { exact: true } : {};
+      const [name, o] = named(plan.value);
       return NAMED_ROLES.reduce(
         (l, role) => l.or(root.getByRole(role, { name, ...o })),
         root.getByLabel(name, o),
@@ -141,7 +127,8 @@ export function locateAll(page: Page, hints: Hints): Locator {
 
 /** The one match a flow acts on: `nth` when the hints say so, else the first. */
 /** What a person reads off the element: an input's value, anything else's text. */
-export async function textOf(loc: Locator, timeout = 10_000): Promise<string> {
+export async function textOf(loc: Locator): Promise<string> {
+  const timeout = 10_000;
   const first = loc.first();
   const tag = await pageCall(first, "doc.tag", undefined, { timeout });
   const text =
@@ -156,27 +143,27 @@ export function locate(page: Page, hints: Hints): Locator {
 }
 
 /** The same plan as source, for generated flows. */
-export function renderLocator(plan: LocatorPlan, page = "page"): string {
+export function renderLocator(plan: LocatorPlan): string {
   const q = (s: string) => JSON.stringify(s);
   switch (plan.by) {
     case "css":
-      return `${page}.locator(${q(plan.value)})`;
+      return `page.locator(${q(plan.value)})`;
     case "testId":
-      return `${page}.getByTestId(${q(plan.value)})`;
+      return `page.getByTestId(${q(plan.value)})`;
     case "role":
       return plan.name
-        ? `${page}.getByRole(${q(plan.role)}, { name: ${qName(plan.name)}${typeof namePattern(plan.name) === "string" ? ", exact: true" : ""} })`
-        : `${page}.getByRole(${q(plan.role)})`;
+        ? `page.getByRole(${q(plan.role)}, { name: ${qName(plan.name)}${typeof namePattern(plan.name) === "string" ? ", exact: true" : ""} })`
+        : `page.getByRole(${q(plan.role)})`;
     case "label":
-      return `${page}.getByLabel(${qName(plan.value)}${exact(plan.value)})`;
+      return `page.getByLabel(${qName(plan.value)}${exact(plan.value)})`;
     case "placeholder":
-      return `${page}.getByPlaceholder(${qName(plan.value)}${exact(plan.value)})`;
+      return `page.getByPlaceholder(${qName(plan.value)}${exact(plan.value)})`;
     case "text":
-      return `${page}.getByText(${qName(plan.value)}${exact(plan.value)})`;
+      return `page.getByText(${qName(plan.value)}${exact(plan.value)})`;
     case "id":
-      return `${page}.locator(${q(`#${plan.value}`)})`;
+      return `page.locator(${q(`#${plan.value}`)})`;
     case "name":
-      return `${page}.getByLabel(${qName(plan.value)}${exact(plan.value)})`;
+      return `page.getByLabel(${qName(plan.value)}${exact(plan.value)})`;
   }
 }
 

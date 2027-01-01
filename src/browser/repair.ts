@@ -112,13 +112,15 @@ export function llmRepairer(llm: Llm): Repairer {
         maxTokens: 3_000,
       });
       if (value.giveUp) return null;
-      const hints: Hints = {};
-      for (const [k, v] of Object.entries(value.hints))
-        if (v) (hints as Record<string, string>)[k] = v;
+      const hints = given(value.hints);
       return { hints, reason: value.reason, ...(value.detour ? { detour: true } : {}) };
     },
   };
 }
+
+/** The hints a model filled in; its empty ones dropped. */
+const given = (hints: Hints): Hints =>
+  Object.fromEntries(Object.entries(hints).filter(([, v]) => v));
 
 const readingSchema = z.object({
   screen: z.string().nullable().optional(),
@@ -147,9 +149,7 @@ export function llmScreenReader(llm: Llm): ScreenReader {
         ].join("\n"),
         maxTokens: 3_000,
       });
-      const click: Hints = {};
-      for (const [k, v] of Object.entries(value.click ?? {}))
-        if (v) (click as Record<string, string>)[k] = v;
+      const click = given(value.click ?? {});
       return {
         ...(value.screen ? { screen: value.screen } : {}),
         ...(Object.keys(click).length ? { click } : {}),

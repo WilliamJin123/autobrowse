@@ -23,9 +23,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { type CredentialStore, keyId, parseKeyAddress, type SecretAudit } from "credvault";
 import type { Locator, Page, Response } from "playwright";
 import type { z } from "zod";
@@ -43,7 +42,7 @@ import { takeShot } from "../browser/capture.js";
 import { cardMask, cardShown } from "../browser/card-mask.js";
 import { cleanStrings } from "../browser/clean-text.js";
 import { CodeFailed, type CodeStore, planScope, runCode } from "../browser/code.js";
-import { dialogsOf, watchDialogs } from "../browser/dialogs.js";
+import { watchDialogs } from "../browser/dialogs.js";
 import { runInEveryDocument } from "../browser/doc-scripts.js";
 import { fetchFile } from "../browser/download.js";
 import { watchDownloads } from "../browser/downloads.js";
@@ -119,12 +118,11 @@ import { ONCE_CLICK, onceEnd, onceStart } from "./once.js";
 import { pasteInto, pasteRefusal } from "./paste.js";
 import { pageChange, steering } from "./steer.js";
 import { AmbiguousTarget, oneTarget } from "./target-matches.js";
-import { commandId, onceOf, SENT_KEEP, withRepeat } from "./wire.js";
+import { commandId, listenLocal, onceOf, SENT_KEEP, withRepeat } from "./wire.js";
 
 export { type PageChange, pageChange } from "./steer.js";
 export { commandId, withRepeat } from "./wire.js";
 
-import { releasePort } from "../app/ports.js";
 import { scrollAndSettle } from "../browser/page-scroll.js";
 import { pageCall, pageRunData, pageRunDataOn, pageWait } from "../browser/page-world.js";
 import { windowBounds, windowPlace } from "../browser/window-bounds.js";
@@ -230,7 +228,7 @@ import {
   toolsOf,
 } from "../workflows/toolkit.js";
 import { originOf, pageFence } from "./boundary.js";
-import { codeVersion, skewWatch } from "./code-version.js";
+import { addSkew, codeVersion, skewWatch } from "./code-version.js";
 import { readCommand } from "./command-input.js";
 import {
   type Command,
@@ -266,8 +264,8 @@ import { pageRead, readSends, watchSends } from "./sends.js";
 import {
   applyKeep,
   askLine,
-  type HeldSignIn,
   type KeepPlan,
+  type NamedSignIn,
   planKeep,
   signInHolder,
   siteFor,
@@ -301,12 +299,6 @@ const FRAME_MS = 5_000;
 const FULL_MS = 1_500;
 
 const HAND_GRACE_MS = 750;
-/** The vault's key at an address; a keep with `key` needs the vault. */
-async function vaultKey(keeper: KeyKeeper | undefined, address: string) {
-  if (!keeper) throw new Error("keep: no key vault here; keep under an env name alone");
-  return keeper.get(address);
-}
-
 /**
  * Where an act left the page, short: an OAuth URL runs to 2 KB, and every
  * act and batch step repeats it. The path stays, a long query does not;
@@ -731,7 +723,7 @@ async function serve(
   /** Outside pages that loaded past the fence, then were blanked (`browser/nav-fence`). */
   let landings = 0;
   // Popups share the context: one watcher sees every tab's dialogs.
-  const dialogs = dialogsOf(fp.page) ?? watchDialogs(fp.page.context());
+  const dialogs = watchDialogs(fp.page.context());
   const downloads = watchDownloads(fp.page.context(), join(shotsDir, "downloads"));
   // uncaught errors in every tab, from the observer: `errors`, and new throws on an act
   const pageErrors = pageErrorLog();
@@ -746,7 +738,7 @@ async function serve(
     ...opts.overlayDeps,
   });
   // A new document wipes the layer: the panel comes back on it.
-  page.on("load", (p) => void overlay.loaded(p));
+  page.on("load", (p) => void overlay.after(p));
   overlay.who(opts.site, handColour(opts.port));
   const steer = steering({
     scene: {
@@ -761,8 +753,6 @@ async function serve(
     takeNotes: () => overlay.takeNotes(),
     busy: () => busy,
     now,
-    change: pageChange,
-    redact: redactText,
   });
   /**
    * Help without a pause: a person at a headed browser types the code the
@@ -946,16 +936,11 @@ async function serve(
       }
   };
   /** The whole accessibility tree: what a full answer would have cost; null when it takes too long. */
-  const wholePage = async (): Promise<string | null> => {
-    const p = page;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), FULL_MS);
-    });
-    const tree = await Promise.race([ariaWithFrames(p).catch(() => null), late]);
-    clearTimeout(timer);
-    return tree;
-  };
+  const wholePage = () =>
+    capped(
+      ariaWithFrames(page).catch(() => null),
+      FULL_MS,
+    );
   /**
    * One command's row: how long, what its answer cost the caller in chars,
    * and (for acts and looks) what the whole page would have. The whole page
@@ -1199,7 +1184,7 @@ async function serve(
     if (hand) lookWhenQuiet();
   };
   /** A sign-in typed by hand: asked once on the panel; a yes stores it sealed (WA-1307). */
-  const offerSignIn = async (p: Page, h: HeldSignIn & { username: string }) => {
+  const offerSignIn = async (p: Page, h: NamedSignIn) => {
     const store = opts.credentials;
     if (!store) return;
     const today = new Date().toISOString().slice(0, 10);
@@ -1225,7 +1210,7 @@ async function serve(
       .catch(() => 1);
     if (form > 0) return signIns.disarm();
     const h = signIns.take();
-    if (h?.username) await offerSignIn(p, { ...h, username: h.username }).catch(() => undefined);
+    if (h) await offerSignIn(p, h).catch(() => undefined);
   };
   const heldFrom = (raw: Exclude<RawAction, { kind: "pageerror" }>, p: Page) => {
     if (!opts.credentials) return;
@@ -1296,7 +1281,7 @@ async function serve(
   const marks = marksFor();
   // page text in answers sits inside markers with this nonce: the page never sees it
   const fence = pageFence(randomBytes(6).toString("hex"));
-  const looks = sinceStore(pageChange);
+  const looks = sinceStore();
   let lastShot: string | null = null;
   /** The marks picture, names masked as `aria` masks them. */
   const takeMarks = async () => {
@@ -1363,7 +1348,6 @@ async function serve(
     opts.yesFile ?? join(tmpdir(), "autobrowse", "payment-flows.json"),
   );
   const decide = async (
-    _key: string,
     what: string,
     url: string,
     wait: boolean,
@@ -1426,7 +1410,7 @@ async function serve(
         ? (paymentAmount(t.hints as Hints) ?? (await amountNear(find(t).first())))
         : null;
     const charges = act === "click" && chargesNow(hints);
-    await decide(`${act} ${JSON.stringify(t.hints)}`, what, page.url(), wait, amount, charges);
+    await decide(what, page.url(), wait, amount, charges);
     return { what, amount, charges };
   };
   /** The address this session last typed or placed into a page: a bare `code` is that address's (WA-1572). */
@@ -1504,11 +1488,11 @@ async function serve(
   };
   /** File-and-host pairs a person said yes to this session (papers only). */
   const filesYes = new Set<string>();
-  /** One file use in the audit: never its bytes or text. */
-  const auditFile = (name: string, by: string, allowed: boolean) =>
+  /** One secret use on this page in the audit: never its bytes or text. */
+  const auditUse = (credential: string, by: string, allowed: boolean) =>
     opts.audit?.record({
       at: new Date().toISOString(),
-      credential: `file:${name}`,
+      credential,
       field: "secret",
       site: opts.site,
       url: urlWithoutQuery(page.url()),
@@ -1535,7 +1519,7 @@ async function serve(
       const by = `upload file:${name}`;
       const got = await opts.files.get(name);
       if (!got) {
-        await auditFile(name, by, false);
+        await auditUse(`file:${name}`, by, false);
         throw new Error(`upload: no file ${name} (autobrowse files list)`);
       }
       const key = `${name}@${host}`;
@@ -1545,12 +1529,12 @@ async function serve(
           if (!approvals) throw new PaymentGate(what, "no-approver");
           await approvals.decide(`file ${key}`, { what, url: page.url(), site: opts.site }, wait);
         } catch (err) {
-          await auditFile(name, by, false);
+          await auditUse(`file:${name}`, by, false);
           throw err;
         }
         filesYes.add(key);
       }
-      await auditFile(name, by, true);
+      await auditUse(`file:${name}`, by, true);
       out.push(filePayload(got.file, got.data));
     }
     return out;
@@ -1606,21 +1590,11 @@ async function serve(
       throw new Error("place: no wallet here (cards live on the Mac: autobrowse wallet add)");
     const host = new URL(page.url()).host;
     const recurring = RECURRING.test(await pageText());
-    const audit = (allowed: boolean) =>
-      opts.audit?.record({
-        at: new Date().toISOString(),
-        credential: "wallet",
-        field: "secret",
-        site: opts.site,
-        url: urlWithoutQuery(page.url()),
-        by: `place ${c.secret}`,
-        allowed,
-      });
     let card: Card & { billing?: Address; tell?: Contacts; taxId?: string };
     try {
       card = await opts.cards({ host, label: want.label, subscription: recurring });
     } catch (err) {
-      await audit(false);
+      await auditUse("wallet", `place ${c.secret}`, false);
       throw err;
     }
     const value = cardField(card, want.field, card.billing);
@@ -1633,7 +1607,6 @@ async function serve(
     const key = `${card.label}@${host}`;
     if (!cardsYes.has(key)) {
       await decide(
-        `card ${key}`,
         `put ${describeCard(card)} on ${host}${card.kind === "debit" ? " (a DEBIT card)" : ""}${recurring ? " for a recurring charge" : ""}`,
         page.url(),
         wait,
@@ -1642,16 +1615,10 @@ async function serve(
       );
       cardsYes.add(key);
     }
-    await audit(true);
+    await auditUse("wallet", `place ${c.secret}`, true);
     await hands.think(page);
     await hands.paste(find(c), value, { timeout: actMs });
-    journalAct(c, (target) => ({
-      kind: "input",
-      target,
-      value: REDACTED,
-      redacted: true,
-      secret: c.secret,
-    }));
+    journalPlaced(c);
     if (placedCard?.line !== cardEnding(card))
       await opts.cardsOnFile
         ?.placed({ at: new Date().toISOString(), site: opts.site, host, card: cardEnding(card) })
@@ -1677,18 +1644,8 @@ async function serve(
     c: Extract<Command, { cmd: "place" }>,
     want: { label: string | null },
   ) => {
-    const audit = (allowed: boolean) =>
-      opts.audit?.record({
-        at: new Date().toISOString(),
-        credential: "wallet",
-        field: "secret",
-        site: opts.site,
-        url: urlWithoutQuery(page.url()),
-        by: `place ${c.secret}`,
-        allowed,
-      });
     const refuse = async (why: string): Promise<never> => {
-      await audit(false);
+      await auditUse("wallet", `place ${c.secret}`, false);
       throw new Error(`place: ${c.secret}: ${why}`);
     };
     if (!opts.cardCode)
@@ -1713,16 +1670,10 @@ async function serve(
       throw new Error(
         `place: ${c.secret} is not available now (the bank's text has not arrived on the phone yet, wait and retry)`,
       );
-    await audit(true);
+    await auditUse("wallet", `place ${c.secret}`, true);
     await hands.think(page);
     await hands.paste(find(c), secret(code), { timeout: actMs });
-    journalAct(c, (target) => ({
-      kind: "input",
-      target,
-      value: REDACTED,
-      redacted: true,
-      secret: c.secret,
-    }));
+    journalPlaced(c);
     return { ok: true, secret: c.secret };
   };
   /** After a yes and the click: the page it landed on is the receipt. A failed report never fails the click. */
@@ -1773,6 +1724,19 @@ async function serve(
       )
       .catch(() => []);
   };
+  /** A click's or a press's answer. A receipt only for the act that takes money; checkout or "add a card" only led there. */
+  const pressed = async <B, I>(
+    spent: { what: string; amount: Amount | null; charges: boolean } | null,
+    billing: B[],
+    invalid: I[],
+  ) => {
+    const at = {
+      url: page.url(),
+      ...(billing.length ? { billing } : {}),
+      ...(invalid.length ? { invalid } : {}),
+    };
+    return spent?.charges ? { ...at, told: await reportSpend(spent) } : at;
+  };
   /** The `wait` of the `os` command running now: a gate holds or answers pending by it. */
   let osWait = false;
   /** Desktop acts; a click that spends (an App Store "Buy") waits for the person; "url" is the app. */
@@ -1786,7 +1750,6 @@ async function serve(
       const what = paymentGate("click", hints);
       if (what)
         await decide(
-          `os click ${JSON.stringify(control)}`,
           `${what} in ${app}`,
           `app:${app}`,
           osWait,
@@ -1815,6 +1778,34 @@ async function serve(
       lastChanged;
     lastClick = t;
     journal(again ? { ...j, again } : j);
+  };
+  /** Typed text as its control's input; a secret's field or value (or `held`, one this session holds) as the mask. */
+  const journalTyped = (t: Target, value: string, held = false) => {
+    const redacted =
+      looksLikeSecretField(toLocatorHints(t.hints)) || looksLikeSecretValue(value) || held;
+    journalAct(t, (target) => ({
+      kind: "input",
+      target,
+      value: redacted ? REDACTED : value,
+      redacted,
+    }));
+  };
+  /** A placed secret: its name, never its value. */
+  const journalPlaced = (c: Extract<Command, { cmd: "place" }>) =>
+    journalAct(c, (target) => ({
+      kind: "input",
+      target,
+      value: REDACTED,
+      redacted: true,
+      secret: c.secret,
+    }));
+  /** The click before typed or pasted text: the keys land there and journal as its input. */
+  const clickInto = async (t: Target, wait: boolean) => {
+    await gate("fill", t, wait);
+    await hands.think(page);
+    await hands.click(find(t), { timeout: actMs });
+    await settle(page);
+    journalAct(t, (target) => ({ kind: "click", target }));
   };
   /** The control last clicked: a `type` after it is journaled as its input. */
   let lastClick: Target | null = null;
@@ -2057,15 +2048,13 @@ async function serve(
   const captchaNext = (left: number, code: string | null, widget: boolean) =>
     code === "no-eyes"
       ? `${TO_PERSON} (no model that sees: only checkboxes solve)`
-      : code === "person"
-        ? `${TO_PERSON} (this captcha is never solved by machine)`
-        : code === "banned"
-          ? "the site's anti-bot blocked this IP: a new IP (another egress), not another solve"
-          : left
-            ? widget
-              ? '{"cmd":"captcha"} before you submit'
-              : '{"cmd":"captcha"}'
-            : TO_PERSON;
+      : code === "banned"
+        ? "the site's anti-bot blocked this IP: a new IP (another egress), not another solve"
+        : left
+          ? widget
+            ? '{"cmd":"captcha"} before you submit'
+            : '{"cmd":"captcha"}'
+          : TO_PERSON;
   /**
    * One solve, counted against the page. The flow note replays it only when it worked.
    * Answers the outcome with `wallStill` (ticked, the wall's words stay), `triesLeft` and `next`.
@@ -2265,13 +2254,7 @@ async function serve(
     const spend = labels
       .map((text) => paymentGate("click", { text: text.trim().slice(0, 200) }))
       .find((w) => w !== null);
-    if (spend)
-      await decide(
-        `code_eval ${js.slice(0, 80)}`,
-        `run a script on a page where it can ${spend.replace(/^press /, "press ")}`,
-        page.url(),
-        wait,
-      );
+    if (spend) await decide(`run a script on a page where it can ${spend}`, page.url(), wait);
   };
 
   /**
@@ -2291,16 +2274,7 @@ async function serve(
     const t = { hints } as Target;
     if (op.kind === "click") journalAct(t, (target) => ({ kind: "click", target }));
     else if (op.kind === "fill") {
-      const secret =
-        looksLikeSecretField(toLocatorHints(t.hints)) ||
-        looksLikeSecretValue(op.value) ||
-        holdsSecret(op.value);
-      journalAct(t, (target) => ({
-        kind: "input",
-        target,
-        value: secret ? REDACTED : op.value,
-        redacted: secret,
-      }));
+      journalTyped(t, op.value, holdsSecret(op.value));
     } else if (op.kind === "select")
       journalAct(t, (target) => ({ kind: "select", target, value: op.value }));
     else if (op.kind === "press")
@@ -2733,14 +2707,7 @@ async function serve(
         "goal" in c && c.goal ? String(c.goal) : undefined,
       );
     if (c.cmd !== "open" && !KEEPS_LOAD.has(c.cmd)) asLoaded = false;
-    if (
-      c.cmd === "fill" ||
-      c.cmd === "place" ||
-      c.cmd === "select" ||
-      c.cmd === "type" ||
-      c.cmd === "paste"
-    )
-      typedOnPage = true;
+    if (["fill", "place", "select", "type", "paste"].includes(c.cmd)) typedOnPage = true;
     switch (c.cmd) {
       case "window": {
         // headless Chrome still answers bounds: a placed window nobody sees
@@ -2855,16 +2822,10 @@ async function serve(
         }));
         const invalid = kind.submits ? await refusedFields(find(t)) : [];
         // A receipt only for the click that takes money; checkout or "add a card" only led there.
-        const set = {
-          ...(billing.length ? { billing } : {}),
-          ...(invalid.length ? { invalid } : {}),
-        };
-        if (spent?.charges) return { url: page.url(), ...set, told: await reportSpend(spent) };
-        return { url: page.url(), ...set };
+        return pressed(spent, billing, invalid);
       }
       case "hover": {
         await hands.think(page);
-        await hands.hover(find(c), { timeout: actMs });
         await settle(page);
         journalAct(c, (target) => ({ kind: "hover", target }));
         return { url: page.url() };
@@ -2881,14 +2842,7 @@ async function serve(
         await hands.think(page);
         stepTyped = await hands.type(find(c), c.value, { timeout: actMs });
         noteAddress(c.value);
-        const secret =
-          looksLikeSecretField(toLocatorHints(c.hints)) || looksLikeSecretValue(c.value);
-        journalAct(c, (target) => ({
-          kind: "input",
-          target,
-          value: secret ? REDACTED : c.value,
-          redacted: secret,
-        }));
+        journalTyped(c, c.value);
         return { ok: true };
       }
       case "place": {
@@ -2907,15 +2861,7 @@ async function serve(
         // (William 12-05). Logins, passwords and authenticator codes keep the host guard.
         const mailed = c.secret === "code" || codeAddress(c.secret) !== null;
         const allowed = !!own || mailed || !opts.secretHosts || opts.secretHosts(host, c.secret);
-        await opts.audit?.record({
-          at: new Date().toISOString(),
-          credential: opts.site,
-          field: "secret",
-          site: opts.site,
-          url: urlWithoutQuery(page.url()),
-          by: `place ${c.secret}`,
-          allowed,
-        });
+        await auditUse(opts.site, `place ${c.secret}`, allowed);
         if (!allowed)
           throw new SecretLeak(
             opts.site,
@@ -2929,13 +2875,7 @@ async function serve(
         if (own) await placeOwn(c.secret, find(c), value, own.part);
         else await hands.paste(find(c), value, { timeout: actMs });
         if (/(^|\.)(email|username)$/.test(c.secret)) noteAddress(value);
-        journalAct(c, (target) => ({
-          kind: "input",
-          target,
-          value: REDACTED,
-          redacted: true,
-          secret: c.secret,
-        }));
+        journalPlaced(c);
         return { ok: true, secret: c.secret };
       }
       case "select": {
@@ -2972,23 +2912,11 @@ async function serve(
         journalAct(c, (target) => ({ kind: "press", target, key: c.key }));
         const sent = kind?.submits || (kind?.field && c.key === "Enter");
         const invalid = sent ? await refusedFields(find(c)) : [];
-        const set = {
-          ...(billing.length ? { billing } : {}),
-          ...(invalid.length ? { invalid } : {}),
-        };
-        if (spent?.charges) return { url: page.url(), ...set, told: await reportSpend(spent) };
-        return { url: page.url(), ...set };
+        return pressed(spent, billing, invalid);
       }
       case "type": {
         // `hints`: click it first, so the keys land there and journal as its input.
-        if (c.hints) {
-          const t = c as Target;
-          await gate("fill", t, wait);
-          await hands.think(page);
-          await hands.click(find(t), { timeout: actMs });
-          await settle(page);
-          journalAct(t, (target) => ({ kind: "click", target }));
-        }
+        if (c.hints) await clickInto(c as Target, wait);
         // Into the control just clicked: journaled as its input, so the flow types it too.
         const into = lastClick;
         const held = into
@@ -3007,14 +2935,7 @@ async function serve(
             journaled: false,
             note: "typed into a focus no clicked control holds: the recording lacks it; use fill",
           };
-        const secret =
-          looksLikeSecretField(toLocatorHints(into.hints)) || looksLikeSecretValue(c.text);
-        journalAct(into, (target) => ({
-          kind: "input",
-          target,
-          value: secret ? REDACTED : c.text,
-          redacted: secret,
-        }));
+        journalTyped(into, c.text);
         return { ok: true };
       }
       case "paste": {
@@ -3031,14 +2952,7 @@ async function serve(
             wall?.kind === "captcha" || Boolean(frame) || captchaTries.has(pageKey(page.url())),
         });
         if (refused) throw new Error(refused);
-        if (c.hints) {
-          const t = c as Target;
-          await gate("fill", t, wait);
-          await hands.think(page);
-          await hands.click(find(t), { timeout: actMs });
-          await settle(page);
-          journalAct(t, (target) => ({ kind: "click", target }));
-        }
+        if (c.hints) await clickInto(c as Target, wait);
         const into = lastClick;
         const by = await pasteInto(page, into ? find(into) : page.locator(":root"), c.text);
         await settle(page);
@@ -3050,14 +2964,7 @@ async function serve(
             journaled: false,
             note: "pasted into a focus no clicked control holds: the recording lacks it",
           };
-        const secret =
-          looksLikeSecretField(toLocatorHints(into.hints)) || looksLikeSecretValue(c.text);
-        journalAct(into, (target) => ({
-          kind: "input",
-          target,
-          value: secret ? REDACTED : c.text,
-          redacted: secret,
-        }));
+        journalTyped(into, c.text);
         return { ok: true, by };
       }
       case "key": {
@@ -3136,40 +3043,20 @@ async function serve(
         return delta ? { since: delta } : { rows: rows_.join("\n") };
       }
       case "text": {
-        if (c.article) {
-          const a = await articleText(page);
-          if (a.article) {
-            const fit = fitText(shotsDir, "text", out(a.text, c.raw), c.limit ?? 4_000);
-            return {
-              article: true,
-              title: a.title,
-              byline: a.byline,
-              site: a.site,
-              text: fit.text,
-              ...(fit.whole ? { whole: fit.whole } : {}),
-            };
-          }
-          const fit = fitText(
-            shotsDir,
-            "text",
-            out(await layoutText(page, WHOLE_TEXT, { coords: false }), c.raw),
-            c.limit ?? 4_000,
-          );
-          return {
-            article: false,
-            why: a.why,
-            text: fit.text,
-            ...(fit.whole ? { whole: fit.whole } : {}),
-          };
-        }
-        const all = out(
-          c.layout === false
+        const a = c.article ? await articleText(page) : null;
+        const all = a?.article
+          ? a.text
+          : !a && c.layout === false
             ? await bodyText(page, WHOLE_TEXT)
-            : await layoutText(page, WHOLE_TEXT, { coords: c.coords === true }),
-          c.raw,
-        );
-        const fit = fitText(shotsDir, "text", all, c.limit ?? 4_000);
-        return { text: fit.text, ...(fit.whole ? { whole: fit.whole } : {}) };
+            : await layoutText(page, WHOLE_TEXT, { coords: !a && c.coords === true });
+        return {
+          ...(a?.article
+            ? { article: true, title: a.title, byline: a.byline, site: a.site }
+            : a
+              ? { article: false, why: a.why }
+              : {}),
+          ...fitText(shotsDir, "text", out(all, c.raw), c.limit ?? 4_000),
+        };
       }
       case "url":
         return { url: page.url() };
@@ -3239,19 +3126,17 @@ async function serve(
           throw new Error("read_file: no files here (they live on the Mac: autobrowse files add)");
         const got = await opts.files.get(c.name);
         if (!got) {
-          await auditFile(c.name, by, false);
+          await auditUse(`file:${c.name}`, by, false);
           throw new Error(`read_file: no file ${c.name} (autobrowse files list)`);
         }
-        await auditFile(c.name, by, true);
+        await auditUse(`file:${c.name}`, by, true);
         const f = got.file;
         if (f.kind === "paper") return { name: f.name, text: null, why: "no text: an ID document" };
         if (!f.text) return { name: f.name, text: null, why: "no text: an image or a scan" };
-        const fit = fitText(shotsDir, "file", f.text, c.limit ?? 40_000);
         return {
           name: f.name,
           note: f.note,
-          text: fit.text,
-          ...(fit.whole ? { whole: fit.whole } : {}),
+          ...fitText(shotsDir, "file", f.text, c.limit ?? 40_000),
         };
       }
       case "pages":
@@ -3406,7 +3291,9 @@ async function serve(
         const keeper = opts.workflows?.keys;
         const value = await textOf(find(c));
         if (!value) throw new Error("keep: the element is empty");
-        const there = c.key ? await vaultKey(keeper, c.key) : null;
+        if (c.key && !keeper)
+          throw new Error("keep: no key vault here; keep under an env name alone");
+        const there = c.key && keeper ? await keeper.get(c.key) : null;
         if (!c.key) {
           const filled = (await keeper?.filledBy?.(c.env)) ?? null;
           if (filled)
@@ -3434,8 +3321,7 @@ async function serve(
           }
         }
         keepAsked.delete(c.env);
-        if (c.key) {
-          if (!keeper) throw new Error("keep: no key vault here; keep under an env name alone");
+        if (c.key && keeper) {
           const { site, account } = parseKeyAddress(c.key);
           if (!there)
             await keeper.put({
@@ -3683,12 +3569,7 @@ async function serve(
   const startedCode = codeVersion();
   const skewOf = skewWatch(startedCode);
   /** A reply object gains `skew` once the checkout moved past this session's code. */
-  const withSkew = (body: string): string => {
-    const skew = skewOf();
-    return skew && body.startsWith("{") && body !== "{}"
-      ? `${body.slice(0, -1)},${JSON.stringify({ skew }).slice(1)}`
-      : body;
-  };
+  const withSkew = (body: string) => addSkew(body, skewOf());
   const server: Server = createServer((req, res) => {
     if (req.headers.authorization !== `Bearer ${token}`) {
       res.statusCode = 401;
@@ -3839,19 +3720,7 @@ async function serve(
       }
     });
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject); // a taken port fails the start, never hangs
-    server.listen(opts.port, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
-  const port = (server.address() as AddressInfo).port; // opts.port 0: the OS picks
-  if (opts.tokenFile) {
-    mkdirSync(dirname(opts.tokenFile), { recursive: true, mode: 0o700 });
-    writeFileSync(opts.tokenFile, token, { mode: 0o600 });
-    releasePort(port, dirname(opts.tokenFile)); // listening now: the OS holds the port
-  }
+  const port = await listenLocal(server, opts.port, token, opts.tokenFile);
   const idleMs = (opts.idleMinutes ?? DEFAULT_IDLE_MINUTES) * 60_000;
   let info: ExploreInfo | null = null;
   if (infoFile) {
@@ -3993,9 +3862,7 @@ async function serve(
       if (!store) return [];
       const today = new Date().toISOString().slice(0, 10);
       const out: KeepPlan[] = [];
-      for (const h of signIns.parked())
-        if (h.username)
-          out.push(await planKeep(store, siteFor(h.host), { ...h, username: h.username }, today));
+      for (const h of signIns.parked()) out.push(await planKeep(store, siteFor(h.host), h, today));
       return out;
     },
     keepSignIn: async (name) => {
@@ -4003,11 +3870,9 @@ async function serve(
       if (!store) return false;
       const today = new Date().toISOString().slice(0, 10);
       for (const h of signIns.parked()) {
-        if (!h.username) continue;
-        const held = { ...h, username: h.username };
-        const plan = await planKeep(store, siteFor(h.host), held, today);
+        const plan = await planKeep(store, siteFor(h.host), h, today);
         if (plan.name !== name) continue;
-        await applyKeep(store, siteFor(h.host), held, today);
+        await applyKeep(store, siteFor(h.host), h, today);
         signIns.unpark(h.host);
         return true;
       }

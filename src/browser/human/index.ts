@@ -352,8 +352,7 @@ export const instantHands: Hands = {
   clickAt: (page, at, p = {}) =>
     chord(page, p.modifiers, () =>
       page.mouse.click(at.x, at.y, {
-        ...(p.count && p.count > 1 ? { clickCount: p.count } : {}),
-        ...(p.button ? { button: p.button } : {}),
+        ...pressOpts({ count: p.count, button: p.button }),
       }),
     ),
   type: async (target, text, o) => {
@@ -639,8 +638,7 @@ export function handsFor(
       await chord(page, p.modifiers, () =>
         page.mouse.click(at.x, at.y, {
           delay,
-          ...(p.count && p.count > 1 ? { clickCount: p.count } : {}),
-          ...(p.button ? { button: p.button } : {}),
+          ...pressOpts({ count: p.count, button: p.button }),
         }),
       );
       const up = Date.now();

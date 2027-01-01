@@ -84,7 +84,6 @@ export function pressureRow(
   procs: Proc[],
   m: { level: string; freePct: number | null },
   swapUsedMb: number | null,
-  at = new Date(),
 ): PressureRow {
   const byPid = new Map(procs.map((p) => [p.pid, p]));
   const rows = topRows(topText).map((r) => ({ ...r, app: appOf(r.pid, byPid) }));
@@ -96,7 +95,7 @@ export function pressureRow(
     apps.set(r.app, a);
   }
   return {
-    at: at.toISOString(),
+    at: new Date().toISOString(),
     level: m.level,
     freePct: m.freePct,
     swapUsedMb,

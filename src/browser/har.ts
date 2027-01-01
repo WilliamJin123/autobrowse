@@ -32,11 +32,6 @@ export interface Fault {
   times?: number;
 }
 
-/** Replays `file` on the context: calls match by URL, method and POST body. */
-export async function replayHar(context: BrowserContext, file: string): Promise<void> {
-  await context.routeFromHAR(file, { notFound: "abort" });
-}
-
 /** Routes each fault on the context; registered last, so they answer before a replay. */
 export async function injectFaults(
   context: BrowserContext,

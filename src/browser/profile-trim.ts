@@ -22,6 +22,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { pidAlive } from "../explore/lease.js";
 
 // clonefile(2); Node's COPYFILE_FICLONE copies in full on macOS (measured 2026-11-04)
 const clone = (src: string, to: string) => promisify(execFile)("/bin/cp", ["-c", src, to]);
@@ -76,33 +77,19 @@ export interface TrimOptions {
   alive?: (pid: number) => boolean;
 }
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
 /** Host ignored on purpose: a rename (Mac → MacMiller) leaves live locks under the old name. */
-async function lockedBy(
-  profileDir: string,
-  alive: (pid: number) => boolean,
-): Promise<number | null> {
+async function locked(profileDir: string, alive: (pid: number) => boolean): Promise<boolean> {
   const link = await readlink(join(profileDir, "SingletonLock")).catch(() => "");
-  const m = /-(\d+)$/.exec(link);
-  if (!m) return null;
-  const pid = Number(m[1]);
-  return alive(pid) ? pid : null;
+  const pid = /-(\d+)$/.exec(link)?.[1];
+  return pid !== undefined && alive(Number(pid));
 }
 
 /** A closed profile's caches, gone (session close, any profiles dir). Skips a profile still locked. */
 export async function dropCaches(
   profileDir: string,
-  alive: (pid: number) => boolean = isAlive,
+  alive: (pid: number) => boolean = pidAlive,
 ): Promise<number> {
-  if ((await lockedBy(profileDir, alive)) !== null) return 0;
+  if (await locked(profileDir, alive)) return 0;
   let n = 0;
   for (const c of CACHE_DIRS) {
     const p = join(profileDir, c);
@@ -129,14 +116,10 @@ async function sizeOf(dir: string): Promise<number> {
   return n;
 }
 
-function sha256(path: string): Promise<string> {
-  return new Promise((ok, fail) => {
-    const h = createHash("sha256");
-    createReadStream(path)
-      .on("data", (c) => h.update(c))
-      .on("end", () => ok(h.digest("hex")))
-      .on("error", fail);
-  });
+async function sha256(path: string): Promise<string> {
+  const h = createHash("sha256");
+  for await (const c of createReadStream(path)) h.update(c as Buffer);
+  return h.digest("hex");
 }
 
 interface Seen {
@@ -159,7 +142,7 @@ async function ledger(file: string): Promise<Map<string, Seen>> {
 }
 
 export async function trimProfiles(o: TrimOptions): Promise<TrimReport> {
-  const alive = o.alive ?? isAlive;
+  const alive = o.alive ?? pidAlive;
   const r: TrimReport = {
     profiles: 0,
     open: [],
@@ -175,7 +158,7 @@ export async function trimProfiles(o: TrimOptions): Promise<TrimReport> {
     .sort();
   const closed: string[] = [];
   // the lock is read again right before each write: the worker opens browsers at any time
-  const open = async (dir: string) => (await lockedBy(dir, alive)) !== null;
+  const open = (dir: string) => locked(dir, alive);
   for (const name of dirs) {
     const dir = join(o.profilesDir, name);
     r.profiles++;

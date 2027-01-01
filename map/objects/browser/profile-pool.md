@@ -20,7 +20,7 @@ A persistent profile opens once per process, so the old per-profile mutex ran ev
 - `ProfileGate` (reader-writer scheduler, bounded queue) — `src/browser/profile-pool.ts:44`; `PoolFull` — `:21`
 - `ProfilePool.use(key, mode, open, fn, {fresh})` — `:154`: the first user takes the parked browser or opens one and keeps its main page; a later read joins with a background tab (`poolTabs`, `:123`); the last one out tidies and parks, or closes on `discard` (`settle`, `:210`)
 - Flows: `browserPool` (tidy = stray tabs + route stubs) — `src/browser/flow.ts:127`; mode from `BrowserFlow.reads` — `:228`; `SignInAlone` — `:116`; `nextPage` skips pool tabs — `:461`
-- Renderer: a render is a read — `src/browser/render.ts:116`
+- Renderer: a render is a read — `src/browser/render.ts:112`
 - Who is a read: a route whose access is `read` and not irreversible (`legOf`, `src/sites/facade.ts:285`); a compiled step of only `read` and `records` ops (`src/compiler/render.ts:212`)
 - Worker: one pool for flows and renders — `src/app/services.ts:276`
 

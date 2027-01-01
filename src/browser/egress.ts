@@ -68,8 +68,6 @@ export interface Launch extends Exit {
   lean: boolean;
   /** Wire bytes one run may use (`EGRESS_<NAME>_MB_RUN`); 0 = no cap. */
   runCapBytes: number;
-  /** Through escalation, not a hand map. */
-  escalated?: true;
 }
 
 /** What a run does after a block: `retry` relaunches through the exit; `person` is a person's. */
@@ -347,7 +345,7 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
     async launch(profile) {
       const c = confFor(profile);
       if (!c) return null;
-      const { conf: e, escalated } = c;
+      const e = c.conf;
       const site = siteOf(profile);
       // each launch the next port: a run keeps one IP, the next run gets a new one
       let index = 0;
@@ -378,7 +376,6 @@ export function egressOf(env: (name: string) => string | undefined, deps: Egress
         ...(timezone ? { timezone } : {}),
         lean: e.lean,
         runCapBytes: e.runCapBytes,
-        ...(escalated ? { escalated: true as const } : {}),
       };
     },
     blocked(profile, on, code) {

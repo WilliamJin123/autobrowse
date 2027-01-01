@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { BrowserContext, CDPSession, Page } from "playwright";
+import { pidAlive } from "../explore/lease.js";
 import { pageCdp } from "./page-cdp.js";
 import { tabFocusOf } from "./tab-focus.js";
 
@@ -38,15 +39,6 @@ function writeTabs(file: string, rows: OwnTab[]): void {
   writeFileSync(tmp, `${JSON.stringify(rows, null, 1)}\n`);
   renameSync(tmp, file); // atomic: two attaches never read half a file
 }
-
-export const pidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM"; // alive, another user's
-  }
-};
 
 export function addTab(file: string, tab: OwnTab): void {
   writeTabs(file, [...readTabs(file).filter((t) => t.targetId !== tab.targetId), tab]);

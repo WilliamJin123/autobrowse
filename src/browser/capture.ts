@@ -66,12 +66,9 @@ export function takeShot(
   opts?: PageScreenshotOptions | LocatorScreenshotOptions,
   by = "run",
 ): Promise<Buffer> {
-  if ("mainFrame" in target) {
-    // biome-ignore lint/plugin: the gate itself
-    return capture(target, () => target.screenshot(opts as PageScreenshotOptions), by);
-  }
+  const page = "mainFrame" in target ? target : target.page();
   // biome-ignore lint/plugin: the gate itself
-  return capture(target.page(), () => target.screenshot(opts as LocatorScreenshotOptions), by);
+  return capture(page, () => target.screenshot(opts), by);
 }
 
 /** A raw CDP `Page.captureScreenshot` through the gate: base64, or null on error. */

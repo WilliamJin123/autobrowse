@@ -151,7 +151,6 @@ class SignInAlone extends Error {
 export function browserPool(park?: SessionPark): ProfilePool {
   return new ProfilePool({
     park,
-    newTab: (s) => backgroundPage(s.context, s.page),
     tidy: async (s, o) => {
       if (!o.keepTabs && !s.shared) await closeStrayTabs(s.context, s.page);
       // Stubs from `answer` belong to the runs that ended.
@@ -370,7 +369,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             runner.overlayHost ? { host: runner.overlayHost } : {},
           );
           // A new document: its boxes go, any tab.
-          const redraw = (p: Page) => void overlay.loaded(p);
+          const redraw = (p: Page) => void overlay.after(p);
           const onPage = (p: Page) => p.on("load", redraw);
           // The row and the panel name what drives the run: a joined read leaves the owner's.
           const runType = flow.compiled ? "workflow" : "flow";
@@ -454,6 +453,7 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
             const { url: _, ...step } = s;
             return shown(s, () => (watch ? watch.step(step, () => active, run, outcome) : run()));
           };
+          const login = runner.login;
           const fp: FlowPage = {
             get page() {
               return active;
@@ -558,18 +558,13 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
               done?.add(call as string, once);
             },
             async signIn(site, account) {
-              if (!runner.login || signingIn) return "no-login";
+              if (!login || signingIn) return "no-login";
               if (mode === "read") throw new SignInAlone();
               signingIn = true;
               try {
                 const got = await stepped(
                   { kind: "sign-in", goal: `sign in to ${site ?? flow.site}` },
-                  () =>
-                    (runner.login as NonNullable<RunnerOptions["login"]>)(
-                      fp,
-                      site ?? flow.site,
-                      account,
-                    ),
+                  () => login(fp, site ?? flow.site, account),
                 );
                 if (got === "signed-in") signedIn = true;
                 return got;
@@ -867,8 +862,8 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 captchaSolved = got.solved;
                 captchas.push(solveRow(got, active.url(), Date.now() - t0));
               }
-              // Nothing there, a picture with no eyes, a person's captcha: another try would say the same.
-              if (got.solved || !got.kind || got.code === "person") break;
+              // Nothing there, a picture with no eyes: another try would say the same.
+              if (got.solved || !got.kind) break;
               // A banned IP needs a new one; DataDome counts each miss against the IP.
               if (got.code === "banned" || got.vendor === "datadome") break;
               if (!eyes && got.kind !== "checkbox") break;
@@ -951,22 +946,11 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
                 attempt === 1
               )
                 return;
-              if (wall.kind === "captcha" || !runner.login || signingIn || attempt > 2)
+              if (wall.kind === "captcha" || !login || signingIn || attempt > 2)
                 throw new NeedsHuman(`${flow.site}: ${wall.detail}${after}`, wall.kind);
-              if (mode === "read") throw new SignInAlone();
-              signingIn = true;
-              try {
-                const login = runner.login;
-                const outcome = await stepped(
-                  { kind: "sign-in", goal: `sign in to ${flow.site}` },
-                  () => login(fp, flow.site),
-                );
-                if (outcome !== "signed-in")
-                  throw new NeedsHuman(`${flow.site}: ${wall.detail} (${outcome})`, wall.kind);
-                signedIn = true;
-              } finally {
-                signingIn = false;
-              }
+              const outcome = await fp.signIn();
+              if (outcome !== "signed-in")
+                throw new NeedsHuman(`${flow.site}: ${wall.detail} (${outcome})`, wall.kind);
               await settle(session.page, url);
             }
           }
@@ -1017,7 +1001,6 @@ export function flowRunner(opts: BrowserOptions, runner: RunnerOptions = {}): Fl
           };
           if (reach) session.context.on("response", onResponse);
           // the live view's account button: this run signs in, never a second driver beside it
-          const login = runner.login;
           if (live && login && mode !== "read")
             live.signInBy(async (page, provider, account) => {
               if (signingIn) return "busy";

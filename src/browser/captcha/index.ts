@@ -71,10 +71,10 @@ export interface Look {
 
 /**
  * Why a solve failed, for code to branch on: `none` nothing found, `no-eyes` a picture with no
- * model that sees, `person` a captcha left to a person, `banned` a block on the IP (DataDome's
+ * model that sees, `banned` a block on the IP (DataDome's
  * `t=bv`: a new IP is needed, not another solve), `off` 0 attempts.
  */
-export type CaptchaFail = "none" | "no-eyes" | "person" | "banned" | "unsolved" | "off";
+export type CaptchaFail = "none" | "no-eyes" | "banned" | "unsolved" | "off";
 
 export type CaptchaOutcome = (
   | { solved: true; kind: CaptchaKind; vendor: CaptchaVendor; rounds: number }
@@ -538,6 +538,33 @@ export function parseSquares(answer: string, count: number): number[] | null {
   }
 }
 
+/** What the challenge asks, on one line; "" when it says nothing. */
+const promptOf = async (frame: Inside, prompt: string): Promise<string> =>
+  (
+    await frame
+      .locator(prompt)
+      .first()
+      .innerText(T)
+      .catch(() => "")
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** After Verify: ticked once the challenge closes. */
+async function settled(
+  page: Page,
+  parts: Parameters<typeof challengeOpen>[1],
+  settleMs: number,
+): Promise<Step> {
+  const until = Date.now() + settleMs;
+  while (Date.now() < until) {
+    if (!(await challengeOpen(page, parts))) return "ticked";
+    await page.waitForTimeout(500);
+  }
+  // Still open: a wrong pick or a fresh challenge; the next round looks again.
+  return "again";
+}
+
 async function pickSquares(
   page: Page,
   vendor: CaptchaVendor,
@@ -553,15 +580,7 @@ async function pickSquares(
     const count = await tiles.count();
     if (!count && vendor === "hcaptcha") return canvasTask(page, frame, hands, panel, settleMs);
     if (!count) return "gave-up";
-    const ask = (
-      await frame
-        .locator(parts.prompt)
-        .first()
-        .innerText(T)
-        .catch(() => "")
-    )
-      .replace(/\s+/g, " ")
-      .trim();
+    const ask = await promptOf(frame, parts.prompt);
     const png = await takeShot(frame.locator(parts.challenge).first(), { ...T, type: "png" });
     const side = Math.round(Math.sqrt(count));
     const squares = await panel.ask(
@@ -580,13 +599,7 @@ async function pickSquares(
     await page.waitForTimeout(4_500); // the new squares fade in slowly
   }
   await hands.click(frame.locator(parts.verify).first(), T);
-  const until = Date.now() + settleMs;
-  while (Date.now() < until) {
-    if (!(await challengeOpen(page, parts))) return "ticked";
-    await page.waitForTimeout(500);
-  }
-  // Still open: a wrong pick or a fresh challenge; the next round looks again.
-  return "again";
+  return settled(page, parts, settleMs);
 }
 
 /** A canvas task's answer: points to click, one drag, or a fresh task. */
@@ -653,15 +666,7 @@ async function canvasTask(
   if (!(await visible(canvas))) return "gave-up";
   const box = await canvas.boundingBox(T);
   if (!box) return "gave-up";
-  const ask = (
-    await frame
-      .locator(HCAPTCHA.prompt)
-      .first()
-      .innerText(T)
-      .catch(() => "")
-  )
-    .replace(/\s+/g, " ")
-    .trim();
+  const ask = await promptOf(frame, HCAPTCHA.prompt);
   const png = await takeShot(canvas, { ...T, type: "png" });
   const scale = pngWidth(png) / box.width || 1;
   const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -694,12 +699,7 @@ async function canvasTask(
   else await hands.drag(canvas, move.drag.from, move.drag.to, T);
   await page.waitForTimeout(500);
   await hands.click(submit, T);
-  const until = Date.now() + settleMs;
-  while (Date.now() < until) {
-    if (!(await challengeOpen(page, HCAPTCHA))) return "ticked";
-    await page.waitForTimeout(500);
-  }
-  return "again";
+  return settled(page, HCAPTCHA, settleMs);
 }
 
 async function readLetters(page: Page, hands: Hands, panel: Panel): Promise<Step> {

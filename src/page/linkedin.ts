@@ -106,12 +106,10 @@ export function inboxScroll(): boolean {
 }
 
 const BADGE = "a[href*='/messaging/'] .notification-badge__count";
-const badgeCount = (): number =>
-  Number(/\d+/.exec(document.querySelector(BADGE)?.textContent ?? "")?.[0] ?? "0");
 
 /** The messaging nav badge's count; 0 when none. */
 export function badge(): number {
-  return badgeCount();
+  return Number(/\d+/.exec(document.querySelector(BADGE)?.textContent ?? "")?.[0] ?? "0");
 }
 
 /** The inbox's left list: each thread's link, profile link, lines and unread mark; the badge. */
@@ -123,7 +121,7 @@ export function inbox(): {
     .filter((li) => li.querySelector("a[href*='/messaging/thread/']"))
     .filter((li) => !li.querySelector("li"));
   return {
-    badge: badgeCount(),
+    badge: badge(),
     rows: lis.map((li) => {
       const a = li.querySelector("a[href*='/messaging/thread/']");
       const profile = li.querySelector("a[href*='/in/']");
