@@ -70,17 +70,6 @@ const GROUPS: [string, [string, string][]][] = [
     ],
   ],
   [
-    "Domains and mail",
-    [
-      ["domain", "Provision a sending domain end to end"],
-      ["redirect", "301 a domain to the main site"],
-      ["domains", "Domain ideas with Cloudflare prices"],
-      ["workspace", "Workspace inboxes and the logo"],
-      ["warmup", "Copy one Instantly inbox's warmup to others"],
-      ["google", "A Google account's profile picture"],
-    ],
-  ],
-  [
     "Accounts and secrets",
     [
       ["needs", "What only you can give, and how"],
@@ -93,6 +82,7 @@ const GROUPS: [string, [string, string][]][] = [
       ["files", "Files for forms: resume, transcript, IDs"],
       ["access", "What each agent may use"],
       ["mfa", "Passkeys, authenticator seeds, recovery codes"],
+      ["google", "A Google account's profile picture"],
       ["cli-login", "Sign in aws, gcloud or wrangler"],
       ["cloudflare", "Mint and store a Cloudflare API token"],
     ],

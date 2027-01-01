@@ -210,5 +210,7 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
   → [Typed workflow inputs (zod); files as content-addressed S3 refs](decisions/2026-11-02-file-inputs-as-s3-refs.md)
 - **2026-12-05** The apply flows for Greenhouse, Ashby and Lever lived in the private careers repo, tied to its database, mail and one person's answers. A public post (12-05) tells readers to install autobrowse and apply with their own agent.
   → [Job apply ships inside autobrowse as JavaScript; the person's data rides in a profile](decisions/2026-12-05-job-apply-pack.md)
+- **2026-12-31** The tools that bought sending domains and set up cold-email inboxes served Wren, which closed on 2026-12-20; nobody ran them in 45 days.
+  → [Cold-email tools removed: sending domains and inbox setup live in git history](decisions/2026-12-31-cold-email-tools-removed.md)
 
 <!-- /timeline -->

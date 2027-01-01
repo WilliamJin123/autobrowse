@@ -40,7 +40,6 @@ export const OWNER_SETTINGS = [
   "credLinkUrl",
   "notifyFrom",
   "receiptsTo",
-  "dmarcRua",
   "browserCdpUrl",
   "ownBrowser",
   "ownBrowserSites",

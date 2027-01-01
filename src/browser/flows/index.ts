@@ -20,7 +20,6 @@ export { facebookOauthConsent } from "./facebook-oauth-consent.js";
 export { fbAdLibrary } from "./fb-ad-library.js";
 export { fbMarketplace } from "./fb-marketplace.js";
 export { type Fingerprint, fingerprint, tellsOf } from "./fingerprint.js";
-export { googleDkimGenerate, googleDkimStart } from "./google-dkim.js";
 export {
   type Candidate as GooglePlaceCandidate,
   googlePlace,
@@ -36,7 +35,6 @@ export {
   type SearchInput as GoogleSearchInput,
   type Serp,
 } from "./google-search.js";
-export { googleWorkspaceLogo } from "./google-workspace-logo.js";
 export {
   followedOfIg,
   type IgFollowed,

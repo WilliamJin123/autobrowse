@@ -143,8 +143,7 @@ a row; it is work.
   `try` parks the same way, so its steps share one browser; it closes them
   when the command ends.
 - **Verified.** A browser step is proved by an API read afterwards (the
-  purchase by the Registrar API, DKIM by the record's shape, the user by
-  Directory). The trace is for the person; the API read is for the machine.
+  minted Cloudflare token by the API's own verify call). The trace is for the person; the API read is for the machine.
 - **Read.** A flow can keep text as well as act: `read {ref, as}` in the
   agent, `read` in explore mode, `fp.read(hints)` in a compiled step. The
   values come back as the step's result, so a workflow scrapes the same
@@ -428,28 +427,14 @@ a row; it is work.
 - **HTTP API.** Errors are `{ error, code, issues? }`: `error` for a person,
   `code` for a program (`invalid_query`, `not_found`, `rate_limited`, …).
   Lists stay arrays, newest first; more pages come as `Link: <…>; rel="next"`.
-  `GET /api/runs?status=waiting,running&workflow=domain&limit=50` filters in
+  `GET /api/runs?status=waiting,running&workflow=bootstrap&limit=50` filters in
   the registry. Each caller gets 600 reads and 120 writes a minute, bodies
   up to 1 MB (`designs/2026-10-03-api-conventions.md`).
 
 ## Flows built
 
-- **Domain** (`designs/2026-09-19-domain-flow.md`): check → buy → zone →
-  Workspace → verify → mail DNS → DKIM → inboxes → signatures →
-  authenticator → photo → warmup (Instantly API). Gated at the
-  purchase. Each inbox is credential + profile `google@<email>`.
-- **Workspace inbox** (`designs/2026-10-03-workspace-inbox.md`): one inbox on
-  a domain already in Workspace. User, password and authenticator stored,
-  signature, photo, Gmail consent token, accounts row. Warmup and
-  newsletters are opt-in. Reuses the domain and inbox-activity steps.
-- **Inbox fleet** (`designs/2026-10-03-inbox-fleet.md`): cold-email domains
-  bought at Dynadot, three mailboxes each from Inbox Insiders (full control,
-  sent to Instantly), each domain on its own Route 53 name servers, its site
-  masked by CloudFront, then warming. One purchase yes covers domains and
-  mailboxes.
 - **Hand-written legs** (`src/browser/flows/`, callable as the
-  `browser` service's `flow`): `google-admin/dkim-*`,
-  `google-admin/workspace-logo`, `google/profile-photo`, `google/oauth-consent`,
+  `browser` service's `flow`): `google/profile-photo`, `google/oauth-consent`,
   `linkedin/oauth-consent`, `instagram/oauth-consent`, `tiktok/oauth-consent`,
   `outlook/oauth-consent`, `google/youtube-community-post`,
   `google/youtube-thumbnail` (Studio; Shorts too, which `thumbnails.set` refuses),
@@ -458,8 +443,7 @@ a row; it is work.
   `POST /1.1/account/update_profile.json`).
 - **Compiled from recordings** (`src/workflows/`): `bootstrap` (mints the
   first Cloudflare token), `google-cloud-project`, `google-cloud-oauth-client`,
-  `anthropic-console-api-key`, `workspace-skip-passwords`, `google-name`,
-  `aws-port25-request` (EC2 email-limit removal form; the submit is a gate).
+  `anthropic-console-api-key`, `google-name`.
   `anthropic-console-api-key` proves the new key with a free models call, then
   keeps it as the key credential `anthropic@<account>` in the owner's vault and
   projects the env names (no `keepAs`; plan `{name, account?, purposes?,
@@ -482,14 +466,11 @@ pnpm ui:dev                     # SPA with hot reload on :5173, proxied to :9080
 
 autobrowse setup --all                    # the operator roster: every known site in turn (hidden input, sealed store)
 autobrowse login cloudflare               # signs in by itself: password or the Google button, TOTP/email/SMS code
-autobrowse workspace logo logo.png   # the org logo across Gmail/Calendar/Drive (320×132 PNG < 30 KB)
 autobrowse google photo pfp.gif --as google@wren   # an account's round picture in Gmail; a GIF stays animated
 autobrowse mfa totp cloudflare --url https://dash.cloudflare.com/profile/authentication  # reads the seed, stores it, confirms
 autobrowse mfa totp will@a.com william@a.com  # several Google accounts, one after another
 autobrowse creds to-passwords will@a.com         # login + authenticator into Apple Passwords, sorted (all your devices)
 autobrowse creds to-bitwarden                   # every account into Bitwarden, the break-glass copy outside AWS (bw logged in once)
-autobrowse workspace inbox name will@a.com will jin        # fix a Workspace inbox's display name (admin API)
-autobrowse workspace inbox photo will@a.com pfp.png        # a Workspace inbox's picture, no sign-in (admin API; still, 96 px)
 autobrowse run bootstrap cloudflare --plan '{"provider":"cloudflare"}'   # mints CLOUDFLARE_ACCOUNT_ID + API token into .env (--plan: JSON, a file, or -)
 # map a page by hand or by model: one open browser, one command at a time (token printed at start)
 autobrowse explore cloudflare --url https://dash.cloudflare.com/profile/api-tokens --background   # no --port: the first free from 9090, claimed (src/app/ports.ts)
@@ -527,7 +508,6 @@ autobrowse creds pull [sites...]             # the logins in S3 into this machin
 autobrowse creds history linkedin            # its last 100 states; `creds restore linkedin 3 --yes` puts one back
 autobrowse creds rollback                    # the saves of the last 30 days; `creds rollback <save>` shows what goes back, --yes writes
 autobrowse signup instagram --email hello@wrenautomation.com --name "Wren Automation" --handle wrenautomation --headed
-autobrowse workspace inbox accounts will@new.com       # the free accounts in src/auth/free-accounts.ts for one inbox (email signups + Google logins); skips what it holds
 autobrowse record buy-domain --site cloudflare --url https://dash.cloudflare.com/ --terminal
 autobrowse compile buy-domain             # → src/workflows/buy-domain/ in a clone, ~/.config/autobrowse/workflows/buy-domain/ in an install (AUTOBROWSE_WORKFLOWS moves it); on the Runs page at once
 autobrowse try google-name                # run a compiled workflow in process, no worker: the proof it is deterministic
@@ -536,12 +516,6 @@ autobrowse compile buy-domain --no-llm --from-outline
 autobrowse compile buy-domain --finish     # …then a model finishes it until tsc and its test pass
 autobrowse finish buy-domain --brief "the Buy button charges the card"
 
-autobrowse domains wren automation --max 15   # sending-domain ideas: ours / free at $price, from Cloudflare
-autobrowse domain wren-six.com --inbox will:William:Jin --inbox hello:William:Jin --dry-run
-autobrowse domain wren-six.com --inbox will:William:Jin --inbox hello:William:Jin
-autobrowse try domain --plan plan.json --ask     # same workflow in process, no worker (more inboxes on a live domain too)
-autobrowse workspace inbox add will@wren-six.com Will Jin      # one inbox, ready: user, sign-in, signature, Gmail consent, accounts row
-autobrowse warmup copy will@wren-six.com --dry-run   # which Instantly inboxes differ from that one's warmup settings; drop --dry-run to copy them
 autobrowse workflows                      # what this worker can run
 autobrowse tools reddit                    # every workflow and leg on a site: the routes on each, proof, then walks
 autobrowse workflows bootstrap            # its steps (! = irreversible) and every input: type, default, what it is
@@ -561,16 +535,14 @@ autobrowse mods add <npm-name|dir|tgz>     # checks hashes, domains, gates, asks
 autobrowse stats tokens --days 30               # model calls by purpose, explore answers vs whole-page reads, the verdict
 autobrowse stats success --days 30 [--site x]   # success rates: explore verdicts, failed commands by kind, site calls by route
 autobrowse stats success import                 # backfill site calls from the caps ledger (14 days)
-autobrowse status domain wren-six.com     # every run is <workflow> <key>
-autobrowse approve domain wren-six.com purchase
-autobrowse approve domain wren-six.com human     # after doing what the email asked
-autobrowse reject domain wren-six.com purchase
-autobrowse pause domain wren-six.com
-autobrowse play domain wren-six.com
-autobrowse run domain wren-six.com        # after a failure: resumes the stored plan
+autobrowse status bootstrap cf            # every run is <workflow> <key>
+autobrowse approve google-cloud-project prod human   # after doing what the email asked
+autobrowse pause bootstrap cf
+autobrowse play bootstrap cf
+autobrowse run bootstrap cf               # after a failure: resumes the stored plan
 # A plan that names a file on this Mac (a photo to upload) ships it to the shots bucket's inputs/
 # first; the box can read only that folder, and files there expire after a week.
-autobrowse reset domain wren-six.com
+autobrowse reset bootstrap cf
 autobrowse desktop                        # the Mac outside the browser: apps, menus, root commands
 ```
 
@@ -658,7 +630,7 @@ src/runs/       run history (one chained file per explore session) and the token
 src/walks/      walks: built from runs that reached a goal or taught by hand (teach.ts), run as `<site>/walk-<name>`
 src/mods/       mods: walks, screens, fixes, logins (code with --trust) packed to share; installed under `mods/`, the owner's own win
 src/agent/      the exploration agent (digest, a batch of acts per screen), sessions (play/pause, persisted), repair, evaluator
-src/workflows/  one dir per workflow; domain + bootstrap hand-written, compiled ones are served as they appear (one `Compiled` object)
+src/workflows/  one dir per workflow; bootstrap hand-written, compiled ones are served as they appear (one `Compiled` object)
 src/ui/         Hono API (+ SSE bus, bearer, rate limit) and the static SPA
 src/app/        settings, composition root (lazy deps), self-registration, status, sentry, CLI, worker
 Dockerfile, compose.yml   the deploy unit; designs/2026-09-19-deploy.md

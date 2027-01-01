@@ -31,7 +31,7 @@ One copy of the auth and one copy of the Gmail wire, for both repos. Every call 
 
 ## If you change this
 
-- **Hits:** every importer of `google/auth.js` and `google/gmail.js` (`src/app/services.ts`, `src/channels/email.ts`, `src/workflows/domain/deps.ts`, `src/chores/unsubscribe.ts`, `src/clients/google-admin.ts`, `src/auth/identities.ts`), wren's mailbox code (outside the tree), `scripts/build-check.mjs`
+- **Hits:** every importer of `google/auth.js` and `google/gmail.js` (`src/app/services.ts`, `src/channels/email.ts`, `src/chores/unsubscribe.ts`, `src/auth/identities.ts`), wren's mailbox code (outside the tree), `scripts/build-check.mjs`
 - **Does not hit:** the browser Google sign-in (`src/auth/google.ts`)
 
 ## Surfaces

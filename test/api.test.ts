@@ -13,7 +13,7 @@ import { saveRecording } from "../src/recorder/store.js";
 import { SiteError, type SiteFacade } from "../src/sites/index.js";
 import { api, findRow } from "../src/ui/api.js";
 import { eventBus } from "../src/ui/bus.js";
-import { domainWorkflow } from "../src/workflows/domain/index.js";
+import { orderWorkflow } from "./order-demo.js";
 
 const gate: OpenGate = {
   name: "purchase",
@@ -27,7 +27,7 @@ function fakeIngress() {
   const calls: string[] = [];
   const rows: RunRow[] = [
     {
-      workflow: "domain",
+      workflow: "order",
       key: "x.com",
       startedAt: "t",
       updatedAt: "t",
@@ -51,7 +51,7 @@ function fakeIngress() {
       return gate;
     },
     status: async (): Promise<RunStatusView> => ({
-      workflow: "domain",
+      workflow: "order",
       key: "x.com",
       plan: {},
       gate,
@@ -112,7 +112,7 @@ async function setup(token?: string, extra: Partial<Parameters<typeof api>[0]> =
   const { ingress, calls } = fakeIngress();
   const bus = eventBus();
   const app = api({
-    workflows: [domainWorkflow],
+    workflows: [orderWorkflow],
     ingress,
     bus,
     display: { headless: true },
@@ -166,7 +166,7 @@ describe("api", () => {
   it("lists workflows with a JSON schema for the plan", async () => {
     const { app } = await setup();
     const body = await (await app.request("/api/workflows")).json();
-    expect(body[0].name).toBe("domain");
+    expect(body[0].name).toBe("order");
     expect(body[0].steps.find((s: { name: string }) => s.name === "buy").irreversible).toBe(true);
     expect(body[0].plan.properties.domain).toBeDefined();
   });
@@ -175,11 +175,11 @@ describe("api", () => {
     let used = 5;
     const { app } = await setup(undefined, {
       status: { llm: "fake", budget: { cap: 100, usedToday: 0 }, workflows: [] } as never,
-      workflows: async () => [domainWorkflow],
+      workflows: async () => [orderWorkflow],
       budget: () => ({ cap: 100, usedToday: used }),
     });
     expect(await (await app.request("/api/status")).json()).toMatchObject({
-      workflows: ["domain"],
+      workflows: ["order"],
       budget: { cap: 100, usedToday: 5 },
     });
     used = 50;
@@ -326,7 +326,7 @@ describe("api", () => {
     const proved: string[] = [];
     let release: () => void = () => undefined;
     const { app } = await setup(undefined, {
-      workflows: async () => [domainWorkflow, { ...domainWorkflow, name: "google-name" }],
+      workflows: async () => [orderWorkflow, { ...orderWorkflow, name: "google-name" }],
       proofs: async () => ({ "google-name": proved.length ? proof : null }),
       prove: async (name) => {
         await new Promise<void>((r) => (release = r));
@@ -336,10 +336,10 @@ describe("api", () => {
     });
     const before = await (await app.request("/api/workflows")).json();
     expect(before.map((w: { name: string; proof?: unknown }) => [w.name, w.proof])).toEqual([
-      ["domain", undefined],
+      ["order", undefined],
       ["google-name", null],
     ]);
-    expect((await app.request(post("/api/workflows/domain/prove"))).status).toBe(404);
+    expect((await app.request(post("/api/workflows/order/prove"))).status).toBe(404);
     // Minutes long in life: a job comes back at once; the page polls it.
     const started = await app.request(post("/api/workflows/google-name/prove"));
     expect(started.status).toBe(202);
@@ -397,8 +397,8 @@ describe("api", () => {
         body: JSON.stringify(body),
       });
     expect(await (await app.request("/api/workflows/chore/outline")).json()).toEqual(outline);
-    expect((await app.request("/api/workflows/domain/outline")).status).toBe(404);
-    expect((await app.request(put("/api/workflows/domain/outline", outline))).status).toBe(404);
+    expect((await app.request("/api/workflows/order/outline")).status).toBe(404);
+    expect((await app.request(put("/api/workflows/order/outline", outline))).status).toBe(404);
     expect((await app.request(put("/api/workflows/chore/outline", { name: "chore" }))).status).toBe(
       400,
     );
@@ -462,24 +462,24 @@ describe("api", () => {
     expect(
       (
         await app.request(
-          post("/api/runs/domain/x.com", {
+          post("/api/runs/order/x.com", {
             plan: {
               domain: "x.com",
-              inboxes: [{ local: "wi", givenName: "Wi", familyName: "Jin" }],
+              users: ["wi"],
             },
           }),
         )
       ).status,
     ).toBe(202);
-    expect((await app.request(post("/api/runs/domain/x.com", { plan: { nope: 1 } }))).status).toBe(
+    expect((await app.request(post("/api/runs/order/x.com", { plan: { nope: 1 } }))).status).toBe(
       400,
     );
     expect((await app.request(post("/api/runs/nope/x.com", { plan: {} }))).status).toBe(404);
-    expect((await app.request(post("/api/runs/domain/x.com/approve", { note: "go" }))).status).toBe(
+    expect((await app.request(post("/api/runs/order/x.com/approve", { note: "go" }))).status).toBe(
       200,
     );
-    expect((await app.request(post("/api/runs/domain/x.com/pause"))).status).toBe(200);
-    expect((await app.request(post("/api/runs/domain/x.com/explode"))).status).toBe(404);
+    expect((await app.request(post("/api/runs/order/x.com/pause"))).status).toBe(200);
+    expect((await app.request(post("/api/runs/order/x.com/explode"))).status).toBe(404);
     expect(calls).toEqual([expect.stringMatching(/^run .*x\.com/), "approve purchase go", "pause"]);
   });
 
@@ -505,7 +505,7 @@ describe("api", () => {
     expect(await res.json()).toMatchObject({ workflow: "s-f.prepare", actions: [] });
     expect((await app.request("/api/runs/s-f.prepare/other")).status).toBe(404);
     // past the ledger, the registry's key rule holds
-    expect((await app.request(`/api/runs/domain/${encodeURIComponent("a b")}`)).status).toBe(400);
+    expect((await app.request(`/api/runs/order/${encodeURIComponent("a b")}`)).status).toBe(400);
   });
 
   it("turns an inbound message into a command on the waiting run", async () => {
@@ -513,7 +513,7 @@ describe("api", () => {
     const yes = await (
       await app.request(post("/hooks/inbound", { text: "yes looks fine" }))
     ).json();
-    expect(yes.reply).toBe("domain/x.com: purchase approved");
+    expect(yes.reply).toBe("order/x.com: purchase approved");
     expect(calls).toEqual(["approve purchase looks fine"]);
     const status = await (await app.request(post("/hooks/inbound", { text: "status" }))).json();
     expect(status.reply).toMatch(/waiting at buy/);
@@ -549,7 +549,7 @@ describe("api", () => {
     };
     const ok = await app.request("/hooks/linq", { method: "POST", body, headers });
     expect(ok.status).toBe(200);
-    expect(sent).toEqual(["domain/x.com: purchase approved"]);
+    expect(sent).toEqual(["order/x.com: purchase approved"]);
     expect(calls[0]).toMatch(/^approve purchase/);
     const bad = await app.request("/hooks/linq", {
       method: "POST",
@@ -601,7 +601,7 @@ describe("api", () => {
   it("finds a waiting run under pages of newer ones", async () => {
     const row = (i: number, status = "done") =>
       ({
-        workflow: "domain",
+        workflow: "order",
         key: `k${i}`,
         status,
         updatedAt: new Date(1e12 - i * 1000).toISOString(),
@@ -688,7 +688,7 @@ describe("api", () => {
     await app.request(new Request("http://x/api/status"));
     await app.request(new Request("http://x/api/workflows"));
     expect(touched).toBe(0);
-    await app.request(post("/api/runs/domain/x.com", { plan: { nope: 1 } }));
+    await app.request(post("/api/runs/order/x.com", { plan: { nope: 1 } }));
     expect(touched).toBe(1);
   });
 
@@ -719,13 +719,13 @@ describe("api", () => {
 
   it("streams recent and live events", async () => {
     const { app, bus } = await setup();
-    await bus.deliver({ type: "started", run: { workflow: "domain", key: "x.com" }, at: "t" });
+    await bus.deliver({ type: "started", run: { workflow: "order", key: "x.com" }, at: "t" });
     const res = await app.request("/api/events");
     const reader = res.body?.getReader();
     if (!reader) throw new Error("no body");
     const first = new TextDecoder().decode((await reader.read()).value);
     expect(first).toContain("event: started");
-    await bus.deliver({ type: "paused", run: { workflow: "domain", key: "x.com" }, at: "t" });
+    await bus.deliver({ type: "paused", run: { workflow: "order", key: "x.com" }, at: "t" });
     const second = new TextDecoder().decode((await reader.read()).value);
     expect(second).toContain("event: paused");
     await reader.cancel();
@@ -738,7 +738,7 @@ describe("api conventions", () => {
     const all = [...Array(n)].map(
       (_, i) =>
         ({
-          workflow: i % 2 ? "domain" : "chore",
+          workflow: i % 2 ? "order" : "chore",
           key: `k${i}`,
           startedAt: "t",
           status: i % 3 ? "done" : "waiting",
@@ -797,7 +797,7 @@ describe("api conventions", () => {
     expect(
       await (await app.request("/api/accounts/Bad%20Site/check", { method: "POST" })).json(),
     ).toMatchObject({ code: "invalid_path" });
-    const noPlan = await app.request(post("/api/runs/domain/x.com", { plan: { domain: 1 } }));
+    const noPlan = await app.request(post("/api/runs/order/x.com", { plan: { domain: 1 } }));
     expect(await noPlan.json()).toMatchObject({
       code: "invalid_body",
       issues: [expect.objectContaining({ path: "plan.domain" })],
@@ -848,9 +848,9 @@ describe("api conventions", () => {
     expect(job.headers.get("location")).toBe(
       `/api/jobs/${((await job.json()) as { id: string }).id}`,
     );
-    const run = await app.request(post("/api/runs/domain/x.com", { plan: { domain: "x.com" } }));
+    const run = await app.request(post("/api/runs/order/x.com", { plan: { domain: "x.com" } }));
     expect(run.status).toBe(202);
-    expect(run.headers.get("location")).toBe("/api/runs/domain/x.com");
+    expect(run.headers.get("location")).toBe("/api/runs/order/x.com");
   });
 });
 
@@ -1093,10 +1093,8 @@ describe("api with agent keys", () => {
     expect((await app.request("/api/accounts", { headers: as("owner-token") })).status).toBe(200);
     // Lists cut to scope: no workflow granted, so no domain runs.
     const runs = await (await app.request("/api/runs", { headers: as(agent) })).json();
-    expect(JSON.stringify(runs)).not.toContain("domain");
-    expect((await app.request(post("/api/runs/domain/k1/approve", {}, as(agent)))).status).toBe(
-      403,
-    );
+    expect(JSON.stringify(runs)).not.toContain("order");
+    expect((await app.request(post("/api/runs/order/k1/approve", {}, as(agent)))).status).toBe(403);
     // The site in the body is checked.
     expect(
       (await app.request(post("/api/do", { goal: "x", site: "google" }, as(agent)))).status,

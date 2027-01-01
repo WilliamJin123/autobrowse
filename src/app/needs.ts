@@ -280,16 +280,6 @@ export function fixedNeeds(ctx: NeedsContext): Need[] {
       check: () => holds(ctx, "TWILIO_NUMBER"),
     },
     {
-      id: "instantly-key",
-      kind: "keys",
-      what: "An Instantly API key (scopes accounts:all)",
-      unlocks: "new inboxes join warmup on their own: the domain workflow's warmup step",
-      how: [
-        "app.instantly.ai → Settings → Integrations → API Keys → Create; copy it; autobrowse creds key add instantly@<label> --clipboard",
-      ],
-      check: () => holds(ctx, "INSTANTLY_API_KEY"),
-    },
-    {
       id: "web-search-key",
       kind: "keys",
       what: "A web search key: Exa (free signup credits) or Brave Search",
@@ -518,7 +508,7 @@ export function signupNeeds(ctx: NeedsContext): Need[] {
 }
 
 /** Fixed rows that are an owner's too; the phone, this Mac, money, Wren's accounts and decisions are the operator's. */
-const OWNERS_FIXED = new Set(["instantly-key", "signup-inbox"]);
+const OWNERS_FIXED = new Set(["signup-inbox"]);
 
 /** `autobrowse …` as this owner runs it: `autobrowse --owner <o> …`. */
 export function commandFor(how: string, owner: string | undefined): string {

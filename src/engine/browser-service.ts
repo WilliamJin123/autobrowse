@@ -1,8 +1,6 @@
 /**
  * The browser legs as one Restate service, for an orchestrator that owns
- * the API steps (wren): `browser/dkimGenerate`,
- * `browser/dkimStart`, `browser/workspaceLogo`, and
- * `browser/flow` for any compiled flow by name. Each call is one journaled
+ * the API steps (wren): `browser/flow` for any compiled flow by name. Each call is one journaled
  * effect; a person needed or a broken flow is a terminal error with the
  * artifacts in its message, the same codes the run objects use. The
  * runner's per-site lock keeps two calls off one profile.
@@ -24,12 +22,10 @@ import { facebookOauthConsent } from "../browser/flows/facebook-oauth-consent.js
 import { fbAdLibrary } from "../browser/flows/fb-ad-library.js";
 import { fbMarketplace } from "../browser/flows/fb-marketplace.js";
 import { fingerprint } from "../browser/flows/fingerprint.js";
-import { googleDkimGenerate, googleDkimStart } from "../browser/flows/google-dkim.js";
 import { googlePlace } from "../browser/flows/google-place.js";
 import { googleProfilePhoto } from "../browser/flows/google-profile-photo.js";
 import { googleReviews } from "../browser/flows/google-reviews.js";
 import { googleSearch } from "../browser/flows/google-search.js";
-import { googleWorkspaceLogo } from "../browser/flows/google-workspace-logo.js";
 import {
   instagramComment,
   instagramFeed,
@@ -175,8 +171,6 @@ const RETRY = {
   maxRetryInterval: 300_000,
 };
 
-const domain = z.object({ domain: z.string().min(3) });
-const file = z.object({ file: z.string().min(1) });
 const named = z.object({
   name: z.string().regex(/^[a-z][a-z0-9-]+(\/[a-z][a-z0-9-]+)?$/),
   input: z.unknown(),
@@ -193,9 +187,6 @@ export type FlowCatalog = Record<string, BrowserFlow<never, unknown>>;
 /** The hand-written legs by `site/name`; more join through `catalog`. */
 export const BROWSER_FLOWS: FlowCatalog = Object.fromEntries(
   [
-    googleDkimGenerate,
-    googleDkimStart,
-    googleWorkspaceLogo,
     googleProfilePhoto,
     googleOauthConsent,
     googleSearch,
@@ -395,12 +386,6 @@ export function browserService(deps: BrowserServiceDeps, name: string = BROWSER_
   return restate.service({
     name,
     handlers: {
-      dkimGenerate: (ctx: restate.Context, raw: unknown) =>
-        leg(googleDkimGenerate)(ctx, domain.parse(raw)),
-      dkimStart: (ctx: restate.Context, raw: unknown) =>
-        leg(googleDkimStart)(ctx, domain.parse(raw)),
-      workspaceLogo: (ctx: restate.Context, raw: unknown) =>
-        leg(googleWorkspaceLogo)(ctx, file.parse(raw)),
       /** Any flow in the catalog by name; the input is the flow's own. */
       flow: async (ctx: restate.Context, raw: unknown) => {
         const { name, input, profile } = named.parse(raw);

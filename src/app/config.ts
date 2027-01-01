@@ -49,7 +49,7 @@ const schema = z.object({
   signInHoldsFile: z.string().min(1).default("~/.config/autobrowse/sign-in-holds.json"),
   /** Saved default plans, one `<workflow>.json` each: the operator's values for workflows that name no one (designs/2026-10-24-operator-defaults.md). */
   plansDir: z.string().min(1).default("~/.config/autobrowse/plans"),
-  /** Cloudflare: registrar of record and DNS for every fleet domain. */
+  /** Cloudflare: the API token the bootstrap mints, and its account. */
   cloudflareApiToken: z.string().min(1).optional(),
   cloudflareAccountId: z.string().min(1).optional(),
   /** The Workspace service account (path or JSON) and the super admin it acts as. */
@@ -77,8 +77,6 @@ const schema = z.object({
   notifyFrom: z.string().email().optional(),
   /** Where each charge's receipt is emailed; NOTIFY_TO when unset. */
   receiptsTo: z.string().email().optional(),
-  /** DMARC aggregate reports go here. */
-  dmarcRua: z.string().email().optional(),
   /** Browser tier: a local Chromium with a persistent profile, Browserbase, or a running browser/Electron app by its CDP endpoint. */
   browser: z.enum(["local", "browserbase", "cdp"]).default("local"),
   browserbaseApiKey: z.string().min(1).optional(),
@@ -457,7 +455,6 @@ export const ENV_KEYS = {
   notifyTo: "NOTIFY_TO",
   notifyFrom: "NOTIFY_FROM",
   receiptsTo: "RECEIPTS_TO",
-  dmarcRua: "DMARC_RUA",
   browser: "BROWSER",
   browserbaseApiKey: "BROWSERBASE_API_KEY",
   browserbaseProjectId: "BROWSERBASE_PROJECT_ID",

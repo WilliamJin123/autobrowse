@@ -10,16 +10,7 @@ import { readJson } from "./cli-json.js";
 import { clientFor, patientFor } from "./client.js";
 import type { Settings } from "./config.js";
 import { awsFor } from "./owner.js";
-import {
-  domainDepsFor,
-  inboxActivityDepsFor,
-  inboxFleetDepsFor,
-  keyKeeperFor,
-  LOCAL_WORKFLOWS,
-  sinkFor,
-  WORKFLOWS,
-  workspaceInboxDepsFor,
-} from "./services.js";
+import { keyKeeperFor, WORKFLOWS } from "./services.js";
 import { stepLines } from "./step-lines.js";
 
 export function registerWorkflowCommands(
@@ -380,10 +371,8 @@ export function registerWorkflowCommands(
         });
         const workflow = (await workflowsOf(backend)).find((w) => w.name === name);
         if (!workflow) throw new Error(`unknown workflow ${name}; see: autobrowse workflows`);
-        // The domain family's APIs are built here too: its browser legs then sign in from
-        // this machine's profiles and IP. bootstrap still wants the worker.
-        const handWritten = WORKFLOWS.includes(workflow);
-        if (handWritten && !LOCAL_WORKFLOWS.includes(workflow))
+        // A hand-written workflow calls APIs only the worker builds.
+        if (WORKFLOWS.includes(workflow))
           throw new Error(`${name} needs the worker's deps (APIs); run it with: autobrowse run`);
         const raw = await withDefaults(
           plans,
@@ -415,18 +404,10 @@ export function registerWorkflowCommands(
         const out = await runFlow(
           memoryEffects({ sleep: (ms) => new Promise((r) => setTimeout(r, ms)) }).fx,
           workflow as never,
-          (workflow.name === "inbox-activity"
-            ? inboxActivityDepsFor(settings, browser)
-            : workflow.name === "inbox-fleet"
-              ? inboxFleetDepsFor(settings)
-              : workflow.name === "workspace-inbox"
-                ? workspaceInboxDepsFor(settings, browser, parts.sites, sinkFor(settings))
-                : handWritten
-                  ? domainDepsFor(settings, browser)
-                  : compiledDeps(browser, {
-                      keys: keyKeeperFor(settings),
-                      ...(os ? { desktop: os.desktop } : {}),
-                    })) as never,
+          compiledDeps(browser, {
+            keys: keyKeeperFor(settings),
+            ...(os ? { desktop: os.desktop } : {}),
+          }) as never,
           plan,
           // A human gate means a person must act first; approving it here reruns the step, forever.
           (g) =>

@@ -1,7 +1,7 @@
 /**
  * The credential ladder for one provider: sign in with what the store
  * has, mint what the API clients need, write it where the worker reads
- * it. After this runs, the domain workflow has its `CLOUDFLARE_*`.
+ * it. After this runs, the API clients have their `CLOUDFLARE_*`.
  * `envKey` mints a second token beside it (another tool's permissions)
  * without touching the first.
  */

@@ -232,7 +232,7 @@ export async function knownFor(
 }
 
 /** The hand-finished workflow every model finish imitates; null when it is not checked out here. */
-const EXEMPLAR = "aws-port25-request";
+const EXEMPLAR = "google-cloud-project";
 
 async function exemplarFor(name: string): Promise<{ module: string; test: string } | null> {
   if (name === EXEMPLAR) return null;

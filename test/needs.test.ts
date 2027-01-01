@@ -189,7 +189,6 @@ describe("an owner's needs", () => {
       "signup-inbox",
     ])
       expect(owner).toContain(id);
-    expect(owner).toContain("instantly-key");
     for (const id of [
       "phone-forwarding",
       "phone-send",

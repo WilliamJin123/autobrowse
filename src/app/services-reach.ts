@@ -1,4 +1,4 @@
-/** Reaching people and Google: Workspace tokens and admin, Gmail, the approver and spend policy, the channels a person answers on. */
+/** Reaching people and Google: Workspace tokens, Gmail, the approver and spend policy, the channels a person answers on. */
 import { dirname, join } from "node:path";
 import {
   type Channel,
@@ -8,7 +8,6 @@ import {
   phoneChannel,
   webhookChannel,
 } from "../channels/index.js";
-import { type GoogleAdminClient, googleAdmin } from "../clients/google-admin.js";
 import { fetchOf, type HttpClient, httpClient } from "../clients/http.js";
 import { phoneReader } from "../devices/phone.js";
 import { askOverChannel, paneApprover } from "../gates/ask.js";
@@ -42,7 +41,7 @@ import { ledgerPath } from "./services-state.js";
  * Google, one token supplier per (subject, scopes), each caching its bearer:
  * an account that consented (`site setup gmail consent --account <it>`,
  * `GMAIL_REFRESH_TOKEN__<IT>`) is acted as through its own refresh token
- * for Gmail scopes; any other scope (the admin API), and every other subject,
+ * for Gmail scopes; any other scope, and every other subject,
  * through the service account (domain-wide delegation, our Workspace only).
  */
 export function googleTokens(
@@ -76,26 +75,6 @@ export function googleTokens(
     return t;
   };
   return tokenFor;
-}
-
-/** The Workspace admin API as GOOGLE_ADMIN_USER: domains, users, their names and passwords. */
-export function googleAdminFor(
-  settings: Settings,
-  http = httpClient(),
-  scopes: readonly string[] = [
-    SCOPES.directoryDomain,
-    SCOPES.directoryUser,
-    SCOPES.siteVerification,
-  ],
-): GoogleAdminClient {
-  return googleAdmin({
-    token: googleTokens(
-      settings,
-      undefined,
-      http,
-    )(required(settings.googleAdminUser, "GOOGLE_ADMIN_USER"), scopes),
-    http,
-  });
 }
 
 export function gmailFor(settings: Settings, http = httpClient()): GmailUserClient {

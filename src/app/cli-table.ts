@@ -30,11 +30,6 @@ export const COMMAND_FILES: readonly CommandFile[] = [
       (await import("./cli-workflows.js")).registerWorkflowCommands(c.program, c.settings, c.local),
   },
   {
-    words: ["domain", "redirect", "workspace", "domains", "warmup"],
-    add: async (c) =>
-      (await import("./cli-domains.js")).registerDomainCommands(c.program, c.settings),
-  },
-  {
     words: ["approve", "reject", "pause", "play", "reset", "status", "runs"],
     logins: false,
     add: async (c) => (await import("./cli-steer.js")).registerSteerCommands(c.program, c.settings),
@@ -51,7 +46,6 @@ export const COMMAND_FILES: readonly CommandFile[] = [
       "stop",
       "record",
       "agent",
-      "workspace",
       "signup",
       "known",
       "repair",
@@ -169,18 +163,7 @@ export const COMMAND_FILES: readonly CommandFile[] = [
     add: async (c) => (await import("./cli-do.js")).registerDoCommands(c.program, c.local),
   },
   {
-    words: [
-      "setup",
-      "creds",
-      "ledger",
-      "stats",
-      "spend",
-      "auth",
-      "login",
-      "workspace",
-      "google",
-      "mfa",
-    ],
+    words: ["setup", "creds", "ledger", "stats", "spend", "auth", "login", "google", "mfa"],
     add: async (c) =>
       (await import("./cli-auth.js")).registerAuthCommands(
         c.program,

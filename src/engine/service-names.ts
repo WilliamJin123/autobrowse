@@ -9,15 +9,7 @@ export const BROWSER_SERVICE = "browser";
 export const SITES_SERVICE = "sites";
 
 /** Hand-written workflows, wired with their own deps in services.ts. */
-export const HAND_WRITTEN = new Set([
-  "domain",
-  "redirect",
-  "sender-domain",
-  "inbox-activity",
-  "workspace-inbox",
-  "bootstrap",
-  "inbox-fleet",
-]);
+export const HAND_WRITTEN = new Set(["bootstrap"]);
 
 export const COMPILED_OBJECT = { name: "Compiled" } as const;
 

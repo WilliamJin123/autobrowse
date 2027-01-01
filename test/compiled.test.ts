@@ -26,10 +26,10 @@ describe("loadCompiledWorkflows", () => {
       join(root, "good", "proof.json"),
       JSON.stringify({ at: "2026-09-20T05:00:00Z", status: "done", steps: [], output: null }),
     );
-    mkdirSync(join(root, "domain"));
+    mkdirSync(join(root, "bootstrap"));
     writeFileSync(
-      join(root, "domain", "index.ts"),
-      `export const workflow = { name: "domain", steps: [] };`,
+      join(root, "bootstrap", "index.ts"),
+      `export const workflow = { name: "bootstrap", steps: [] };`,
     );
     mkdirSync(join(root, "broken"));
     writeFileSync(join(root, "broken", "index.ts"), `throw new Error("boom");`);

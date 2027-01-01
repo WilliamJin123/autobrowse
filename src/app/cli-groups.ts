@@ -8,10 +8,7 @@ const ABOUT: Record<string, string> = {
   "cli-login": "Sign a CLI in from the browser: aws, gcloud, wrangler",
   cloudflare: "Cloudflare API tokens",
   mfa: "Second factors: passkeys, authenticator seeds, recovery codes",
-  workspace: "Google Workspace: inboxes and the logo",
-  inbox: "A Workspace sending inbox: make it, name, picture, free accounts",
   google: "A Google account's own settings",
-  warmup: "Instantly warmup settings",
   history: "Past runs: explore runs, watched flows, repairs, screens, walks",
   stats: "Spend and rates: tokens, agent steps, success, evals",
 };

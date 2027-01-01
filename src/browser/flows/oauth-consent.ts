@@ -18,7 +18,7 @@ export interface OauthConsentInput {
   /** Which of that login's channels to pick, by its title, when Google lists several. */
   channel?: string;
   /**
-   * The redirect belongs to someone else (Instantly's callback), which
+   * The redirect belongs to someone else (another app's callback), which
    * must see the code: let it through, and the walk ends once the page
    * leaves Google. Absent: the browser answers the redirect itself.
    */

@@ -28,8 +28,8 @@ import { makeRunObject } from "../src/engine/object.js";
 import { runsRegistryFor } from "../src/engine/registry.js";
 import { awsConfig, named, ownerKeys, s3Aws } from "../src/owner.js";
 import { makeCompiledRunObject } from "../src/workflows/compiled.js";
-import { domainWorkflow } from "../src/workflows/domain/index.js";
-import { fakeBrowser, fakeDeps, fakeHost } from "./fakes.js";
+import { fakeBrowser, fakeHost } from "./fakes.js";
+import { orderDeps, orderWorkflow } from "./order-demo.js";
 
 const ROLE = "arn:aws:iam::000000000000:role/autobrowse-owners";
 
@@ -80,10 +80,10 @@ describe("names", () => {
     const host = { ...fakeHost(), owner: "acme" };
     expect(runsRegistryFor("acme").name).toBe("Runs_acme");
     expect(runsRegistryFor().name).toBe("Runs");
-    expect(makeRunObject(domainWorkflow, fakeDeps(), host).name).toBe("domain_acme");
-    expect(makeRunObject(domainWorkflow, fakeDeps(), fakeHost()).name).toBe("domain");
+    expect(makeRunObject(orderWorkflow, orderDeps(), host).name).toBe("order_acme");
+    expect(makeRunObject(orderWorkflow, orderDeps(), fakeHost()).name).toBe("order");
     const catalog = { list: async () => [], get: async () => null, proofs: async () => ({}) };
-    const browser = fakeBrowser([]);
+    const browser = fakeBrowser();
     expect(makeCompiledRunObject({ catalog, browser, host }).name).toBe("Compiled_acme");
   });
 });
@@ -147,7 +147,7 @@ describe("AWS", () => {
     };
     walk("src");
     expect(offenders).toEqual([]);
-    expect(seen).toBeGreaterThan(5);
+    expect(seen).toBeGreaterThan(3);
   });
 });
 
@@ -379,7 +379,7 @@ describe("an owner's worker", () => {
         .sort();
     const wren = await names({});
     expect(wren).toEqual(
-      expect.arrayContaining(["Compiled", "Runs", "bootstrap", "browser", "do", "domain", "sites"]),
+      expect.arrayContaining(["Compiled", "Runs", "bootstrap", "browser", "do", "sites"]),
     );
     const acme = await names({
       AUTOBROWSE_OWNER: "acme",

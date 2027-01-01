@@ -15,12 +15,10 @@ import { facebookOauthConsent } from "./facebook-oauth-consent.js";
 import { fbAdLibrary } from "./fb-ad-library.js";
 import { fbMarketplace } from "./fb-marketplace.js";
 import { fingerprint } from "./fingerprint.js";
-import { googleDkimGenerate, googleDkimStart } from "./google-dkim.js";
 import { googlePlace } from "./google-place.js";
 import { googleProfilePhoto } from "./google-profile-photo.js";
 import { googleReviews } from "./google-reviews.js";
 import { googleSearch } from "./google-search.js";
-import { googleWorkspaceLogo } from "./google-workspace-logo.js";
 import {
   instagramComment,
   instagramFeed,
@@ -203,8 +201,6 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
   entry(fbMarketplace, z.object({ q: z.string(), city: z.string().optional() }), true),
   entry(fingerprint, z.object({ url: z.string().optional() }), true),
   entry(geminiAsk, z.object({ q: z.string() }), true),
-  entry(googleDkimGenerate, z.object({ domain: z.string() }), true),
-  entry(googleDkimStart, z.object({ domain: z.string() }), true),
   entry(
     googleOauthConsent,
     z.object({
@@ -246,7 +242,6 @@ export const FLOW_INPUTS: readonly FlowInput[] = [
     }),
     true,
   ),
-  entry(googleWorkspaceLogo, z.object({ file: z.string() }), true),
   entry(hubspotConnectorKeys, z.object({ url: z.string(), replace: z.boolean().optional() }), true),
   entry(indeedJob, z.object({ jk: z.string() }), true),
   entry(

@@ -1,5 +1,5 @@
 /**
- * Mint the API token the domain workflow needs, from the dashboard, and
+ * Mint a Cloudflare API token from the dashboard, and
  * read the account id off the URL. Both are things a person did once by
  * hand; now the credential ladder does them. Mapped against the live
  * dashboard in explore mode on 2026-09-19 (recordings/cloudflare-api-token-explore).

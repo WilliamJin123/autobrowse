@@ -19,11 +19,7 @@ const PRODUCT_NAMES = new Set(["src/workflows/roots.ts"]);
  * Ids a platform owns, not a person: Instagram's web app id, Google Admin's
  * settings page id, LEARN's course id. Each is a product constant any operator uses.
  */
-const PLATFORM_IDS = new Set([
-  "src/browser/flows/instagram-act.ts",
-  "src/workflows/workspace-skip-passwords/index.ts",
-  "src/browser/flows/learn.ts",
-]);
+const PLATFORM_IDS = new Set(["src/browser/flows/instagram-act.ts", "src/browser/flows/learn.ts"]);
 
 function sources(): Record<string, string> {
   const out: Record<string, string> = {};

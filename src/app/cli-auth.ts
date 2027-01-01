@@ -592,10 +592,7 @@ export function registerAuthCommands(
     .description(
       "A one-time link to stored logins (site or site:account) and env keys (--keys): one Copy button per field, dead after one reveal or its TTL. Needs Wren's sign-in unless --open (for someone outside Wren). Only the link is printed",
     )
-    .option(
-      "--keys <names>",
-      "env keys to add, comma separated (DYNADOT_API_KEY,DYNADOT_API_SECRET)",
-    )
+    .option("--keys <names>", "env keys to add, comma separated (VENDOR_API_KEY,VENDOR_API_SECRET)")
     .option("--open", "no sign-in: anyone holding the link opens it once (default TTL 24h)")
     .option("--ttl <time>", "dies unopened after 15m, 24h, 7d (default 15m, open 24h)")
     .option("--label <text>", "what the page names before Reveal (default: what's inside)")
@@ -1232,19 +1229,6 @@ export function registerAuthCommands(
         if (failed) process.exitCode = 1;
       },
     );
-
-  group(program, "workspace")
-    .command("logo <file>")
-    .description("Set the Google Workspace logo (admin console; 320×132 PNG under 30 KB)")
-    .option("--headed", "show the browser")
-    .action(async (file: string, o: { headed?: boolean }) => {
-      const { googleWorkspaceLogo } = await import("../browser/flows/google-workspace-logo.js");
-      const runner = flowRunner(browserOptions(settings, o.headed ? headed : undefined), {
-        login: loginFor(settings, gmailFor(settings)),
-        captcha: captchaFor(settings),
-      });
-      console.log(await runLeg(runner, googleWorkspaceLogo, { file: resolve(file) }));
-    });
 
   group(program, "google")
     .command("photo <file>")

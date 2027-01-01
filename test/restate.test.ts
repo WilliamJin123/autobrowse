@@ -1,5 +1,5 @@
 /**
- * DomainProvision on the local runner (each turn replayed after each step): a run stops at the purchase gate,
+ * A run object on the local runner (each turn replayed after each step): a run stops at the purchase gate,
  * `status` shows it, `approve` moves it on, the flow finishes; pause holds
  * the next step and play releases it; reset forgets a waiting run; a
  * second owner beside the default one keeps its own objects and registry.
@@ -16,16 +16,16 @@ import {
   type CompiledWorkflow,
   makeCompiledRunObject,
 } from "../src/workflows/compiled.js";
-import { type DomainWorkflow, domainWorkflow } from "../src/workflows/domain/index.js";
 import { workflow as exampleTitle } from "../src/workflows/example-title/index.js";
-import { fakeBrowser, fakeDeps, fakeHost } from "./fakes.js";
+import { fakeBrowser, fakeHost } from "./fakes.js";
+import { type OrderWorkflow, orderDeps, orderWorkflow } from "./order-demo.js";
 import { startTestRunner, type TestRunner } from "./runner-env.js";
 import { type Deps as UndoDeps, workflow as undoDemo } from "./undo-demo.js";
 
-const deps = fakeDeps();
+const deps = orderDeps();
 const host = fakeHost();
 /** A second owner on the same Restate (designs/2026-09-30-owner-keys.md): no wren of its own. */
-const acmeDeps = fakeDeps();
+const acmeDeps = orderDeps();
 const acmeHost = { ...fakeHost(), owner: "acme" };
 /** A catalog a test can add to while Restate is up: what a compile does on disk. */
 const shelf = new Map<string, CompiledWorkflow>();
@@ -37,16 +37,15 @@ const catalog: CompiledCatalog = {
 /** A failed run's undos wait 1.5 s here, not a day. */
 const undoDeps: UndoDeps = { log: [], fail: {} };
 const undoHost = { ...fakeHost(), undoAfterMs: 1500 };
-const browserCalls: string[] = [];
-const browser = fakeBrowser(browserCalls);
+const browser = fakeBrowser();
 let env: TestRunner;
 beforeAll(async () => {
   env = await startTestRunner([
     runsRegistry,
-    makeRunObject(domainWorkflow, deps, host),
+    makeRunObject(orderWorkflow, deps, host),
     makeCompiledRunObject({ catalog, browser, host }),
     runsRegistryFor("acme"),
-    makeRunObject(domainWorkflow, acmeDeps, acmeHost),
+    makeRunObject(orderWorkflow, acmeDeps, acmeHost),
     makeRunObject(undoDemo, undoDeps, undoHost),
   ]);
 });
@@ -55,7 +54,7 @@ afterAll(async () => {
 });
 
 const object = (domain: string) =>
-  env.ingress().objectClient<RunObject<DomainWorkflow>>({ name: "domain" }, domain);
+  env.ingress().objectClient<RunObject<OrderWorkflow>>({ name: "order" }, domain);
 const compiled = (workflow: string, key: string) =>
   env
     .ingress()
@@ -79,12 +78,12 @@ const notified = (h: { subjects: () => string[] }, subject: string) =>
     (all) => all.includes(subject),
   );
 
-const inbox = [{ local: "will", givenName: "W", familyName: "J" }];
+const users = ["will"];
 
-describe("domain run object", () => {
+describe("order run object", () => {
   it("waits at the purchase gate, moves on approve, finishes", async () => {
     const domain = "fresh.test";
-    await object(domain).run({ domain, inboxes: inbox });
+    await object(domain).run({ domain, users });
     const waiting = await until(
       () => object(domain).status(),
       (s) => s.gate !== null,
@@ -104,14 +103,14 @@ describe("domain run object", () => {
       (s) => s.outcome?.status === "done",
     );
     expect(finished.gate).toBeNull();
-    expect(finished.outcome?.results.buy?.detail).toBe("bought for $10.44");
+    expect(finished.outcome?.results.buy?.detail).toBe("bought");
     await notified(host, "fresh.test: done");
     expect(deps.calls).toContain("buy fresh.test");
     const rows = await until(
       () => registry().list(),
       (r) => r.some((x) => x.key === domain && x.status === "done"),
     );
-    expect(rows.find((x) => x.key === domain)).toMatchObject({ workflow: "domain", gate: null });
+    expect(rows.find((x) => x.key === domain)).toMatchObject({ workflow: "order", gate: null });
     expect(
       host.events.filter((e) => e.type === "step").map((e) => (e as { step: string }).step),
     ).toContain("buy");
@@ -121,7 +120,7 @@ describe("domain run object", () => {
     const domain = "paused.test";
     // Paused before it starts: `run` queues a step that sees the flag and stops.
     await object(domain).pause();
-    await object(domain).run({ domain, inboxes: inbox, buy: false });
+    await object(domain).run({ domain, users, buy: false });
     await new Promise((r) => setTimeout(r, 1500));
     const held = await object(domain).status();
     expect(held.paused).toBe(true);
@@ -138,7 +137,7 @@ describe("domain run object", () => {
 
   it("reset forgets a waiting run and a stale step message cannot revive it", async () => {
     const domain = "second.test";
-    await object(domain).run({ domain, inboxes: inbox });
+    await object(domain).run({ domain, users });
     await until(
       () => object(domain).status(),
       (s) => s.gate !== null,
@@ -157,7 +156,7 @@ describe("domain run object", () => {
     deps.failCheckWith = new Error("page.goto: net::ERR_INTERNET_DISCONNECTED");
     deps.failCheckTimes = 1;
     try {
-      await object(domain).run({ domain, inboxes: inbox });
+      await object(domain).run({ domain, users });
       const s = await until(
         () => object(domain).status(),
         (s) => s.gate !== null || s.outcome?.status === "failed",
@@ -173,9 +172,9 @@ describe("domain run object", () => {
 
   it("an unrecoverable error inside an effect fails the step at once, and NeedsHuman keeps its type", async () => {
     const domain = "noconfig.test";
-    deps.failCheckWith = new Unrecoverable("CLOUDFLARE_API_TOKEN is required");
+    deps.failCheckWith = new Unrecoverable("API_TOKEN is required");
     try {
-      await object(domain).run({ domain, inboxes: inbox });
+      await object(domain).run({ domain, users });
       const failed = await until(
         () => object(domain).status(),
         (s) => s.outcome?.status === "failed",
@@ -183,18 +182,18 @@ describe("domain run object", () => {
       );
       expect(failed.outcome?.results.check).toMatchObject({
         status: "failed",
-        detail: expect.stringMatching(/CLOUDFLARE_API_TOKEN is required/),
+        detail: expect.stringMatching(/API_TOKEN is required/),
       });
     } finally {
       deps.failCheckWith = null;
     }
 
     const human = "handoff.test";
-    const nh = new NeedsHuman("captcha on the registrar page");
+    const nh = new NeedsHuman("captcha on the seller's page");
     nh.artifacts = { screenshot: "/tmp/shot.png" };
     deps.failCheckWith = nh;
     try {
-      await object(human).run({ domain: human, inboxes: inbox });
+      await object(human).run({ domain: human, users });
       const waiting = await until(
         () => object(human).status(),
         (s) => s.gate !== null,
@@ -369,10 +368,10 @@ describe("two owners on one Restate", () => {
     const domain = "shared.test";
     const acme = env
       .ingress()
-      .objectClient<RunObject<DomainWorkflow>>({ name: "domain_acme" }, domain);
+      .objectClient<RunObject<OrderWorkflow>>({ name: "order_acme" }, domain);
     const acmeRegistry = () =>
       env.ingress().objectClient<typeof runsRegistry>({ name: "Runs_acme" }, "all");
-    await acme.run({ domain, inboxes: inbox });
+    await acme.run({ domain, users });
     await until(
       () => acme.status(),
       (s) => s.gate !== null,

@@ -1,60 +1,53 @@
 /** Acts a rerun must never redo carry the irreversible mark: the runner's done-ledger keys on it. */
 import { describe, expect, it } from "vitest";
-import { googleDkimGenerate } from "../src/browser/flows/google-dkim.js";
-import { port25RequestFlow } from "../src/workflows/aws-port25-request/index.js";
+import { calcomApiKey } from "../src/browser/flows/calcom-api-key.js";
+import { npmCreateOrg } from "../src/browser/flows/npm-create-org.js";
 import { fakeSite } from "./site-fakes.js";
 
-describe("aws port25-request", () => {
-  it("the submit is irreversible: a rerun after a crash never files a second request", async () => {
-    const form = [
-      "textbox:Email address",
-      "textbox:Use case description",
-      "textbox:Elastic IP address - optional",
-      "textbox:Reverse DNS record - optional",
-      "button:Submit",
-    ];
-    const site = fakeSite({ form: { has: form, text: "Thank you, submitted" } }, "form");
-    await port25RequestFlow.run(site.fp, {
-      contactEmail: "owner@example.com",
-      useCaseDescription: "probes",
-      elasticIpAddress: "",
-      reverseDnsRecord: "",
-      submit: true,
+describe("calcom api-key", () => {
+  it("the mint is irreversible: a rerun after a crash never makes a second key", async () => {
+    const site = fakeSite(
+      { keys: { has: ["button:New", "textbox:Name this key", "button:Create"] } },
+      "keys",
+    );
+    const key = `cal_live_${"a".repeat(24)}`;
+    Object.assign(site.fp, {
+      page: {
+        getByRole: (role: string) =>
+          role === "combobox" ? { isVisible: async () => false } : { inputValue: async () => key },
+      },
     });
-    expect(site.marked).toEqual(["submit the request"]);
+    await calcomApiKey.run(site.fp, { name: "probe" });
+    expect(site.marked).toEqual(["mint the key"]);
   });
 });
 
-describe("google-admin dkim-generate", () => {
-  const domain = ["listbox:Selected domain", "option:example.com"];
-  const run = async (start: "fresh" | "shown") => {
+describe("npm create-org", () => {
+  const run = async (start: "form" | "ours") => {
     const site = fakeSite(
       {
-        fresh: {
-          has: [...domain, "button:Generate new record"],
-          on: { "click button:Generate new record": "dialog" },
+        form: {
+          url: "https://www.npmjs.com/org/create",
+          has: ["id:create_orgScope", "button:Create"],
+          on: { "click button:Create": "made" },
         },
-        dialog: { has: [...domain, "button:Generate"], on: { "click button:Generate": "shown" } },
-        shown: { has: [...domain, "text:v=DKIM1; k=rsa; p=AB"] },
+        made: { url: "https://www.npmjs.com/org/acme/invite", has: [] },
+        ours: { url: "https://www.npmjs.com/settings/acme/members", has: [], text: "Members" },
       },
       start,
     );
-    // The selected-option wait reads the page itself.
-    Object.assign(site.fp, {
-      page: { getByRole: () => ({ getByRole: () => ({ waitFor: async () => {} }) }) },
-    });
-    const out = await googleDkimGenerate.run(site.fp, { domain: "example.com" });
+    const out = await npmCreateOrg.run(site.fp, { name: "acme" });
     return { out, marked: site.marked };
   };
 
-  it("generates once, marked irreversible: a rerun never rotates the key", async () => {
-    expect(await run("fresh")).toEqual({
-      out: { name: "google._domainkey", value: "v=DKIM1; k=rsa; p=AB" },
-      marked: ["generate the DKIM key (a second one rotates it)"],
+  it("makes once, marked irreversible: the name is fixed once made", async () => {
+    expect(await run("form")).toEqual({
+      out: { org: "acme", existed: false },
+      marked: ["the free plan: unlimited public packages"],
     });
   });
 
-  it("a key already shown is read, not regenerated", async () => {
-    expect((await run("shown")).marked).toEqual([]);
+  it("an org we already own is read, not remade", async () => {
+    expect((await run("ours")).marked).toEqual([]);
   });
 });

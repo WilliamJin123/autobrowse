@@ -54,15 +54,9 @@ import {
   compiledCatalog,
   makeCompiledRunObject,
 } from "../workflows/compiled.js";
-import { domainWorkflow } from "../workflows/domain/index.js";
-import { inboxActivityWorkflow } from "../workflows/inbox-activity/index.js";
-import { inboxFleetWorkflow } from "../workflows/inbox-fleet/index.js";
 import { withLegs } from "../workflows/legs.js";
 import type { Proof } from "../workflows/proof.js";
-import { redirectWorkflow } from "../workflows/redirect/index.js";
 import { COMPILED_DIR, linkOnce, shippedRoots } from "../workflows/roots.js";
-import { senderDomainWorkflow } from "../workflows/sender-domain/index.js";
-import { workspaceInboxWorkflow } from "../workflows/workspace-inbox/index.js";
 import type { Settings } from "./config.js";
 import { type Display, displayOf } from "./display.js";
 import { holding, type Idle, idleTracker } from "./idle.js";
@@ -92,13 +86,7 @@ import {
   siteCallsDirFor,
   stateDirFor,
 } from "./services-state.js";
-import {
-  bootstrapDepsFor,
-  domainDepsFor,
-  inboxActivityDepsFor,
-  inboxFleetDepsFor,
-  workspaceInboxDepsFor,
-} from "./services-workflows.js";
+import { bootstrapDepsFor } from "./services-workflows.js";
 
 export { COMPILED_DIR, COMPILED_LIB } from "../workflows/roots.js";
 export {
@@ -106,7 +94,6 @@ export {
   browserOptions,
   budgetOf,
   captchaFor,
-  LOCAL_WORKFLOWS,
   llmFor,
   lookForSiteAccount,
   profileForSite,
@@ -147,7 +134,6 @@ export {
   coveredSpendFor,
   feedHostsOf,
   gmailFor,
-  googleAdminFor,
   googleTokens,
   spendGrantsFor,
   spendLedgerFor,
@@ -192,16 +178,7 @@ export {
   upstreamUpkeep,
   walksDirFor,
 } from "./services-state.js";
-export {
-  bootstrapDepsFor,
-  consentsOf,
-  domainDepsFor,
-  inboxActivityDepsFor,
-  inboxFleetDepsFor,
-  instantlyFor,
-  publicProbe,
-  workspaceInboxDepsFor,
-} from "./services-workflows.js";
+export { bootstrapDepsFor } from "./services-workflows.js";
 
 export interface App {
   services: Array<
@@ -299,8 +276,6 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
         ),
     }),
   );
-
-  const domainDeps = domainDepsFor(settings, browser, http, ssm);
 
   const sink = sinkFor(settings, ssm);
   const bootstrapDeps = bootstrapDepsFor(settings, browser, sink, http);
@@ -407,20 +382,7 @@ export async function buildApp(settings: Settings, log: Logger): Promise<App> {
         () => (late.doer ? holding(idle, late.doer) : null),
         named(DO_SERVICE, settings.owner),
       ),
-      makeRunObject(domainWorkflow, domainDeps, host, { guards }),
-      makeRunObject(redirectWorkflow, domainDeps, host, { guards }),
-      makeRunObject(senderDomainWorkflow, domainDeps, host, { guards }),
-      makeRunObject(inboxActivityWorkflow, inboxActivityDepsFor(settings, browser, http), host, {
-        guards,
-      }),
-      makeRunObject(
-        workspaceInboxWorkflow,
-        workspaceInboxDepsFor(settings, browser, sites, sink, http, ssm),
-        host,
-        { guards },
-      ),
       makeRunObject(bootstrapWorkflow, bootstrapDeps, host, { guards }),
-      makeRunObject(inboxFleetWorkflow, inboxFleetDepsFor(settings, http, ssm), host, { guards }),
       // Every compiled flow, present and future, runs under this one object.
       makeCompiledRunObject({
         catalog,

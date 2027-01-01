@@ -22,7 +22,7 @@ wren reads replies in its own Lambda, so the Mac and its browser stay out of the
 - `ImapReader(login, opts)`, `RoutedReader`, `headerList` — `src/mail/imap.ts:23,45,133`
 - `InstantlyReader({ apiKey, fetch? })`, `metadataOf`, `rawOf` — `src/mail/instantly.ts:42,122,132`
 - Exports — `src/mail/index.ts:6-15`; test — `test/mail.test.ts`
-- Not here: sending (SMTP, `InstantlyTransport`) and the warmup admin `src/clients/instantly.ts`
+- Not here: sending (SMTP, `InstantlyTransport`) and warmup admin
 
 ## Connected to
 
@@ -33,7 +33,7 @@ wren reads replies in its own Lambda, so the Mac and its browser stay out of the
 ## If you change this
 
 - **Hits:** wren's inbox sync (outside the tree), `scripts/build-check.mjs` (entry names), `package.json` `exports`
-- **Does not hit:** [[sign-in-context]] code readers; `src/clients/instantly.ts`
+- **Does not hit:** [[sign-in-context]] code readers
 
 ## Surfaces
 

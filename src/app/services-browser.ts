@@ -1,4 +1,4 @@
-/** The browser and the model: profiles, the runner's options, the traced LLM, the hand-written workflow lists. */
+/** The browser and the model: profiles, the runner's options, the traced LLM, the hand-written workflow list. */
 
 import { join } from "node:path";
 import { type Look, lookForAccount, RESET_FORMS } from "../auth/exists.js";
@@ -20,12 +20,6 @@ import { fileLlmCalls } from "../llm/ledger.js";
 import { otlpSink, type TraceSink, tracedLlm } from "../llm/trace.js";
 import { profileOf } from "../sites/account-policy.js";
 import { bootstrapWorkflow } from "../workflows/bootstrap/index.js";
-import { domainWorkflow } from "../workflows/domain/index.js";
-import { inboxActivityWorkflow } from "../workflows/inbox-activity/index.js";
-import { inboxFleetWorkflow } from "../workflows/inbox-fleet/index.js";
-import { redirectWorkflow } from "../workflows/redirect/index.js";
-import { senderDomainWorkflow } from "../workflows/sender-domain/index.js";
-import { workspaceInboxWorkflow } from "../workflows/workspace-inbox/index.js";
 import type { Settings } from "./config.js";
 import { type Display, displayOf, headed } from "./display.js";
 import { bridgeFor } from "./services-authbridge.js";
@@ -292,22 +286,4 @@ export function budgetOf(llm: Llm | null): { cap: number; usedToday: number } | 
 }
 
 /** The hand-written workflows; compiled ones are found per run by the Compiled object (see workflows/compiled.ts). */
-export const WORKFLOWS: readonly AnyWorkflow[] = [
-  domainWorkflow,
-  redirectWorkflow,
-  senderDomainWorkflow,
-  inboxActivityWorkflow,
-  workspaceInboxWorkflow,
-  bootstrapWorkflow,
-  inboxFleetWorkflow,
-];
-
-/** Hand-written workflows whose deps this machine builds (`autobrowse try`): the domain family. */
-export const LOCAL_WORKFLOWS: readonly AnyWorkflow[] = [
-  domainWorkflow,
-  redirectWorkflow,
-  senderDomainWorkflow,
-  inboxActivityWorkflow,
-  workspaceInboxWorkflow,
-  inboxFleetWorkflow,
-];
+export const WORKFLOWS: readonly AnyWorkflow[] = [bootstrapWorkflow];
