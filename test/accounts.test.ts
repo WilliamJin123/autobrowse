@@ -1,9 +1,12 @@
 import { memoryCredentials } from "credvault";
 import { describe, expect, it } from "vitest";
 import {
+  accountsNamed,
   accountsOf,
   accountsOn,
+  foldAccounts,
   formatAccounts,
+  formatFolded,
   merged,
   pickAccount,
   rowOf,
@@ -143,5 +146,41 @@ describe("accounts on a platform", () => {
     );
     await expect(pickAccount(store, "instagram", "nobody")).rejects.toThrow(/no account nobody/);
     await expect(pickAccount(store, "stripe")).rejects.toThrow(/no credential stored/);
+  });
+});
+
+describe("the grouped list", () => {
+  const row = (name: string, username = "jobs@x.com") => ({
+    name,
+    username,
+    roles: [],
+    how: "password",
+  });
+  const many = (n: number, name: (i: number) => string) =>
+    Array.from({ length: n }, (_, i) => row(name(i)));
+  const rows = [
+    ...many(12, (i) => `workday-c${i}`),
+    row("workday"),
+    ...many(10, (i) => `ultipro@c${i}`),
+    ...many(50, (i) => `employer${i}`),
+    row("google", "me@x.com"),
+    row("google-admin", "me@x.com"),
+  ];
+
+  it("makes one line of a site with many logins and of an address with many sites", () => {
+    const { open, folded } = foldAccounts(rows);
+    expect(open.map((r) => r.name)).toEqual(["google", "google-admin"]);
+    expect(folded.map((f) => [f.name, f.count])).toEqual([
+      ["workday", 13],
+      ["ultipro", 10],
+      ["jobs@x.com", 50],
+    ]);
+    expect(formatFolded(folded)).toContain("creds list workday");
+  });
+
+  it("opens exactly the logins each line counted", () => {
+    for (const f of foldAccounts(rows).folded)
+      expect(accountsNamed(rows, f.name)).toHaveLength(f.count);
+    expect(accountsNamed(rows, "google").map((r) => r.name)).toEqual(["google"]);
   });
 });

@@ -8,7 +8,15 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Command } from "commander";
 import { type Credential, credentialSchema } from "credvault";
-import { accountsOn, formatAccounts, pickAccount, platformOf } from "../auth/accounts.js";
+import {
+  accountsNamed,
+  accountsOn,
+  foldAccounts,
+  formatAccounts,
+  formatFolded,
+  pickAccount,
+  platformOf,
+} from "../auth/accounts.js";
 import { accountSite } from "../auth/identities.js";
 import {
   enrollPasskeyFlow,
@@ -922,15 +930,26 @@ export function registerAuthCommands(
       );
     });
   creds
-    .command("list [platform]")
+    .command("list [what]")
     .description(
-      "Every stored account by platform: who it is (username), what it is for (roles: `creds role`), how it signs in; one platform when named",
+      "Every stored account by site: username, roles (`creds role`), how it signs in. A site with many logins (one per company) is one line; name a site or an address to open it",
     )
-    .action(async (platform?: string) => {
-      const rows = await accountsOn(credentialsFor(settings, { armed: false }), platform);
-      console.log(
-        rows.length ? formatAccounts(rows) : `no credentials${platform ? ` on ${platform}` : ""}`,
-      );
+    .option("--all", "every login, nothing grouped")
+    .action(async (what: string | undefined, o: { all?: boolean }) => {
+      const rows = await accountsOn(credentialsFor(settings, { armed: false }));
+      if (what || o.all) {
+        const shown = what ? accountsNamed(rows, what) : rows;
+        console.log(
+          shown.length ? formatAccounts(shown) : `no credentials${what ? ` on ${what}` : ""}`,
+        );
+        return;
+      }
+      const { open, folded } = foldAccounts(rows);
+      const parts = [
+        open.length ? formatAccounts(open) : "",
+        folded.length ? formatFolded(folded) : "",
+      ].filter(Boolean);
+      console.log(parts.join("\n\n") || "no credentials");
     });
   creds
     .command("role <site> <role> [account]")

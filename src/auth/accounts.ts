@@ -267,6 +267,81 @@ export function formatAccounts(rows: readonly PlatformAccount[]): string {
   return lines.join("\n");
 }
 
+/** A site with this many logins is one line in the whole list. */
+const FOLD_SITE = 10;
+/** An address with this many logins left on other sites: one line too. */
+const FOLD_ADDRESS = 50;
+
+/** `workday-abb`, `icims-careers-sas` → `workday`, `icims`: the product a per-company login is on. */
+export const familyOf = (name: string): string => platformOf(name).split("-")[0] || name;
+
+export interface Folded {
+  /** What `creds list <name>` opens: a site, or an address. */
+  name: string;
+  kind: "site" | "address";
+  count: number;
+}
+
+/** The rows a person reads one by one, and the big groups (job portals: one login per company) as counts. */
+export function foldAccounts(rows: readonly PlatformAccount[]): {
+  open: PlatformAccount[];
+  folded: Folded[];
+} {
+  const tally = (of: readonly PlatformAccount[], key: (r: PlatformAccount) => string) => {
+    const n = new Map<string, number>();
+    for (const r of of) n.set(key(r), (n.get(key(r)) ?? 0) + 1);
+    return n;
+  };
+  const split = (
+    of: readonly PlatformAccount[],
+    key: (r: PlatformAccount) => string,
+    kind: Folded["kind"],
+    min: number,
+  ) => {
+    const n = tally(of, key);
+    return {
+      open: of.filter((r) => (n.get(key(r)) ?? 0) < min),
+      folded: [...n]
+        .filter(([, count]) => count >= min)
+        .map(([name, count]) => ({ name, kind, count }))
+        .sort((a, b) => b.count - a.count),
+    };
+  };
+  const sites = split(rows, (r) => familyOf(r.name), "site", FOLD_SITE);
+  const rest = split(sites.open, (r) => r.username, "address", FOLD_ADDRESS);
+  return { open: rest.open, folded: [...sites.folded, ...rest.folded] };
+}
+
+/** The folded groups, one line each, with the command that opens one. */
+export function formatFolded(folded: readonly Folded[]): string {
+  return [
+    bold("grouped"),
+    ...columns(
+      folded.map((f) => [
+        `  ${f.kind === "site" ? f.name : `other sites on ${f.name}`}`,
+        `${f.count} logins`,
+        dim(`creds list ${f.name}`),
+      ]),
+    ),
+  ].join("\n");
+}
+
+/**
+ * What `creds list <what>` opens: an address's logins outside the folded sites, or a
+ * site with its per-company logins (`workday` → `workday-abb`, …).
+ */
+export function accountsNamed(rows: readonly PlatformAccount[], what: string): PlatformAccount[] {
+  const w = what.toLowerCase();
+  const byAddress = rows.filter((r) => r.username.toLowerCase() === w);
+  if (byAddress.length) {
+    const folded = new Set(foldAccounts(rows).folded.map((f) => f.name));
+    return byAddress.filter((r) => !folded.has(familyOf(r.name)));
+  }
+  const site = storedOn(what);
+  const family = foldAccounts(rows).folded.some((f) => f.kind === "site" && f.name === site);
+  return rows.filter((r) => (family ? familyOf(r.name) : platformOf(r.name)) === site);
+}
+
 /**
  * The one account `which` names on a platform: a role (`wren`), a stored key
  * (`x@wren`), its username, or a unique part of the username. `site@x`

@@ -416,7 +416,8 @@ a row; it is work.
   into one; `creds rename <from> <to>` moves a name and its browser profile.
 - **Accounts by who and what for.** Each account has a username and roles
   (`main`, `alt`, `wren`). `x`, `x@wren` and `x@wren_automation` all reach
-  the same one. `creds list` shows username, roles, sign-in.
+  the same one. `creds list` shows username, roles, sign-in;
+  a site with 10 or more logins is one line (`creds list workday` opens it, `--all` shows all).
   `creds role x wren <account>` moves a role (`designs/2026-10-02-account-roles.md`).
 - **Agent access.** `autobrowse access grant <agent> --sites <site,site@account>
   --workflows <names> --can do` prints the agent's key once. An agent
