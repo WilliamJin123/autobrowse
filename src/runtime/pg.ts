@@ -6,4 +6,5 @@ export {
   Registry,
   register,
   runTurn,
+  tablesGap,
 } from "@william_jin/durable/pg";

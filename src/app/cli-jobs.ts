@@ -20,9 +20,12 @@ export function registerJobCommands(program: Command, settings: Settings): void 
   job
     .command("start <service> <handler> [json]")
     .description(
-      "Start it; prints {id} at once. The same call twice is one job unless --key differs",
+      "Start it; prints {id} at once. The same call twice is one job unless --key differs; a read is new each day",
     )
-    .option("--key <key>", "idempotency key (default: a hash of service, handler and input)")
+    .option(
+      "--key <key>",
+      "idempotency key (default: a hash of service, handler and input, and the day for a read)",
+    )
     .option("--by <id>", "who starts it (a session or agent id)")
     .option("--why <text>", "why, one line")
     .option("--delay <s>", "start it this many seconds from now")

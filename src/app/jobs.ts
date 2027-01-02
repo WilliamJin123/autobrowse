@@ -2,6 +2,8 @@
  * Jobs (designs/2026-11-05-async-leverage.md §2): a long handler call starts and returns its
  * invocation id at once; the agent does other work, then collects. A job is a Restate send with
  * an idempotency key, so its result is kept and attachable, and the same call twice is one job.
+ * Rows are kept for ever: a read's key holds its day, so tomorrow's read is a new one. An act has
+ * no day in it, so it never runs again by itself.
  */
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
@@ -31,10 +33,24 @@ export interface JobsOptions {
   now?: () => Date;
 }
 
-/** Same call, same key: a second start is the first job (`PreviouslyAccepted`). */
-export const jobKey = (service: string, handler: string, input: unknown): string =>
+/** The `sites` handlers that only read. `call` reads when its method is GET. */
+const READS = new Set(["status", "caps", "keys", "verdict"]);
+const reads = (service: string, handler: string, input: unknown): boolean =>
+  service === "sites" &&
+  (READS.has(handler) ||
+    (handler === "call" && (input as { method?: unknown } | null)?.method === "GET"));
+
+/** Same call, same key: a second start is the first job (`PreviouslyAccepted`). A read: for its UTC day, as the caps. */
+export const jobKey = (service: string, handler: string, input: unknown, now: Date): string =>
   `job:${createHash("sha256")
-    .update(JSON.stringify([service, handler, input ?? null]))
+    .update(
+      JSON.stringify([
+        service,
+        handler,
+        input ?? null,
+        ...(reads(service, handler, input) ? [now.toISOString().slice(0, 10)] : []),
+      ]),
+    )
     .digest("hex")
     .slice(0, 24)}`;
 
@@ -68,7 +84,7 @@ export function jobs(o: JobsOptions) {
       input: unknown,
       a: { key?: string; by?: string | null; why?: string | null; delayMs?: number } = {},
     ): Promise<JobRow & { status: string }> {
-      const key = a.key ?? jobKey(service, handler, input);
+      const key = a.key ?? jobKey(service, handler, input, now());
       const got = await o.door.send(service, handler, input, {
         key,
         ...(a.delayMs ? { delayMs: a.delayMs } : {}),
@@ -82,12 +98,13 @@ export function jobs(o: JobsOptions) {
         why: a.why ?? null,
         at: now().toISOString(),
       };
-      // A repeat start is the same job: one ledger row.
-      if (!(await list()).some((r) => r.id === row.id)) {
+      // A repeat start is the same job: its first row, so `at` says how old the answer is.
+      const first = (await list()).find((r) => r.id === row.id);
+      if (!first) {
         await mkdir(dirname(o.ledger), { recursive: true });
         await appendFile(o.ledger, `${JSON.stringify(row)}\n`, { mode: 0o600 });
       }
-      return { ...row, status: got.status };
+      return { ...(first ?? row), status: got.status };
     },
 
     /** Done or not; never waits. */

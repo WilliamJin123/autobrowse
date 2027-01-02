@@ -21,10 +21,26 @@ const door = (output: Awaited<ReturnType<JobsOptions["door"]["output"]>>): JobsO
 
 describe("jobs", () => {
   it("one key per call: same input, same key; other input, other key", () => {
-    expect(jobKey("sites", "status", { site: "x" })).toBe(jobKey("sites", "status", { site: "x" }));
-    expect(jobKey("sites", "status", { site: "x" })).not.toBe(
-      jobKey("sites", "status", { site: "y" }),
-    );
+    const now = new Date("2027-01-01T12:00:00Z");
+    const key = (site: string) => jobKey("sites", "status", { site }, now);
+    expect(key("x")).toBe(key("x"));
+    expect(key("x")).not.toBe(key("y"));
+  });
+
+  it("a read is a new job the next day; an act never is", () => {
+    const over = (service: string, handler: string, input: unknown) => {
+      const [early, late, next] = ["01T00:00", "01T23:59", "02T00:00"].map((t) =>
+        jobKey(service, handler, input, new Date(`2027-01-${t}:00Z`)),
+      );
+      expect(late).toBe(early);
+      return next === early ? "one job" : "new job";
+    };
+    const call = (method: string) => ({ site: "x", method, path: "/2/tweets" });
+    expect(over("sites", "call", call("GET"))).toBe("new job");
+    expect(over("sites", "caps", undefined)).toBe("new job");
+    expect(over("sites", "call", call("POST"))).toBe("one job");
+    expect(over("sites", "keyRotate", { name: "k" })).toBe("one job");
+    expect(over("do", "run", { method: "GET" })).toBe("one job");
   });
 
   it("peek: 470 is still running, 200 the value, else the error", async () => {
@@ -59,10 +75,19 @@ describe("jobs", () => {
   });
 
   it("a repeat start is one ledger row; wait gives up at the timeout", async () => {
-    const j = jobs({ door: door({ done: false }), ledger: ledger() });
+    let at = "2027-01-01T09:00:00.000Z";
+    const j = jobs({
+      door: door({ done: false }),
+      ledger: ledger(),
+      now: () => new Date(at),
+    });
     await j.start("sites", "status", { site: "x" }, { by: "s1" });
+    const first = at;
+    at = "2027-01-01T17:00:00.000Z";
     const again = await j.start("sites", "status", { site: "x" });
-    expect(again.key).toBe(jobKey("sites", "status", { site: "x" }));
+    expect(again.key).toBe(jobKey("sites", "status", { site: "x" }, new Date(at)));
+    // how old the answer is, not when it was asked for again
+    expect(again).toMatchObject({ at: first, by: "s1" });
     expect(await j.list()).toHaveLength(1);
     expect(await j.wait("inv_1", 10)).toEqual({ id: "inv_1", done: false });
   });

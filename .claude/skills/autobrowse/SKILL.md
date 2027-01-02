@@ -36,7 +36,7 @@ A long worker call you need later, not now: start it as a job, do other work, co
 - Jobs run on durable's door on this Mac. Services: `sites` (site APIs), `do` (one verb, handler `run`), `browser` (compiled flows by name). Handlers of `sites`: `call` (`{site, method, path, input}`), `status`, `caps`, `keys`; all in `src/sites/service.ts`. `durable jobs pause autobrowse "why"` holds them all.
 - `autobrowse job start sites call '{"site":"…","method":"GET","path":"/…","input":{}}' --by <your id> --why "…"` prints `{id}` at once. `--delay <s>` starts it later; `--key` makes a new job of the same call.
 - `job wait <id...> --timeout <s>` prints each result as it lands, `{done:false}` at the timeout (the job runs on); exit 1 if one failed. `job peek <id>` never waits. `job list` shows the ledger (`~/.config/autobrowse/jobs.jsonl`).
-- The same call twice is one job. A write through a job is still a write: the same yes rules apply.
+- The same call twice is one job: `PreviouslyAccepted`, and `at` is when it first ran. A read (GET) is a new job each UTC day; for a fresh read on the same day, give a new `--key`. A write never runs again without a new `--key`. A write through a job is still a write: the same yes rules apply.
 
 ## Always
 

@@ -3,7 +3,8 @@
  * jobs) and its upkeep. durable's host keeps it up (durable `deploy/mac/host.json`, `workers`).
  * - `runtime: door`: durable's Postgres store, namespace `autobrowse`. A dispatcher claims this
  *   namespace's rows; durable's schedules make the upkeep runs, so `durable jobs pause autobrowse`
- *   holds all of it (designs/2026-12-21-runs-on-durable-door.md).
+ *   holds all of it (designs/2026-12-21-runs-on-durable-door.md). It claims only while durable's
+ *   tables are at the version its library knows (tables-match.ts).
  * - `runtime: sqlite`: the runner's file, and the upkeep on timers (designs/2026-11-16-local-runner.md).
  * `do` has no doer here (503).
  * `--self-update`: a new commit restarts it (self-update.ts). `--check`: load everything, then exit.
@@ -23,6 +24,7 @@ import { opsLane } from "./ops.js";
 import { boot } from "./owner.js";
 import { runIn, selfUpdate } from "./self-update.js";
 import { buildApp, diskUpkeep, probesDirFor, probeUpkeep, upstreamUpkeep } from "./services.js";
+import { claimWhileTablesMatch } from "./tables-match.js";
 import { upkeepSchedules, upkeepService } from "./upkeep.js";
 
 const NAMESPACE = "autobrowse";
@@ -46,6 +48,10 @@ const passes = {
 };
 const warn = (msg: string, err?: unknown) =>
   log.warn({ err: err === undefined ? undefined : String(err) }, msg);
+const ops = opsLane(httpClient());
+const alert = async (text: string) => {
+  await ops?.(text, { ping: true }).catch((e) => warn("ops lane", e));
+};
 
 let runtime: Record<string, unknown>;
 if (settings.runtime === "door") {
@@ -56,21 +62,37 @@ if (settings.runtime === "door") {
     connection: { application_name: "autobrowse-worker" },
   });
   const registry = new pg.Registry([...app.services, upkeepService(passes, settings.owner)]);
-  await pg.register(sql, registry, { namespace: NAMESPACE });
-  for (const s of upkeepSchedules(settings.owner)) await pg.putSchedule(sql, s);
   const names = [...registry.services.keys()];
-  const dispatcher = new pg.Dispatcher({
-    sql,
-    concurrency: 4,
-    // a person's pause on the namespace, or one service, holds its rows at claim
-    lane: { only: names, pauses: { except: [] } },
-    run: (c) => pg.runTurn({ sql, registry, log: warn }, c),
-    log: warn,
+  const claims = () =>
+    new pg.Dispatcher({
+      sql,
+      concurrency: 4,
+      // a person's pause on the namespace, or one service, holds its rows at claim
+      lane: { only: names, pauses: { except: [] } },
+      run: (c) => pg.runTurn({ sql, registry, log: warn }, c),
+      log: warn,
+    });
+  let dispatcher: ReturnType<typeof claims> | undefined;
+  const look = claimWhileTablesMatch({
+    gap: () => pg.tablesGap(sql),
+    start: async () => {
+      await pg.register(sql, registry, { namespace: NAMESPACE });
+      for (const s of upkeepSchedules(settings.owner)) await pg.putSchedule(sql, s);
+      dispatcher = claims();
+      await dispatcher.start();
+    },
+    stop: async () => {
+      await dispatcher?.stop();
+      dispatcher = undefined;
+    },
+    alert,
+    say: (msg, extra) => log.info(extra ?? {}, msg),
   });
-  await dispatcher.start();
+  await look();
+  setInterval(() => void look().catch((e) => warn("tables check", e)), 60_000).unref();
   // the runs end first, then the browsers they drive close, then the process leaves
   beforeClose(async () => {
-    await dispatcher.stop();
+    await dispatcher?.stop();
     await sql.end({ timeout: 5 });
   });
   const stop = () => void exitAfterBrowsers(0);
@@ -106,7 +128,6 @@ setInterval(() => {
 }, 10_000).unref();
 if (process.argv.includes("--self-update")) {
   const run = runIn(root);
-  const ops = opsLane(httpClient());
   const look = selfUpdate({
     run,
     loads: () => run(process.execPath, ["--import", "tsx", "src/app/worker.ts", "--check"]),
@@ -117,9 +138,7 @@ if (process.argv.includes("--self-update")) {
       setTimeout(() => process.exit(0), 60_000).unref();
     },
     say: (msg, extra) => log.info(extra ?? {}, msg),
-    alert: async (text) => {
-      await ops?.(text, { ping: true }).catch((e) => warn("ops lane", e));
-    },
+    alert,
   });
   await look();
   setInterval(() => void look(), 60_000).unref();

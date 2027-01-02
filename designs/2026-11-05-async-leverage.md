@@ -43,7 +43,7 @@ Measured 2026-11-05:
 
 ## 2. Jobs (`autobrowse job`)
 
-- `job start <service> <handler> [json] [--key k]`: a Restate send, with `k` as the idempotency key (default: hash of the call). It prints `{id}` at once.
+- `job start <service> <handler> [json] [--key k]`: a Restate send, with `k` as the idempotency key (default: hash of the call; for a read also the UTC day, since 2027-01-01). It prints `{id}` at once.
 - `job wait <id...> [--timeout s]`: attaches; prints each result as it lands. `job peek <id>`: done or not, never waits.
 - `job list`: the ledger, `~/.config/autobrowse/jobs.jsonl` (id, service, handler, key, by, why, at).
 - Any handler of the desk, the box or the sites facade can be a job. wren's services are on the same Restate, so later the CLI can start a wren job by its service name too.
