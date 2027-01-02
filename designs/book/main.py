@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Devboard page "Architecture/Autobrowse/Main diagram": each part shows only what it promises. The hard parts: sends_and_profiles.py, replay_and_heal.py, calls_limits_signin.py. Tables: tables.py
+# Devboard page "Architecture/Autobrowse/Main diagram": each part shows only what it promises. The hard parts: sends_and_profiles.py, replay_and_heal.py, calls_limits_signin.py, runs_through_durable.py. Tables: tables.py
 # redraw: ~/.agents/skills/excalidraw-skill/scripts/redraw.sh designs/book/main.py "Architecture/Autobrowse/Main diagram"
 import sys
 from pathlib import Path
@@ -10,13 +10,13 @@ T = top('Architecture/Autobrowse/Main diagram', 'autobrowse: do a chore on a web
  ('It must', '1. turn a chore done once into code that runs again\n2. answer calls in the shape of the site\'s own API\n3. sign in by itself: password, code, passkey, captcha\n4. stop for a person, and go on when they answer\n5. let a person watch a run and take over'),
  ('It must hold', '- one browser for each profile on this Mac\n- a retry with its key never posts twice\n- an unclear send is read back, never sent again\n- the model types no secret\n- no click that pays without a yes: known by its\n  words, and by a card field beside it'),
  ('Entities', 'Profile   a Chrome folder, one for each account\nFlow      code that works a page\nWalk      a goal as screens, in JSON\nSite API  routes, caps and pace of one site\nSend      what we know of one keyed write\nHold      why an account waits, and until when'),
- ('Load', '47 sites, 665 profiles\nabout 65 queued calls a day (Dec 8 to 21)\n4 at once: a browser takes 0.8 to 2.4 GB\nLinkedIn: 20 connects, 25 messages a day,\none act each 10 to 30 s. Accounts are the limit\nhalf of all tries take 0.4 s or less, of those in\nthe browser 19 s. The slowest 1 of 100: over 4 min')) + 60
+ ('Load', '47 sites, 665 profiles\n100 queued rows a day, 95 are upkeep (Dec 22 on)\n4 at once: a browser takes 0.8 to 2.4 GB\nLinkedIn: 20 connects, 25 messages a day,\none act each 10 to 30 s. Accounts are the limit\nhalf of all tries take 0.4 s or less, of those in\nthe browser 19 s. The slowest 1 of 100: over 4 min')) + 60
 
 shape('mac', 'zone', 0, T, 'This Mac', width=2560, height=1200)
 shape('ag', 'agent', 80, T + 90, 'agents'); shape('cli', 'terminal', 270, T + 90, 'autobrowse'); arrow('ag', 'cli')
 text(50, T + 235, 'site call x POST /2/tweets\nrun, explore, login, task', 18)
-shape('apps', 'servers', 60, T + 350, 'careers', width=150); shape('dur', 'queue', 290, T + 360, 'durable'); arrow('apps', 'dur')
-text(50, T + 480, 'A call that must survive a restart\ngoes through the queue.', 18)
+shape('wv', 'search', 60, T + 350, 'Weaver'); shape('dur', 'queue', 320, T + 360, 'durable'); arrow('wv', 'dur'); arrow('cli', 'dur')
+text(50, T + 500, 'Work that must survive a restart goes through\nthe queue: see Runs through durable. careers\ndoes not: it imports autobrowse as a library.', 18)
 
 W = T + 60
 end = promises('work', 620, W, 'A site call', 'src/sites/facade.ts. The caller does not say how it is done.', [
@@ -26,7 +26,7 @@ end = promises('work', 620, W, 'A site call', 'src/sites/facade.ts. The caller d
  ('sign', 'sign in', 'the page is a login page', 'signed in, or a person is asked'),
  ('flow', 'run the flow', 'the page is a screen it knows', 'done at a human pace, or repaired'),
  ('set', 'settle', 'the act is over, or the answer is lost', 'a result. Keyed: sent, not, unknown')], w=1080, a=260, b=660)
-arrow('cli', 'work'); arrow('dur', 'work', 'claim'); mark('D', 380, T + 330)
+arrow('cli', 'work'); arrow('dur', 'work', 'claim'); mark('D', 450, T + 336)
 mark('A', 596, W + 94)
 
 shape('site', 'internet', 2830, W + 130, 'the site')

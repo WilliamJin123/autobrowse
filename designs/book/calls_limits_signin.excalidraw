@@ -8,7 +8,7 @@
       "type": "text",
       "x": 0,
       "y": -60,
-      "width": 1724,
+      "width": 1976,
       "height": 22,
       "angle": 0,
       "autoResize": true,
@@ -50,17 +50,22 @@
             ],
             [
               122,
-              128,
+              142,
+              "#page=f4572ed2-7972-41f5-829d-1cc4bd88da8c"
+            ],
+            [
+              147,
+              153,
               "#page=9f8d9f93-fae1-40bd-88ad-69de2ddde96a"
             ],
             [
-              138,
-              153,
+              163,
+              178,
               "#page=5a22c827-fdc7-470a-b9bc-d76ebead2a70"
             ],
             [
-              158,
-              171,
+              183,
+              196,
               "#page=05f8551e-3d61-4128-ab88-13b3f7fc4e3f"
             ]
           ]
@@ -77,18 +82,18 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "Autobrowse:     Main diagram     Sends and profiles     Replay and heal     Calls, limits, sign-in     A code by text     Tables          Before: Durable     Next: Careers",
+      "originalText": "Autobrowse:     Main diagram     Sends and profiles     Replay and heal     Calls, limits, sign-in     A code by text     Runs through durable     Tables          Before: Durable     Next: Careers",
       "roughness": 1,
       "roundness": null,
       "seed": 1599068011,
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "text": "Autobrowse:     Main diagram     Sends and profiles     Replay and heal     Calls, limits, sign-in     A code by text     Tables          Before: Durable     Next: Careers",
+      "text": "Autobrowse:     Main diagram     Sends and profiles     Replay and heal     Calls, limits, sign-in     A code by text     Runs through durable     Tables          Before: Durable     Next: Careers",
       "textAlign": "left",
-      "updated": 1798773708170,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1732642764,
+      "versionNonce": 1904529982,
       "verticalAlign": "top"
     },
     {
@@ -123,9 +128,9 @@
       "strokeWidth": 1,
       "text": "autobrowse: calls, limits, sign-in",
       "textAlign": "left",
-      "updated": 1798773708171,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 410607875,
+      "versionNonce": 1395077388,
       "verticalAlign": "top"
     },
     {
@@ -160,9 +165,9 @@
       "strokeWidth": 1,
       "text": "The account is the scarce thing. Too many visits get it limited, so each call asks first, and each sign-in that fails makes the next one wait.",
       "textAlign": "left",
-      "updated": 1798773708171,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1557583175,
+      "versionNonce": 610746637,
       "verticalAlign": "top"
     },
     {
@@ -197,9 +202,9 @@
       "strokeWidth": 1,
       "text": "1. API or browser, picked before the call",
       "textAlign": "left",
-      "updated": 1798773708171,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 87426179,
+      "versionNonce": 664975009,
       "verticalAlign": "top"
     },
     {
@@ -234,9 +239,9 @@
       "strokeWidth": 1,
       "text": "A site's API can be missing, over its quota or down. The page still works, but it is slow and paced.",
       "textAlign": "left",
-      "updated": 1798773708171,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 2054688327,
+      "versionNonce": 408002359,
       "verticalAlign": "top"
     },
     {
@@ -279,9 +284,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708174,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1872914977
+      "versionNonce": 1760062382
     },
     {
       "id": "call~1",
@@ -315,9 +320,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708174,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1850993655
+      "versionNonce": 107586285
     },
     {
       "id": "call~2",
@@ -368,9 +373,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708174,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 168323863
+      "versionNonce": 1708701974
     },
     {
       "id": "cache",
@@ -416,9 +421,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1730798342
+      "versionNonce": 580860546
     },
     {
       "id": "cache~1",
@@ -452,9 +457,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1688157971
+      "versionNonce": 1442283301
     },
     {
       "id": "cache~2",
@@ -488,9 +493,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1114242947
+      "versionNonce": 415465439
     },
     {
       "id": "cache~3",
@@ -537,9 +542,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 717566232
+      "versionNonce": 547983067
     },
     {
       "id": "cache~4",
@@ -586,9 +591,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 596209046
+      "versionNonce": 1568086986
     },
     {
       "id": "cache~5",
@@ -635,9 +640,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 84502552
+      "versionNonce": 872033436
     },
     {
       "id": "t7",
@@ -671,9 +676,9 @@
       "strokeWidth": 1,
       "text": "a GET, 60 s old at most (3\nroutes: 1 h), or the same GET\nis on its way now: share it.\nA write clears what is\nkept for that account",
       "textAlign": "left",
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 89771847,
+      "versionNonce": 1810273034,
       "verticalAlign": "top"
     },
     {
@@ -710,9 +715,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1352624801
+      "versionNonce": 1570903307
     },
     {
       "id": "api",
@@ -758,9 +763,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1899639369
+      "versionNonce": 586663721
     },
     {
       "id": "api~1",
@@ -794,9 +799,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 7894851
+      "versionNonce": 228993509
     },
     {
       "id": "api~2",
@@ -830,9 +835,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 577780646
+      "versionNonce": 1546386406
     },
     {
       "id": "api~3",
@@ -879,9 +884,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1967241646
+      "versionNonce": 674789363
     },
     {
       "id": "api~4",
@@ -928,9 +933,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 6340526
+      "versionNonce": 427209434
     },
     {
       "id": "api~5",
@@ -977,9 +982,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1668791596
+      "versionNonce": 1013162010
     },
     {
       "id": "t10",
@@ -1013,9 +1018,9 @@
       "strokeWidth": 1,
       "text": "1. the route has an API way, and\n   does not prefer the browser\n2. the token has its grants\n3. the breakers are closed: day of\n   the app, quota of the route, faults\nA no: the browser. No browser way:\n501. A write, fault breaker open: 503",
       "textAlign": "left",
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1609889657,
+      "versionNonce": 135789658,
       "verticalAlign": "top"
     },
     {
@@ -1052,9 +1057,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
-      "versionNonce": 1199321079
+      "versionNonce": 70403680
     },
     {
       "id": "call-cache",
@@ -1104,9 +1109,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 899012698
+      "versionNonce": 1444111028
     },
     {
       "id": "cache-api",
@@ -1161,9 +1166,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 789444539
+      "versionNonce": 1862675322
     },
     {
       "id": "brk",
@@ -1200,9 +1205,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 18898999
+      "versionNonce": 1396899796
     },
     {
       "id": "t15",
@@ -1236,9 +1241,9 @@
       "strokeWidth": 1,
       "text": "a breaker",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1496953326,
+      "versionNonce": 396107607,
       "verticalAlign": "top"
     },
     {
@@ -1273,9 +1278,9 @@
       "strokeWidth": 1,
       "text": "5 faults in a row on a route:\n  open 30 s, then x 2, up to 15 min\nafter that, one call is the probe.\n  The others wait 5 s. Only its own\n  fault opens it again\nany answer closes it\na 429: open until the time the API\n  gives, 30 s at least. It gives none:\n  the token until 00:00 UTC, a route\n  with no browser way 15 min",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 681969889,
+      "versionNonce": 1417233441,
       "verticalAlign": "top"
     },
     {
@@ -1326,9 +1331,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1716344367
+      "versionNonce": 1634846021
     },
     {
       "id": "t18",
@@ -1362,9 +1367,9 @@
       "strokeWidth": 1,
       "text": "A 429 in the middle of a read:\nthe same call goes on in the\nbrowser. The caller sees only\nthe answer.\n\nA write that got the 429 ends:\nrefused, so nothing was posted.\nThe next write uses the browser.\n\nAfter 5 faults a write gets 503\nand the seconds. A call that\nfailed may have posted, so the\nbrowser could make a double.",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1075157277,
+      "versionNonce": 500147281,
       "verticalAlign": "top"
     },
     {
@@ -1401,9 +1406,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1542904827
+      "versionNonce": 1047812229
     },
     {
       "id": "t20",
@@ -1447,9 +1452,9 @@
       "strokeWidth": 1,
       "text": "Where do the cache and the breakers live?",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1055388490,
+      "versionNonce": 1454219242,
       "verticalAlign": "top"
     },
     {
@@ -1484,9 +1489,9 @@
       "strokeWidth": 1,
       "text": "PICKED   in the memory of the worker. The counts of the\n         day are in one local file\n+        nothing to run, and a restart clears a wrong\n         breaker\n-        a restart forgets that an API is down. Two\n         processes share neither\nINSTEAD  the libraries cockatiel or opossum: they hide\n         the time it opens again, and the caller needs it\nSWITCH   it runs on a server: the state goes to Postgres",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1509790329,
+      "versionNonce": 1389875316,
       "verticalAlign": "top"
     },
     {
@@ -1523,9 +1528,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 103481026
+      "versionNonce": 1808690143
     },
     {
       "id": "t23",
@@ -1559,9 +1564,9 @@
       "strokeWidth": 1,
       "text": "2. May the account act now?",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 1006423240,
+      "versionNonce": 903487513,
       "verticalAlign": "top"
     },
     {
@@ -1596,9 +1601,9 @@
       "strokeWidth": 1,
       "text": "Asked before anything is sent. Each no is a 429 with the seconds to wait. A pace slot is only for the browser way.",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
-      "versionNonce": 80547186,
+      "versionNonce": 740356580,
       "verticalAlign": "top"
     },
     {
@@ -1641,9 +1646,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 209418598
+      "versionNonce": 1944286164
     },
     {
       "id": "day~1",
@@ -1677,9 +1682,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1145301657
+      "versionNonce": 1469033232
     },
     {
       "id": "day~2",
@@ -1726,9 +1731,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 372304828
+      "versionNonce": 39931468
     },
     {
       "id": "may",
@@ -1774,9 +1779,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 345052557
+      "versionNonce": 812396235
     },
     {
       "id": "may~1",
@@ -1810,9 +1815,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 77440268
+      "versionNonce": 1256635121
     },
     {
       "id": "may~2",
@@ -1846,9 +1851,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 628902506
+      "versionNonce": 1256720224
     },
     {
       "id": "may~3",
@@ -1895,9 +1900,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1841985944
+      "versionNonce": 309367076
     },
     {
       "id": "may~4",
@@ -1944,9 +1949,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 604315865
+      "versionNonce": 89631163
     },
     {
       "id": "may~5",
@@ -1993,9 +1998,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1411539771
+      "versionNonce": 876460614
     },
     {
       "id": "t27",
@@ -2029,9 +2034,9 @@
       "strokeWidth": 1,
       "text": "1. the account is not held\n2. its pace slot is under $wait=120 s away\n3. no bucket of the call is held\n4. used + n <= $cap (connect 20, message 25)\n5. tried + n <= $cap x 1.25 for acts,\n   x 1.5 for reads",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1330112382,
+      "versionNonce": 2107119513,
       "verticalAlign": "top"
     },
     {
@@ -2068,9 +2073,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 402722310
+      "versionNonce": 1016699626
     },
     {
       "id": "day-may",
@@ -2120,9 +2125,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1220161343
+      "versionNonce": 237473438
     },
     {
       "id": "settle",
@@ -2159,9 +2164,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1266588471
+      "versionNonce": 359671375
     },
     {
       "id": "t31",
@@ -2195,9 +2200,9 @@
       "strokeWidth": 1,
       "text": "then the count is settled",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 66316032,
+      "versionNonce": 693515876,
       "verticalAlign": "top"
     },
     {
@@ -2232,9 +2237,9 @@
       "strokeWidth": 1,
       "text": "worked               used stays\nalready there        a try, not a use\nfailed on the site   used back, tried stays\nnever got there      both back, slot free\nsite took it back    held 1, 3, 8, 12 h\naccount banned       all held, from 12 h",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1782413381,
+      "versionNonce": 612449329,
       "verticalAlign": "top"
     },
     {
@@ -2271,9 +2276,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 524256764
+      "versionNonce": 1681098707
     },
     {
       "id": "may-settle",
@@ -2328,9 +2333,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 388729057
+      "versionNonce": 133536398
     },
     {
       "id": "t35",
@@ -2364,9 +2369,9 @@
       "strokeWidth": 1,
       "text": "Pace is asked before the count, so a refusal costs no quota.\nused and tried are two numbers, so a failing loop cannot\nbang on the site all day \"for free\".\n\nThe day is a UTC day, not the last 24 h. So around midnight two\ndays of connects (40) can go out in about 13 min (Weak today).",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 515239213,
+      "versionNonce": 1162377805,
       "verticalAlign": "top"
     },
     {
@@ -2403,9 +2408,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 503558959
+      "versionNonce": 1259256339
     },
     {
       "id": "t37",
@@ -2449,9 +2454,9 @@
       "strokeWidth": 1,
       "text": "How is the limit of an account counted? (my view)",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1303677338,
+      "versionNonce": 1429137078,
       "verticalAlign": "top"
     },
     {
@@ -2486,9 +2491,9 @@
       "strokeWidth": 1,
       "text": "PICKED   a bucket for each kind of act, with its own cap,\n         and two counts: used and tried\n+        a failed try gives its use back, but tries still\n         have an end\n-        one local file under a lock: a second machine\n         sees none of it\nINSTEAD  one number for each site: one kind of act eats\n         the day of all others\nSWITCH   a second worker",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 947255511,
+      "versionNonce": 479911173,
       "verticalAlign": "top"
     },
     {
@@ -2525,9 +2530,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 2037981209
+      "versionNonce": 1098600465
     },
     {
       "id": "t40",
@@ -2561,9 +2566,9 @@
       "strokeWidth": 1,
       "text": "3. It signs in by itself",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 957843952,
+      "versionNonce": 69735398,
       "verticalAlign": "top"
     },
     {
@@ -2598,9 +2603,9 @@
       "strokeWidth": 1,
       "text": "A flow notices a login page when it opens an address. It signs in, opens the address again, and goes on. After a click it does not look.",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 838694627,
+      "versionNonce": 1151975265,
       "verticalAlign": "top"
     },
     {
@@ -2638,9 +2643,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 1534026151
+      "versionNonce": 1082955520
     },
     {
       "id": "t43",
@@ -2674,9 +2679,9 @@
       "strokeWidth": 1,
       "text": "login page seen",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 2129546536,
+      "versionNonce": 1849896148,
       "verticalAlign": "top"
     },
     {
@@ -2711,9 +2716,9 @@
       "strokeWidth": 1,
       "text": "a shared read stops and\ncomes back alone, so one\ncall signs in, not three",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
-      "versionNonce": 982259262,
+      "versionNonce": 356023927,
       "verticalAlign": "top"
     },
     {
@@ -2755,9 +2760,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 846681836
+      "versionNonce": 1589285451
     },
     {
       "id": "t46",
@@ -2791,9 +2796,9 @@
       "strokeWidth": 1,
       "text": "is it on hold?",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 58876182,
+      "versionNonce": 154881669,
       "verticalAlign": "top"
     },
     {
@@ -2828,9 +2833,9 @@
       "strokeWidth": 1,
       "text": "a short hold: try later.\nA strict one, 24 h: a\nperson signs in",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 226052473,
+      "versionNonce": 780552178,
       "verticalAlign": "top"
     },
     {
@@ -2881,9 +2886,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1404412346
+      "versionNonce": 191868249
     },
     {
       "id": "s3",
@@ -2924,9 +2929,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1434998550
+      "versionNonce": 1842593168
     },
     {
       "id": "t50",
@@ -2960,9 +2965,9 @@
       "strokeWidth": 1,
       "text": "its own password",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1393707178,
+      "versionNonce": 1954473253,
       "verticalAlign": "top"
     },
     {
@@ -2997,9 +3002,9 @@
       "strokeWidth": 1,
       "text": "credvault fills it in. The\nmodel never sees it. Or the\nGoogle, GitHub button",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 135143709,
+      "versionNonce": 237196335,
       "verticalAlign": "top"
     },
     {
@@ -3050,9 +3055,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1195683384
+      "versionNonce": 765094319
     },
     {
       "id": "s4",
@@ -3093,9 +3098,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 977243882
+      "versionNonce": 304034147
     },
     {
       "id": "t54",
@@ -3129,9 +3134,9 @@
       "strokeWidth": 1,
       "text": "second step",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 874093458,
+      "versionNonce": 772717347,
       "verticalAlign": "top"
     },
     {
@@ -3166,9 +3171,9 @@
       "strokeWidth": 1,
       "text": "one kind: seed, mail or text.\nThe readers of one mailbox\nrace for the code",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 70023956,
+      "versionNonce": 1125118718,
       "verticalAlign": "top"
     },
     {
@@ -3219,9 +3224,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 736336951
+      "versionNonce": 80447699
     },
     {
       "id": "s5",
@@ -3258,9 +3263,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 816143678
+      "versionNonce": 1790208602
     },
     {
       "id": "t58",
@@ -3294,9 +3299,9 @@
       "strokeWidth": 1,
       "text": "only a person can",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1880213462,
+      "versionNonce": 516593633,
       "verticalAlign": "top"
     },
     {
@@ -3331,9 +3336,9 @@
       "strokeWidth": 1,
       "text": "once more with a window\nand a note on the screen,\nfor up to 5 min",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1861791580,
+      "versionNonce": 1278379120,
       "verticalAlign": "top"
     },
     {
@@ -3384,9 +3389,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 2144400834
+      "versionNonce": 1773540470
     },
     {
       "id": "mC-61",
@@ -3422,9 +3427,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 195702325
+      "versionNonce": 1965103777
     },
     {
       "id": "n5-62",
@@ -3460,9 +3465,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1834424370
+      "versionNonce": 779040101
     },
     {
       "id": "t63",
@@ -3496,9 +3501,9 @@
       "strokeWidth": 1,
       "text": "It failed: how long is the next one held?",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1758550812,
+      "versionNonce": 1895011159,
       "verticalAlign": "top"
     },
     {
@@ -3533,9 +3538,9 @@
       "strokeWidth": 1,
       "text": "what happened",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1862742229,
+      "versionNonce": 673957869,
       "verticalAlign": "top"
     },
     {
@@ -3570,9 +3575,9 @@
       "strokeWidth": 1,
       "text": "the hold",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 230862612,
+      "versionNonce": 353929371,
       "verticalAlign": "top"
     },
     {
@@ -3613,9 +3618,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
-      "versionNonce": 1436157294
+      "versionNonce": 1688298675
     },
     {
       "id": "t67",
@@ -3649,9 +3654,9 @@
       "strokeWidth": 1,
       "text": "wrong password, or locked",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 685710049,
+      "versionNonce": 1871668796,
       "verticalAlign": "top"
     },
     {
@@ -3686,9 +3691,9 @@
       "strokeWidth": 1,
       "text": "at once: a person is told, and no try for 24 h. More could lock it",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 343866578,
+      "versionNonce": 1476463782,
       "verticalAlign": "top"
     },
     {
@@ -3723,9 +3728,9 @@
       "strokeWidth": 1,
       "text": "no proof that it worked",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 977583885,
+      "versionNonce": 56761193,
       "verticalAlign": "top"
     },
     {
@@ -3760,9 +3765,9 @@
       "strokeWidth": 1,
       "text": "10, then 30 min. The third in a day: 24 h, and a person",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1999817394,
+      "versionNonce": 1231177508,
       "verticalAlign": "top"
     },
     {
@@ -3797,9 +3802,9 @@
       "strokeWidth": 1,
       "text": "no code came",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1203434773,
+      "versionNonce": 1549021484,
       "verticalAlign": "top"
     },
     {
@@ -3834,9 +3839,9 @@
       "strokeWidth": 1,
       "text": "1, 3, 5, 10, 30 min. The sixth in a day: 24 h, and a person",
       "textAlign": "left",
-      "updated": 1798773708178,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1863712191,
+      "versionNonce": 1098084008,
       "verticalAlign": "top"
     },
     {
@@ -3871,9 +3876,9 @@
       "strokeWidth": 1,
       "text": "It worked: the sign-in is backed up",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 2111989418,
+      "versionNonce": 555206520,
       "verticalAlign": "top"
     },
     {
@@ -3908,9 +3913,9 @@
       "strokeWidth": 1,
       "text": "Cookies and storage, sealed, go to S3 as a new version: about 8 KB,\nnot a folder of gigabytes. One pointer names the newest and its holder.\nThe pointer moves only if nobody moved it first.",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1649713889,
+      "versionNonce": 386695150,
       "verticalAlign": "top"
     },
     {
@@ -3947,9 +3952,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 506033923
+      "versionNonce": 1847835568
     },
     {
       "id": "mC-76",
@@ -3985,9 +3990,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 213557217
+      "versionNonce": 1688061243
     },
     {
       "id": "t77",
@@ -4031,9 +4036,9 @@
       "strokeWidth": 1,
       "text": "How is a sign-in written?",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1837961470,
+      "versionNonce": 2112181742,
       "verticalAlign": "top"
     },
     {
@@ -4068,9 +4073,9 @@
       "strokeWidth": 1,
       "text": "PICKED   as a walk in data, with shared steps for\n         passwords, codes and second steps\n+        a new page is one more screen\n-        the hard decisions are still code. A repair may\n         add one screen per site a day, and stops after 2\n         that fail in 7 days\nINSTEAD  code, or a form description, for each site: each\n         new page was a code change",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1993260847,
+      "versionNonce": 1162655928,
       "verticalAlign": "top"
     },
     {
@@ -4105,9 +4110,9 @@
       "strokeWidth": 1,
       "text": "4. Patterns",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 429047557,
+      "versionNonce": 582559796,
       "verticalAlign": "top"
     },
     {
@@ -4144,9 +4149,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 2005040433
+      "versionNonce": 1770120220
     },
     {
       "id": "t81",
@@ -4180,9 +4185,9 @@
       "strokeWidth": 1,
       "text": "Read cache, one flight",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1888691517,
+      "versionNonce": 619684063,
       "verticalAlign": "top"
     },
     {
@@ -4217,9 +4222,9 @@
       "strokeWidth": 1,
       "text": "Two equal reads at once share one call. A read that\ncrosses a write of its account keeps nothing.",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1226195868,
+      "versionNonce": 1585276710,
       "verticalAlign": "top"
     },
     {
@@ -4254,9 +4259,9 @@
       "strokeWidth": 1,
       "text": "src/sites/call-cache.ts",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 180717158,
+      "versionNonce": 589001651,
       "verticalAlign": "top"
     },
     {
@@ -4293,9 +4298,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 493876413
+      "versionNonce": 712483758
     },
     {
       "id": "t85",
@@ -4329,9 +4334,9 @@
       "strokeWidth": 1,
       "text": "Circuit breaker, one probe",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 914655554,
+      "versionNonce": 298068017,
       "verticalAlign": "top"
     },
     {
@@ -4366,9 +4371,9 @@
       "strokeWidth": 1,
       "text": "Stop asking a thing that is down. Then one call\ntests it, not all of them.",
       "textAlign": "left",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 703674372,
+      "versionNonce": 1223890662,
       "verticalAlign": "top"
     },
     {
@@ -4403,9 +4408,9 @@
       "strokeWidth": 1,
       "text": "src/sites/breaker.ts",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 427746316,
+      "versionNonce": 1319115567,
       "verticalAlign": "top"
     },
     {
@@ -4442,9 +4447,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708181,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 463216726
+      "versionNonce": 1475164323
     },
     {
       "id": "t89",
@@ -4478,9 +4483,9 @@
       "strokeWidth": 1,
       "text": "Pace and quota",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1433728175,
+      "versionNonce": 2079054021,
       "verticalAlign": "top"
     },
     {
@@ -4515,9 +4520,9 @@
       "strokeWidth": 1,
       "text": "A gap between acts, and a cap for the day. Both are\nasked before the act.",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 58113691,
+      "versionNonce": 1053078053,
       "verticalAlign": "top"
     },
     {
@@ -4552,9 +4557,9 @@
       "strokeWidth": 1,
       "text": "src/sites/caps.ts",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937757,
       "version": 1,
-      "versionNonce": 1513318168,
+      "versionNonce": 313791407,
       "verticalAlign": "top"
     },
     {
@@ -4591,9 +4596,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1091256112
+      "versionNonce": 1104324571
     },
     {
       "id": "t93",
@@ -4627,9 +4632,9 @@
       "strokeWidth": 1,
       "text": "Retry budget",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1033877325,
+      "versionNonce": 1897469764,
       "verticalAlign": "top"
     },
     {
@@ -4664,9 +4669,9 @@
       "strokeWidth": 1,
       "text": "Tries have their own cap, a bit over the cap of uses.",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 2127922692,
+      "versionNonce": 233515386,
       "verticalAlign": "top"
     },
     {
@@ -4701,9 +4706,9 @@
       "strokeWidth": 1,
       "text": "tried, src/sites/caps.ts",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1584893498,
+      "versionNonce": 1447321429,
       "verticalAlign": "top"
     },
     {
@@ -4740,9 +4745,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 143792464
+      "versionNonce": 1018861006
     },
     {
       "id": "t97",
@@ -4776,9 +4781,9 @@
       "strokeWidth": 1,
       "text": "First answer wins",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 297214630,
+      "versionNonce": 940598949,
       "verticalAlign": "top"
     },
     {
@@ -4813,9 +4818,9 @@
       "strokeWidth": 1,
       "text": "The readers of one mailbox race for a code. One\nsign-in at a time asks one inbox.",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 824909081,
+      "versionNonce": 1359939243,
       "verticalAlign": "top"
     },
     {
@@ -4850,9 +4855,9 @@
       "strokeWidth": 1,
       "text": "src/mail/race.ts, src/auth/codes.ts",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 102994253,
+      "versionNonce": 209444810,
       "verticalAlign": "top"
     },
     {
@@ -4889,9 +4894,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 664448289
+      "versionNonce": 862717660
     },
     {
       "id": "t101",
@@ -4925,9 +4930,9 @@
       "strokeWidth": 1,
       "text": "Compare and swap",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 710415127,
+      "versionNonce": 261298273,
       "verticalAlign": "top"
     },
     {
@@ -4962,9 +4967,9 @@
       "strokeWidth": 1,
       "text": "The pointer moves only if its tag is still the one\nyou read. No lock server.",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1485400234,
+      "versionNonce": 198270062,
       "verticalAlign": "top"
     },
     {
@@ -4999,9 +5004,9 @@
       "strokeWidth": 1,
       "text": "src/authbridge/store.ts",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 266793210,
+      "versionNonce": 1800053982,
       "verticalAlign": "top"
     },
     {
@@ -5036,9 +5041,9 @@
       "strokeWidth": 1,
       "text": "5. Edge case breakdown",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 380991107,
+      "versionNonce": 1308753351,
       "verticalAlign": "top"
     },
     {
@@ -5083,9 +5088,9 @@
       "strokeWidth": 1,
       "text": "1. LinkedIn's API is down for an hour. What happens to reads, and to posts?",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 41993783,
+      "versionNonce": 876236201,
       "verticalAlign": "top"
     },
     {
@@ -5120,9 +5125,9 @@
       "strokeWidth": 1,
       "text": "After 5 faults, reads go to the paced browser. Posts get 503 with the seconds to wait:\nthe call that failed may have posted. (A 429 is another thing: refused, so the next post\nmay use the browser.) The pace fills up next: a slot more than 120 s away is a 429. A\nrestart of the worker closes the breaker and pays the 5 faults again.",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 789241974,
+      "versionNonce": 999090563,
       "verticalAlign": "top"
     },
     {
@@ -5167,9 +5172,9 @@
       "strokeWidth": 1,
       "text": "2. Traffic grows ten times. What breaks first?",
       "textAlign": "left",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 271882619,
+      "versionNonce": 107229459,
       "verticalAlign": "top"
     },
     {
@@ -5204,9 +5209,9 @@
       "strokeWidth": 1,
       "text": "The account, not the queue: 650 calls a day is nothing for Postgres. Caps and pace\nrefuse first, then the 3 readers, then memory. More accounts scale. More workers on one\naccount do not.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 840016666,
+      "versionNonce": 821636890,
       "verticalAlign": "top"
     },
     {
@@ -5251,9 +5256,9 @@
       "strokeWidth": 1,
       "text": "3. Why does a wrong password wait 24 h, and a missing code only a minute?",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1987472552,
+      "versionNonce": 1281321461,
       "verticalAlign": "top"
     },
     {
@@ -5288,9 +5293,9 @@
       "strokeWidth": 1,
       "text": "A wrong password will be wrong again, and more tries can lock the account. A code was\nonly late.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 2132100470,
+      "versionNonce": 629070771,
       "verticalAlign": "top"
     },
     {
@@ -5335,9 +5340,9 @@
       "strokeWidth": 1,
       "text": "4. LinkedIn's API does not fail, it hangs. How long does one read wait, and\n   when does the browser take over?",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 2062735079,
+      "versionNonce": 430400993,
       "verticalAlign": "top"
     },
     {
@@ -5372,9 +5377,9 @@
       "strokeWidth": 1,
       "text": "About 90 s: 3 tries of 30 s each. A read that counts for a cap then ends with an error.\nAny other read is tried up to 4 times, so it takes about 6 min. A hang is one fault for\neach call, and the browser takes over after 5 faults in a row. So some slow reads come\nfirst. A post waits only once, for 30 s. It may have gone through, so with a sendKey the\nsite is read.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 2101028849,
+      "versionNonce": 1865400999,
       "verticalAlign": "top"
     },
     {
@@ -5419,9 +5424,9 @@
       "strokeWidth": 1,
       "text": "5. limits.json says 5 connects a day, not 20. I edit the file and lose a comma.\n   Which cap counts now?",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 654065730,
+      "versionNonce": 746406837,
       "verticalAlign": "top"
     },
     {
@@ -5456,9 +5461,9 @@
       "strokeWidth": 1,
       "text": "5, until the worker restarts. Then it is 20 again. The worker keeps the last file that\nit could read, so a broken edit changes nothing at first. After a restart there is no\nlast good file, and the caps in the code count. One line in the error log is the only\nsign. Each new commit restarts the worker, so this can come soon. The command \"limits\nset\" checks the number and never writes a broken file.\nFix: With a broken file and no last good one, refuse the capped calls, as a broken\ncaps.json does.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1529196545,
+      "versionNonce": 815077863,
       "verticalAlign": "top"
     },
     {
@@ -5503,9 +5508,9 @@
       "strokeWidth": 1,
       "text": "6. Someone copies my refresh token for X, the long-lived key to the account.\n   Can I cut it off from here?",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1790197294,
+      "versionNonce": 661822327,
       "verticalAlign": "top"
     },
     {
@@ -5540,9 +5545,9 @@
       "strokeWidth": 1,
       "text": "No. The command \"site revoke\" needs an address where the site ends the access, and in\nthe code only TikTok has one. For X it answers 501, and I must remove the app on x.com\nby hand. One sign can show the theft: X gives a new token at each use. If the thief uses\nit first, mine is refused. The program then asks for a new consent by itself, as for any\nrefused token.\nFix: Add the address that ends the access to X and to the other sites that have one.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1701299369,
+      "versionNonce": 1154930342,
       "verticalAlign": "top"
     },
     {
@@ -5587,9 +5592,9 @@
       "strokeWidth": 1,
       "text": "7. A page that only looks like GitHub asks for my password. Does the program\n   type it there?",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1835211461,
+      "versionNonce": 61903552,
       "verticalAlign": "top"
     },
     {
@@ -5624,9 +5629,9 @@
       "strokeWidth": 1,
       "text": "It can. Since December 6 a stored password may go on any host. The check of the name\nrefused good sign-ins, since some companies sign in under another name. Two things are\nleft. Each typed password is a line in the audit log, with the address of the page. And\na canary, a false login that I store as bait, is never typed. So I can find a leak\nlater, but nothing stops it before.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937758,
       "version": 1,
-      "versionNonce": 1521414565,
+      "versionNonce": 1013035510,
       "verticalAlign": "top"
     },
     {
@@ -5671,9 +5676,9 @@
       "strokeWidth": 1,
       "text": "8. This Mac is lost. Can a new Mac open the sealed sign-ins in S3, and what is\n   missing?",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937759,
       "version": 1,
-      "versionNonce": 1483245279,
+      "versionNonce": 77096566,
       "verticalAlign": "top"
     },
     {
@@ -5708,9 +5713,9 @@
       "strokeWidth": 1,
       "text": "Yes. The key that opens them is also in SSM, the secret store of my AWS account. So I\nsign in to AWS and run \"authbridge restore\" for each profile. The new Mac is then the\nholder. A copy is from the last sign-in, or from the last daily save. What is missing\nare the files of the old Mac: caps, holds and send records. So the new Mac counts from\nzero and has forgotten each hold.",
       "textAlign": "left",
-      "updated": 1798773708182,
+      "updated": 1798855937759,
       "version": 1,
-      "versionNonce": 1086232708,
+      "versionNonce": 1219802336,
       "verticalAlign": "top"
     },
     {
@@ -5747,7 +5752,7 @@
       "strokeWidth": 1,
       "text": "GET /me/posts",
       "textAlign": "center",
-      "updated": 1798773708174,
+      "updated": 1798855937753,
       "version": 1,
       "versionNonce": 2079435648,
       "verticalAlign": "bottom"
@@ -5786,7 +5791,7 @@
       "strokeWidth": 1,
       "text": "known already?",
       "textAlign": "center",
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
       "versionNonce": 934569228,
       "verticalAlign": "bottom"
@@ -5823,7 +5828,7 @@
       "strokeWidth": 1,
       "text": "1",
       "textAlign": "center",
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
       "versionNonce": 1318936852,
       "verticalAlign": "middle"
@@ -5862,7 +5867,7 @@
       "strokeWidth": 1,
       "text": "may the API do it?",
       "textAlign": "center",
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
       "versionNonce": 1387660390,
       "verticalAlign": "bottom"
@@ -5899,7 +5904,7 @@
       "strokeWidth": 1,
       "text": "2",
       "textAlign": "center",
-      "updated": 1798773708176,
+      "updated": 1798855937753,
       "version": 1,
       "versionNonce": 1475166129,
       "verticalAlign": "middle"
@@ -5936,7 +5941,7 @@
       "strokeWidth": 1,
       "text": "no",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
       "versionNonce": 272663825,
       "verticalAlign": "middle"
@@ -5973,7 +5978,7 @@
       "strokeWidth": 1,
       "text": "A",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
       "versionNonce": 2077725319,
       "verticalAlign": "middle"
@@ -6010,7 +6015,7 @@
       "strokeWidth": 1,
       "text": "A",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937754,
       "version": 1,
       "versionNonce": 1116513909,
       "verticalAlign": "middle"
@@ -6049,7 +6054,7 @@
       "strokeWidth": 1,
       "text": "Bucket (caps.json)\nsite, account, bucket\nused: acts since 00:00 UTC\ntried: every try\nheld until, and its step\nnext free slot: per account",
       "textAlign": "left",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 636817878,
       "verticalAlign": "top"
@@ -6088,7 +6093,7 @@
       "strokeWidth": 1,
       "text": "may it act?",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 1857432279,
       "verticalAlign": "bottom"
@@ -6125,7 +6130,7 @@
       "strokeWidth": 1,
       "text": "3",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 2117268004,
       "verticalAlign": "middle"
@@ -6162,7 +6167,7 @@
       "strokeWidth": 1,
       "text": "4",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 1996506189,
       "verticalAlign": "middle"
@@ -6199,7 +6204,7 @@
       "strokeWidth": 1,
       "text": "yes, count it",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 1724271581,
       "verticalAlign": "middle"
@@ -6236,7 +6241,7 @@
       "strokeWidth": 1,
       "text": "B",
       "textAlign": "center",
-      "updated": 1798773708177,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 1732777599,
       "verticalAlign": "middle"
@@ -6273,7 +6278,7 @@
       "strokeWidth": 1,
       "text": "B",
       "textAlign": "center",
-      "updated": 1798773708178,
+      "updated": 1798855937755,
       "version": 1,
       "versionNonce": 17046348,
       "verticalAlign": "middle"
@@ -6310,7 +6315,7 @@
       "strokeWidth": 1,
       "text": "C",
       "textAlign": "center",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
       "versionNonce": 544682060,
       "verticalAlign": "middle"
@@ -6347,7 +6352,7 @@
       "strokeWidth": 1,
       "text": "5",
       "textAlign": "center",
-      "updated": 1798773708178,
+      "updated": 1798855937756,
       "version": 1,
       "versionNonce": 1037442774,
       "verticalAlign": "middle"
@@ -6384,7 +6389,7 @@
       "strokeWidth": 1,
       "text": "6",
       "textAlign": "center",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
       "versionNonce": 1864468223,
       "verticalAlign": "middle"
@@ -6421,7 +6426,7 @@
       "strokeWidth": 1,
       "text": "C",
       "textAlign": "center",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
       "versionNonce": 519182596,
       "verticalAlign": "middle"
@@ -6458,7 +6463,7 @@
       "strokeWidth": 1,
       "text": "1",
       "textAlign": "center",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
       "versionNonce": 1225860920,
       "verticalAlign": "middle"
@@ -6495,7 +6500,7 @@
       "strokeWidth": 1,
       "text": "2",
       "textAlign": "center",
-      "updated": 1798773708179,
+      "updated": 1798855937757,
       "version": 1,
       "versionNonce": 374798033,
       "verticalAlign": "middle"
@@ -6532,7 +6537,7 @@
       "strokeWidth": 1,
       "text": "3",
       "textAlign": "center",
-      "updated": 1798773708181,
+      "updated": 1798855937757,
       "version": 1,
       "versionNonce": 1896200416,
       "verticalAlign": "middle"
@@ -6569,7 +6574,7 @@
       "strokeWidth": 1,
       "text": "4",
       "textAlign": "center",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
       "versionNonce": 1244696340,
       "verticalAlign": "middle"
@@ -6606,7 +6611,7 @@
       "strokeWidth": 1,
       "text": "5",
       "textAlign": "center",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
       "versionNonce": 457776609,
       "verticalAlign": "middle"
@@ -6643,7 +6648,7 @@
       "strokeWidth": 1,
       "text": "6",
       "textAlign": "center",
-      "updated": 1798773708181,
+      "updated": 1798855937758,
       "version": 1,
       "versionNonce": 627375412,
       "verticalAlign": "middle"
